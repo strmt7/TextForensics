@@ -2,9 +2,9 @@
 #
 # Source for requirements-tools-hashed.txt (regenerate with:
 #   python3 scripts/generate_tools_lock.py
-# which resolves these pins against requirements-pinned.txt as a
-# constraints file, then hash-pins every resolved package via the PyPI
-# JSON API).
+# which resolves these pins across the supported Python and OS grid.
+# It uses requirements-pinned.txt for shared versions and preserves
+# compatible pins from the existing tools lockfile).
 #
 # ENG-10 (W6): the build toolchain pins below are the EXACT release
 # build profile, aligned with the main lockfile (build 1.6.1,

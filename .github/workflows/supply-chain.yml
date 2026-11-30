@@ -23,6 +23,8 @@ on:
       - "setup.cfg"
       - "pip-audit-baseline.toml"
       - "scripts/check_pip_audit.py"
+      - "scripts/generate_hashed_lock.py"
+      - "scripts/generate_tools_lock.py"
       - ".github/workflows/supply-chain.yml"
   schedule:
     - cron: "23 4 * * 1"
@@ -52,6 +54,8 @@ jobs:
           cache: pip
       - name: Install hashed requirements (project + pip-audit)
         run: python -m pip install --require-hashes -r requirements-hashed.txt
+      - name: Verify the tools lockfile across the CI grid
+        run: python scripts/generate_tools_lock.py --check
       - name: pip-audit gate
         # Fails (exit 2) on any finding not in pip-audit-baseline.toml
         # and (exit 1) on an expired baseline entry. See
@@ -65,6 +69,26 @@ jobs:
           path: pip-audit-gate.json
           if-no-files-found: error
           retention-days: 30
+
+  tools-lockfile-windows:
+    name: Tools lockfile (Windows, Python 3.11)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-tools-hashed.txt
+      - name: Install hashed tools requirements
+        run: python -m pip install --require-hashes -r requirements-tools-hashed.txt
+      - name: Check the tools environment
+        run: python -m pip check
 
   secrets:
     name: Full-history secret scan

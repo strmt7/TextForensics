@@ -39,6 +39,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 
 import generate_hashed_lock as gen
+import generate_tools_lock as tools_gen
 
 REPO_ROOT = Path(__file__).parent.parent
 PINNED_FILE = REPO_ROOT / "requirements-pinned.txt"
@@ -110,6 +111,31 @@ def _file(requires_python: str | None = ">=3.8") -> dict:
         "requires_python": requires_python,
         "digests": {"sha256": "a" * 64},
     }
+
+
+def test_tools_grid_follows_platform_marker_inside_an_extra():
+    packages = {
+        ("root", "1.0"): _package(["helper[format]>=1"]),
+        ("helper", "1.0"): _package(['colorama>=0.4; extra == "format" and os_name == "nt"']),
+        ("colorama", "0.4.6"): _package([]),
+    }
+    pins = tools_gen.resolve_tools_pins(
+        [("root", "1.0", None)],
+        {"helper": "1.0", "colorama": "0.4.6"},
+        {},
+        fetch=_make_fetch(packages),
+    )
+    assert pins == [
+        ("colorama", "0.4.6", 'sys_platform == "win32"'),
+        ("helper", "1.0", None),
+        ("root", "1.0", None),
+    ]
+
+
+def test_tools_grid_fails_on_incompatible_python_even_when_local_python_is_compatible():
+    packages = {("root", "1.0"): {"info": {"requires_python": ">=3.12"}}}
+    with pytest.raises(ValueError, match="py3.11-linux: root==1.0 requires Python"):
+        tools_gen.resolve_tools_pins([("root", "1.0", None)], {}, {}, fetch=_make_fetch(packages))
 
 
 class TestClosureUnit:
