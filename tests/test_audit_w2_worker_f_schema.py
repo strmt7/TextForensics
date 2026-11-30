@@ -91,17 +91,17 @@ EXPECTED_PROBE_SCHEMA_COMPLETENESS = [
         ),
     ),
     (
-        "coverage-300",
+        "coverage-2000",
         (
             "ok",
             "['trust_map dimensions are duplicated: benign_stability', 'trust_map dimensions are missing declared dimensions: detector_diversity, domain_genre, editing_revision, generator_scope, human_false_positive_evidence, human_population, language, temporal_version_stability, text_length']",
         ),
     ),
     (
-        "coverage-300-off",
+        "coverage-2000-off",
         (
             "ok",
-            "['trust_map dimensions are duplicated: benign_stability', 'trust_map dimensions are missing declared dimensions: detector_diversity, domain_genre, editing_revision, generator_scope, human_false_positive_evidence, human_population, language, temporal_version_stability, text_length', \"trust_map coverage['supported'] is 299 but 300 dimensions carry that state\"]",
+            "['trust_map dimensions are duplicated: benign_stability', 'trust_map dimensions are missing declared dimensions: detector_diversity, domain_genre, editing_revision, generator_scope, human_false_positive_evidence, human_population, language, temporal_version_stability, text_length', \"trust_map coverage['supported'] is 1999 but 2000 dimensions carry that state\"]",
         ),
     ),
 ]

@@ -33,6 +33,20 @@ def _two_record_log(log_path: Path) -> AuditLog:
     return log
 
 
+def _write_large_log(log_path: Path) -> None:
+    """Write a valid chain reaching index 2000, beyond the CPython 3.15 int cache."""
+    # Build the fixture in one pass. Each public append re-validates the disk chain.
+    template = _two_record_log(log_path).get_entry(0).to_dict()
+    prev_hash = template["prev_hash"]
+    with log_path.open("w", encoding="utf-8") as handle:
+        for index in range(2001):
+            data = {**template, "index": index, "prev_hash": prev_hash}
+            entry_hash = _compute_entry_hash(data)
+            data["entry_hash"] = entry_hash
+            handle.write(json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n")
+            prev_hash = entry_hash
+
+
 def _rewrite_line(log_path: Path, line_no: int, mutate) -> None:
     """Rewrite one JSON line, recomputing its entry hash so only the
     targeted structural property is under test."""
@@ -128,15 +142,12 @@ class TestWorkerFLedgerLoadKill:
 
     def test_load_large_equal_index_is_not_identity(self, tmp_path: Path):
         """NotEq_IsNot [383,35]: indices are compared by VALUE, not
-        identity. At index 300 the JSON-parsed int and ``len()`` are
-        distinct objects (small-int caching ends at 256), so the
-        ``is not`` mutant raises on a perfectly valid 301-entry log
-        while the original loads it."""
+        identity. At index 2000 the JSON-parsed int and len() are
+        distinct even on CPython 3.15, so the identity check
+        rejects the valid chain."""
         log_path = tmp_path / "audit.log"
-        log = AuditLog(log_path)
-        for i in range(301):
-            log.append("scan", input_data={"text": f"test{i}"})
-        assert len(AuditLog(log_path)) == 301
+        _write_large_log(log_path)
+        assert len(AuditLog(log_path)) == 2001
 
 
 class TestWorkerFLedgerVerifyChainKill:
@@ -144,15 +155,11 @@ class TestWorkerFLedgerVerifyChainKill:
 
     def test_verify_chain_large_equal_index_is_not_identity(self, tmp_path: Path):
         """NotEq_IsNot [514,27]: in-memory indices are compared by
-        VALUE, not identity. At index 300 the stored int and
-        ``enumerate``'s int are distinct objects (small-int caching
-        ends at 256), so the ``is not`` mutant rejects a perfectly
-        valid 301-entry log while the original verifies it."""
+        VALUE, not identity. At index 2000 the stored int and
+        enumerate's int are distinct even on CPython 3.15."""
         log_path = tmp_path / "audit.log"
-        log = AuditLog(log_path)
-        for i in range(301):
-            log.append("scan", input_data={"text": f"test{i}"})
-        assert log.verify_chain() is True
+        _write_large_log(log_path)
+        assert AuditLog(log_path).verify_chain() is True
 
     def test_verify_chain_rejects_lesser_second_index(self, tmp_path: Path):
         """NotEq_Gt [514,27]: a second entry numbered below its

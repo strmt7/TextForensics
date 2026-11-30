@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -211,11 +212,17 @@ class TestDiagnosticsEngine:
         assert isinstance(passed, bool)
         assert "disk space" in msg.lower()
 
-    def test_memory_check(self):
+    @pytest.mark.parametrize(
+        ("percent", "expected"),
+        [(60.0, (True, "Memory usage: 60.0%")), (96.0, (False, "Critical memory usage: 96.0%"))],
+    )
+    def test_memory_check(self, monkeypatch, percent, expected):
+        monkeypatch.setattr(
+            "textforensics.diagnostics.psutil.virtual_memory",
+            lambda: SimpleNamespace(percent=percent),
+        )
         engine = create_diagnostics_engine()
-        passed, msg = engine._check_memory()
-        assert passed is True
-        assert "memory" in msg.lower()
+        assert engine._check_memory() == expected
 
     def test_record_latency(self):
         engine = create_diagnostics_engine()

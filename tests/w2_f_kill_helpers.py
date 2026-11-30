@@ -536,8 +536,8 @@ def probe_pm_brier():
     # mismatched lengths: must raise identically under both (strict never fires)
     rows.append((("mismatch",), outcome(brier, [0.1, 0.2], [0])))
     rows.append((("mismatch-short",), outcome(brier, [0.1], [0, 1])))
-    # >256 equal lengths: NotEq_IsNot (len is not len)
-    rows.append((("len-300",), outcome(brier, [0.5] * 300, [0] * 300)))
+    # Equal lengths outside the CPython 3.15 int cache: NotEq_IsNot
+    rows.append((("len-2000",), outcome(brier, [0.5] * 2000, [0] * 2000)))
     # invalid probs: ZeroIterationForLoop validation
     for probs in ([2.0, 0.5], [-0.5, 0.5], [float("nan"), 0.5]):
         rows.append(((f"badprob-{probs[0]!r}",), outcome(brier, probs, [0, 1])))
@@ -574,7 +574,7 @@ def probe_pm_ece():
     rows.append((("prob-neg",), outcome(ece, [-0.5, 0.5], [0, 1], n_bins=10)))
     rows.append((("mismatch",), outcome(ece, [0.1, 0.2], [0])))
     rows.append((("mismatch-short",), outcome(ece, [0.1], [0, 1])))
-    rows.append((("len-300",), outcome(ece, [0.5] * 300, [0] * 300, n_bins=10)))
+    rows.append((("len-2000",), outcome(ece, [0.5] * 2000, [0] * 2000, n_bins=10)))
     for nb in (0, 1, 2):
         rows.append(((f"nb-{nb}",), outcome(ece, [0.1, 0.9], [0, 1], n_bins=nb)))
     for labels in ([True, 1], [2, 1], ["x", 1]):
@@ -600,7 +600,7 @@ def probe_pm_fpr():
         )
     rows.append((("mismatch",), outcome(fpr_at_threshold, [0.1], [0, 1], 0.5)))
     rows.append((("mismatch-long",), outcome(fpr_at_threshold, [0.1, 0.2], [0], 0.5)))
-    rows.append((("len-300",), outcome(fpr_at_threshold, [0.5] * 300, [0] * 300, 0.5)))
+    rows.append((("len-2000",), outcome(fpr_at_threshold, [0.5] * 2000, [0] * 2000, 0.5)))
     for labels in ([True, 1], [2, 1], ["x", 1]):
         rows.append(
             ((f"badlabel-{labels[0]!r}",), outcome(fpr_at_threshold, [0.1, 0.9], labels, 0.5))
@@ -663,12 +663,12 @@ def probe_pm_ks_statistic():
         ([1, 2], [3, 4, 5]),
         ([0.5], [0.5, 0.6]),
         ([1, 1, 1], [2, 2, 2]),
-        (list(range(300)), list(range(300))),
+        (list(range(2000)), list(range(2000))),
         ([3, 4, 5], [1, 2]),  # b shorter: j hits m first
         ([1, 3], [2, 4]),  # interleaved
         ([1, 2, 3], [1, 2]),  # b shorter, ties
-        (list(range(400)), list(range(300))),  # b shorter, >256
-        (list(range(300)), list(range(400))),  # a shorter, >256
+        (list(range(2400)), list(range(2000))),  # b shorter, outside the int cache
+        (list(range(2000)), list(range(2400))),  # a shorter, outside the int cache
         ([1, 1, 2, 2, 3], [1, 2, 3, 3]),  # ties + interleaved
         ([5], [1, 2, 3, 4]),
     ):  # a single, b longer
@@ -740,7 +740,7 @@ def probe_pm_tpr():
         )
     rows.append((("mismatch-long",), outcome(tpr_at_fpr, [0.1, 0.2], [0], target_fpr=0.5)))
     rows.append((("mismatch-short",), outcome(tpr_at_fpr, [0.1], [0, 1], target_fpr=0.5)))
-    rows.append((("len-300",), outcome(tpr_at_fpr, [0.5] * 300, [0] * 300, target_fpr=0.5)))
+    rows.append((("len-2000",), outcome(tpr_at_fpr, [0.5] * 2000, [0] * 2000, target_fpr=0.5)))
     rows.append((("empty",), outcome(tpr_at_fpr, [], [], target_fpr=0.5)))
     for labels in ([True, 1], [2, 1], ["x", 1]):
         rows.append(
@@ -4272,9 +4272,9 @@ def probe_explain_explain():
     except Exception as exc:  # noqa: BLE001
         rows.append((("long-decimal",), ("raise", type(exc).__name__, str(exc))))
 
-    # >256 segments: NotEq_IsNot:0 (i != idx -> i is not idx).
+    # Segments outside the CPython 3.15 int cache: NotEq_IsNot:0.
     # Counting score_fn + a marker in EVERY segment: removing segment idx
-    # drops the count by 1 (delta -0.4); under the mutant, idx >= 257 keeps
+    # drops the count by 1 (delta -0.4); under the mutant, idx >= 1025 keeps
     # its own segment in `remaining` (delta 0).
     def counting_fn(text):
         score = 0.5
@@ -4285,12 +4285,12 @@ def probe_explain_explain():
         return score
 
     expl_c = CounterfactualExplainer(counting_fn, detector_id="d", detector_version="1")
-    big_text = " ".join(f"Word {i} machine generated here." for i in range(260))
+    big_text = " ".join(f"Word {i} machine generated here." for i in range(2000))
     try:
         rep = expl_c.explain(big_text)
         rows.append(
             (
-                ("big-260",),
+                ("big-2000",),
                 rep.n_segments,
                 rep.n_scored,
                 round(sum(s.delta for s in rep.segment_attribution), 6),
@@ -4300,7 +4300,7 @@ def probe_explain_explain():
             )
         )
     except Exception as exc:  # noqa: BLE001
-        rows.append((("big-260",), ("raise", type(exc).__name__, str(exc))))
+        rows.append((("big-2000",), ("raise", type(exc).__name__, str(exc))))
     # two pushes_ai segments with DIFFERENT deltas: reverse=True ordering
     multi_text = (
         "This is machine generated content. AI wrote this paragraph here. "
@@ -5748,12 +5748,12 @@ def probe_schema_completeness():
         ("coverage-zero", _schema_cov(base, supported=0)),
         ("coverage-wrong-count", _schema_cov(base, supported=len(dims) - 1, partial=1)),
         (
-            "coverage-300",
+            "coverage-2000",
             _schema_map(
                 "v3",
-                dims=[{"dimension": dims[0], "state": "supported", "reason": "ok"}] * 300,
+                dims=[{"dimension": dims[0], "state": "supported", "reason": "ok"}] * 2000,
                 coverage={
-                    "supported": 300,
+                    "supported": 2000,
                     "partial": 0,
                     "unknown": 0,
                     "out_of_scope": 0,
@@ -5762,12 +5762,12 @@ def probe_schema_completeness():
             ),
         ),
         (
-            "coverage-300-off",
+            "coverage-2000-off",
             _schema_map(
                 "v3",
-                dims=[{"dimension": dims[0], "state": "supported", "reason": "ok"}] * 300,
+                dims=[{"dimension": dims[0], "state": "supported", "reason": "ok"}] * 2000,
                 coverage={
-                    "supported": 299,
+                    "supported": 1999,
                     "partial": 0,
                     "unknown": 0,
                     "out_of_scope": 0,
@@ -6907,7 +6907,7 @@ def probe_pm_extra():
         ("setcov-empty", lambda: set_coverage([], [])),
         ("setcov-bool-label", lambda: set_coverage([{0}], [True])),
         ("setcov-str-label", lambda: set_coverage([{0}], ["0"])),
-        ("setcov-300", lambda: set_coverage([{0}] * 300, [0] * 300)),
+        ("setcov-2000", lambda: set_coverage([{0}] * 2000, [0] * 2000)),
         ("reqint-5", lambda: require_integer(5, "n")),
         ("reqint-0-min0", lambda: require_integer(0, "n", minimum=0)),
         ("reqint-neg-min0", lambda: require_integer(-1, "n", minimum=0)),
@@ -7099,19 +7099,19 @@ def probe_sa_trust_map_errors():
         ),
     ]
     # _trust_map_check_errors extras (Batch 6b): continue-vs-break,
-    # coverage key sets, generated_at_utc shapes, >256 counts
+    # coverage key sets, generated_at_utc shapes, counts outside the int cache
     _cov_missing = _schema_map("v3")
     _cov_missing["coverage"] = {k: v for k, v in _cov_missing["coverage"].items() if k != "stale"}
     cases.append(("coverage-missing-key", _cov_missing, "textforensics.forensic-bundle/v2"))
     cases.append(("coverage-extra", _schema_cov(base, bogus=1), "textforensics.forensic-bundle/v2"))
     cases.append(
         (
-            "coverage-300",
+            "coverage-2000",
             _schema_map(
                 "v3",
-                dims=[{"dimension": dims[0], "state": "supported", "reason": "ok"}] * 300,
+                dims=[{"dimension": dims[0], "state": "supported", "reason": "ok"}] * 2000,
                 coverage={
-                    "supported": 300,
+                    "supported": 2000,
                     "partial": 0,
                     "unknown": 0,
                     "out_of_scope": 0,
@@ -9137,7 +9137,7 @@ def probe_trust_build():
         ("cond-match", 200, _cond(200)),
         ("cond-lower", 200, _cond(100)),
         ("cond-higher", 200, _cond(300)),
-        ("cond-equal-distinct", 1000, _cond(int("1000"))),
+        ("cond-equal-distinct", 2000, _cond(int("2000"))),
         ("cond-equal-distinct-low", 200, _cond(int("200"))),
     ]:
         try:

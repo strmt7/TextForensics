@@ -679,7 +679,7 @@ EXPECTED_PROBE_SA_TRUST_MAP_ERRORS = [
     ),
     ("coverage-extra", ("ok", "['trust map coverage has unexpected keys: bogus']")),
     (
-        "coverage-300",
+        "coverage-2000",
         (
             "ok",
             "['trust map dimensions are duplicated: benign_stability', 'trust map dimensions are missing declared dimensions: detector_diversity, domain_genre, editing_revision, generator_scope, human_false_positive_evidence, human_population, language, temporal_version_stability, text_length', \"trust map overall mismatch: stored='strong' re-derived='mixed'\"]",

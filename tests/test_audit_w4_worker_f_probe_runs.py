@@ -1249,11 +1249,11 @@ def test_validate_completeness_true_support_on_partial_run_raises():
 def test_validate_completeness_large_equal_counts_agree():
     """(2003,18) Eq_Is#14 + (2003,60) Eq_Is#15: ``attempted ==
     selected`` / ``succeeded == selected`` -> ``is``. Equal counts of
-    300 (distinct int objects, outside the small-int cache) agree."""
+    2000 (distinct int objects even on CPython 3.15) agree."""
     accounting = _valid_completeness(
-        selected=int("300"),
-        attempted=int("300"),
-        succeeded=int("300"),
+        selected=int("2000"),
+        attempted=int("2000"),
+        succeeded=int("2000"),
         is_complete=True,
         support_eligible=True,
     )
@@ -1801,8 +1801,8 @@ def test_validate_manifest_overall_n_below_series_rejected():
 
 def test_validate_manifest_overall_n_equal_large_agrees():
     """(2455,25) NotEq_IsNot#17: an overall n equal to the series
-    length (300, a distinct int object) agrees."""
-    validate_run_manifest(_overall_manifest(int("300"), 300))
+    length (2000, a distinct int object) agrees."""
+    validate_run_manifest(_overall_manifest(int("2000"), 2000))
 
 
 def test_validate_manifest_slice_without_n_skipped():
@@ -1864,9 +1864,9 @@ def test_validate_manifest_slice_total_below_overall_rejected():
 
 def test_validate_manifest_slice_total_equal_large_agrees():
     """(2472,53) NotEq_IsNot#18: slice ns summing to the overall n
-    (300, distinct int objects) agree."""
-    manifest = _overall_manifest(int("300"), 300)
-    manifest["metrics"]["slices"] = {"human-native": {"n": int("300")}}
+    (2000, distinct int objects) agree."""
+    manifest = _overall_manifest(int("2000"), 2000)
+    manifest["metrics"]["slices"] = {"human-native": {"n": int("2000")}}
     validate_run_manifest(manifest)
 
 

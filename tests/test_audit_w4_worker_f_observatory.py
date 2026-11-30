@@ -674,16 +674,16 @@ def _many_record_snapshot(obs: DriftObservatory, count: int) -> dict:
     return obs.snapshot_from_observations(observations)
 
 
-def test_validate_imported_count_300_matches():
-    """(1299,28) NotEq_IsNot#18: a record_count of 300 with 300
-    records must validate. The `is not` mutant raises: the JSON-parsed
-    300 and len(items) are distinct int objects (300 is outside the
-    small-int cache)."""
+def test_validate_imported_large_count_matches():
+    """(1299,28) NotEq_IsNot#18: the two counts of 2000 agree by value.
+
+    They are distinct int objects even on CPython 3.15.
+    """
     obs = _obs()
-    snap = _many_record_snapshot(obs, 300)
-    assert snap["record_count"] == 300
-    assert len(snap["records"]) == 300
-    assert obs._validate_imported_snapshot(snap)["record_count"] == 300
+    snap = _many_record_snapshot(obs, 2000)
+    assert snap["record_count"] == 2000
+    assert len(snap["records"]) == 2000
+    assert obs._validate_imported_snapshot(snap)["record_count"] == 2000
 
 
 def test_validate_imported_duplicate_records_raise():

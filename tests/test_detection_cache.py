@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import tempfile
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -39,8 +39,27 @@ from textforensics.detection_cache import (
 
 
 @pytest.fixture
-def cache():
-    """Create a cache with short TTL for testing."""
+def cache_clock(monkeypatch):
+    """Control the wall clock used for cache expiry and access timestamps."""
+
+    class CacheClock(datetime):
+        current = datetime(2026, 1, 1, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current.astimezone(tz)
+
+        @classmethod
+        def advance(cls, seconds):
+            cls.current += timedelta(seconds=seconds)
+
+    monkeypatch.setattr("textforensics.detection_cache.datetime", CacheClock)
+    return CacheClock
+
+
+@pytest.fixture
+def cache(cache_clock):
+    """Create a short-lived cache on a clock that advances only when asked."""
     policy = CachePolicy(ttl_seconds=0.1, max_entries=100, max_size_bytes=1024 * 1024)
     return DetectionCache(policy=policy)
 
@@ -300,11 +319,9 @@ class TestDetectionCache:
         assert status == CacheEntryStatus.INVALIDATED
 
     @pytest.mark.asyncio
-    async def test_get_expired_entry(self, cache):
-        import time
-
+    async def test_get_expired_entry(self, cache, cache_clock):
         await cache.put("test text", "det1", "1.0", {"score": 0.5})
-        time.sleep(0.2)  # Wait for TTL (0.1s)
+        cache_clock.advance(cache.policy.ttl_seconds)
         result, status = cache.get("test text", "det1", "1.0")
         assert status == CacheEntryStatus.EXPIRED
         assert result is None
@@ -319,11 +336,9 @@ class TestDetectionCache:
         assert cache.stats.misses == 0
 
     @pytest.mark.asyncio
-    async def test_get_entry_status_expired(self, cache):
-        import time
-
+    async def test_get_entry_status_expired(self, cache, cache_clock):
         await cache.put("test text", "det1", "1.0", {"score": 0.5})
-        time.sleep(0.2)
+        cache_clock.advance(cache.policy.ttl_seconds)
         status = cache.get_entry_status("test text", "det1", "1.0")
         assert status == CacheEntryStatus.EXPIRED
 

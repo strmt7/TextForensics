@@ -427,12 +427,12 @@ def test_read_empty_line_between_rows_skipped(tmp_path):
 
 def test_read_matching_large_row_count_ok(tmp_path):
     """(2200,51) NotEq_IsNot#10: a manifest whose row count matches a
-    300-row cache reads fine (the ``is not`` mutant sees two distinct
-    int objects above the small-int cache as non-identical)."""
-    rows = [_row(f"text {i}", i % 2) for i in range(300)]
+    2000-row cache reads fine. This count yields distinct int objects
+    even on CPython 3.15."""
+    rows = [_row(f"text {i}", i % 2) for i in range(2000)]
     _write(tmp_path, rows)
     back = _read(tmp_path)
-    assert len(back) == 300
+    assert len(back) == 2000
 
 
 def test_read_row_count_high_raises(tmp_path):

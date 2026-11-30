@@ -916,14 +916,14 @@ class TestLoadFromDisk:
         assert cache.get("three", "d1", "v1")[1] is CacheEntryStatus.FRESH
 
     def test_load_max_entries_is_identity(self, tmp_path):
-        # (999,37) GtE->Is: `len(...) is max_entries` is False for 300
-        # (above the small-int cache), so the mutant never evicts.
+        # (999,37) GtE->Is: 2000 is outside the CPython 3.15 int
+        # cache, so the identity check never evicts.
         path = tmp_path / "cache.json"
-        entries = [_entry_dict(text=f"entry-{i}") for i in range(301)]
+        entries = [_entry_dict(text=f"entry-{i}") for i in range(2001)]
         _write_cache_file(path, entries)
-        cache = DetectionCache(policy=CachePolicy(max_entries=300), storage_path=path)
+        cache = DetectionCache(policy=CachePolicy(max_entries=2000), storage_path=path)
         assert cache.load() is True
-        assert len(cache._cache) == 300
+        assert len(cache._cache) == 2000
 
     def test_load_size_loop_operators(self, tmp_path):
         # (1003,33) Add family: A(100) + B(60) over 150 evicts A only,

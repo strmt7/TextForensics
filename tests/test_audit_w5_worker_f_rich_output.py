@@ -46,10 +46,9 @@ What each group kills:
 * ``print_diff`` index guards (``k < len(...)``): unequal-length
   inputs in the equal and replace branches -- every comparison
   mutant either blanks a cell or raises IndexError at ``k == len``.
-  The ``Lt_IsNot`` mutants in the REPLACE branch need a 300-line
-  block: ``300 is not len(...)`` is True on this Python (ints above
-  the -5..256 cache are distinct objects), so the mutant indexes
-  out of range. (In the EQUAL branch ``Lt_IsNot``/``Lt_LtE``/
+  The ``Lt_IsNot`` mutants in the REPLACE branch need a 2000-line
+  block. In CPython 3.15, 2000 is outside the int cache, so the mutant
+  indexes out of range. (In the EQUAL branch ``Lt_IsNot``/``Lt_LtE``/
   ``Lt_NotEq`` are unobservable: equal blocks have identical
   lengths by construction, so ``k < len`` is always true -- see
   the reasons file.)
@@ -499,31 +498,30 @@ def _long_replace(left_count, right_count):
 
 
 def test_diff_long_replace_left_shorter_kills_isnot_guard():
-    """A 300-line replace block, left shorter: left guard fires.
+    """A 2000-line replace block, left shorter: left guard fires.
 
-    Kills ReplaceComparisonOperator_Lt_IsNot occ 2 (490): at k == 300
-    ``300 is not len(left_lines)`` is True on this Python (ints above
-    the -5..256 cache are distinct objects), so the mutant indexes
-    left_lines[300] and raises IndexError.
+    Kills ReplaceComparisonOperator_Lt_IsNot occ 2 (490): at k == 2000
+    the two ints are distinct even on CPython 3.15, so the mutant
+    indexes left_lines[2000] and raises IndexError.
     """
-    left, right = _long_replace(300, 301)
+    left, right = _long_replace(2000, 2001)
     console = _console()
     print_diff(left, right, console=console)
     out = _text(console)
-    assert "L299" in out and "R300" in out
+    assert "L1999" in out and "R2000" in out
 
 
 def test_diff_long_replace_right_shorter_kills_isnot_guard():
-    """A 300-line replace block, right shorter: right guard fires.
+    """A 2000-line replace block, right shorter: right guard fires.
 
     Kills ReplaceComparisonOperator_Lt_IsNot occ 3 (491): same
     mechanism as the left guard, mirrored.
     """
-    left, right = _long_replace(301, 300)
+    left, right = _long_replace(2001, 2000)
     console = _console()
     print_diff(left, right, console=console)
     out = _text(console)
-    assert "L300" in out and "R299" in out
+    assert "L2000" in out and "R1999" in out
 
 
 def test_diff_multi_block_exact_text():

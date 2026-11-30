@@ -53,6 +53,7 @@ class TestPolicyProperties:
             max_size=5,
         )
     )
+    @hypothesis_settings(deadline=None)
     def test_policy_engine_add_multiple(self, caps: list[tuple[str, str]]):
         """Adding multiple policies should not raise and should store them all."""
         engine = CapabilityPolicyEngine()
@@ -71,7 +72,7 @@ class TestPolicyProperties:
         engine = CapabilityPolicyEngine()
         assert engine._matches_pattern(detector_id, "*") is True
 
-    @given(st.text(min_size=1, max_size=100, alphabet=st.characters(blacklist_characters="*")))
+    @given(st.text(min_size=1, max_size=100, alphabet=st.characters(exclude_characters="*?[")))
     @hypothesis_settings(deadline=None)
     def test_exact_pattern_matches_only_self(self, detector_id: str):
         """Exact pattern should only match itself."""

@@ -631,13 +631,13 @@ class TestW1FollowUpMutationKills:
 
     def test_completeness_large_counts_use_value_equality(self):
         # EP-12 (tier 2): 3 mutants (== vs `is` on large counts).
-        n = int("300")  # distinct int object, outside the small-int cache
-        m = 200 + 100  # a second distinct 300
+        n = int("2000")  # CPython 3.15 does not cache this value.
+        m = int("2000")
         acc = CompletenessAccounting(selected=n, attempted=m, succeeded=m, abstained=0, failed=0)
         assert acc.is_complete is True
         assert acc.support_eligible is True
         acc2 = CompletenessAccounting(
-            selected=n, attempted=m, succeeded=int("299"), abstained=0, failed=1
+            selected=n, attempted=m, succeeded=1999, abstained=0, failed=1
         )
         assert acc2.support_eligible is False
 

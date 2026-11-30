@@ -17,9 +17,9 @@ Kill evidence for the 14 runtime survivors in textforensics.ollama:
   OrWithAnd on the no-embeddings guard (line 570), NotEq_IsNot /
   NotEq_Lt on the count check (line 572), NotEq_IsNot / NotEq_Lt on
   the dimension check (line 584), OrWithAnd on the per-value numeric
-  check (line 588). The ``is not`` mutants are killed with 300-element
-  inputs: CPython caches only -5..256, so ``len(...) is not 300`` is
-  True even when the counts are equal.
+  check (line 588). The ``is not`` mutants are killed with 2000-element
+  inputs: 2000 is outside the CPython 3.15 int cache, so equal counts
+  can be distinct objects.
 """
 
 import pytest
@@ -110,12 +110,10 @@ def test_validate_rejects_non_list_embeddings_with_no_embeddings_message():
         _validate_embeddings_response({"embeddings": "not-a-list"}, expected_count=1)
 
 
-def test_validate_accepts_300_embeddings_for_expected_count_300():
-    """300 embeddings satisfy expected_count=300 (kills 'is not')."""
-    vectors = [[float(i)] for i in range(300)]
-    assert _validate_embeddings_response({"embeddings": vectors}, expected_count=300) == [
-        [float(i)] for i in range(300)
-    ]
+def test_validate_accepts_large_matching_embedding_count():
+    """2000 embeddings satisfy expected_count=2000 (kills 'is not')."""
+    vectors = [[float(i)] for i in range(2000)]
+    assert _validate_embeddings_response({"embeddings": vectors}, expected_count=2000) == vectors
 
 
 def test_validate_rejects_more_embeddings_than_expected():
@@ -124,9 +122,9 @@ def test_validate_rejects_more_embeddings_than_expected():
         _validate_embeddings_response({"embeddings": [[1.0], [2.0]]}, expected_count=1)
 
 
-def test_validate_accepts_two_300_dim_vectors():
-    """Two 300-dim vectors are not ragged (kills 'is not' on dimensions)."""
-    vectors = [[1.0] * 300, [2.0] * 300]
+def test_validate_accepts_equal_large_dimensions():
+    """Two 2000-dimensional vectors have equal dimensions."""
+    vectors = [[1.0] * 2000, [2.0] * 2000]
     assert _validate_embeddings_response({"embeddings": vectors}, expected_count=2) == vectors
 
 

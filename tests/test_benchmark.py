@@ -1441,8 +1441,8 @@ class BenchmarkMutationKillTests(unittest.TestCase):
             self.assertEqual(hashes, [expected])
 
     def test_verify_fingerprint_large_matching_dataset_is_valid(self):
-        # 300 rows: count and sample_count are both 300, above the
-        # CPython small-int cache, so the `!=` -> `is not` replacement
+        # 2000 rows: the counts are outside the CPython 3.15 integer
+        # cache, so the `!=` -> `is not` replacement
         # (distinct int objects) would wrongly report a mismatch.
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "big.jsonl"
@@ -1450,11 +1450,11 @@ class BenchmarkMutationKillTests(unittest.TestCase):
                 path,
                 [
                     {"label": "human" if i % 2 == 0 else "ai", "text": HUMAN + f" row {i}"}
-                    for i in range(300)
+                    for i in range(2000)
                 ],
             )
             fp = fingerprint_dataset(path, "BIG")
-            self.assertEqual(fp.sample_count, 300)
+            self.assertEqual(fp.sample_count, 2000)
             result = verify_fingerprint(path, fp)
             self.assertTrue(result["valid"])
             self.assertEqual(result["errors"], [])

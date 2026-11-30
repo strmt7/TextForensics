@@ -226,12 +226,12 @@ class ConsensusMutationKillTests(unittest.TestCase):
         self.assertEqual(human_majority.verdict, "human_like")
 
     def test_family_vote_large_tie_abstains(self):
-        # Mutant `human > ai` -> `human is not ai` (Gt_IsNot): with 257
+        # Mutant `human > ai` -> `human is not ai` (Gt_IsNot): with 2000
         # votes each way the two counts are distinct int objects outside
         # CPython's small-int cache, so `is not` is True and the mutant
         # votes human_like where the original abstains.
-        preds = [prediction(f"a{i}", "f", "ai_like") for i in range(257)]
-        preds += [prediction(f"h{i}", "f", "human_like") for i in range(257)]
+        preds = [prediction(f"a{i}", "f", "ai_like") for i in range(2000)]
+        preds += [prediction(f"h{i}", "f", "human_like") for i in range(2000)]
         self.assertEqual(_family_vote("f", preds).verdict, "abstain")
 
     def test_family_vote_first_probability_not_carried_for_multi_member_family(self):
@@ -351,12 +351,12 @@ class ConsensusMutationKillTests(unittest.TestCase):
         self.assertEqual(result.verdict, "human_like")
 
     def test_large_family_tie_abstains(self):
-        # Mutant `ai == human` -> `ai is human` (Eq_Is): with 257 voting
+        # Mutant `ai == human` -> `ai is human` (Eq_Is): with 2000 voting
         # families each way the two sums are distinct int objects outside
         # CPython's small-int cache, so `is` is False and the mutant
         # votes human_like where the original abstains.
-        preds = [prediction(f"a{i}", f"fam-a{i}", "ai_like") for i in range(257)]
-        preds += [prediction(f"h{i}", f"fam-h{i}", "human_like") for i in range(257)]
+        preds = [prediction(f"a{i}", f"fam-a{i}", "ai_like") for i in range(2000)]
+        preds += [prediction(f"h{i}", f"fam-h{i}", "human_like") for i in range(2000)]
         self.assertEqual(family_balanced_consensus(preds).verdict, "abstain")
 
     def test_agreement_two_thirds_rounds_to_four_places(self):
@@ -503,12 +503,12 @@ class ConsensusMutationKillTests(unittest.TestCase):
             percent_agreement(["ai_like", "human_like"], ["ai_like"])
 
     def test_percent_agreement_equal_long_sequences_do_not_raise(self):
-        # Mutant `!=` -> `is not`: with 300-element sequences the two
+        # Mutant `!=` -> `is not`: with 2000-element sequences the two
         # lengths are distinct int objects outside CPython's small-int
         # cache, so `is not` is True and the mutant raises.
-        a = ["ai_like"] * 300
-        b = ["ai_like"] * 300
-        self.assertEqual(percent_agreement(a, b), (1.0, 300))
+        a = ["ai_like"] * 2000
+        b = ["ai_like"] * 2000
+        self.assertEqual(percent_agreement(a, b), (1.0, 2000))
 
     def test_percent_agreement_equality_is_value_not_identity(self):
         # Mutants `==` -> `is` / `is not`: the compared strings are
@@ -634,14 +634,14 @@ class ConsensusMutationKillTests(unittest.TestCase):
             )
 
     def test_cohens_equal_long_sequences_do_not_raise(self):
-        # Mutant `!=` -> `is not` (length check): 300-element sequences
+        # Mutant `!=` -> `is not` (length check): 2000-element sequences
         # have distinct length objects outside the small-int cache.
-        a = ["ai_like"] * 300
-        b = ["ai_like"] * 300
+        a = ["ai_like"] * 2000
+        b = ["ai_like"] * 2000
         kappa, p_o, paired, _ = cohens_kappa(a, b)
         self.assertIsNone(kappa)
         self.assertEqual(p_o, 1.0)
-        self.assertEqual(paired, 300)
+        self.assertEqual(paired, 2000)
 
     def test_cohens_case_variants_are_equal_not_identical(self):
         # Mutants `==` -> `is` / `is not` on the normalized verdicts.
@@ -782,11 +782,11 @@ class ConsensusMutationKillTests(unittest.TestCase):
         self.assertEqual((n_items, n_raters), (3, 3))
 
     def test_fleiss_long_rows_equal_lengths(self):
-        # Mutant `len(row) != n_raters` -> `is not`: 300-column rows
+        # Mutant `len(row) != n_raters` -> `is not`: 2000-column rows
         # have distinct length objects outside the small-int cache.
-        kappa, n_items, n_raters, _ = fleiss_kappa([["ai_like"] * 300, ["ai_like"] * 300])
+        kappa, n_items, n_raters, _ = fleiss_kappa([["ai_like"] * 2000, ["ai_like"] * 2000])
         self.assertIsNone(kappa)
-        self.assertEqual((n_items, n_raters), (2, 300))
+        self.assertEqual((n_items, n_raters), (2, 2000))
 
     # -- build_agreement_matrix -------------------------------------------
 
@@ -865,7 +865,7 @@ class ConsensusMutationKillTests(unittest.TestCase):
             )
 
     def test_matrix_equal_long_sequences_do_not_raise(self):
-        matrix = build_agreement_matrix({"a": ["ai_like"] * 300, "b": ["ai_like"] * 300})
+        matrix = build_agreement_matrix({"a": ["ai_like"] * 2000, "b": ["ai_like"] * 2000})
         self.assertEqual(matrix.detectors, ["a", "b"])
         self.assertEqual(len(matrix.pairwise), 1)
 

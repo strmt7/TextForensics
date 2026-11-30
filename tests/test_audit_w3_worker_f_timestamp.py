@@ -610,12 +610,11 @@ class TestWorkerFTimestampSidKill:
 
     def test_large_serial_matches_by_value(self):
         """ReplaceComparisonOperator_Eq_Is [982,78]: the serial
-        must be compared by VALUE. At serial 1000 the parsed
-        integers are distinct objects (small-int caching ends at
-        256), so the mutant (``is``) never matches, falls back to
-        the CA, and fails."""
-        leaf_key, chain_der, leaf_der, ca_der, leaf_issuer_der = _make_chain(serial=1000)
-        token = _build_token_k(leaf_key, chain_der, leaf_issuer_der, serial=1000)
+        must be compared by VALUE. At serial 2000 the parsed
+        integers are distinct even on CPython 3.15, so the identity
+        check never matches, falls back to the CA, and fails."""
+        leaf_key, chain_der, leaf_der, ca_der, leaf_issuer_der = _make_chain(serial=2000)
+        token = _build_token_k(leaf_key, chain_der, leaf_issuer_der, serial=2000)
         report = _verify(token)
         assert report["valid"] is True
 

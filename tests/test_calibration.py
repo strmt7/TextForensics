@@ -2028,11 +2028,10 @@ class TestCalibrationMutationKillTestsRemainder:
                 parameters={"x": [0.0, 0.5], "y": [0.0, 0.5, 1.0]},
             )
 
-    def test_isotonic_300_points_construct(self):
+    def test_isotonic_constructs_from_equal_large_arrays(self):
         # Mutant [1527] (`!=` -> `is not`) in `len(x) != len(y)`:
-        # equal lengths up to 256 share the small-int singleton, but
-        # 300 != 300 as objects, so the mutant rejects 300-point maps.
-        points = [index / 299 for index in range(300)]
+        # lengths of 2000 are distinct objects even on CPython 3.15.
+        points = [index / 1999 for index in range(2000)]
         curve = CalibrationCurve(method="isotonic", parameters={"x": points, "y": list(points)})
         assert curve.calibrate(0.5) == pytest.approx(0.5)
 
@@ -2113,12 +2112,11 @@ class TestCalibrationMutationKillTestsRemainder:
         with pytest.raises(CalibrationError, match="equally sized"):
             _probability_metrics([0.1, 0.2, 0.3], [0, 1])
 
-    def test_probability_metrics_300_samples(self):
+    def test_probability_metrics_accept_equal_large_arrays(self):
         # Mutant [1532] (`!=` -> `is not`) in the length check:
-        # equal lengths above 256 are distinct int objects, so the
-        # mutant rejects a valid 300-sample call.
-        metrics = _probability_metrics([0.5] * 300, [0] * 150 + [1] * 150)
-        assert metrics["sample_count"] == 300
+        # lengths of 2000 are distinct objects even on CPython 3.15.
+        metrics = _probability_metrics([0.5] * 2000, [0] * 1000 + [1] * 1000)
+        assert metrics["sample_count"] == 2000
 
     # -- Artifact issue lists and bounds ----------------------------------
 

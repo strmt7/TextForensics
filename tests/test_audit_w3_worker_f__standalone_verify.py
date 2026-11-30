@@ -1503,7 +1503,7 @@ class TestVerifyTimestampTokenKill(unittest.TestCase):
 
 class TestVerifyBundleBytesKill2(unittest.TestCase):
     """verify_bundle_bytes: second batch — the mutants that need a
-    crafted zip, a corrupt entry, an invalid manifest, a >256-entry
+    crafted zip, a corrupt entry, an invalid manifest, a large
     bundle, or a specific signature state."""
 
     def _status(self, report, check_id):
@@ -1676,10 +1676,10 @@ class TestVerifyBundleBytesKill2(unittest.TestCase):
     def test_large_valid_bundle_exit_zero(self):
         m = load_standalone()
         # [1787,23]/[1797,24]/[1960,32] NotEq_IsNot: len() ints
-        # above 256 are not cached, so `is not` is True even when
-        # the counts are equal.  A valid 300-entry bundle kills
-        # all three (the mutant spuriously fails it).
-        entries = {f"f{i:04d}.txt": b"x" for i in range(300)}
+        # of 2000 are distinct even on CPython 3.15. Raise the cap for
+        # this test to exercise the equality checks with those counts.
+        m.MAX_ENTRIES = 2003
+        entries = {f"f{i:04d}.txt": b"x" for i in range(2000)}
         case_bytes, case = build_case_bytes()
         entries["case.json"] = case_bytes
         entries["verify.py"] = b"x"

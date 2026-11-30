@@ -937,7 +937,17 @@ class TestPolicyCLI:
         from textforensics.cli import build_parser
 
         parser = build_parser()
-        args = parser.parse_args(["policy", "load", str(policy_file)])
+        args = parser.parse_args(
+            [
+                "policy",
+                "load",
+                str(policy_file),
+                "--state-path",
+                str(tmp_path / "state.enc"),
+                "--key-path",
+                str(tmp_path / "key.key"),
+            ]
+        )
         from textforensics.cli import _run
         from textforensics.config import Settings
 
@@ -1073,7 +1083,17 @@ class TestPolicyCLI:
         from textforensics.cli import build_parser
 
         parser = build_parser()
-        args = parser.parse_args(["policy", "load", str(f)])
+        args = parser.parse_args(
+            [
+                "policy",
+                "load",
+                str(f),
+                "--state-path",
+                str(tmp_path / "state.enc"),
+                "--key-path",
+                str(tmp_path / "key.key"),
+            ]
+        )
         from textforensics.cli import _run
         from textforensics.config import Settings
 
@@ -2170,15 +2190,14 @@ class TestPolicyMutationKills298:
     def test_check_policy_same_revision_distinct_int_objects(self, temp_state_dir):
         # Kills ReplaceComparisonOperator_Eq_Is occ 8 (check_policy:
         # `policy.revision == floor_revision` -> `is`; distinct int
-        # objects at revision 1000 are then treated as different
-        # revisions and the drift check is skipped). Small revisions
-        # (<= 256) do NOT kill — CPython caches small ints, so `is`
-        # holds.
+        # objects at revision 2000 are then treated as different
+        # revisions and the drift check is skipped). CPython 3.15
+        # caches ints through 1024, so use a larger value.
         floor = _floor_with(
-            EnterprisePolicy(revision=int("1000"), digest="f" * 64, settings={}, rules=[]),
+            EnterprisePolicy(revision=int("2000"), digest="f" * 64, settings={}, rules=[]),
             temp_state_dir,
         )
-        drifted = EnterprisePolicy(revision=int("1000"), digest="a" * 64, settings={}, rules=[])
+        drifted = EnterprisePolicy(revision=int("2000"), digest="a" * 64, settings={}, rules=[])
         (rejection,) = floor.check_policy(drifted)
         assert "DRIFT" in rejection
 
