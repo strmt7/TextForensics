@@ -74,6 +74,13 @@ class RobustnessTests(unittest.TestCase):
         variants = benign_variants("- one\n- two\n* three")
         self.assertNotIn("- one", variants["plain_list_formatting"])
 
+    def test_list_formatting_preserves_whitespace_before_plain_text(self):
+        text = "Title\n\n  Paragraph\n\n  +\u00a0One\n\t- Two"
+        self.assertEqual(
+            benign_variants(text)["plain_list_formatting"],
+            "Title\n\n  Paragraph\nOne\nTwo",
+        )
+
 
 class CompareTests(unittest.TestCase):
     def test_similarity_is_between_zero_and_one(self):

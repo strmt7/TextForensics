@@ -15,6 +15,8 @@ WORD_RE = re.compile(r"\b[\w]+(?:['’][\w]+)?\b", re.UNICODE)
 # behaviour for every input. Requires Python >= 3.11 (see pyproject).
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s++(?=[A-Z0-9\"'“‘(])")
 
+_LIST_PREFIX_RE = re.compile(r"(?m)^(?P<leading>\s*+)(?P<bullet>[-*+]\s++)?")
+
 TRANSITIONS = (
     "additionally",
     "furthermore",
@@ -156,7 +158,11 @@ def benign_variants(text: str) -> dict[str, str]:
         .replace("—", "-")
         .replace("–", "-")
     )
-    no_markdown = re.sub(r"(?m)^\s*[-*+]\s+", "", text)
+    # Consume each leading whitespace run once. Keep it when no list
+    # marker follows, including runs that span multiple blank lines.
+    no_markdown = _LIST_PREFIX_RE.sub(
+        lambda match: "" if match["bullet"] else match["leading"], text
+    )
     return {
         "original": text,
         "normalized_whitespace": whitespace,
