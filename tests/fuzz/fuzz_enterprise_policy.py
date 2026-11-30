@@ -31,6 +31,8 @@ except (ImportError, AttributeError):  # atheris optional; TestOneInput still im
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
+from textforensics._bounded_json import bounded_json_loads
+
 
 def _fuzz_policy_from_dict(text: str) -> None:
     """Fuzz EnterprisePolicy.from_dict with malformed data."""
@@ -40,7 +42,7 @@ def _fuzz_policy_from_dict(text: str) -> None:
         return
 
     try:
-        policy_json = json.loads(text)
+        policy_json = bounded_json_loads(text)
         if not isinstance(policy_json, dict):
             policy_json = {"revision": 0, "settings": {}, "rules": []}
     except json.JSONDecodeError:
@@ -109,7 +111,7 @@ def _fuzz_policy_state(text: str) -> None:
         return
 
     try:
-        state_data = json.loads(text)
+        state_data = bounded_json_loads(text)
         if not isinstance(state_data, dict):
             state_data = {}
     except json.JSONDecodeError:
@@ -245,7 +247,7 @@ def _fuzz_policy_engine(text: str) -> None:
 
         # Build fuzzed policy dict
         try:
-            policy_data = json.loads(text)
+            policy_data = bounded_json_loads(text)
             if not isinstance(policy_data, dict):
                 policy_data = {}
         except json.JSONDecodeError:
@@ -303,7 +305,7 @@ def _fuzz_policy_validation(text: str) -> None:
         return
 
     try:
-        data = json.loads(text)
+        data = bounded_json_loads(text)
     except json.JSONDecodeError:
         data = {}
 

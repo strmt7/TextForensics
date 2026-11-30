@@ -4,6 +4,7 @@ import importlib.util
 import unittest
 
 from textforensics.config import Settings
+from textforensics.probe_metrics import MAX_JSON_DEPTH
 
 HAS_API = (
     importlib.util.find_spec("fastapi") is not None
@@ -186,6 +187,17 @@ class ApiTests(unittest.TestCase):
         )
         self.assertGreaterEqual(response.status_code, 400)
         self.assertLess(response.status_code, 500)
+
+    def test_json_request_depth_is_checked_even_for_ignored_fields(self):
+        nested = None
+        for _ in range(MAX_JSON_DEPTH - 1):
+            nested = [nested]
+        self.assertEqual(
+            self._post("/v1/analyze", {"text": "Sample", "extra": nested}).status_code, 200
+        )
+        response = self._post("/v1/analyze", {"text": "Sample", "extra": [nested]})
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.headers["cache-control"], "no-store")
 
     def test_invalid_json_body_fails_closed(self):
         response = self.client.post(

@@ -1627,6 +1627,19 @@ class TestCalibrationMutationKillTests:
             with pytest.raises(ValueError, match="JSON object"):
                 load_threshold_artifact(path)
 
+    def test_load_threshold_artifact_rejects_metadata_over_depth_limit(self):
+        from textforensics.probe_metrics import MAX_JSON_DEPTH
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "artifact.json"
+            metadata = None
+            for _ in range(MAX_JSON_DEPTH):
+                metadata = [metadata]
+            record = {**self._valid_threshold_record(), "metadata": metadata}
+            path.write_text(json.dumps(record), encoding="utf-8")
+            with pytest.raises(json.JSONDecodeError, match="JSON nesting depth"):
+                load_threshold_artifact(path)
+
     def test_load_threshold_artifact_bad_schema_rejected(self):
         # Mutant [124], other direction: an unsupported schema would
         # be accepted.

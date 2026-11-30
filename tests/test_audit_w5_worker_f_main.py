@@ -999,6 +999,20 @@ class TestWebSocketMessages:
             )
             assert reply["type"] == "session_joined", reply
 
+    def test_json_depth_rejection_keeps_websocket_open(self):
+        from textforensics.probe_metrics import MAX_JSON_DEPTH
+
+        client = _make_client()
+        session_id = _new_session(client)
+        nested = None
+        for _ in range(MAX_JSON_DEPTH):
+            nested = [nested]
+        join = {"type": "join_session", "session_id": session_id, "display_name": "P"}
+        with client.websocket_connect("/ws/analyze") as ws:
+            ws.send_json({**join, "extra": nested})
+            _assert_error(ws.receive_json(), 422)
+            assert _follow_up(ws, join)["type"] == "session_joined"
+
     def test_join_missing_session_gets_404(self):
         client = _make_client()
         with client.websocket_connect("/ws/analyze") as ws:

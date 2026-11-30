@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ._bounded_json import bounded_json_loads
 from ._build_info import (
     get_build_info,
     get_version,
@@ -2392,7 +2393,7 @@ def _run_policy_command(args: argparse.Namespace) -> int:
     if args.policy_command == "load":
         # Read and validate the policy file
         try:
-            policy_data = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            policy_data = bounded_json_loads(Path(args.file).read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError) as exc:
             print(f"error: failed to read policy file: {exc}", file=sys.stderr)
             return EXIT_ERROR
@@ -2457,7 +2458,7 @@ def _run_policy_command(args: argparse.Namespace) -> int:
         # Check current floor against a provided policy (if any)
         if args.file:
             try:
-                policy_data = json.loads(Path(args.file).read_text(encoding="utf-8"))
+                policy_data = bounded_json_loads(Path(args.file).read_text(encoding="utf-8"))
             except (json.JSONDecodeError, OSError) as exc:
                 print(f"error: failed to read policy file: {exc}", file=sys.stderr)
                 return EXIT_ERROR
@@ -2500,7 +2501,7 @@ def _run_policy_command(args: argparse.Namespace) -> int:
 
     elif args.policy_command == "advance":
         try:
-            policy_data = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            policy_data = bounded_json_loads(Path(args.file).read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError) as exc:
             print(f"error: failed to read policy file: {exc}", file=sys.stderr)
             return EXIT_ERROR

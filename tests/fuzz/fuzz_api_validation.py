@@ -19,13 +19,15 @@ except ImportError:  # atheris optional; TestOneInput still importable
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
+from textforensics._bounded_json import bounded_json_loads
+
 
 def TestOneInput(data: bytes) -> None:
     """Fuzz API request validation."""
     try:
         # Try to parse as JSON for request body
         text = data.decode("utf-8", errors="replace")
-        json.loads(text) if text.strip() else None
+        bounded_json_loads(text) if text.strip() else None
     except (json.JSONDecodeError, UnicodeDecodeError):
         pass
 

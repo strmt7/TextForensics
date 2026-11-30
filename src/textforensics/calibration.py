@@ -57,6 +57,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+from ._bounded_json import bounded_json_loads
 from .benchmark import (
     _compute_sample_hashes,
     _load_scores,
@@ -1139,7 +1140,7 @@ class CalibrationManager:
         seen_hashes: set[str] = set()
         for file_path in sorted(self.storage_path.glob("*.json")):
             try:
-                payload = json.loads(file_path.read_text(encoding="utf-8"))
+                payload = bounded_json_loads(file_path.read_text(encoding="utf-8"))
                 artifact = CalibrationArtifact.from_dict(payload)
             except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
                 raise CalibrationError(
@@ -1364,7 +1365,7 @@ class CalibrationManager:
                 if not line.strip():
                     continue
                 try:
-                    row = json.loads(line)
+                    row = bounded_json_loads(line)
                 except json.JSONDecodeError as exc:
                     if strict:
                         raise CalibrationError(f"Line {line_number}: invalid JSON") from exc
@@ -1564,7 +1565,7 @@ def create_calibration_manager(storage_path: str | Path) -> CalibrationManager:
 
 def load_calibration_artifact(path: str | Path) -> CalibrationArtifact:
     try:
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        payload = bounded_json_loads(Path(path).read_text(encoding="utf-8"))
     except OSError as exc:
         raise CalibrationError(f"Failed to read calibration artifact: {exc}") from exc
     except json.JSONDecodeError as exc:
@@ -2085,7 +2086,7 @@ def load_threshold_artifact(path: str | Path) -> dict[str, Any]:
     Validates the artifact format and returns the dictionary.
     """
     path = Path(path)
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = bounded_json_loads(path.read_text(encoding="utf-8"))
 
     if not isinstance(data, dict):
         raise ValueError("Threshold artifact must be a JSON object")

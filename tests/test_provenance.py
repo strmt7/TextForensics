@@ -13,6 +13,7 @@ from textforensics.ledger import (
     snapshot_file,
     verify_ledger,
 )
+from textforensics.probe_metrics import MAX_JSON_DEPTH
 
 
 def _write(path: Path, text: str) -> None:
@@ -85,6 +86,16 @@ class LedgerChainTests(unittest.TestCase):
             result = verify_ledger(ledger)
             self.assertFalse(result["valid"])
             self.assertTrue(any("invalid_json" in e for e in result["errors"]))
+
+    def test_record_over_json_depth_limit_has_the_normal_parse_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "ledger.jsonl"
+            nested = "[" * MAX_JSON_DEPTH + "null" + "]" * MAX_JSON_DEPTH
+            _write(ledger, '{"metadata":' + nested + "}\n")
+            result = verify_ledger(ledger)
+            self.assertFalse(result["valid"])
+            self.assertEqual(result["records"], 1)
+            self.assertEqual(result["errors"], ["line_1:invalid_json"])
 
     def test_record_not_object_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:

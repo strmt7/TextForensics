@@ -954,6 +954,29 @@ class TestPolicyCLI:
         result = _run(args, Settings())
         assert result != 0
 
+    def test_load_policy_with_metadata_over_json_depth_limit(self, tmp_path, policy_data, capsys):
+        from textforensics.cli import _run, build_parser
+        from textforensics.config import Settings
+        from textforensics.probe_metrics import MAX_JSON_DEPTH
+
+        extra = None
+        for _ in range(MAX_JSON_DEPTH):
+            extra = [extra]
+        policy_file = self._write_policy(tmp_path, {**policy_data, "metadata": extra})
+        arguments = build_parser().parse_args(
+            [
+                "policy",
+                "load",
+                str(policy_file),
+                "--state-path",
+                str(tmp_path / "state.enc"),
+                "--key-path",
+                str(tmp_path / "key.key"),
+            ]
+        )
+        assert _run(arguments, Settings()) != 0
+        assert "JSON nesting depth" in capsys.readouterr().err
+
     def test_check_command(self, tmp_path, policy_data):
         policy_file = self._write_policy(tmp_path, policy_data)
         state_dir = tmp_path / ".state"

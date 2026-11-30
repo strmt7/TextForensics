@@ -8,6 +8,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from textforensics._bounded_json import bounded_json_loads
+
 try:
     import atheris
 except ImportError:  # atheris optional; TestOneInput still importable
@@ -53,7 +55,7 @@ def TestOneInput(data: bytes) -> None:
             if not line.strip():
                 continue
             try:
-                record = json.loads(line)
+                record = bounded_json_loads(line)
             except json.JSONDecodeError:
                 continue
 

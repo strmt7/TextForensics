@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 from . import mcp_tools
+from ._bounded_json import bounded_json_loads
 from .casefile import seal_case_file
 from .config import Settings, validate_text_input
 from .detectors import list_detector_health, list_detector_metadata
@@ -161,53 +162,53 @@ def _server():
     @mcp.tool()
     def capability_register(params: str) -> str:
         """Register a capability claim in the ledger."""
-        return dumped(mcp_tools.capability_register(json.loads(params)))
+        return dumped(mcp_tools.capability_register(bounded_json_loads(params)))
 
     @mcp.tool()
     def capability_check(params: str) -> str:
         """Check if a capability is validated."""
-        return dumped(mcp_tools.capability_check(json.loads(params)))
+        return dumped(mcp_tools.capability_check(bounded_json_loads(params)))
 
     @mcp.tool()
     def capability_list(params: str) -> str:
         """List all registered capabilities."""
-        return dumped(mcp_tools.capability_list(json.loads(params)))
+        return dumped(mcp_tools.capability_list(bounded_json_loads(params)))
 
     # --- Verify tool ---
 
     @mcp.tool()
     def verify_case_file(params: str) -> str:
         """Run N-version integrity replay on a case file."""
-        return dumped(mcp_tools.verify_case_file(json.loads(params)))
+        return dumped(mcp_tools.verify_case_file(bounded_json_loads(params)))
 
     # --- Drift Observatory tools ---
 
     @mcp.tool()
     def drift_snapshot(params: str) -> str:
         """Take a detector drift snapshot."""
-        return dumped(mcp_tools.drift_snapshot(json.loads(params)))
+        return dumped(mcp_tools.drift_snapshot(bounded_json_loads(params)))
 
     @mcp.tool()
     def drift_compare(params: str) -> str:
         """Compare two drift snapshots."""
-        return dumped(mcp_tools.drift_compare(json.loads(params)))
+        return dumped(mcp_tools.drift_compare(bounded_json_loads(params)))
 
     @mcp.tool()
     def drift_report(params: str) -> str:
         """Generate a drift report."""
-        return dumped(mcp_tools.drift_report(json.loads(params)))
+        return dumped(mcp_tools.drift_report(bounded_json_loads(params)))
 
     # --- Benchmark fingerprint tools ---
 
     @mcp.tool()
     def fingerprint_dataset(params: str) -> str:
         """Create a dataset fingerprint."""
-        return dumped(mcp_tools.fingerprint_dataset(json.loads(params)))
+        return dumped(mcp_tools.fingerprint_dataset(bounded_json_loads(params)))
 
     @mcp.tool()
     def check_contamination(params: str) -> str:
         """Check for benchmark contamination."""
-        return dumped(mcp_tools.check_contamination(json.loads(params)))
+        return dumped(mcp_tools.check_contamination(bounded_json_loads(params)))
 
     # --- Result Codec tools (IF-16: registered as public tools in W5) ---
 
@@ -221,7 +222,7 @@ def _server():
         runs, so this tool is not emergency-stop gated — like the other
         ``params``-based tools below.
         """
-        return dumped(mcp_tools.result_encode(json.loads(params)))
+        return dumped(mcp_tools.result_encode(bounded_json_loads(params)))
 
     @mcp.tool()
     def result_decode(params: str) -> str:
@@ -232,7 +233,7 @@ def _server():
         ``strict_version`` are optional. No text is submitted and no
         detector runs, so this tool is not emergency-stop gated.
         """
-        return dumped(mcp_tools.result_decode(json.loads(params)))
+        return dumped(mcp_tools.result_decode(bounded_json_loads(params)))
 
     # --- Capability Policy tools (IF-16: registered as a public tool in W5) ---
 
@@ -246,7 +247,7 @@ def _server():
         ``custom_policy`` rules. No text is submitted and no detector
         runs, so this tool is not emergency-stop gated.
         """
-        return dumped(mcp_tools.capability_policy_evaluate(json.loads(params)))
+        return dumped(mcp_tools.capability_policy_evaluate(bounded_json_loads(params)))
 
     return mcp
 

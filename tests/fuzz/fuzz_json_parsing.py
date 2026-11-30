@@ -214,7 +214,7 @@ def TestOneInput(data: bytes) -> None:
         # Deeply nested JSON stress
         # ------------------------------------------------------------------
         try:
-            # Construct a deeply nested structure
+            # Construct a harness fixture with at most 50 array levels.
             depth = min(len(text) % 50 + 1, 100)
             nested = "null"
             for _ in range(depth):

@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import suppress
 from typing import Any
 
+from ._bounded_json import checked_json_text
 from ._build_info import get_version
 from .casefile import seal_case_file
 from .config import Settings, ensure_bind_allowed, validate_text_input
@@ -179,6 +180,17 @@ def create_app(settings: Settings | None = None):
                         content={"detail": "Request body is too large."},
                     )
                 )
+            media_type = request.headers.get("content-type", "application/json")
+            media_type = media_type.partition(";")[0].strip().lower()
+            if media_type == "application/json" or (
+                media_type.startswith("application/") and media_type.endswith("+json")
+            ):
+                try:
+                    checked_json_text(await request.body())
+                except ValueError:
+                    return secure_response(
+                        JSONResponse(status_code=422, content={"detail": "Invalid JSON body."})
+                    )
 
         return secure_response(await call_next(request))
 

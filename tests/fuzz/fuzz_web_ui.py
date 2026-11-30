@@ -29,6 +29,8 @@ except (ImportError, AttributeError):  # atheris optional; TestOneInput still im
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
+from textforensics._bounded_json import bounded_json_loads
+
 
 def _fuzz_text_request(text: str) -> None:
     """Fuzz TextRequest pydantic model with extreme inputs."""
@@ -81,11 +83,11 @@ def _fuzz_websocket_messages(text: str) -> None:
     """Fuzz WebSocket message parsing (as done in web_ui.main.websocket_analyze)."""
     # Simulate the message parsing logic from the WebSocket endpoint
     # data = await websocket.receive_text()
-    # message = json.loads(data)
+    # Parse with the WebSocket handler's depth limit.
 
     # 1. Parse as JSON
     try:
-        message = json.loads(text)
+        message = bounded_json_loads(text)
     except json.JSONDecodeError:
         # The endpoint would raise an error here; just continue
         return
@@ -135,7 +137,7 @@ def _fuzz_websocket_messages(text: str) -> None:
     for cut in (len(text) // 2, len(text) // 4, 5):
         if cut < len(text):
             try:
-                json.loads(text[:cut])
+                bounded_json_loads(text[:cut])
             except json.JSONDecodeError:
                 pass
 
@@ -281,12 +283,13 @@ def _fuzz_websocket_message_types(text: str) -> None:
             try:
                 msg = {"type": msg_type, "text": text_val}
                 serialized = json.dumps(msg)
+                # The harness generates the structure.
                 parsed = json.loads(serialized)
                 assert parsed.get("type") == msg_type
             except (TypeError, ValueError):
                 pass
 
-    # Fuzz nested message structures
+    # A harness-generated message with three object levels.
     nested = {"type": "analyze", "text": text[:100], "extra": {"nested": {"deep": text[:50]}}}
     try:
         json.dumps(nested)
@@ -309,7 +312,7 @@ def _fuzz_websocket_binary_messages(text: str) -> None:
         # Try parsing as UTF-8
         try:
             decoded = payload.decode("utf-8")
-            msg = json.loads(decoded)
+            msg = bounded_json_loads(decoded)
             if isinstance(msg, dict) and msg.get("type") == "analyze":
                 text_field = msg.get("text", "")
                 if isinstance(text_field, str):

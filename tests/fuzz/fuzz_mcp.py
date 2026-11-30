@@ -32,6 +32,8 @@ except (ImportError, AttributeError):  # atheris optional; TestOneInput still im
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
+from textforensics._bounded_json import bounded_json_loads
+
 
 def _fuzz_capability_register(text: str) -> None:
     """Fuzz capability_register MCP tool."""
@@ -42,7 +44,7 @@ def _fuzz_capability_register(text: str) -> None:
 
     # Build params from fuzzed text
     try:
-        params = json.loads(text)
+        params = bounded_json_loads(text)
         if not isinstance(params, dict):
             params = {}
     except json.JSONDecodeError:
@@ -148,7 +150,7 @@ def _fuzz_capability_check(text: str) -> None:
 
     # 4. Fuzzed ledger data
     try:
-        ledger_data = json.loads(text)
+        ledger_data = bounded_json_loads(text)
         if not isinstance(ledger_data, dict):
             ledger_data = {}
     except json.JSONDecodeError:
@@ -219,7 +221,7 @@ def _fuzz_verify_case_file(text: str) -> None:
 
     # 3. Fuzzed case file
     try:
-        cf = json.loads(text)
+        cf = bounded_json_loads(text)
         if not isinstance(cf, dict):
             cf = {}
     except json.JSONDecodeError:

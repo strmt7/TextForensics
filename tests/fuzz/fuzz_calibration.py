@@ -32,6 +32,8 @@ except (ImportError, AttributeError):  # atheris optional; TestOneInput still im
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
+from textforensics._bounded_json import bounded_json_loads
+
 
 def _make_jsonl(text: str) -> str:
     """Convert fuzzed text into a plausible JSONL benchmark dataset."""
@@ -41,7 +43,7 @@ def _make_jsonl(text: str) -> str:
         if not raw_line:
             continue
         try:
-            row = json.loads(raw_line)
+            row = bounded_json_loads(raw_line)
             if isinstance(row, dict):
                 lines.append(json.dumps(row))
                 continue

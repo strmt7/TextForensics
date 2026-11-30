@@ -15,6 +15,8 @@ import pytest
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
+from textforensics.probe_metrics import MAX_JSON_DEPTH
+
 # ---------------------------------------------------------------------------
 # Import fuzz target TestOneInput functions (lazy — graceful skip if missing)
 # ---------------------------------------------------------------------------
@@ -97,6 +99,26 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Shared test inputs
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        ApiValidationTest,
+        CalibrationTest,
+        EnterprisePolicyTest,
+        LedgerParsingTest,
+        McpTest,
+        SchemaValidationTest,
+        WebUITest,
+    ],
+    ids=["api", "calibration", "policy", "ledger", "mcp", "schema", "web"],
+)
+def test_json_targets_handle_the_first_unsupported_depth(target):
+    assert target is not None
+    document = b'{"extra":' + b"[" * MAX_JSON_DEPTH + b"null" + b"]" * MAX_JSON_DEPTH + b"}"
+    target(document)
+
 
 COMMON_INPUTS = [
     pytest.param(b"", id="empty"),

@@ -6,6 +6,8 @@ Fuzz target for schema validation in schema.py
 import json
 import sys
 
+from textforensics._bounded_json import bounded_json_loads
+
 try:
     import atheris
 except ImportError:  # atheris optional; TestOneInput still importable
@@ -66,7 +68,7 @@ def TestOneInput(data: bytes) -> None:
                             + malformed_json
                             + content[len(content) // 2 :]
                         )
-                        json.loads(corrupted)  # This might fail, which is expected
+                        bounded_json_loads(corrupted)  # This might fail, which is expected
                 except (json.JSONDecodeError, UnicodeDecodeError):
                     pass
                 except Exception:
@@ -78,7 +80,7 @@ def TestOneInput(data: bytes) -> None:
 
     # Direct JSON parsing that might be used in schema validation
     try:
-        parsed = json.loads(text[:5000] if len(text) > 5000 else text)
+        parsed = bounded_json_loads(text[:5000] if len(text) > 5000 else text)
 
         if isinstance(parsed, dict):
             # Test various schema properties with fuzzed values

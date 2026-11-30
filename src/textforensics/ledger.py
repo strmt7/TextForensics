@@ -46,6 +46,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ._bounded_json import bounded_json_loads
 from .atomic_io import atomic_write_bytes
 
 __all__ = [
@@ -186,7 +187,7 @@ def _verify_ledger_unlocked(ledger_path: Path) -> dict[str, Any]:
                 continue
             records += 1
             try:
-                record = json.loads(line)
+                record = bounded_json_loads(line)
             except json.JSONDecodeError:
                 errors.append(f"line_{index}:invalid_json")
                 continue
@@ -235,7 +236,7 @@ def snapshot_file(
             with ledger_path.open("r", encoding="utf-8") as handle:
                 for line in handle:
                     if line.strip():
-                        previous_record_sha256 = json.loads(line)["record_sha256"]
+                        previous_record_sha256 = bounded_json_loads(line)["record_sha256"]
 
         record: dict[str, Any] = {
             "schema": "textforensics-ledger/v1",
@@ -384,7 +385,7 @@ class AuditLog:
                 if not line:
                     continue
                 try:
-                    data = json.loads(line)
+                    data = bounded_json_loads(line)
                     entry = AuditLogEntry.from_dict(data)
                     # Genesis: the first entry must start the chain.
                     if not entries and entry.prev_hash != "0" * 64:
@@ -812,7 +813,7 @@ class DecisionLedger:
                 if not line:
                     continue
                 try:
-                    data = json.loads(line)
+                    data = bounded_json_loads(line)
                     record = DecisionRecord.from_dict(data)
                     _validate_sha256(record.text_sha256, "text_sha256")
                     self._records.append(record)
@@ -1021,7 +1022,7 @@ def load_ledger(path: str | Path) -> list[DecisionRecord]:
             if not line:
                 continue
             try:
-                data = json.loads(line)
+                data = bounded_json_loads(line)
                 record = DecisionRecord.from_dict(data)
                 _validate_sha256(record.text_sha256, "text_sha256")
                 records.append(record)
@@ -1525,7 +1526,7 @@ def save_graph(graph: ProvenanceGraph, path: str | Path) -> None:
 
 def load_graph(path: str | Path) -> ProvenanceGraph:
     """Load graph from JSON file."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = bounded_json_loads(Path(path).read_text(encoding="utf-8"))
     return ProvenanceGraph.from_dict(data)
 
 
@@ -2014,7 +2015,7 @@ class CalibrationChain:
     def load_from_file(self, path: Path) -> None:
         """Load a persisted chain from a JSON file."""
         if path.exists():
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = bounded_json_loads(path.read_text(encoding="utf-8"))
             self._hashes = list(data.get("chain", []))
 
     def save_to_file(self, path: Path) -> None:

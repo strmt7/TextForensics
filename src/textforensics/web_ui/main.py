@@ -34,6 +34,7 @@ except ImportError:  # pragma: no cover - optional dependency
     BaseModel = None  # type: ignore[assignment, misc]
     WebSocketState = None  # type: ignore[assignment, misc]
 
+from .._bounded_json import bounded_json_loads
 from .._build_info import get_version
 from ..config import (
     Settings,
@@ -853,7 +854,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                 content={"detail": "Emergency stop is active."},
             )
         try:
-            payload = await request.json()
+            payload = bounded_json_loads(await request.body())
         except Exception:
             return JSONResponse(status_code=400, content={"error": "invalid request"})
         if not isinstance(payload, dict):
@@ -1020,7 +1021,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                     await websocket.close(code=1009, reason="Message too large.")
                     return
                 try:
-                    message = json.loads(raw)
+                    message = bounded_json_loads(raw)
                 except ValueError:
                     await websocket.send_json(_ws_error_body(422))
                     continue
