@@ -806,11 +806,11 @@ def generate(root: Path, freeze_file: Path | None = None) -> tuple[str, int, set
     project = load_pyproject(pyproject_path)
     project_name = str(project["name"])
     project_version = str(project["version"])
-    license_value = project.get("license", {})
+    license_value = project.get("license", "AGPL-3.0-or-later")
     project_license = (
         license_value.get("text", "AGPL-3.0-or-later")
         if isinstance(license_value, dict)
-        else "AGPL-3.0-or-later"
+        else license_value
     )
     environment = target_environment()
     requested, marker_excluded = root_requirements(

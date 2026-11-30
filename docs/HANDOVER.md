@@ -9,13 +9,13 @@
    register](audits/2026-11-10/findings.json): source locations, reproductions,
    preconditions and acceptance tests.
 
-**The audit is complete; implementation is not started. Do not release.** The
-examined source is `5ea804c3bcfeaa333ae7d346ee6400ea434e5fdb` . The later audit
-commit adds documentation/evidence and navigation only. No production source,
-tests, schemas, dependencies or workflow behavior were modified. Read current
-main before acting; do not assume line numbers survive future commits.
+**The audit and W0–W10 implementation are complete.** The
+[remaining work plan](REMAINING_WORK_PLAN.md) records the subsequent CI
+fixes, release qualification and owner decisions. The audit snapshot
+below describes source `5ea804c3bcfeaa333ae7d346ee6400ea434e5fdb`. Check
+current `main` before relying on the snapshot or its source locations.
 
-## Verified state
+## Audit snapshot
 
 Checked 2026-11-10; detailed results and environment scope are in [audit
 evidence](audits/2026-11-10/evidence.json).
@@ -82,9 +82,8 @@ a replacement for the red complete suite.
 - **Nontransactional state:** stale snapshots, cached heads and failed writes
   can change rollback floors, erase independent demotions or corrupt history.
 
-Start with W0/W1, then follow the dependency order. Every report supplies
-negative cases that existing passing tests do not cover. Do not launch a broad
-rewrite or inflate test counts instead of pinning these invariants.
+Implementation started with W0 and W1 and followed the release-readiness plan's
+dependency order. The reports preserve the negative cases used to verify the fixes.
 
 ## Reproduction and snapshot metadata
 

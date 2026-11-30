@@ -291,8 +291,16 @@ def test_dependency_closure_excludes_pip():
     assert unresolved == set()
 
 
-def test_generate_fake_repo_is_deterministic(tmp_path):
+@pytest.mark.parametrize(
+    ("license_field", "expected_license"),
+    [('{text = "AGPL-3.0-or-later"}', "AGPL-3.0-or-later"), ('"MIT"', "MIT")],
+)
+def test_generate_fake_repo_is_deterministic(tmp_path, license_field, expected_license):
     freeze = _fake_repo(tmp_path)
+    project_file = tmp_path / "pyproject.toml"
+    project_file.write_text(
+        FAKE_PYPROJECT.replace('{text = "AGPL-3.0-or-later"}', license_field), encoding="utf-8"
+    )
     text1, count1, unresolved1 = sbom.generate(tmp_path, freeze)
     text2, count2, unresolved2 = sbom.generate(tmp_path, freeze)
     assert text1 == text2
@@ -309,7 +317,7 @@ def test_generate_fake_repo_is_deterministic(tmp_path):
     assert bom["components"][0]["purl"] == "pkg:pypi/aaa@1.0.0"
     assert bom["components"][0]["bom-ref"] == "aaa@1.0.0"
     assert bom["metadata"]["component"]["name"] == "textforensics"
-    assert bom["metadata"]["component"]["licenses"] == [{"license": {"id": "AGPL-3.0-or-later"}}]
+    assert bom["metadata"]["component"]["licenses"] == [{"license": {"id": expected_license}}]
     assert bom["serialNumber"].startswith("urn:uuid:")
     assert text1.endswith("\n")
     props = {p["name"]: p["value"] for p in bom["metadata"]["properties"]}

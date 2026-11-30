@@ -253,6 +253,15 @@ class TestWheelContents:
                 "and web_ui/templates/* (ENG-01)"
             )
 
+    def test_wheel_records_the_spdx_license_and_ships_its_text(self, wheel_path: Path) -> None:
+        with zipfile.ZipFile(wheel_path) as archive:
+            metadata_name = next(name for name in archive.namelist() if name.endswith("/METADATA"))
+            metadata = archive.read(metadata_name).decode("utf-8").splitlines()
+            assert "License-Expression: AGPL-3.0-or-later" in metadata
+            assert "License-File: LICENSE" in metadata
+            license_name = metadata_name.removesuffix("METADATA") + "licenses/LICENSE"
+            assert archive.read(license_name) == (REPO_ROOT / "LICENSE").read_bytes()
+
     def test_wheel_contains_third_party_notices(self, wheel_path: Path) -> None:
         """The wheel ships the vendored-asset licence notices (ENG-15)."""
         names = _wheel_names(wheel_path)

@@ -68,6 +68,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   reports 0 findings.
 
 ### Changed
+
+- Wheel metadata declares an SPDX license expression and packages the
+  full AGPL license text.
 - audit anchors are now schema version 2 with versioned directory-hash
   framing v2 (see `docs/ANCHOR_MIGRATION.md`): the v1 framing had a
   structural preimage collision (audit C09). **Existing v1 anchors are
@@ -97,6 +100,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   pip-audit run; the pinned audit now reports 0 findings.
 
 ### Security
+
+- JSON readers bound nesting depth for API and WebSocket requests,
+  MCP tool parameters, policy files, calibration artifacts, and ledgers.
 - detector/plugin exceptions are redacted before inclusion in reports;
 - raw submitted text remains absent from portable case artifacts by default;
 - default API access logging is disabled;

@@ -9,7 +9,7 @@
 # tests/test_audit_w6_b_build_pins.py). Every workflow that builds a
 # distribution installs a hash-pinned lockfile first, so a build never
 # resolves ambient backend versions.
-requires = ["setuptools>=75,<85", "wheel>=0.45"]
+requires = ["setuptools>=77,<85", "wheel>=0.45"]
 build-backend = "setuptools.build_meta"
 
 # Reproducible build configuration
@@ -26,7 +26,8 @@ version = "0.2.0"
 description = "Local-first AI-text detector reliability auditing, provenance, CLI, API and MCP."
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "AGPL-3.0-or-later"}
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 authors = [{name = "Stratos Mitridis"}]
 keywords = [
   "ai-detection",
@@ -40,7 +41,6 @@ keywords = [
 ]
 classifiers = [
   "Development Status :: 3 - Alpha",
-  "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",

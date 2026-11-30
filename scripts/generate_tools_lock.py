@@ -3,7 +3,7 @@
 
 The direct requirements come from requirements-tools-pinned.txt. Shared
 dependencies use the main lockfile's versions, with the documented docutils
-exception for Sphinx 8. Tools-only dependencies keep their existing locked
+exception for the Sphinx documentation stack. Tools-only dependencies keep their existing locked
 versions. A newly required dependency is selected for every environment that
 needs it. An incompatible pin requires an explicit version change.
 
@@ -40,7 +40,7 @@ PINNED_FILE = REPO_ROOT / "requirements-tools-pinned.txt"
 MAIN_PINNED_FILE = REPO_ROOT / "requirements-pinned.txt"
 DEFAULT_OUTPUT = REPO_ROOT / "requirements-tools-hashed.txt"
 
-# Sphinx 8.2.3 requires docutils<0.22. The main lockfile pins 0.23.
+# Sphinx 9.0.4 and sphinx-rtd-theme require docutils<0.23.
 DROPPED_CONSTRAINTS = {"docutils"}
 
 
@@ -170,8 +170,8 @@ def _render(pin_count: int, pins: list[tuple[str, str, str | None]]) -> str:
 # and Linux/Windows/macOS grid. Each package includes every PyPI file hash.
 # Run with --check to verify the committed lockfile without writing it.
 #
-# Shared versions match requirements-pinned.txt except docutils: Sphinx 8.2.3
-# requires docutils<0.22. The build, setuptools and wheel pins match both locks.
+# Shared versions match requirements-pinned.txt except docutils. The Sphinx
+# documentation stack requires docutils<0.23. The build pins match both locks.
 """.splitlines()
     lines.append("")
     for name, version, marker in pins:

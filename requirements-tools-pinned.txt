@@ -26,15 +26,15 @@
 # transitive (e.g. memory-profiler -> psutil, build -> packaging).
 #
 # Notes carried from the original tools lockfile (2026-11-14):
-# - sphinx is 8.2.3 (latest 8.x), NOT 9.2.0 — 9.x requires Python
-#   >=3.13 but the docs job runs 3.12.
+# - sphinx 9.0.4 supports Python 3.11 and later. The tools lockfile
+#   verifies this floor across the full grid.
 # - sphinx-linkcheck is NOT listed: it does not exist on PyPI (404);
 #   linkcheck is a built-in Sphinx builder, not a package.
 
 memory-profiler==0.61.0
 cyclonedx-bom==8.0.1
 myst-parser==5.2.0
-sphinx==8.2.3
+sphinx==9.0.4
 sphinx-rtd-theme==3.1.0
 build==1.6.1
 setuptools==84.2.1

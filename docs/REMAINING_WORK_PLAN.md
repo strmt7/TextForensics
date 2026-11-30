@@ -5,6 +5,46 @@
 
 **How to read this plan.** §1 is the verified snapshot of the repo as it stands. §2 is the process every future wave must follow (condensed from the standing rules, so a future implementer does not have to re-derive them). §3 is the remaining work, one item at a time, each with its exact location, its evidence, its implementation steps, and its verification criteria. §4 is the list of decisions only Greg can make — flagged, never decided here. §5 is the exact path to a stable release once Greg authorizes it. §6 is the standing verification gates. §7 is the distilled lessons. §8 is the evidence appendix.
 
+## Cloud continuation
+
+The 2026-11-17 verification figures in §1 and §8 are historical. Cloud
+work started on 2026-11-30 from `48d58ac`.
+
+- **R1 and R3.** The cache tests control their clock, memory tests sample
+  fixed readings, and the policy properties use timing-independent
+  assertions and literal glob inputs. The three affected files passed 20
+  consecutive runs under load. The test and benchmark-workflow wave
+  passed three full runs on CPython 3.12.14 with 7,138 tests and 8,597
+  subtests passing in each run. On CPython 3.15.2, 43 comparison
+  mutations were distinguished by the updated tests.
+- **R2.** The tools generator checks Python 3.11–3.15 on Linux, macOS
+  and Windows, including `colorama` on Windows. CI now checks the
+  generated file and installs it on Windows with Python 3.11.
+- **R5.** Baseline validation checks the span of the recorded Cosmic Ray
+  operator occurrence. The initial audit corrected 23 spans. After
+  the JSON readers were updated, all 7,034 entries were retained and
+  933 entries were re-anchored to the same live occurrences.
+- **R6.** The Benchmark workflow now runs the end-to-end performance
+  assertions as ordinary tests. The previous `--benchmark-only`
+  invocation selected zero tests and failed while saving results.
+  The workflow resolves the baseline run ID and SHA together.
+- **R7.** The existing sentence splitter uses a possessive whitespace
+  quantifier and an immediate punctuation lookbehind. Each whitespace
+  run can be tried at most once. The GitHub integration returned
+  HTTP 403 for alert #1. List formatting now consumes each leading
+  whitespace run once, with matching output on 137,257 test strings.
+- **R8.** The shared 100-level JSON limit now covers fuzz-controlled
+  decodes and the API, WebSocket, MCP, policy CLI, calibration and
+  ledger readers exercised in this wave. The limit preserves the
+  readers' existing decode-error contract. Eight affected fuzz
+  targets completed local Atheris smoke runs.
+- **R9 and R11.** The original goal files and out-of-repo generator
+  were absent from the cloud checkout.
+- **R12.** Reviewed Dependabot PRs #66–#75. The `httpx2` refresh
+  includes its required `httpcore2` companion, and the Python
+  refresh regenerates both lockfiles, the container pin and the
+  SBOM. The #75 CodeQL analyzer update had failing checks.
+
 ---
 
 ## 1. Current state (verified 2026-11-17, main `3fff202`)

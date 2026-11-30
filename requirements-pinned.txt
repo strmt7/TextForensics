@@ -130,7 +130,7 @@ jsonschema==4.26.0
 # --check verifies the full grid closure and fails if any is missing.
 aiohappyeyeballs==2.7.1
 aiosignal==1.4.0
-annotated-doc==0.0.5
+annotated-doc==0.0.6
 annotated-types==0.8.0
 anybadge==1.18.0
 anyio==4.16.0
@@ -156,8 +156,8 @@ gitdb==4.0.12
 gitpython==3.2.1
 h11==0.16.0
 httpcore==1.0.9
-httpcore2==2.16.0
-httpx2==2.16.0
+httpcore2==2.16.2
+httpx2==2.16.2
 id==1.6.1
 identify==2.6.20
 idna==3.20
@@ -171,7 +171,7 @@ jsonschema-specifications==2025.9.1
 keyring==25.7.0
 license-expression==30.4.4
 lazy-importer==0.1.0; python_version < "3.12"  # transitive pin; parent: importlib-metadata
-markdown-it-py==4.2.0
+markdown-it-py==4.3.0
 markupsafe==3.0.4
 mcp-types==2.3.0
 mdurl==0.1.2
@@ -223,7 +223,7 @@ truststore==0.10.5
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-virtualenv==21.15.6
+virtualenv==21.15.7
 yarl==1.25.1
 yattag==1.16.1
 zipp==4.1.2; python_version < "3.12"  # transitive pin; parent: importlib-metadata
