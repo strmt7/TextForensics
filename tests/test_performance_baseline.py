@@ -525,6 +525,13 @@ def test_benchmark_results_are_stamped_before_compare():
     assert "pytest-performance.json" in script
 
 
+def test_end_to_end_assertions_are_collected_by_the_benchmark_workflow():
+    step = _step_by_name("Run end-to-end performance assertions")
+    script = str(step["run"])
+    assert "-m pytest tests/test_benchmarks.py" in script
+    assert "--benchmark-only" not in script
+
+
 def test_benchmark_compare_step_uses_fail_closed_helper():
     """The workflow's comparison must run the fail-closed helper FIRST
     (overlap / means / identity / predeclared slices / resolved-run

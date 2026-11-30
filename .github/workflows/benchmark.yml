@@ -22,12 +22,13 @@ on:
         default: false
         type: boolean
       baseline-ref:
-        description: "Git ref for performance baseline comparison (e.g., main, HEAD~1)"
+        description: "Branch with a performance baseline (empty on first run)"
         required: false
         default: "main"
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -56,9 +57,8 @@ jobs:
 
       - name: Install package and dependencies
         run: |
-          # Hash-pinned installs (Scorecard Pinned-Dependencies): the tools
-          # lockfile first (memory-profiler), then the main lockfile — its
-          # newer build/setuptools/wheel win over the tools file's older ones.
+          # Install the memory profiler from the tools lockfile, then the
+          # project and its test dependencies from the main lockfile.
           python -m pip install --require-hashes -r requirements-tools-hashed.txt
           python -m pip install --require-hashes -r requirements-hashed.txt
           python -m pip install --no-deps -e ".[dev,api]"
@@ -66,7 +66,7 @@ jobs:
       - name: Run standalone benchmark script
         run: |
           python scripts/benchmark.py \
-            --iterations "${{ env.BENCHMARK_ITERATIONS }}" \
+            --iterations "$BENCHMARK_ITERATIONS" \
             --output benchmark-results.json \
             ${{ env.BENCHMARK_INCLUDE_MEMORY == 'true' && '--measure-memory' || '' }}
 
@@ -82,14 +82,8 @@ jobs:
         run: |
           python scripts/performance_baseline.py stamp --results pytest-performance.json
 
-      - name: Run legacy pytest-benchmark suite (if available)
-        run: |
-          if python -c "import pytest_benchmark" 2>/dev/null; then
-            python -m pytest tests/test_benchmarks.py --benchmark-only --benchmark-json=pytest-benchmark.json
-          else
-            echo "pytest-benchmark not installed; running performance assertions instead"
-            python -m pytest tests/test_benchmarks.py -v --tb=short
-          fi
+      - name: Run end-to-end performance assertions
+        run: python -m pytest tests/test_benchmarks.py -v --tb=short
 
       # ENG-13: resolve the immutable baseline BEFORE downloading it.
       # Comparison is REQUIRED by default (push/schedule/dispatch):
@@ -115,29 +109,32 @@ jobs:
         id: resolve-baseline
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RAW_REF: ${{ github.event.inputs.baseline-ref }}
         run: |
-          RAW_REF="${{ github.event.inputs.baseline-ref }}"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -z "$RAW_REF" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -z "$RAW_REF" ]; then
             echo "status=skipped" >> "$GITHUB_OUTPUT"
             echo "reason=workflow_dispatch with empty baseline-ref input (explicit opt-out)" >> "$GITHUB_OUTPUT"
             echo "::warning::Baseline comparison skipped: workflow_dispatch with empty baseline-ref input."
             exit 0
           fi
           REF="${RAW_REF:-main}"
+          REF="${REF#refs/heads/}"
+          git check-ref-format "refs/heads/$REF"
           echo "status=required" >> "$GITHUB_OUTPUT"
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
-          RUNS_ENDPOINT="repos/${{ github.repository }}/actions/workflows/benchmark.yml/runs?branch=${REF}&status=success&per_page=1"
-          RUN_ID="$(gh api "$RUNS_ENDPOINT" --jq '.workflow_runs[0].id // empty')"
+          BASELINE_RUN="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/benchmark.yml/runs" \
+            -f branch="$REF" -f status=success -f per_page=1 \
+            --jq '.workflow_runs[0] | [.id, .head_sha] | @tsv')"
+          read -r RUN_ID BASELINE_SHA <<< "$BASELINE_RUN"
           if [ -z "$RUN_ID" ]; then
             echo "::error::No successful benchmark run found on ref '${REF}'; cannot resolve an immutable baseline. Run the benchmark workflow on '${REF}' first so a baseline artifact is published."
             exit 1
           fi
-          BASELINE_SHA="$(gh api "$RUNS_ENDPOINT" --jq '.workflow_runs[0].head_sha // empty')"
           if [ -z "$BASELINE_SHA" ]; then
             echo "::error::Resolved run ${RUN_ID} on ref '${REF}' has no head SHA; cannot prove the baseline's code identity."
             exit 1
           fi
-          ARTIFACT_COUNT="$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "performance-baseline-main")] | length')"
+          ARTIFACT_COUNT="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "performance-baseline-main" and (.expired | not))] | length')"
           if [ "$ARTIFACT_COUNT" = "0" ]; then
             echo "::error::Resolved run ${RUN_ID} on ref '${REF}' (head ${BASELINE_SHA}) has no performance-baseline-main artifact. Baselines are published from main runs only; run the benchmark workflow on '${REF}' first so a baseline artifact is published."
             exit 1
@@ -156,18 +153,25 @@ jobs:
           run-id: ${{ steps.resolve-baseline.outputs.run_id }}
 
       - name: Compare performance against baseline
+        env:
+          BASELINE_STATUS: ${{ steps.resolve-baseline.outputs.status }}
+          BASELINE_REASON: ${{ steps.resolve-baseline.outputs.reason }}
+          BASELINE_BRANCH: ${{ steps.resolve-baseline.outputs.ref }}
+          BASELINE_RUN_ID: ${{ steps.resolve-baseline.outputs.run_id }}
+          BASELINE_SHA: ${{ steps.resolve-baseline.outputs.baseline_sha }}
         run: |
-          if [ "${{ steps.resolve-baseline.outputs.status }}" = "skipped" ]; then
-            echo "Baseline comparison skipped: ${{ steps.resolve-baseline.outputs.reason }}"
-            printf '{"status": "skipped", "reason": "%s", "compared": 0}\n' "${{ steps.resolve-baseline.outputs.reason }}" > comparison-status.json
+          if [ "$BASELINE_STATUS" = "skipped" ]; then
+            echo "Baseline comparison skipped: $BASELINE_REASON"
+            jq -n --arg reason "$BASELINE_REASON" '{status: "skipped", reason: $reason, compared: 0}' > comparison-status.json
             exit 0
           fi
           if [ ! -f "baseline/pytest-performance.json" ]; then
-            echo "::error::Baseline artifact is missing pytest-performance.json (resolved run ${{ steps.resolve-baseline.outputs.run_id }} on ref ${{ steps.resolve-baseline.outputs.ref }}). Comparison is required and cannot proceed without a baseline."
-            printf '{"status": "error", "reason": "baseline artifact missing pytest-performance.json", "run_id": "%s", "ref": "%s", "compared": 0}\n' "${{ steps.resolve-baseline.outputs.run_id }}" "${{ steps.resolve-baseline.outputs.ref }}" > comparison-status.json
+            echo "::error::Baseline artifact is missing pytest-performance.json (resolved run $BASELINE_RUN_ID on ref $BASELINE_BRANCH). Comparison is required and cannot proceed without a baseline."
+            jq -n --arg run "$BASELINE_RUN_ID" --arg ref "$BASELINE_BRANCH" \
+              '{status: "error", reason: "baseline artifact missing pytest-performance.json", run_id: $run, ref: $ref, compared: 0}' > comparison-status.json
             exit 1
           fi
-          echo "Comparing against baseline from run ${{ steps.resolve-baseline.outputs.run_id }} (ref ${{ steps.resolve-baseline.outputs.ref }}, head ${{ steps.resolve-baseline.outputs.baseline_sha }})"
+          echo "Comparing against baseline from run $BASELINE_RUN_ID (ref $BASELINE_BRANCH, head $BASELINE_SHA)"
           # ENG-13: the fail-closed helper gates comparability FIRST
           # (matched workload identities, means present, identical
           # pinned environment, predeclared slices, baseline from the
@@ -178,22 +182,23 @@ jobs:
             --baseline baseline/pytest-performance.json \
             --current pytest-performance.json \
             --expected-benchmarks-file scripts/benchmark-slices.txt \
-            --expected-baseline-code-sha "${{ steps.resolve-baseline.outputs.baseline_sha }}"; then
+            --expected-baseline-code-sha "$BASELINE_SHA"; then
             echo "::error::Baseline comparison refused: the baseline is missing, stale, or incomparable (see the helper output above)."
-            printf '{"status": "error", "reason": "baseline incomparable", "run_id": "%s", "ref": "%s", "compared": 0}\n' "${{ steps.resolve-baseline.outputs.run_id }}" "${{ steps.resolve-baseline.outputs.ref }}" > comparison-status.json
+            jq -n --arg run "$BASELINE_RUN_ID" --arg ref "$BASELINE_BRANCH" \
+              '{status: "error", reason: "baseline incomparable", run_id: $run, ref: $ref, compared: 0}' > comparison-status.json
             exit 1
           fi
-          python -m pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5 \
+          if python -m pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5 \
             --benchmark-compare=baseline/pytest-performance.json \
             --benchmark-compare-fail=mean:1.20 \
-            --benchmark-json=pytest-performance-comparison.json 2>&1 | tee comparison-output.txt
-          COMPARE_EXIT_CODE=${PIPESTATUS[0]}
-          printf '{"status": "%s", "run_id": "%s", "ref": "%s"}\n' "$([ "$COMPARE_EXIT_CODE" -eq 0 ] && echo passed || echo failed)" "${{ steps.resolve-baseline.outputs.run_id }}" "${{ steps.resolve-baseline.outputs.ref }}" > comparison-status.json
-          if [ $COMPARE_EXIT_CODE -ne 0 ]; then
-            echo "::error::Performance regression detected! Results are >20% slower than baseline."
-            cat comparison-output.txt
-            exit 1
+            --benchmark-json=pytest-performance-comparison.json; then
+            status=passed
+          else
+            status=failed
           fi
+          jq -n --arg status "$status" --arg run "$BASELINE_RUN_ID" --arg ref "$BASELINE_BRANCH" \
+            '{status: $status, run_id: $run, ref: $ref}' > comparison-status.json
+          test "$status" = passed
 
       - name: Upload benchmark results
         if: always()
@@ -202,7 +207,6 @@ jobs:
           name: benchmark-results-py${{ github.event.inputs.python-version || '3.12' }}-${{ github.sha }}
           path: |
             benchmark-results.json
-            pytest-benchmark.json
             pytest-performance.json
             pytest-performance-comparison.json
             comparison-status.json
@@ -262,7 +266,7 @@ jobs:
           else
             echo "No comparison status was recorded (comparison did not run)." >> "$GITHUB_STEP_SUMMARY"
           fi
-          for artifact in benchmark-results.json pytest-benchmark.json pytest-performance.json pytest-performance-comparison.json comparison-status.json; do
+          for artifact in benchmark-results.json pytest-performance.json pytest-performance-comparison.json comparison-status.json; do
             if [ -f "$artifact" ]; then
               echo "- Artifact present: $artifact" >> "$GITHUB_STEP_SUMMARY"
             else

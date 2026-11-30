@@ -10,14 +10,9 @@ pass on shared CI runners while still catching severe regressions:
 - Detector execution completes under 5 seconds
 - Peak memory stays under 500 MiB
 
-The heavier timing/memory suite is skipped by default. Run it explicitly
-with:
+Run the end-to-end timing and memory assertions with:
 
-    pytest tests/test_benchmarks.py -m benchmark
-
-or let the Benchmark workflow invoke it (the workflow installs
-memory_profiler and, optionally, pytest-benchmark; when pytest-benchmark
-is present it can run this module with ``--benchmark-only``).
+    pytest tests/test_benchmarks.py
 """
 
 from __future__ import annotations
@@ -46,8 +41,6 @@ HAS_API = (
     importlib.util.find_spec("fastapi") is not None
     and importlib.util.find_spec("httpx") is not None
 )
-HAS_PYTEST_BENCHMARK = importlib.util.find_spec("pytest_benchmark") is not None
-
 TEXTFORENSICS_WORD_LIMIT_SECONDS_SCAN = 5.0
 TEXTFORENSICS_REPORT_LIMIT_SECONDS = 10.0
 TEXTFORENSICS_CASE_EXPORT_LIMIT_SECONDS = 5.0
