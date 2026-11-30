@@ -1265,6 +1265,8 @@ def load_baseline(baseline_path: Path) -> dict[str, Any]:
                 or not all(isinstance(v, int) for v in pos)
             ):
                 raise ValueError(f"Baseline entry {entry['id']!r} has malformed {field}: {pos!r}")
+        if type(entry["occurrence"]) is not int or entry["occurrence"] < 0:
+            raise ValueError(f"Baseline entry {entry['id']!r} has invalid occurrence")
         if entry["id"] in seen_ids:
             raise ValueError(f"Duplicate baseline entry id: {entry['id']!r}")
         key = _entry_key(entry)
@@ -1395,6 +1397,8 @@ class _ModuleContext:
         "functions",
         "top_level",
         "fingerprints",
+        "_mutation_nodes",
+        "_mutation_spans",
     )
 
     def __init__(self, source: str, tree: ast.AST) -> None:
@@ -1406,6 +1410,24 @@ class _ModuleContext:
         self.functions = _function_table(tree)
         self.top_level = _top_level_table(tree)
         self.fingerprints: dict[tuple[int, int], str] = {}
+        self._mutation_nodes = None
+        self._mutation_spans: dict[str, list[tuple[tuple[int, int], tuple[int, int]]]] = {}
+
+    def mutation_spans(self, operator_name: str) -> list[tuple[tuple[int, int], tuple[int, int]]]:
+        """Return positions in the same occurrence order as Cosmic Ray's init."""
+        spans = self._mutation_spans.get(operator_name)
+        if spans is None:
+            from cosmic_ray.ast import ast_nodes, get_ast
+            from cosmic_ray.plugins import get_operator
+
+            if self._mutation_nodes is None:
+                self._mutation_nodes = list(ast_nodes(get_ast(self.source)))
+            operator = get_operator(operator_name)()
+            spans = [
+                span for node in self._mutation_nodes for span in operator.mutation_positions(node)
+            ]
+            self._mutation_spans[operator_name] = spans
+        return spans
 
     def enclosing_function(self, line: int, col: int) -> tuple[str | None, ast.AST | None]:
         """Innermost function containing ``(line, col)``.
@@ -1566,7 +1588,8 @@ def validate_baseline_entry(entry: dict[str, Any], project_root: Path) -> tuple[
 
     The module's parse + annotation spans + function table are loaded
     once per (path, mtime, size) via :func:`_load_module_context` and
-    shared across entries; see :class:`_ModuleContext`.
+    shared across entries; see :class:`_ModuleContext`. The current
+    operator and occurrence must also identify the exact recorded span.
     """
     source_path = module_path(entry["module"], project_root)
     if not source_path.is_file():
@@ -1575,14 +1598,33 @@ def validate_baseline_entry(entry: dict[str, Any], project_root: Path) -> tuple[
     if error is not None:
         return False, error
     if entry["kind"] in BASELINE_ANNOTATION_KINDS:
-        return _validate_annotation_entry(entry, context)
-    if entry["kind"] in BASELINE_RUNTIME_KINDS:
+        ok, reason = _validate_annotation_entry(entry, context)
+    elif entry["kind"] in BASELINE_RUNTIME_KINDS:
         if entry["kind"] == "ulp-equivalent":
             ok, reason = _validate_ulp_fields(entry)
             if not ok:
                 return False, reason
-        return _validate_runtime_entry(entry, context)
-    return False, f"unknown baseline kind {entry['kind']!r}"
+        ok, reason = _validate_runtime_entry(entry, context)
+    else:
+        return False, f"unknown baseline kind {entry['kind']!r}"
+    if not ok:
+        return False, reason
+
+    operator = entry["operator"]
+    occurrence = entry["occurrence"]
+    try:
+        spans = context.mutation_spans(operator)
+    except (ImportError, KeyError) as exc:
+        return False, f"cannot enumerate positions for {operator}: {exc}"
+    if type(occurrence) is not int or not 0 <= occurrence < len(spans):
+        return False, f"{operator} occurrence {occurrence!r} is absent from the current source"
+    expected = (tuple(entry["start_pos"]), tuple(entry["end_pos"]))
+    if spans[occurrence] != expected:
+        return (
+            False,
+            f"{operator} occurrence {occurrence} moved from {expected} to {spans[occurrence]}",
+        )
+    return True, "ok"
 
 
 def _span_source_text(

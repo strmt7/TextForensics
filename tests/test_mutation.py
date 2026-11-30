@@ -876,8 +876,8 @@ class EquivalentBaselineTests(unittest.TestCase):
     survivor (exit 2) and on any stale entry (exit 1).
     """
 
-    #: The 1341 distinct start positions of the 7034 baseline entries,
-    #: grouped by module (1346 grouped lines; 5 positions are shared
+    #: The 1343 distinct start positions of the 7034 baseline entries,
+    #: grouped by module (1348 grouped lines; 5 positions are shared
     #: across modules and collapse in the set). Re-derived from the
     #: resolved baseline; the W1 refresh (956 entries re-derived on
     #: audit-w1 head 0da6013) moved 137 of the 278 pre-W1 positions,
@@ -955,7 +955,8 @@ class EquivalentBaselineTests(unittest.TestCase):
     #: positions; the flat position count is 1341 (57 removed,
     #: 62 added — the old (643, 18) cross-module collision with
     #: benchmark dissolved, so the grouped count is 1346 and the
-    #: shared count is 5). No module is new.
+    #: shared count is 5). Occurrence validation then restored two
+    #: missing probe_runs positions, bringing the totals to 1343 and 1348.
     EXPECTED_POSITIONS = {
         # textforensics._build_info (32 positions).
         (71, 33),
@@ -1906,6 +1907,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         (124, 3),
         (444, 47),
         (509, 43),
+        (510, 43),
         (511, 29),
         (517, 46),
         (533, 46),
@@ -1923,6 +1925,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         (878, 33),
         (892, 33),
         (933, 50),
+        (934, 50),
         (935, 29),
         (939, 46),
         (940, 18),
@@ -4169,6 +4172,41 @@ class EquivalentBaselineTests(unittest.TestCase):
         result = self._check_summary(summary)
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_runtime_baseline_occurrence_must_match_the_recorded_span(self):
+        import ast
+        import tempfile
+
+        source = "def repeated(value):\n    return (value + 0, value + 0)\n"
+        line = source.splitlines()[1]
+        first, second = line.index("+"), line.rindex("+")
+        operator = "core/ReplaceBinaryOperator_Add_Sub"
+        entry = {
+            "id": f"textforensics.repeated:{operator}:1",
+            "module": "textforensics.repeated",
+            "operator": operator,
+            "occurrence": 1,
+            "start_pos": [2, second],
+            "end_pos": [2, second + 1],
+            "function": "repeated",
+            "kind": "domain-equivalent",
+            "source_text": "+",
+            "source_fingerprint": self.runner._function_fingerprint(
+                source, ast.parse(source).body[0]
+            ),
+            "reason": "Adding or subtracting zero from an integer preserves its value.",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = self.runner.module_path(entry["module"], root)
+            path.parent.mkdir(parents=True)
+            path.write_text(source, encoding="utf-8")
+            valid, reason = self.runner.validate_baseline_entry(entry, root)
+            self.assertTrue(valid, reason)
+            wrong_span = dict(entry, start_pos=[2, first], end_pos=[2, first + 1])
+            valid, reason = self.runner.validate_baseline_entry(wrong_span, root)
+            self.assertFalse(valid)
+            self.assertIn("occurrence 1", reason)
+
     def test_module_level_runtime_entry_validates(self):
         """A runtime entry on a module-level statement (no enclosing
         function) validates against the enclosing top-level
@@ -4717,11 +4755,9 @@ class EquivalentBaselineTests(unittest.TestCase):
             "id": "test:domain-equivalent",
             "module": "textforensics.policy",
             "operator": "core/NumberReplacer",
-            # 999, not the real mutant's occurrence: the real
-            # unobservable-value entry at this position carries
-            # occurrence 4, and a synthetic entry sharing its match key
-            # would be shadowed by it in classify_baseline.
-            "occurrence": 999,
+            # The other NumberReplacer variant at this literal is
+            # already in the baseline at occurrence 4.
+            "occurrence": 5,
             "start_pos": [737, 33],
             "end_pos": [737, 34],
             "function": name,
@@ -4739,28 +4775,26 @@ class EquivalentBaselineTests(unittest.TestCase):
         """A well-formed synthetic "ulp-equivalent" entry.
 
         Built with the runner's own helpers at the real position of the
-        `0.0` in `_sigmoid`'s `if value >= 0.0:` (calibration.py,
-        L160:16), with the recorded sweep bound (2 ulps) and domain.
+        `>=` in `_sigmoid`'s `if value >= 0.0:` (calibration.py,
+        L160:13), with a sweep bound and domain for the synthetic record.
         """
         import ast
 
         source = (self.project_root / "src" / "textforensics" / "calibration.py").read_text()
         tree = ast.parse(source)
-        name, node = self.runner._enclosing_function(tree, 160, 16)
+        name, node = self.runner._enclosing_function(tree, 160, 13)
         self.assertEqual(name, "_sigmoid")
         return {
             "id": "test:ulp-equivalent",
             "module": "textforensics.calibration",
-            "operator": "core/ReplaceComparisonOperator_GtE_Gt",
-            # 999, as above: keep the synthetic entry's match key clear
-            # of every real baseline entry.
-            "occurrence": 999,
-            "start_pos": [160, 16],
-            "end_pos": [160, 19],
+            "operator": "core/ReplaceComparisonOperator_GtE_LtE",
+            "occurrence": 0,
+            "start_pos": [160, 13],
+            "end_pos": [160, 15],
             "function": name,
             "kind": "ulp-equivalent",
-            "reason": ("at most 2 ulps apart in _sigmoid over the swept domain (source_text 0.0)"),
-            "source_text": "0.0",
+            "reason": ("synthetic measured bound in _sigmoid for validator tests (source_text >=)"),
+            "source_text": ">=",
             "source_fingerprint": self.runner._function_fingerprint(source, node),
             "ulp_bound_ulps": 2,
             "swept_domain": "[-20, 20], 40,000 points",
