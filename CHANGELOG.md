@@ -8,6 +8,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- Render a saved JSON report as HTML with `report --from-bundle`.
+  The export keeps the original timestamp and detector evidence.
+- The default drift probe corpus ships in the wheel and source
+  archive. Drift commands run from an installed package.
 - `benchmark --calibration-dataset`: the CLI can prove a calibration
   dataset disjoint from the evaluation dataset (sample + source-group
   proof) and label the run `held_out_evaluation` only when the proof
@@ -69,6 +73,13 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Changed
 
+- HTML reports show the full input SHA-256, native score direction
+  and declared range. HTML reports and the browser Trust Map show
+  evidence references and limitations alongside each covered dimension.
+- Drift reports show paired probe coverage and failures on both sides
+  of a comparison.
+- Threshold sweeps reuse sorted scores when counting outcomes. Dataset
+  overlap checks reuse fingerprints from the same content read.
 - The web workspace leads with Trust Map coverage and detector observations.
   Calibrated charts appear when the analysis supplies a corresponding estimate.
 - The browser uses the server comparison endpoint and offers keyboard-accessible
@@ -108,6 +119,12 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Benchmarks and calibration checks use fingerprints of the exact input
+  bytes, including original line endings, and require proof of the binding
+  to label calibrated evaluation as held out.
+- Rich report output shows a terminal summary. When Rich is unavailable,
+  the CLI writes valid JSON and sends the warning to stderr.
+- Deterministic reports reject malformed fixed timestamps before running detectors.
 - Interrupted CLI report, calibration, and threshold artifact saves preserve the
   previous complete file.
 - Browser submissions and reopened drafts preserve leading and trailing

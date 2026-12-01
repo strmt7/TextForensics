@@ -437,6 +437,9 @@ class TestExportEndpoint:
         resp = client.post("/api/analyze", json={"text": text})
         assert resp.status_code == 200
         data = resp.json()["data"]
+        dimension = data["trust_map"]["dimensions"][0]
+        dimension["evidence_refs"] = ["validation/fixture"]
+        dimension["limitations"] = ["Evidence covers the recorded slice."]
 
         resp = client.post("/api/export", json={"data": data, "format": "html"})
         assert resp.status_code == 200
@@ -444,6 +447,8 @@ class TestExportEndpoint:
         content = resp.content.decode("utf-8")
         assert "<!DOCTYPE html>" in content
         assert "TextForensics" in content
+        assert "<code>validation/fixture</code>" in content
+        assert "<li>Evidence covers the recorded slice.</li>" in content
 
     @pytest.mark.parametrize("fmt", ["csv", "html"])
     def test_export_keeps_detector_evidence_and_failures(self, client, fmt):

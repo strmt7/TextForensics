@@ -61,6 +61,27 @@ def _native_score_details(observation: dict[str, Any]) -> str:
     return "".join(f"<small>{_escape(detail)}</small>" for detail in details if detail)
 
 
+def _trust_dimension_explanation(dimension: dict[str, Any]) -> str:
+    notes = []
+    for field, label in (("evidence_refs", "Evidence references"), ("limitations", "Limitations")):
+        values = dimension.get(field)
+        if not isinstance(values, list):
+            continue
+        items = []
+        for value in values:
+            if isinstance(value, str) and value:
+                escaped = _escape(value)
+                items.append(
+                    f"<li><code>{escaped}</code></li>"
+                    if field == "evidence_refs"
+                    else f"<li>{escaped}</li>"
+                )
+        if items:
+            notes.append(f"<dt>{label}</dt><dd><ul>{''.join(items)}</ul></dd>")
+    reason = _escape(dimension.get("reason", ""))
+    return f'{reason}<dl class="trust-notes">{"".join(notes)}</dl>' if notes else reason
+
+
 def load_saved_bundle(path: Path) -> dict[str, Any]:
     """Load the fields needed to render a saved forensic bundle."""
     from .probe_metrics import strict_json_loads
@@ -152,7 +173,7 @@ def render_html_report(data: dict[str, Any]) -> str:
         f"""<tr>
             <td>{_escape(dim.get("dimension", ""))}</td>
             <td class="trust-state">{_escape(dim.get("state", ""))}</td>
-            <td>{_escape(dim.get("reason", ""))}</td>
+            <td>{_trust_dimension_explanation(dim)}</td>
         </tr>"""
         for dim in dims
     )
@@ -175,6 +196,10 @@ td {{ overflow-wrap: anywhere; }}
 td small {{ display: block; color: #555; }}
 .execution {{ white-space: nowrap; }}
 .trust-state {{ min-width: 6.5rem; }}
+.trust-notes {{ margin: 0.4rem 0 0; font-size: 0.9em; }}
+.trust-notes dt {{ font-weight: 600; }}
+.trust-notes dd {{ margin: 0 0 0.3rem; }}
+.trust-notes ul {{ margin: 0; padding-inline-start: 1.25rem; }}
 .verdict {{ font-size: 1.5rem; font-weight: bold; padding: 0.5rem 1rem; border-radius: 6px; display: inline-block; }}
 .verdict-ai_like {{ background: #fee2e2; color: #991b1b; }}
 .verdict-human_like {{ background: #dcfce7; color: #166534; }}

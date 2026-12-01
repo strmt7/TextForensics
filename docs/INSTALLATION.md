@@ -153,9 +153,12 @@ non-loopback guard applies: `--host 0.0.0.0` without
    You can also press Ctrl+Enter or Command+Enter. Leave **Stream detector
    updates** selected to see observations arrive during the analysis. The
    browser submits the editor text with its surrounding whitespace intact.
-2. Read the **Trust Map** for evidence coverage. Expand **Detector
-   observations** and **Warnings and limitations** for the underlying
-   results, and **Forensic bundle (JSON)** for the report data. Calibrated
+2. Read the **Trust Map** for evidence coverage. Expand **Evidence and
+   limitations** where available to see what the dimension cites and
+   how far its findings apply. Open **Detector observations** for
+   individual detector results and **Warnings and limitations** for
+   report-wide caveats.
+   **Forensic bundle (JSON)** contains the underlying data. Calibrated
    charts appear when the result contains calibrated estimates.
 3. Use **Download JSON**, **CSV**, or **HTML** to save the current result.
    Downloads come from the same server report shown in the workspace.

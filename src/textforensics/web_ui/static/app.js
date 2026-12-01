@@ -539,11 +539,30 @@ function renderTrustMap(trustMap) {
         elements.trustMap.innerHTML = '<p class="trust-empty">No coverage dimensions available.</p>';
         return;
     }
-    const row = dimension => `<div class="trust-dimension">
-        <span class="dimension-name">${escapeHtml(dimensionLabel(dimension.dimension))}</span>
-        ${trustBadge(dimension.state)}
-        <span class="dimension-reason">${escapeHtml(dimension.reason)}</span>
-    </div>`;
+    const row = dimension => {
+        const name = dimensionLabel(dimension.dimension);
+        const notes = [
+            ['Evidence references', dimension.evidence_refs, true],
+            ['Limitations', dimension.limitations, false],
+        ].map(([label, values, showAsCode]) => {
+            if (!Array.isArray(values)) return '';
+            const items = values.filter(value => typeof value === 'string' && value).map(value => {
+                const text = escapeHtml(value);
+                return `<li>${showAsCode ? `<code>${text}</code>` : text}</li>`;
+            }).join('');
+            return items ? `<dt>${label}</dt><dd><ul>${items}</ul></dd>` : '';
+        }).join('');
+        return `<div class="trust-dimension">
+            <span class="dimension-name">${escapeHtml(name)}</span>
+            ${trustBadge(dimension.state)}
+            <div class="dimension-reason">${escapeHtml(dimension.reason)}
+                ${notes ? `<details class="dimension-notes">
+                    <summary aria-label="Evidence and limitations for ${escapeAttr(name)}">Evidence and limitations</summary>
+                    <dl>${notes}</dl>
+                </details>` : ''}
+            </div>
+        </div>`;
+    };
     const primary = dimensions.slice(0, PRIMARY_TRUST_DIMENSIONS).map(row).join('');
     const rest = dimensions.slice(PRIMARY_TRUST_DIMENSIONS);
     elements.trustMap.innerHTML = primary + (rest.length ? `<details class="trust-more">

@@ -340,12 +340,18 @@ class CliInProcessTests(unittest.TestCase):
                 observation["native_score_direction"] = "lower_means_ai"
                 observation["score_range"] = [-4.0, 4.0]
                 observation["execution"] = "remote"
+                dimension = legacy["trust_map"]["dimensions"][0]
+                dimension["evidence_refs"] = ["validation/check<1>"]
+                dimension["limitations"] = ["Applies to samples with >100 words."]
                 path.write_text(json.dumps(legacy), encoding="utf-8")
                 code, html, err = self._run_main(["report", "--from-bundle", str(path)])
                 self.assertEqual(code, EXIT_OK, err)
                 self.assertIn("Lower scores indicate more AI-like patterns", html)
                 self.assertIn("Declared range -4.0 to 4.0", html)
                 self.assertIn("Remote execution", html)
+                self.assertIn("<dt>Evidence references</dt>", html)
+                self.assertIn("<code>validation/check&lt;1&gt;</code>", html)
+                self.assertIn("<li>Applies to samples with &gt;100 words.</li>", html)
 
     def test_report_preserves_the_saved_bundle_and_existing_output(self):
         with tempfile.TemporaryDirectory() as tmp:

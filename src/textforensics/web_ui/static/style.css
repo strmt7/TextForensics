@@ -250,7 +250,12 @@ textarea::placeholder { color: var(--muted); }
 .disclosure { border: 1px solid var(--line); border-radius: 8px; }
 summary { padding: 9px 13px; cursor: pointer; font-weight: 650; }
 summary::marker { color: var(--accent); }
-.trust-more summary { font-size: 0.88rem; font-weight: 550; }
+.trust-more > summary { font-size: 0.88rem; font-weight: 550; }
+.dimension-notes summary { padding: 4px 0; color: var(--accent); }
+.dimension-notes dl { margin: 0 0 5px; }
+.dimension-notes dt { font-weight: 600; }
+.dimension-notes dd { margin: 0 0 4px; }
+.dimension-notes ul { margin: 0; padding-inline-start: 1.25rem; }
 .disclosure-body { padding: 4px 13px 13px; }
 .raw-data-panel pre {
     max-height: 32rem;
