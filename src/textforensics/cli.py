@@ -37,7 +37,7 @@ from .constants import (
     EXIT_INCOMPLETE,
     EXIT_OK,
 )
-from .detectors import list_detector_health, list_detector_metadata
+from .detectors import BuiltinHeuristicDetector, list_detector_health, list_detector_metadata
 from .emergency_stop import EmergencyStopSentinel
 from .engine import analyze_text, compare_texts
 from .execution_policy import ExecutionPolicy, is_execution_stopped
@@ -673,15 +673,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     select_cmd.add_argument(
         "--detector-id",
-        default="textforensics/builtin-heuristic",
-        help="Detector identifier for provenance.",
+        default=BuiltinHeuristicDetector.detector_id,
+        help="Require this built-in scorer identifier.",
     )
     select_cmd.add_argument(
         "--detector-version",
-        # Default matches the live builtin detector's version
-        # (detectors.BuiltinHeuristicDetector.detector_version).
-        default="0.1.0",
-        help="Detector version for provenance.",
+        default=BuiltinHeuristicDetector.detector_version,
+        help="Require this built-in scorer version.",
     )
     select_cmd.add_argument(
         "--output",

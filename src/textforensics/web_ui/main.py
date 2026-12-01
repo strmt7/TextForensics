@@ -36,7 +36,7 @@ except ImportError:  # pragma: no cover - optional dependency
 
 from .._bounded_json import bounded_json_loads
 from .._build_info import get_version
-from .._report_render import _calibrated_display, _calibrated_value
+from .._report_render import _calibrated_display, _calibrated_value, _text_items
 from .._report_render import render_html_report as _build_html_report
 from ..config import (
     Settings,
@@ -1393,6 +1393,8 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
     row("Consensus", "Ensemble Calibration ID", cal_id_str)
     row("Consensus", "Independent Families", consensus.get("independent_families", 0))
     row("Consensus", "Family Agreement", consensus.get("family_agreement", "N/A"))
+    for warning in _text_items(consensus, "warnings"):
+        row("Consensus", "Warning", warning)
     # Section: detectors
     for det in data.get("detector_results", []):
         probability, calibration_id = _calibrated_value(det, "calibration_id") or (
@@ -1408,6 +1410,8 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
         row("Detector", "Calibrated AI Probability", probability)
         row("Detector", "Calibration ID", calibration_id)
         row("Detector", "Execution", det.get("execution", ""))
+        for warning in _text_items(det, "warnings"):
+            row("Detector", "Warning", warning)
         row()
     for failure in data.get("detector_failures") or []:
         row("Detector Failure", failure.get("detector_id", ""), failure.get("error_type", ""))
@@ -1418,6 +1422,10 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
     for dim in trust_map.get("dimensions", []):
         row("Trust Map", dim.get("dimension", ""), dim.get("state", ""))
         row("Trust Map", "Reason", dim.get("reason", ""))
+        for reference in _text_items(dim, "evidence_refs"):
+            row("Trust Map", "Evidence Reference", reference)
+        for limitation in _text_items(dim, "limitations"):
+            row("Trust Map", "Limitation", limitation)
     # Section: input
     inp = data.get("input", {})
     row("Input", "Word Count", inp.get("word_count", ""))
@@ -1426,7 +1434,7 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
     row("Input", "Content SHA256", data.get("content_sha256", ""))
     row("Input", "Generated At", data.get("generated_at_utc", ""))
     # Section: limitations (abstention is preserved, not dropped).
-    for limitation in data.get("limitations") or []:
+    for limitation in _text_items(data, "limitations"):
         row("Limitations", "Limitation", limitation)
     # Section: provenance (matches the JSON export of this bundle).
     row("Provenance", "Schema", data.get("schema", ""))

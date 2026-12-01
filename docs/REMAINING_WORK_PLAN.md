@@ -7,6 +7,9 @@
 
 ## Cloud continuation
 
+The [CPU release handoff](CPU_RELEASE_HANDOFF.md) records the latest verified
+checkpoint and the implementation sequence for the remaining design decisions.
+
 The 2026-11-17 verification figures in §1 and §8 are historical. Cloud
 work started on 2026-11-30 from `48d58ac`.
 

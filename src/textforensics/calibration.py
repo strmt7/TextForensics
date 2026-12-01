@@ -65,6 +65,7 @@ from .benchmark import (
     dataset_sha256,
     prove_disjointness,
 )
+from .detectors import BuiltinHeuristicDetector
 from .evidence import DisjointnessProof, InferenceIdentity
 
 __all__ = [
@@ -1767,12 +1768,8 @@ def select_threshold(
     *,
     target_fpr: float = 0.01,
     strict: bool = True,
-    detector_id: str = "textforensics/builtin-heuristic",
-    # Default matches the live builtin detector's version
-    # (detectors.BuiltinHeuristicDetector.detector_version). An earlier
-    # default of "1.0.0" matched no detector, so artifacts produced with
-    # defaults carried a version no validator would accept.
-    detector_version: str = "0.1.0",
+    detector_id: str = BuiltinHeuristicDetector.detector_id,
+    detector_version: str = BuiltinHeuristicDetector.detector_version,
 ) -> ThresholdSelectionResult:
     """Select an operating threshold on calibration data only.
 
@@ -1783,17 +1780,25 @@ def select_threshold(
         calibration_path: Path to calibration JSONL dataset
         target_fpr: Target false positive rate for threshold selection
         strict: Whether to fail on invalid JSON lines
-        detector_id: Detector identifier for provenance
-        detector_version: Detector version for provenance
+        detector_id: Required identifier of the built-in scorer
+        detector_version: Required version of the built-in scorer
 
     Returns:
         ThresholdSelectionResult with the selected threshold
 
     Raises:
-        ValueError: If target_fpr is invalid or no valid threshold found
+        ValueError: If target_fpr is invalid or the scorer identity differs
     """
     if not 0 <= target_fpr <= 1:
         raise ValueError("target_fpr must be between 0 and 1")
+    if (detector_id, detector_version) != (
+        BuiltinHeuristicDetector.detector_id,
+        BuiltinHeuristicDetector.detector_version,
+    ):
+        raise ValueError(
+            f"Threshold selection uses {BuiltinHeuristicDetector.detector_id} "
+            f"version {BuiltinHeuristicDetector.detector_version}."
+        )
 
     rows, skipped, dataset_hash = _load_scores(calibration_path, strict=strict)
     humans = [score for label, score in rows if label == "human"]
@@ -2043,65 +2048,53 @@ def validate_no_contamination(
     """
     calibration_path = Path(calibration_path)
     test_path = Path(test_path)
-
-    cal_hash = dataset_sha256(calibration_path)
-    test_hash = dataset_sha256(test_path)
-
-    # Initialize result with valid=True (we'll set valid=False if contamination found)
+    proof = prove_disjointness(calibration_path, test_path, strict=False)
     result: dict[str, Any] = {
         "valid": True,
         "contamination_detected": False,
-        "calibration_hash": cal_hash,
-        "test_hash": test_hash,
+        "calibration_hash": proof.training_hash,
+        "test_hash": proof.evaluation_hash,
         "shared_samples": 0,
         "shared_hashes": [],
+        "proof": proof.to_dict(),
+        "disjointness_status": proof.status,
+        "group_overlap_count": proof.group_overlap_count,
     }
 
-    if cal_hash == test_hash:
-        try:
-            _, count = _compute_sample_hashes(calibration_path, strict=False)
-        except Exception:
-            count = 0
-        proof = DisjointnessProof(
-            status="contaminated",
-            overlap_count=count,
-            training_count=count,
-            evaluation_count=count,
-            training_hash=cal_hash,
-            evaluation_hash=test_hash,
-            group_overlap_count=count,
-        )
-        result["contamination_detected"] = True
-        result["shared_samples"] = -1  # Identical files
-        result["warning"] = "Files are identical; all samples overlap"
-        result["valid"] = False
-        result["proof"] = proof.to_dict()
-        result["disjointness_status"] = "contaminated"
-        result["group_overlap_count"] = count
-        return result
-
-    proof = prove_disjointness(calibration_path, test_path, strict=False)
-    result["proof"] = proof.to_dict()
-    result["calibration_hash"] = proof.training_hash
-    result["test_hash"] = proof.evaluation_hash
-    result["disjointness_status"] = proof.status
-    result["group_overlap_count"] = proof.group_overlap_count
     if proof.status == "unknown":
         result["warning"] = "; ".join(proof.errors) or "Disjointness could not be verified."
         result["valid"] = False
         return result
     if proof.status == "contaminated":
-        try:
-            cal_hashes, _ = _compute_sample_hashes(calibration_path, strict=False)
-            test_hashes, _ = _compute_sample_hashes(test_path, strict=False)
-            shared = sorted(set(cal_hashes) & set(test_hashes))
-        except Exception:
-            shared = []
         result["contamination_detected"] = True
-        result["shared_samples"] = proof.overlap_count
-        result["shared_hashes"] = shared
         result["valid"] = False
-        return result
+        if proof.training_hash == proof.evaluation_hash:
+            result["shared_samples"] = -1  # Identical files
+            result["warning"] = "Files are identical; all samples overlap"
+            return result
+
+        result["shared_samples"] = proof.overlap_count
+        if proof.overlap_count == 0:
+            return result
+        cal_digest = hashlib.sha256()
+        test_digest = hashlib.sha256()
+        try:
+            cal_hashes, _ = _compute_sample_hashes(
+                calibration_path, strict=False, update_digest=cal_digest.update
+            )
+            test_hashes, _ = _compute_sample_hashes(
+                test_path, strict=False, update_digest=test_digest.update
+            )
+        except Exception:
+            result["warning"] = "Could not reread datasets for shared sample hashes."
+        else:
+            if (
+                cal_digest.hexdigest() == proof.training_hash
+                and test_digest.hexdigest() == proof.evaluation_hash
+            ):
+                result["shared_hashes"] = sorted(set(cal_hashes) & set(test_hashes))
+            else:
+                result["warning"] = "Datasets changed after the split check."
     return result
 
 
@@ -2193,9 +2186,7 @@ def run_calibration_evaluation(
     proof = DisjointnessProof.from_dict(validation["proof"])
     if validation["contamination_detected"]:
         if not diagnostic:
-            overlap_description = _describe_overlap(
-                validation["shared_samples"], proof.group_overlap_count
-            )
+            overlap_description = _describe_overlap(proof.overlap_count, proof.group_overlap_count)
             raise ValueError(
                 f"Contamination detected: {overlap_description}. "
                 "Calibration and evaluation datasets must be disjoint."
@@ -2221,7 +2212,11 @@ def run_calibration_evaluation(
         calibration_result.threshold,
         calibration_dataset_hash=calibration_result.calibration_dataset_hash,
         strict=strict,
-        allow_same_dataset=False,
+        allow_same_dataset=(
+            diagnostic
+            and proof.status == "contaminated"
+            and proof.training_hash == proof.evaluation_hash
+        ),
         disjointness_proof=proof,
         diagnostic=diagnostic,
     )

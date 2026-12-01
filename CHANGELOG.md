@@ -125,6 +125,12 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Threshold selection checks the live built-in scorer identity before reading
+  the dataset. Split diagnostics reuse the source proof, handle missing and
+  empty files, and allow identical files only in explicit diagnostic mode.
+- CSV reports include the consensus and detector warnings and the Trust Map's
+  evidence references and limitations.
+
 - Diagnostic calibrations expose their status in detector evidence and leave
   the probability field empty. Structured calibration proofs verify both
   dataset fingerprints, row counts, and sample and group disjointness.

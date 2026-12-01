@@ -324,6 +324,26 @@ class CliInProcessTests(unittest.TestCase):
         self.assertIn("trust_map", payload)
         self.assertFalse(payload["input"]["raw_text_included"])
 
+    def test_threshold_rejects_another_detector_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dataset = Path(tmp) / "dataset.jsonl"
+            output = Path(tmp) / "threshold.json"
+            output.write_text("existing artifact", encoding="utf-8")
+            code, out, err = self._run_main(
+                [
+                    "select-threshold",
+                    str(dataset),
+                    "--detector-id",
+                    "example/other",
+                    "-o",
+                    str(output),
+                ]
+            )
+            self.assertEqual(code, EXIT_ERROR)
+            self.assertEqual(out, "")
+            self.assertIn("Threshold selection uses textforensics/builtin-heuristic", err)
+            self.assertEqual(output.read_text(encoding="utf-8"), "existing artifact")
+
     def test_compact_analysis_preserves_every_json_field(self):
         for command, pretty in (("scan", ["--json"]), ("report", [])):
             with self.subTest(command=command):

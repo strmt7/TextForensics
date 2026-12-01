@@ -476,6 +476,17 @@ class TestExportEndpoint:
     @pytest.mark.parametrize("fmt", ["csv", "html"])
     def test_export_keeps_detector_evidence_and_failures(self, client, fmt):
         data = {
+            "consensus": {"warnings": ["Two families are required."]},
+            "trust_map": {
+                "dimensions": [
+                    {
+                        "dimension": "input_length",
+                        "state": "unknown",
+                        "evidence_refs": ["length-study-a"],
+                        "limitations": ["Length coverage is preliminary."],
+                    }
+                ]
+            },
             "detector_results": [
                 {
                     "detector_id": "test/count",
@@ -484,6 +495,7 @@ class TestExportEndpoint:
                     "verdict": "human_like",
                     "calibrated_ai_probability": 0.0,
                     "calibration_id": "count-cal-v2",
+                    "warnings": ["The score is diagnostic."],
                 },
                 {
                     "detector_id": "test/unbound",
@@ -504,6 +516,13 @@ class TestExportEndpoint:
 
         assert response.status_code == 200
         assert "0.95" not in response.text
+        for evidence in (
+            "Two families are required.",
+            "The score is diagnostic.",
+            "length-study-a",
+            "Length coverage is preliminary.",
+        ):
+            assert evidence in response.text
         if fmt == "csv":
             rows = list(csv.reader(response.text.splitlines()))
             assert ["Detector", "Score", "17"] in rows
@@ -513,6 +532,10 @@ class TestExportEndpoint:
             assert ["Detector", "Calibrated AI Probability", "Not calibrated"] in rows
             assert ["Detector Failure", "test/unavailable", "TimeoutError"] in rows
             assert ["Detector Failure", "Version", "3.2"] in rows
+            assert ["Consensus", "Warning", "Two families are required."] in rows
+            assert ["Detector", "Warning", "The score is diagnostic."] in rows
+            assert ["Trust Map", "Evidence Reference", "length-study-a"] in rows
+            assert ["Trust Map", "Limitation", "Length coverage is preliminary."] in rows
         else:
             assert '<th scope="col">Native score</th>' in response.text
             assert "Native count of observations" in response.text

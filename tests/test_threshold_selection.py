@@ -204,6 +204,28 @@ class SelectThresholdTests(unittest.TestCase):
             self.assertEqual(result.detector_version, detector.detector_version)
             self.assertEqual(result.detector_id, detector.detector_id)
 
+    def test_select_threshold_refuses_unrelated_or_stale_detector_identity(self):
+        from textforensics.detectors import BuiltinHeuristicDetector
+
+        with tempfile.TemporaryDirectory() as tmp:
+            unread = Path(tmp) / "unread.jsonl"
+            wrong_id = {"detector_id": "example/other-detector"}
+            previous_version = {"detector_version": "0.0.0"}
+            for overrides in (wrong_id, previous_version):
+                with (
+                    self.subTest(overrides=overrides),
+                    self.assertRaisesRegex(ValueError, "Threshold selection uses"),
+                ):
+                    select_threshold(unread, **overrides)
+
+            write_calibration_dataset(unread)
+            detector = BuiltinHeuristicDetector()
+            result = select_threshold(
+                unread, detector_id=detector.detector_id, detector_version=detector.detector_version
+            )
+            self.assertEqual(result.detector_id, detector.detector_id)
+            self.assertEqual(result.detector_version, detector.detector_version)
+
     def test_select_threshold_respects_target_fpr(self):
         """Test that selected threshold meets target FPR constraint."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -386,6 +408,51 @@ class ValidateNoContaminationTests(unittest.TestCase):
             self.assertFalse(result["valid"])
             self.assertTrue(result["contamination_detected"])
 
+    def test_missing_or_empty_split_has_unknown_disjointness(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            valid = Path(tmp) / "valid.jsonl"
+            missing = Path(tmp) / "missing.jsonl"
+            empty = Path(tmp) / "empty.jsonl"
+            write_calibration_dataset(valid)
+            empty.write_bytes(b"")
+            for fit, evaluation in ((valid, missing), (missing, valid), (empty, empty)):
+                with self.subTest(fit=fit.name, evaluation=evaluation.name):
+                    result = validate_no_contamination(fit, evaluation)
+                    self.assertFalse(result["valid"])
+                    self.assertFalse(result["contamination_detected"])
+                    self.assertEqual(result["disjointness_status"], "unknown")
+                    self.assertEqual(result["proof"]["group_overlap_count"], -1)
+                    self.assertTrue(result["warning"])
+
+    def test_changed_file_cannot_supply_hashes_for_the_earlier_split_proof(self):
+        from textforensics.benchmark import prove_disjointness
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fit = Path(tmp) / "fit.jsonl"
+            evaluation = Path(tmp) / "evaluation.jsonl"
+            rows = [{"label": "human", "text": HUMAN_SAMPLE}]
+            fit.write_text(json.dumps(rows[0]) + "\n", encoding="utf-8")
+            rows.append({"label": "ai", "text": AI_SAMPLE})
+            evaluation.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+            def check_then_change(*args, **kwargs):
+                proof = prove_disjointness(*args, **kwargs)
+                evaluation.write_text(
+                    json.dumps({"label": "human", "text": "A different field note."}) + "\n",
+                    encoding="utf-8",
+                )
+                return proof
+
+            with patch(
+                "textforensics.calibration.prove_disjointness", side_effect=check_then_change
+            ):
+                result = validate_no_contamination(fit, evaluation)
+
+            self.assertTrue(result["contamination_detected"])
+            self.assertEqual(result["shared_samples"], 1)
+            self.assertEqual(result["shared_hashes"], [])
+            self.assertIn("changed after the split check", result["warning"])
+
 
 class RunCalibrationEvaluationTests(unittest.TestCase):
     """Tests for run_calibration_evaluation pipeline."""
@@ -416,6 +483,20 @@ class RunCalibrationEvaluationTests(unittest.TestCase):
             eval_result = result["evaluation_result"]
             self.assertIn("test_dataset_hash", eval_result)
             self.assertEqual(eval_result["evaluation_mode"], "held_out")
+
+    def test_full_pipeline_accepts_identical_files_only_for_diagnostics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calibration = Path(tmp) / "identical.jsonl"
+            write_calibration_dataset(calibration)
+            with self.assertRaisesRegex(ValueError, "Contamination detected"):
+                run_calibration_evaluation(calibration, calibration)
+
+            result = run_calibration_evaluation(calibration, calibration, diagnostic=True)
+            evaluation = result["evaluation_result"]
+            self.assertEqual(evaluation["evaluation_mode"], "diagnostic")
+            self.assertTrue(evaluation["contamination_detected"])
+            self.assertEqual(evaluation["disjointness_status"], "contaminated")
+            self.assertEqual(evaluation["training_hash"], evaluation["evaluation_hash"])
 
     def test_full_pipeline_rejects_contamination(self):
         """Test pipeline rejects contaminated data."""

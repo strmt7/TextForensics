@@ -201,6 +201,9 @@ The artifact records the detector identity, selected threshold, class
 counts, target FPR and observed FPR and TPR on the calibration split.
 `calibration_dataset_hash` identifies the bytes read and
 `calibration_record_hash` covers the other fields in the record.
+Selection uses the current built-in scorer. Use `--detector-id` and
+`--detector-version` to require a particular built-in identity. An
+identity mismatch stops selection before the file is read.
 
 The `calibrate` CLI command emits the threshold artifact used by
 `benchmark --calibration`, with schema `textforensics.calibration/v1`.

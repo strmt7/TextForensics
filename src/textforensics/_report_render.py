@@ -61,21 +61,24 @@ def _native_score_details(observation: dict[str, Any]) -> str:
     return "".join(f"<small>{_escape(detail)}</small>" for detail in details if detail)
 
 
+def _text_items(data: dict[str, Any], field: str) -> list[str]:
+    values = data.get(field)
+    if not isinstance(values, list):
+        return []
+    return [value for value in values if isinstance(value, str) and value]
+
+
 def _trust_dimension_explanation(dimension: dict[str, Any]) -> str:
     notes = []
     for field, label in (("evidence_refs", "Evidence references"), ("limitations", "Limitations")):
-        values = dimension.get(field)
-        if not isinstance(values, list):
-            continue
         items = []
-        for value in values:
-            if isinstance(value, str) and value:
-                escaped = _escape(value)
-                items.append(
-                    f"<li><code>{escaped}</code></li>"
-                    if field == "evidence_refs"
-                    else f"<li>{escaped}</li>"
-                )
+        for value in _text_items(dimension, field):
+            escaped = _escape(value)
+            items.append(
+                f"<li><code>{escaped}</code></li>"
+                if field == "evidence_refs"
+                else f"<li>{escaped}</li>"
+            )
         if items:
             notes.append(f"<dt>{label}</dt><dd><ul>{''.join(items)}</ul></dd>")
     reason = _escape(dimension.get("reason", ""))
@@ -181,10 +184,8 @@ def render_html_report(data: dict[str, Any]) -> str:
 
     warnings: list[str] = []
     for row in (consensus, *observations):
-        values = row.get("warnings")
-        if isinstance(values, list):
-            warnings.extend(value for value in values if isinstance(value, str) and value)
-    warnings.extend(data.get("limitations") or [])
+        warnings.extend(_text_items(row, "warnings"))
+    warnings.extend(_text_items(data, "limitations"))
     escaped_warnings = dict.fromkeys(_escape(warning) for warning in warnings)
     warning_items = "".join(f"<li>{warning}</li>" for warning in escaped_warnings)
 
