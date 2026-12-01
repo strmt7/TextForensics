@@ -31,7 +31,10 @@ import re
 import subprocess
 import sys
 import tomllib
+from io import BytesIO
 from pathlib import Path
+from unittest.mock import Mock
+from urllib.error import HTTPError, URLError
 
 import pytest
 import yaml
@@ -421,6 +424,42 @@ class TestLockfilesAgree:
         ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
         assert "windows-latest" in ci_text
         assert "macos-latest" in ci_text
+
+
+def test_pypi_metadata_retries_transient_errors_and_caches_success(monkeypatch):
+    fetch = Mock(
+        side_effect=[
+            HTTPError("https://pypi.org", 503, "Service Unavailable", {}, BytesIO()),
+            URLError(TimeoutError("The handshake operation timed out")),
+            BytesIO(b'{"info": {}}'),
+        ]
+    )
+    delays = []
+    monkeypatch.setattr(gen.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(gen, "sleep", delays.append, raising=False)
+    monkeypatch.setattr(gen, "_PYPI_CACHE", {})
+
+    assert gen.pypi_json("Example_Package", "1.0") == {"info": {}}
+    assert gen.pypi_json("example-package", "1.0") == {"info": {}}
+    assert fetch.call_count == 3
+    assert delays == [1, 2]
+
+
+@pytest.mark.parametrize(("status", "delays"), [(404, []), (503, [1, 2])])
+def test_pypi_metadata_propagates_http_failures(status, delays, monkeypatch):
+    fetch = Mock(side_effect=HTTPError("https://pypi.org", status, "Failed", {}, BytesIO()))
+    observed_delays = []
+    cache = {}
+    monkeypatch.setattr(gen.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(gen, "sleep", observed_delays.append, raising=False)
+    monkeypatch.setattr(gen, "_PYPI_CACHE", cache)
+
+    with pytest.raises(HTTPError) as caught:
+        gen.pypi_json("example-package", "1.0")
+    assert caught.value.code == status
+    assert fetch.call_count == len(delays) + 1
+    assert observed_delays == delays
+    assert cache == {}
 
 
 class TestLiveLockfile:

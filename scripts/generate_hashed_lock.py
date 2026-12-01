@@ -76,8 +76,10 @@ import argparse
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
+from time import sleep
 
 from packaging.markers import Marker, default_environment
 from packaging.requirements import Requirement
@@ -109,6 +111,7 @@ EXCLUDED: dict[str, str] = {
 PIN_RE = re.compile(r"^([A-Za-z0-9_.\-]+)==([^\s;#]+)(?:\s*;\s*([^#]*?))?\s*(?:#.*)?$")
 
 USER_AGENT = "TextForensics-lockfile-gen/1.0"
+PYPI_FETCH_ATTEMPTS = 3
 
 
 def normalize_name(name: str) -> str:
@@ -164,6 +167,13 @@ def parse_pinned(path: Path) -> list[tuple[str, str, str | None]]:
 _PYPI_CACHE: dict[tuple[str, str | None], dict] = {}
 
 
+def _is_transient_pypi_failure(error: OSError) -> bool:
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in {500, 502, 503, 504}
+    reason = error.reason if isinstance(error, urllib.error.URLError) else error
+    return isinstance(reason, (TimeoutError, ConnectionError))
+
+
 def pypi_json(name: str, version: str | None = None) -> dict:
     """Fetch one package's PyPI JSON (pinned version, or the index).
 
@@ -171,6 +181,7 @@ def pypi_json(name: str, version: str | None = None) -> dict:
     for the same (name, version) once per grid environment, and the
     metadata cannot change mid-run, so refetching would only multiply
     the request count (120 packages x 15 envs) and the wall time.
+    Retry temporary service and connection failures before caching a result.
     """
     normalized = normalize_name(name)
     key = (normalized, version)
@@ -182,8 +193,17 @@ def pypi_json(name: str, version: str | None = None) -> dict:
         else f"https://pypi.org/pypi/{normalized}/json"
     )
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        data = json.load(response)
+    for attempt in range(PYPI_FETCH_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                data = json.load(response)
+            break
+        except OSError as exc:
+            if attempt == PYPI_FETCH_ATTEMPTS - 1 or not _is_transient_pypi_failure(exc):
+                raise
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
+            sleep(2**attempt)
     _PYPI_CACHE[key] = data
     return data
 

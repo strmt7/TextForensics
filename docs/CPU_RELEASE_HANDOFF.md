@@ -106,6 +106,11 @@ scores and avoids scanning all already-scored rows for each cutoff.
   the supported archive layouts, and records skipped work explicitly.
   Manual diff runs use a base commit to select affected modules.
   [Mutation workflow](../.github/workflows/mutation.yml)
+- Both lockfile generators retry temporary PyPI service and connection
+  failures. Each request has up to three attempts, and a successful response
+  is cached for the rest of the run. Permanent errors and exhausted retries
+  still fail the closure check.
+  [Lockfile tests](../tests/test_generate_hashed_lock.py)
 
 ## Remaining decisions and recommended order
 
