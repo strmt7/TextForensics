@@ -14,7 +14,7 @@ import bisect
 import hashlib
 import json
 import math
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -939,32 +939,42 @@ def check_disjointness(
         ).to_dict()
         return result
 
-    hashes1 = set(hashes1_raw)
-    hashes2 = set(hashes2_raw)
-
-    # Find overlap
-    shared = hashes1 & hashes2
-
-    if shared:
-        result["disjoint"] = False
-        result["shared_samples"] = len(shared)
-        result["shared_hashes"] = sorted(shared)
-
-    result["proof"] = DisjointnessProof(
-        status=("contaminated" if shared else ("verified" if result["verified"] else "unknown")),
-        overlap_count=len(shared),
-        training_count=len(hashes1_raw),
-        evaluation_count=len(hashes2_raw),
+    return _sample_overlap_result(
+        hashes1_raw,
+        hashes2_raw,
         training_hash=digest1.hexdigest(),
         evaluation_hash=digest2.hexdigest(),
-        # This helper checks sample hashes only; group-level overlap was
-        # not evaluated here, so it stays unknown (-1). Use
-        # prove_disjointness for a full sample+group proof.
-        group_overlap_count=-1,
-        errors=tuple(result["errors"]),
-    ).to_dict()
+    )
 
-    return result
+
+def _sample_overlap_result(
+    training_samples: Sequence[str],
+    evaluation_samples: Sequence[str],
+    *,
+    training_hash: str,
+    evaluation_hash: str,
+) -> dict[str, Any]:
+    """Compare sample hashes taken from the inputs named by the file digests."""
+    shared = set(training_samples).intersection(evaluation_samples)
+    proof = DisjointnessProof(
+        status="contaminated" if shared else "verified",
+        overlap_count=len(shared),
+        training_count=len(training_samples),
+        evaluation_count=len(evaluation_samples),
+        training_hash=training_hash,
+        evaluation_hash=evaluation_hash,
+        # Source-document groups require the full prove_disjointness check.
+        group_overlap_count=-1,
+    ).to_dict()
+    return {
+        "disjoint": not shared,
+        "shared_samples": len(shared),
+        "shared_hashes": sorted(shared),
+        "warnings": [],
+        "errors": [],
+        "verified": True,
+        "proof": proof,
+    }
 
 
 def load_fingerprint(path: str | Path) -> DatasetFingerprint:

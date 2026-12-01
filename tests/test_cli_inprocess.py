@@ -567,7 +567,9 @@ class BenchmarkSubcommandTests(unittest.TestCase):
             self.assertTrue(payload["disjoint"])
 
     def test_check_command_contamination(self):
-        """Test check command detects contamination."""
+        """Check detects shared samples without reading either dataset again."""
+        from textforensics import benchmark
+
         with tempfile.TemporaryDirectory() as tmp:
             cal = Path(tmp) / "cal.jsonl"
             eval = Path(tmp) / "eval.jsonl"
@@ -581,16 +583,16 @@ class BenchmarkSubcommandTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            code, out, err = self._run_main(
-                [
-                    "check",
-                    str(cal),
-                    str(eval),
-                ]
-            )
+            with patch.object(
+                benchmark, "_compute_sample_hashes", wraps=benchmark._compute_sample_hashes
+            ) as read_samples:
+                code, out, err = self._run_main(["check", str(cal), str(eval)])
             self.assertEqual(code, 0, err)
             payload = json.loads(out)
             self.assertFalse(payload["disjoint"])
+            self.assertEqual(payload["shared_samples"], 1)
+            self.assertEqual(payload["proof"]["group_overlap_count"], -1)
+            self.assertEqual([call.args[0] for call in read_samples.call_args_list], [cal, eval])
 
     def test_select_threshold_command(self):
         """Test select-threshold command."""

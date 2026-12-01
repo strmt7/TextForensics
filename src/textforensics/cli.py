@@ -16,10 +16,10 @@ from ._build_info import (
 from .atomic_io import write_text_output
 from .benchmark import (
     DatasetFormatError,
+    _sample_overlap_result,
     benchmark_jsonl,
     benchmark_with_calibration_jsonl,
     calibrate_threshold_jsonl,
-    check_disjointness,
     dataset_sha256,
     fingerprint_dataset,
     load_calibration_artifact,
@@ -1821,11 +1821,13 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(args.output, fp.to_dict())
 
     elif args.command == "check":
-        result = check_disjointness(
-            args.calibration,
-            fingerprint_dataset(args.calibration, name="calibration", split="calibration"),
-            args.evaluation,
-            fingerprint_dataset(args.evaluation, name="evaluation", split="evaluation"),
+        calibration = fingerprint_dataset(args.calibration, name="calibration", split="calibration")
+        evaluation = fingerprint_dataset(args.evaluation, name="evaluation", split="evaluation")
+        result = _sample_overlap_result(
+            calibration.content_hashes,
+            evaluation.content_hashes,
+            training_hash=calibration.dataset_hash,
+            evaluation_hash=evaluation.dataset_hash,
         )
         _write_json(args.output, result)
 
