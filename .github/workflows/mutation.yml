@@ -201,15 +201,24 @@ jobs:
       contents: read
       actions: write
     steps:
-      - name: Download all mutation artifacts
+      - name: Download diff mutation results
+        if: needs.mutation-diff.result == 'success' || needs.mutation-diff.result == 'failure'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mutation-results-*
-          path: artifacts/
+          name: mutation-results-diff-${{ github.sha }}
+          path: artifacts/diff
+
+      - name: Download full mutation results
+        if: needs.mutation-full.result == 'success' || needs.mutation-full.result == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutation-results-full-${{ github.sha }}
+          path: artifacts/full
 
       # Keep scope and measured work visible in both the status artifact
       # and the run summary, including jobs skipped by their event conditions.
       - name: Record mutation execution status
+        if: always()
         env:
           DIFF_RESULT: ${{ needs.mutation-diff.result }}
           FULL_RESULT: ${{ needs.mutation-full.result }}
@@ -222,7 +231,7 @@ jobs:
           from pathlib import Path
 
           def load_summary(kind):
-              directory = Path("artifacts") / f"mutation-results-{kind}-{os.environ['SHA']}"
+              directory = Path("artifacts") / kind
               for path in (directory / "mutation-results/summary.json", directory / "summary.json"):
                   if path.is_file():
                       return json.loads(path.read_text(encoding="utf-8"))
@@ -295,6 +304,7 @@ jobs:
           PY
 
       - name: Upload mutation status
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-status-${{ github.sha }}

@@ -102,9 +102,9 @@ scores and avoids scanning all already-scored rows for each cutoff.
   [Hosted mutation run](https://github.com/strmt7/TextForensics/actions/runs/46757113160) · [Calibration tests](../tests/test_calibration.py)
 - Mutation logs print measured counts and the locations of unexplained
   survivors. The JSON artifact retains the full proof inventory. The
-  workflow reads the result from either artifact layout and records
-  skipped work explicitly. Manual diff runs accept a base commit without
-  starting a full campaign.
+  workflow downloads each result by name to a dedicated directory, reads
+  the supported archive layouts, and records skipped work explicitly.
+  Manual diff runs use a base commit to select affected modules.
   [Mutation workflow](../.github/workflows/mutation.yml)
 
 ## Remaining decisions and recommended order

@@ -152,6 +152,18 @@ def test_mutation_workflow_uploads_machine_readable_status():
     assert upload["with"]["name"] == "mutation-status-${{ github.sha }}"
 
 
+def test_mutation_downloads_target_distinct_report_directories():
+    report_steps = _steps(_load("mutation.yml"), "mutation-report")
+    for kind in ("diff", "full"):
+        download = next(
+            step for step in report_steps if step["name"] == f"Download {kind} mutation results"
+        )
+        assert download["with"] == {
+            "name": "mutation-results-" + kind + "-${{ github.sha }}",
+            "path": f"artifacts/{kind}",
+        }
+
+
 @pytest.mark.parametrize(
     ("path", "job_result", "summary", "status", "executed"),
     [
@@ -170,7 +182,7 @@ def test_mutation_report_distinguishes_measured_and_skipped_work(
     script = step["run"].split("\n", 1)[1].rsplit("\nPY", 1)[0]
     sha = "a" * 40
     if path:
-        artifact = tmp_path / "artifacts" / f"mutation-results-diff-{sha}" / path
+        artifact = tmp_path / "artifacts" / "diff" / path
         artifact.parent.mkdir(parents=True)
         artifact.write_text(json.dumps(summary), encoding="utf-8")
     step_summary = tmp_path / "summary.md"
