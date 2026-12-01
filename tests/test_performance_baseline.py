@@ -12,6 +12,7 @@
 
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -83,6 +84,55 @@ def _doc(benchmarks: list, **identity_overrides) -> dict:
     data: dict = {"benchmarks": benchmarks}
     data.update(_identity(**identity_overrides))
     return data
+
+
+def test_create_stamps_benchmark_json_even_with_pytest_console_output(
+    baseline_mod, tmp_path, monkeypatch
+):
+    def run_pytest(args, *, cwd, **kwargs):
+        assert cwd == REPO_ROOT
+        json_path = next(
+            arg.removeprefix("--benchmark-json=")
+            for arg in args
+            if arg.startswith("--benchmark-json=")
+        )
+        _write_json(Path(json_path), {"benchmarks": [_bench("test_alpha", 1.0)]})
+        return subprocess.CompletedProcess(args, 0, stdout="1 passed in 1.0s\n", stderr="")
+
+    monkeypatch.setattr(baseline_mod, "_git_head_sha", lambda **kwargs: "a" * 40)
+    monkeypatch.setattr(baseline_mod.subprocess, "run", run_pytest)
+    monkeypatch.chdir(tmp_path)
+    output = Path("baseline.json")
+
+    assert baseline_mod.create_baseline(output=output) == 0
+    data = baseline_mod.load_json(output)
+    assert data["benchmarks"] == [_bench("test_alpha", 1.0)]
+    assert data["environment"]["code_sha"] == "a" * 40
+    assert list(tmp_path.iterdir()) == [tmp_path / output]
+
+
+@pytest.mark.parametrize(
+    "returncode, contents", [(1, '{"benchmarks": [1]}'), (0, '{"benchmarks": []}'), (0, "[]")]
+)
+def test_create_preserves_baseline_if_benchmark_results_fail(
+    baseline_mod, tmp_path, monkeypatch, returncode, contents
+):
+    def run_pytest(args, **kwargs):
+        json_path = next(
+            arg.removeprefix("--benchmark-json=")
+            for arg in args
+            if arg.startswith("--benchmark-json=")
+        )
+        Path(json_path).write_text(contents, encoding="utf-8")
+        return subprocess.CompletedProcess(args, returncode, stdout="pytest summary\n", stderr="")
+
+    monkeypatch.setattr(baseline_mod.subprocess, "run", run_pytest)
+    original = _doc([_bench("test_existing", 2.0)])
+    output = _write_json(tmp_path / "baseline.json", original)
+
+    assert baseline_mod.create_baseline(output=output) == 1
+    assert baseline_mod.load_json(output) == original
+    assert list(tmp_path.iterdir()) == [output]
 
 
 # ---------------------------------------------------------------------------

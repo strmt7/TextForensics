@@ -18,6 +18,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -114,6 +115,9 @@ def stamp_identity(
     except (OSError, json.JSONDecodeError) as exc:
         print(f"error: cannot read results file {results}: {exc}", file=sys.stderr)
         return 1
+    if not isinstance(data, dict):
+        print(f"error: expected a benchmark JSON object in {results}", file=sys.stderr)
+        return 1
     if not data.get("benchmarks"):
         print(f"error: no benchmarks in {results}; refusing to stamp an empty run", file=sys.stderr)
         return 1
@@ -141,42 +145,40 @@ def save_json(path: Path, data: dict[str, Any]) -> None:
 
 def create_baseline(*, output: Path) -> int:
     """Create a new performance baseline from current pytest-benchmark results."""
-    # Run pytest-benchmark and capture output
-    import subprocess
-
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "tests/test_performance.py",
-            "--benchmark-only",
-            "--benchmark-min-rounds=5",
-            "--benchmark-json=-",  # Output to stdout
-            "-q",
-        ],
-        capture_output=True,
-        text=True,
-    )
-
-    if result.returncode != 0:
-        print(f"Failed to run benchmarks: {result.stderr}", file=sys.stderr)
-        return 1
-
     try:
-        benchmark_data = json.loads(result.stdout)
-    except json.JSONDecodeError as e:
-        print(f"Failed to parse benchmark output: {e}", file=sys.stderr)
-        print(f"stdout: {result.stdout[:500]}", file=sys.stderr)
+        # Stage and stamp the plugin's JSON before replacing an existing baseline.
+        with TemporaryDirectory(
+            dir=output.absolute().parent, prefix=".textforensics-benchmark-"
+        ) as temp_dir:
+            results = Path(temp_dir) / "results.json"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "tests/test_performance.py",
+                    "--benchmark-only",
+                    "--benchmark-min-rounds=5",
+                    f"--benchmark-json={results}",
+                    "-q",
+                ],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if result.returncode:
+                print(f"error: benchmarks exited with status {result.returncode}", file=sys.stderr)
+                print(result.stdout + result.stderr, file=sys.stderr, end="")
+                return 1
+            if stamp_identity(results=results):
+                return 1
+            results.replace(output)
+    except OSError as exc:
+        print(f"error: could not create baseline at {output}: {exc}", file=sys.stderr)
         return 1
 
-    # Save baseline, stamped with the environment identity so a later
-    # comparison can prove it was measured on identical pinned
-    # code/environment (ENG-13).
-    save_json(output, benchmark_data)
-    stamp_identity(results=output)
     print(f"Created baseline: {output}")
-    print(f"  Benchmarks: {len(benchmark_data.get('benchmarks', {}))}")
     return 0
 
 
