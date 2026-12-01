@@ -85,9 +85,10 @@ and shallow checkouts.
   files. The two removed mutation entries in the web history and calibration
   save refactors correspond to deleted operations.
 
-The cloud commits remain local. Automatic approval review rejected
-the GitHub `main` push because it requires explicit authorization.
-Hosted verification and the first benchmark artifact are pending.
+GitHub `main` advanced to the verified cloud checkpoint `c75bd83` after
+authorization. The first hosted benchmark finished measuring, then failed
+to resolve a prior baseline because GitHub supplied the `main` default for
+the empty input. R6 uses an explicit bootstrap flag.
 
 ---
 
@@ -326,14 +327,14 @@ Ordered by a sensible execution sequence, not by priority alone. Items R1–R3 a
 
 **Dependencies:** run AFTER R1–R3 (it touches the mutation runner, which every wave depends on). Do NOT run it concurrently with any other wave that changes the baseline.
 
-### R6. Benchmark bootstrap — dispatch `benchmark.yml` once with empty `baseline-ref`
+### R6. Benchmark bootstrap with `bootstrap-baseline`
 
 **Priority:** Medium. The cloud workflow fix must reach GitHub `main`
 before the first usable baseline can be published.
 
-1. Dispatch `benchmark.yml` on the updated `main` with `baseline-ref`
-   explicitly empty and `python-version` set to `3.12`.
-   `gh workflow run benchmark.yml --ref main -f baseline-ref= -f python-version=3.12`
+1. Dispatch `benchmark.yml` on the updated `main` with `bootstrap-baseline`
+   enabled and `python-version` set to `3.12`.
+   `gh workflow run benchmark.yml --ref main -f bootstrap-baseline=true -f python-version=3.12`
 2. Record the run ID, head SHA, and workflow conclusion. The bootstrap
    run should conclude `success`. Its `comparison-status.json` should
    report `skipped` because the bootstrap creates the baseline.

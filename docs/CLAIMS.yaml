@@ -105,13 +105,13 @@ claims:
     status: "verified"
     evidence_type: "doc"
     evidence_path: "pyproject.toml"
-    doc_sha256: "f4400f8b1ec25475e60fe083eda29080138e880e829eaef0f640b211448d4b28"
-    doc_as_of_sha: "973272ba33fe331b4280e5a2b6a8c2d6c29b593e"
+    doc_sha256: "b8dd1fdf021ba7d74f70c2033ebe58e2f56c197455598b59a680f2c27680b278"
+    doc_as_of_sha: "cb1d4063b186574e8f886a772ae5709a4d82a798"
 
     doc_state: "implemented"
     owner: "core"
     last_verified: "2026-11-06"
-    notes: "Digest re-recorded 2026-11-15 after the ENG-09 atheris marker (fuzzing extra); the license declaration itself is unchanged. Digest re-recorded 2026-11-16 after the ENG-10 build-chain reconciliation (build-system pins); the license declaration itself is unchanged."
+    notes: "Digest re-recorded 2026-11-15 after the ENG-09 atheris marker (fuzzing extra); the license declaration itself is unchanged. Digest re-recorded 2026-11-16 after the ENG-10 build-chain reconciliation (build-system pins); the license declaration itself is unchanged. Digest re-recorded on 2026-12-01 for the SPDX license expression and packaged license file metadata."
     evidence_record_id: "EV-20261106-doc-license"
     run_artifact_sha256: "bb20f84e7054fdd52c0a1821c27b03f7713558c0aecdf53d16595bbfea1e2858"
     values:

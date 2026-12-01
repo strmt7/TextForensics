@@ -470,22 +470,21 @@ def compare_baselines(
 
 
 def resolve_baseline_requirement(
-    *, event_name: str, baseline_ref_input: str | None
+    *,
+    event_name: str,
+    baseline_ref_input: str | None,
+    bootstrap_baseline: bool = False,
+    workflow_ref: str = "refs/heads/main",
 ) -> tuple[str, str]:
     """Decide whether baseline comparison is required for a workflow event.
 
     Returns (status, baseline_ref) where status is one of the shared
     gate vocabulary values ``required`` / ``skipped``:
 
-    - ``push`` / ``schedule``: comparison is REQUIRED; the baseline ref
-      defaults to ``main`` (an immutable baseline artifact is resolved
-      from the latest successful benchmark run on that ref).
-    - ``workflow_dispatch`` with a non-empty ``baseline-ref`` input:
-      comparison is REQUIRED against that ref.
-    - ``workflow_dispatch`` with an explicitly empty ``baseline-ref``
-      input: comparison is ``skipped`` (explicit opt-out, with reason) —
-      never a pass. Any other event with an empty input is ``required``
-      against ``main``.
+    A manual dispatch on ``main`` with ``bootstrap-baseline`` enabled
+    skips comparison so it can publish the first baseline. On another
+    ref, that flag is invalid. All other runs compare against the
+    specified baseline ref, which defaults to ``main``.
 
     The workflow's compare step mirrors this decision table; the
     structural tests in tests/test_performance_baseline.py assert the
@@ -493,7 +492,9 @@ def resolve_baseline_requirement(
     ``baseline-ref`` input (push/schedule).
     """
     ref = (baseline_ref_input or "").strip()
-    if event_name == "workflow_dispatch" and baseline_ref_input == "":
+    if event_name == "workflow_dispatch" and bootstrap_baseline:
+        if workflow_ref != "refs/heads/main":
+            raise ValueError("Benchmark bootstrap must run on main.")
         return ("skipped", "")
     if ref:
         return ("required", ref)

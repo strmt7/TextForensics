@@ -22,10 +22,15 @@ on:
         default: false
         type: boolean
       baseline-ref:
-        description: "Branch with a performance baseline (empty on first run)"
+        description: "Branch with a performance baseline"
         required: false
         default: "main"
         type: string
+      bootstrap-baseline:
+        description: "Seed the baseline on main and skip comparison for this run"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -86,10 +91,8 @@ jobs:
         run: python -m pytest tests/test_benchmarks.py -v --tb=short
 
       # ENG-13: resolve the immutable baseline BEFORE downloading it.
-      # Comparison is REQUIRED by default (push/schedule/dispatch):
-      # the only legitimate skip is a workflow_dispatch whose
-      # baseline-ref input is explicitly empty, and that is reported as
-      # status=skipped with a reason — never as a pass. The baseline is
+      # Comparison is required by default. A manual bootstrap on main
+      # reports status=skipped with a reason. The baseline is
       # the latest successful benchmark run on the resolved ref; its run
       # id AND head SHA are recorded so the comparison is against one
       # immutable run, not "whatever artifact happens to exist", and
@@ -101,20 +104,23 @@ jobs:
       #
       # BOOTSTRAP: no successful benchmark run exists yet, so the first
       # run after this lands cannot resolve a baseline. Bootstrap once
-      # with a workflow_dispatch on main whose baseline-ref input is
-      # explicitly empty: comparison is skipped for that run and the
-      # upload step below publishes the first stamped baseline; later
-      # runs resolve and compare against it.
+      # with a workflow_dispatch on main and bootstrap-baseline=true.
+      # GitHub can substitute a default for an empty string input.
       - name: Resolve baseline run
         id: resolve-baseline
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RAW_REF: ${{ github.event.inputs.baseline-ref }}
+          BOOTSTRAP_BASELINE: ${{ inputs.bootstrap-baseline }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -z "$RAW_REF" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$BOOTSTRAP_BASELINE" = "true" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Benchmark bootstrap must run on main."
+              exit 1
+            fi
             echo "status=skipped" >> "$GITHUB_OUTPUT"
-            echo "reason=workflow_dispatch with empty baseline-ref input (explicit opt-out)" >> "$GITHUB_OUTPUT"
-            echo "::warning::Baseline comparison skipped: workflow_dispatch with empty baseline-ref input."
+            echo "reason=workflow_dispatch with bootstrap-baseline=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Baseline comparison skipped for the explicit bootstrap run."
             exit 0
           fi
           REF="${RAW_REF:-main}"

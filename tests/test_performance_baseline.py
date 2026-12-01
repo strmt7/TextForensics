@@ -12,7 +12,9 @@
 
 import importlib.util
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -488,8 +490,7 @@ def test_stamp_empty_benchmarks_fails(baseline_mod, tmp_path, capsys):
 def test_resolve_baseline_requirement_event_payloads(baseline_mod):
     """push/schedule/dispatch must require comparison by default.
 
-    Only an explicit workflow_dispatch with baseline-ref '' opts out,
-    and then the outcome is 'skipped' with a reason — never a pass.
+    A manual bootstrap on main reports a skipped comparison.
     """
     resolve = baseline_mod.resolve_baseline_requirement
     assert resolve(event_name="push", baseline_ref_input=None) == ("required", "main")
@@ -502,8 +503,21 @@ def test_resolve_baseline_requirement_event_payloads(baseline_mod):
         "required",
         "HEAD~1",
     )
-    status, _ref = resolve(event_name="workflow_dispatch", baseline_ref_input="")
-    assert status == "skipped"
+    assert resolve(event_name="workflow_dispatch", baseline_ref_input="") == ("required", "main")
+    assert resolve(
+        event_name="workflow_dispatch", baseline_ref_input="main", bootstrap_baseline=True
+    ) == ("skipped", "")
+    assert resolve(event_name="schedule", baseline_ref_input="main", bootstrap_baseline=True) == (
+        "required",
+        "main",
+    )
+    with pytest.raises(ValueError, match="must run on main"):
+        resolve(
+            event_name="workflow_dispatch",
+            baseline_ref_input="main",
+            bootstrap_baseline=True,
+            workflow_ref="refs/heads/review",
+        )
     # No event may resolve to "passed" without a baseline.
     for event in ("push", "schedule", "workflow_dispatch"):
         status, _ref = resolve(event_name=event, baseline_ref_input=None)
@@ -525,6 +539,59 @@ def _step_by_name(name_fragment: str):
         if name_fragment in str(step.get("name", "")):
             return step
     raise AssertionError(f"no step matching {name_fragment!r} in benchmark.yml")
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="GitHub Actions uses Bash")
+@pytest.mark.parametrize(
+    ("event", "flag", "ref", "status"),
+    [
+        ("workflow_dispatch", "true", "refs/heads/main", "skipped"),
+        ("workflow_dispatch", "false", "refs/heads/main", "required"),
+        ("schedule", "true", "refs/heads/main", "required"),
+        ("workflow_dispatch", "true", "refs/heads/review", "error"),
+    ],
+)
+def test_benchmark_resolver_uses_explicit_bootstrap_flag(tmp_path, event, flag, ref, status):
+    script = str(_step_by_name("Resolve baseline run")["run"])
+    output = tmp_path / "github-output"
+    env = {
+        **os.environ,
+        "GITHUB_EVENT_NAME": event,
+        "GITHUB_REF": ref,
+        "GITHUB_OUTPUT": output.name,
+        "GITHUB_REPOSITORY": "owner/example",
+        "BOOTSTRAP_BASELINE": flag,
+        "RAW_REF": "main",
+    }
+    gh_stub = r"""gh() {
+  case "$*" in
+    *'/artifacts?per_page=100'*) printf '1\n' ;;
+    *) printf '123\tabcdef\n' ;;
+  esac
+}
+"""
+    result = subprocess.run(
+        ["bash", "-e", "-o", "pipefail", "-c", gh_stub + script],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    if status == "error":
+        assert result.returncode == 1
+        assert "main" in result.stdout
+        assert not output.exists()
+    else:
+        assert result.returncode == 0, result.stderr
+        metadata = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        assert metadata["status"] == status
+        if status == "skipped":
+            assert "bootstrap-baseline" in metadata["reason"]
+            assert "run_id" not in metadata
+        else:
+            assert metadata["run_id"] == "123"
+            assert metadata["baseline_sha"] == "abcdef"
 
 
 def test_benchmark_download_pin_is_valid_download_artifact_commit():
