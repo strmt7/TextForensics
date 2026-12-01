@@ -125,6 +125,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - Rich report output shows a terminal summary. When Rich is unavailable,
   the CLI writes valid JSON and sends the warning to stderr.
 - Deterministic reports reject malformed fixed timestamps before running detectors.
+- Readiness checks look for critical disk shortages on every configured storage path,
+  even after a warning on an earlier path.
 - Interrupted CLI report, calibration, and threshold artifact saves preserve the
   previous complete file.
 - Browser submissions and reopened drafts preserve leading and trailing

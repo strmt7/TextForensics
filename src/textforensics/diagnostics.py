@@ -525,17 +525,17 @@ class DiagnosticsEngine:
 
     def _check_disk_space(self) -> tuple[bool, str]:
         """Check available disk space."""
+        warning = None
         for path in self.storage_paths:
             try:
-                usage = psutil.disk_usage(path)
-                free_gb = usage.free / (1024**3)
-                if free_gb < 1.0:
-                    return False, f"Low disk space: {free_gb:.2f} GB free on {path}"
-                elif free_gb < 5.0:
-                    return True, f"Warning: {free_gb:.2f} GB free on {path}"
+                free_gb = psutil.disk_usage(path).free / (1024**3)
             except Exception as e:
                 return False, f"Failed to check disk space on {path}: {e}"
-        return True, "Sufficient disk space"
+            if free_gb < 1.0:
+                return False, f"Low disk space: {free_gb:.2f} GB free on {path}"
+            if free_gb < 5.0 and warning is None:
+                warning = f"Warning: {free_gb:.2f} GB free on {path}"
+        return True, warning or "Sufficient disk space"
 
     def _check_memory(self) -> tuple[bool, str]:
         """Check available memory."""

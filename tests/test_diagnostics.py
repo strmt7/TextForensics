@@ -205,12 +205,31 @@ class TestDiagnosticsEngine:
         assert engine.metrics_collector is not None
         assert engine.readiness_assessor is not None
 
-    def test_disk_space_check(self):
-        engine = create_diagnostics_engine(storage_paths=[Path.cwd()])
-        passed, msg = engine._check_disk_space()
-        # On some systems disk might be low, so we just check that the function runs
-        assert isinstance(passed, bool)
-        assert "disk space" in msg.lower()
+    @pytest.mark.parametrize(
+        ("free_gb", "passed", "message"),
+        [
+            ((5.0, 6.0), True, "Sufficient disk space"),
+            ((1.0, 5.0), True, "Warning: 1.00 GB free on {cache}"),
+            ((5.0, 4.3), True, "Warning: 4.30 GB free on {data}"),
+            ((4.3, 3.8), True, "Warning: 4.30 GB free on {cache}"),
+            ((0.5, 5.0), False, "Low disk space: 0.50 GB free on {cache}"),
+            ((4.3, 0.5), False, "Low disk space: 0.50 GB free on {data}"),
+            ((4.3, None), False, "Failed to check disk space on {data}: unavailable"),
+        ],
+    )
+    def test_disk_space_check(self, monkeypatch, tmp_path, free_gb, passed, message):
+        cache, data = tmp_path / "cache", tmp_path / "data"
+        free_by_path = dict(zip((cache, data), free_gb, strict=True))
+
+        def disk_usage(path):
+            free = free_by_path[path]
+            if free is None:
+                raise OSError("unavailable")
+            return SimpleNamespace(free=int(free * 1024**3))
+
+        monkeypatch.setattr("textforensics.diagnostics.psutil.disk_usage", disk_usage)
+        engine = create_diagnostics_engine(storage_paths=[cache, data])
+        assert engine._check_disk_space() == (passed, message.format(cache=cache, data=data))
 
     @pytest.mark.parametrize(
         ("percent", "expected"),
