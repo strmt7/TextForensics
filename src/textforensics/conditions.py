@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -570,10 +571,6 @@ _SCRIPT_LANGUAGE_HINTS: dict[str, tuple[str, str]] = {
 }
 
 
-def _word_count(text: str) -> int:
-    return len(_WORD_RE.findall(text))
-
-
 def length_band(word_count: int) -> str:
     """Return the declared length band for a word count."""
     if isinstance(word_count, bool) or not isinstance(word_count, int):
@@ -589,33 +586,31 @@ def length_band(word_count: int) -> str:
 def detect_script(text: str) -> str:
     """Return the dominant script, or ``unknown`` when no letters are present."""
     counts: dict[str, int] = {}
-    for character in text:
+    for character, frequency in Counter(text).items():
         if not _LETTER_RE.match(character):
             continue
         codepoint = ord(character)
         name = unicodedata.name(character, "")
         if "CJK UNIFIED IDEOGRAPH" in name or "CJK COMPATIBILITY IDEOGRAPH" in name:
-            counts["han"] = counts.get("han", 0) + 1
+            counts["han"] = counts.get("han", 0) + frequency
             continue
         if "HIRAGANA" in name or "KATAKANA" in name:
-            counts["kana"] = counts.get("kana", 0) + 1
+            counts["kana"] = counts.get("kana", 0) + frequency
             continue
         for script, start, end in _SCRIPT_RANGES:
             if start <= codepoint <= end:
-                counts[script] = counts.get(script, 0) + 1
+                counts[script] = counts.get(script, 0) + frequency
                 break
     if not counts:
         return "unknown"
     return max(counts.items(), key=lambda item: (item[1], item[0]))[0]
 
 
-def _language_scores(text: str) -> dict[str, int]:
-    words = [item.lower() for item in _WORD_RE.findall(text)]
-    if not words:
-        return {}
+def _language_scores(words: list[str]) -> dict[str, int]:
+    frequencies = Counter(word.lower() for word in words)
     scores: dict[str, int] = {}
     for language, stopwords in _STOPWORDS.items():
-        hits = sum(1 for word in words if word in stopwords)
+        hits = sum(frequencies[word] for word in frequencies.keys() & stopwords)
         if hits:
             scores[language] = hits
     return scores
@@ -627,7 +622,11 @@ def detect_language(text: str, script: str) -> tuple[str, str, dict[str, Any]]:
     The function is intentionally conservative. Short texts and ambiguous
     stopword profiles return ``und`` rather than a guess.
     """
-    word_count = _word_count(text)
+    return _detect_language(_WORD_RE.findall(text), script)
+
+
+def _detect_language(words: list[str], script: str) -> tuple[str, str, dict[str, Any]]:
+    word_count = len(words)
     if word_count < 8:
         return "und", "low", {"reason": "too_short", "word_count": word_count}
 
@@ -638,7 +637,7 @@ def detect_language(text: str, script: str) -> tuple[str, str, dict[str, Any]]:
         language, confidence = hint
         return language, confidence, {"script": script, "reason": "script_hint"}
 
-    scores = _language_scores(text)
+    scores = _language_scores(words)
     if not scores:
         return "und", "low", {"stopword_hits": {}, "reason": "no_stopword_hits"}
 
@@ -795,9 +794,10 @@ def extract_conditions(
         raise TypeError("declared must be a mapping or None.")
 
     normalized_declared = _validate_declared(declared or {})
-    words = _word_count(text)
+    tokens = _WORD_RE.findall(text)
+    words = len(tokens)
     script = detect_script(text)
-    language, language_confidence, language_cues = detect_language(text, script)
+    language, language_confidence, language_cues = _detect_language(tokens, script)
     domain, domain_confidence, domain_cues = detect_domain(text)
 
     if "language" in normalized_declared:

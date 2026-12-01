@@ -84,9 +84,9 @@ def _entropy(counts: Counter[str], total: int) -> float:
 def _sentence_starts(sentences: list[str]) -> list[str]:
     starts: list[str] = []
     for sentence in sentences:
-        words = WORD_RE.findall(sentence.lower())
+        words = [match[0] for match in islice(WORD_RE.finditer(sentence.lower()), 2)]
         if words:
-            starts.append(" ".join(words[:2]))
+            starts.append(" ".join(words))
     return starts
 
 
