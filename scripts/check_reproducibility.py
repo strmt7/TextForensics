@@ -2,8 +2,7 @@
 """Executable reproducibility check (ENG-03, W6).
 
 Builds the TextForensics wheel + sdist TWICE from two independent
-clean source copies (``git archive HEAD`` exports, so untracked and
-uncommitted files cannot leak into either build), with
+clean exports of one source commit, using that commit's tools lockfile, with
 ``SOURCE_DATE_EPOCH=1704067200`` and ``PYTHONHASHSEED=0``, using the
 exact audited build profile (the pinned build/setuptools/wheel from
 ``requirements-tools-hashed.txt``, installed into a throwaway venv),
@@ -38,10 +37,11 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+from contextlib import nullcontext
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-TOOLS_LOCKFILE = REPO_ROOT / "requirements-tools-hashed.txt"
+TOOLS_LOCKFILE = "requirements-tools-hashed.txt"
 DEFAULT_SDE = 1704067200
 
 
@@ -63,14 +63,14 @@ def _run(
     return subprocess.run(cmd, cwd=str(cwd), env=merged, capture_output=True, text=True)
 
 
-def _tools_lockfile_pins() -> dict[str, str]:
+def _tools_lockfile_pins(path: Path) -> dict[str, str]:
     """The pinned build profile, read from the tools lockfile."""
     import re
 
     pins: dict[str, str] = {}
     for match in re.finditer(
         r"^([A-Za-z0-9_.\-]+)==([^\s\\]+)",
-        TOOLS_LOCKFILE.read_text(encoding="utf-8"),
+        path.read_text(encoding="utf-8"),
         re.M,
     ):
         pins[match.group(1).lower().replace("_", "-")] = match.group(2)
@@ -89,17 +89,18 @@ def _git_toplevel(source: Path) -> Path:
     return Path(result.stdout.strip())
 
 
-def _export_clean_copy(source_root: Path, dest: Path) -> None:
-    """Export a pristine copy of HEAD into dest (no .git, no untracked files)."""
+def _export_clean_copy(source_root: Path, revision: str, dest: Path) -> None:
+    """Export a pristine copy of the selected commit into dest."""
     dest.mkdir(parents=True, exist_ok=True)
     archive = subprocess.run(
-        ["git", "-C", str(source_root), "archive", "HEAD"],
+        ["git", "-C", str(source_root), "archive", revision],
         capture_output=True,
         check=False,
     )
     if archive.returncode != 0:
         raise RuntimeError(
-            f"git archive HEAD failed in {source_root}: {archive.stderr.decode(errors='replace')[-1000:]}"
+            f"git archive {revision} failed in {source_root}: "
+            f"{archive.stderr.decode(errors='replace')[-1000:]}"
         )
     with tarfile.open(fileobj=io.BytesIO(archive.stdout), mode="r|") as tar:
         # filter="data": the archive is our own `git archive HEAD` output,
@@ -124,7 +125,7 @@ def _normalize_mtimes(root: Path, epoch: int) -> None:
             os.utime(Path(dirpath) / name, (epoch, epoch))
 
 
-def _make_build_venv(workdir: Path) -> Path:
+def _make_build_venv(workdir: Path, lockfile: Path) -> Path:
     """Create a venv with the pinned build tools (ENG-10 profile)."""
     venv = workdir / "build-venv"
     result = _run([sys.executable, "-m", "venv", str(venv)], cwd=workdir)
@@ -142,7 +143,7 @@ def _make_build_venv(workdir: Path) -> Path:
             "--quiet",
             "--require-hashes",
             "-r",
-            str(TOOLS_LOCKFILE),
+            str(lockfile),
         ],
         cwd=workdir,
     )
@@ -267,41 +268,55 @@ def compare_sdists(first: Path, second: Path) -> list[str]:
 def check_reproducibility(source: Path, epoch: int, workdir: Path) -> dict[str, object]:
     """Run the two-build comparison; return a report dict.
 
-    Raises RuntimeError if the builds cannot be performed. The report
-    carries ``identical`` (bool), the artifact hashes, and ``diffs``
-    (list of member-level explanations, empty when identical).
+    Raises OSError or RuntimeError when inputs are missing or a build
+    fails. The report records the source commit, tools lockfile digest,
+    artifact hashes, and any member-level differences.
     """
     source_root = _git_toplevel(source)
+    revision = _run(["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=source_root)
+    if revision.returncode:
+        raise RuntimeError(f"could not resolve HEAD in {source_root}: {revision.stderr.strip()}")
+    source_sha = revision.stdout.strip()
     copy_a = workdir / "copy-a"
     copy_b = workdir / "copy-b"
-    _export_clean_copy(source_root, copy_a)
-    _export_clean_copy(source_root, copy_b)
+    _export_clean_copy(source_root, source_sha, copy_a)
+    _export_clean_copy(source_root, source_sha, copy_b)
+    lockfile = copy_a / TOOLS_LOCKFILE
+    pins = _tools_lockfile_pins(lockfile)
+    profile_tools = ("build", "setuptools", "wheel")
+    missing_pins = [name for name in profile_tools if name not in pins]
+    if missing_pins:
+        raise RuntimeError(
+            f"{TOOLS_LOCKFILE} at {source_sha} lacks pins for {', '.join(missing_pins)}"
+        )
+    lockfile_sha256 = _sha256_file(lockfile)
     _normalize_mtimes(copy_a, epoch)
     _normalize_mtimes(copy_b, epoch)
-    build_python = _make_build_venv(workdir)
+    build_python = _make_build_venv(workdir, lockfile)
     out_a = workdir / "dist-a"
     out_b = workdir / "dist-b"
     artifacts_a = _build_once(build_python, copy_a, out_a, epoch)
     artifacts_b = _build_once(build_python, copy_b, out_b, epoch)
     diffs: list[str] = []
+    artifact_hashes: dict[str, str] = {}
     for kind in ("wheel", "sdist"):
         hash_a = _sha256_file(artifacts_a[kind])
         hash_b = _sha256_file(artifacts_b[kind])
+        artifact_hashes[f"{kind}_a_sha256"] = hash_a
+        artifact_hashes[f"{kind}_b_sha256"] = hash_b
         if hash_a != hash_b:
             diffs.append(f"{kind} differs: {artifacts_a[kind].name} sha256={hash_a} vs {hash_b}")
             if kind == "wheel":
                 diffs.extend(compare_wheels(artifacts_a[kind], artifacts_b[kind]))
             else:
                 diffs.extend(compare_sdists(artifacts_a[kind], artifacts_b[kind]))
-    pins = _tools_lockfile_pins()
     report: dict[str, object] = {
         "source_root": str(source_root),
+        "source_sha": source_sha,
         "source_date_epoch": epoch,
-        "build_profile": {name: pins[name] for name in ("build", "setuptools", "wheel")},
-        "wheel_a_sha256": _sha256_file(artifacts_a["wheel"]),
-        "wheel_b_sha256": _sha256_file(artifacts_b["wheel"]),
-        "sdist_a_sha256": _sha256_file(artifacts_a["sdist"]),
-        "sdist_b_sha256": _sha256_file(artifacts_b["sdist"]),
+        "build_profile": {name: pins[name] for name in profile_tools},
+        "tools_lockfile_sha256": lockfile_sha256,
+        **artifact_hashes,
         "identical": not diffs,
         "diffs": diffs,
     }
@@ -335,27 +350,31 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    tmp = tempfile.TemporaryDirectory(prefix="w6b-repro-")
-    workdir = Path(tmp.name)
     try:
-        report = check_reproducibility(args.source, args.sde, workdir)
-    except RuntimeError as exc:
+        if args.outdir is not None:
+            args.outdir.mkdir(parents=True, exist_ok=True)
+        if args.keep:
+            kept_dir = tempfile.mkdtemp(prefix="textforensics-repro-", dir=args.outdir)
+            print(f"Keeping work directory: {kept_dir}")
+            temporary = nullcontext(kept_dir)
+        else:
+            temporary = tempfile.TemporaryDirectory(prefix="textforensics-repro-")
+        with temporary as temp_dir:
+            workdir = Path(temp_dir).resolve()
+            report = check_reproducibility(args.source, args.sde, workdir)
+            if args.outdir is not None:
+                # Both builds produce the same file names, so keep them apart.
+                for label, name in (("build-a", "dist-a"), ("build-b", "dist-b")):
+                    dest_dir = args.outdir / label
+                    dest_dir.mkdir(parents=True, exist_ok=True)
+                    for artifact in (workdir / name).glob("*"):
+                        shutil.copy2(artifact, dest_dir / artifact.name)
+                (args.outdir / "report.json").write_text(
+                    json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+                )
+    except (OSError, RuntimeError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
-        tmp.cleanup()
         return 1
-
-    if args.outdir is not None:
-        args.outdir.mkdir(parents=True, exist_ok=True)
-        # Keep the two builds apart: both produce the same file names,
-        # so a flat copy would overwrite build A with build B.
-        for label, name in (("build-a", "dist-a"), ("build-b", "dist-b")):
-            dest_dir = args.outdir / label
-            dest_dir.mkdir(parents=True, exist_ok=True)
-            for artifact in (workdir / name).glob("*"):
-                shutil.copy2(artifact, dest_dir / artifact.name)
-        (args.outdir / "report.json").write_text(
-            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
 
     if report["identical"]:
         print(

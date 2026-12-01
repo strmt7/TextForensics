@@ -19,8 +19,10 @@ Red-first tests, written from the audit finding before the source fix:
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import io
+import subprocess
 import sys
 import tarfile
 import zipfile
@@ -76,6 +78,33 @@ def _make_sdist(path: Path, members: dict[str, bytes]) -> None:
 @pytest.fixture(scope="module")
 def check_module():
     return _load_check_script()
+
+
+@pytest.fixture
+def build_source(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    lockfile = source / "requirements-tools-hashed.txt"
+    lockfile.write_bytes(b"build==1.2.3\nsetuptools==80.0.0\nwheel==0.45.0\n")
+    subprocess.run(["git", "init", "-q"], cwd=source, check=True)
+    subprocess.run(["git", "add", lockfile.name], cwd=source, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Build Test",
+            "-c",
+            "user.email=build-test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "Lock the build profile",
+        ],
+        cwd=source,
+        check=True,
+    )
+    return source
 
 
 class TestCompareFunctions:
@@ -138,7 +167,7 @@ class TestCompareFunctions:
         assert "timestamp" not in joined
 
     def test_check_reproducibility_reports_difference_fatally(
-        self, tmp_path, check_module, monkeypatch
+        self, tmp_path, check_module, monkeypatch, build_source
     ):
         # The fatal path: when the two builds differ, the check must
         # report identical=False with member diffs (main() turns that
@@ -161,15 +190,71 @@ class TestCompareFunctions:
             return {"wheel": wheel_b, "sdist": sdist_b}
 
         monkeypatch.setattr(check_module, "_build_once", fake_build_once)
-        monkeypatch.setattr(check_module, "_export_clean_copy", lambda *a: None)
         monkeypatch.setattr(check_module, "_normalize_mtimes", lambda *a: None)
-        monkeypatch.setattr(check_module, "_make_build_venv", lambda workdir: Path("python"))
-        monkeypatch.setattr(check_module, "_git_toplevel", lambda source: tmp_path)
-        report = check_module.check_reproducibility(tmp_path, 1704067200, tmp_path)
+        monkeypatch.setattr(check_module, "_make_build_venv", lambda *a: Path("python"))
+        report = check_module.check_reproducibility(build_source, 1704067200, tmp_path / "repro")
         assert report["identical"] is False
         assert report["wheel_a_sha256"] != report["wheel_b_sha256"]
         assert report["sdist_a_sha256"] == report["sdist_b_sha256"]
         assert any("pkg/code.py" in d for d in report["diffs"])
+
+
+def test_build_profile_comes_from_archived_source(
+    tmp_path, check_module, monkeypatch, build_source
+):
+    lockfile = build_source / "requirements-tools-hashed.txt"
+    archived_lock = lockfile.read_bytes()
+    source_sha = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=build_source, text=True
+    ).strip()
+    lockfile.write_text("build==9.9.9\n", encoding="utf-8")
+
+    workdir = tmp_path / "repro"
+    used_locks = []
+
+    def fake_build_venv(workdir, lockfile):
+        used_locks.append(lockfile.read_bytes())
+        return Path("python")
+
+    wheel = tmp_path / "build.whl"
+    sdist = tmp_path / "build.tar.gz"
+    _make_wheel(wheel, {"pkg/code.py": b"v1"})
+    _make_sdist(sdist, {"pkg-0.2.0/setup.py": b"a"})
+    monkeypatch.setattr(check_module, "_make_build_venv", fake_build_venv)
+    monkeypatch.setattr(check_module, "_build_once", lambda *a: {"wheel": wheel, "sdist": sdist})
+
+    report = check_module.check_reproducibility(build_source, 1704067200, workdir)
+
+    assert used_locks == [archived_lock]
+    assert report["source_sha"] == source_sha
+    assert report["tools_lockfile_sha256"] == hashlib.sha256(archived_lock).hexdigest()
+    assert report["build_profile"] == {"build": "1.2.3", "setuptools": "80.0.0", "wheel": "0.45.0"}
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_cli_preserves_work_directory_only_when_requested(
+    tmp_path, check_module, monkeypatch, keep
+):
+    workdirs = []
+
+    def fake_check(source, epoch, workdir):
+        workdirs.append(workdir)
+        (workdir / "build-note.txt").write_text("build note", encoding="utf-8")
+        return {"identical": True, "wheel_a_sha256": "wheel", "sdist_a_sha256": "sdist"}
+
+    monkeypatch.setattr(check_module, "check_reproducibility", fake_check)
+    outdir = tmp_path / "output"
+    args = ["--outdir", str(outdir)]
+    if keep:
+        args.append("--keep")
+
+    assert check_module.main(args) == 0
+    [workdir] = workdirs
+    assert workdir.exists() is keep
+    if keep:
+        assert workdir.parent == outdir
+        assert (workdir / "build-note.txt").read_text(encoding="utf-8") == "build note"
+    assert (outdir / "report.json").is_file()
 
 
 class TestReproducibilityWorkflowIsFatal:
