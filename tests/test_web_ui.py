@@ -507,6 +507,41 @@ class TestCompareEndpoint:
         assert "detector_comparison" in result
         assert isinstance(result["detector_comparison"], list)
 
+    @pytest.mark.parametrize(
+        ("changes", "expected"),
+        [
+            ({}, 0.3),
+            ({"detector_version": "2"}, None),
+            ({"calibration_id": "other-calibration"}, None),
+            ({"calibration_id": None}, None),
+            ({"runtime": {"mode": "local", "model_id": "model-b"}}, None),
+        ],
+    )
+    def test_compare_delta_requires_matching_detector_and_calibration(
+        self, client, changes, expected
+    ):
+        observation = {
+            "detector_id": "example-detector",
+            "detector_version": "1",
+            "detector_family": "statistical",
+            "calibration_id": "calibration-v1",
+            "calibrated_ai_probability": 0.3,
+            "runtime": {"mode": "local", "model_id": "model-a"},
+        }
+        comparison = {**observation, "calibrated_ai_probability": 0.6, **changes}
+        response = client.post(
+            "/api/compare",
+            json={
+                "a": {"detector_results": [observation]},
+                "b": {"detector_results": [comparison]},
+            },
+        )
+        assert response.status_code == 200
+        [row] = response.json()["detector_comparison"]
+        assert row["score_a"] == 0.3
+        assert row["score_b"] == 0.6
+        assert row["score_diff"] == expected
+
 
 # ── History endpoint ───────────────────────────────────────────────
 
@@ -557,6 +592,42 @@ class TestHistoryEndpoint:
         assert "entries" in data
         for entry in data["entries"]:
             assert entry["verdict"] == "ai_like"
+
+    def test_history_family_filter_matches_consensus_votes(self, client):
+        response = client.post(
+            "/api/analyze", json={"text": "The first train left ten minutes before the next one."}
+        )
+        assert response.status_code == 200
+        data = response.json()["data"]
+        family = data["consensus"]["family_votes"][0]["family"]
+        filtered = client.get("/api/history", params={"family": family}).json()
+        assert filtered["returned"] == 1
+        assert filtered["entries"][0]["content_sha256"] == data["content_sha256"][:16] + "…"
+        assert client.get("/api/history", params={"family": "absent"}).json()["returned"] == 0
+
+    def test_history_serializes_only_the_new_entry_on_each_save(self, client, monkeypatch):
+        from textforensics.web_ui import main as web_main
+
+        original_dumps = web_main.json.dumps
+        saved = []
+
+        def count_dumps(value, *args, **kwargs):
+            if isinstance(value, dict) and value.keys() == {"id", "stored_at", "data"}:
+                saved.append(value["id"])
+            return original_dumps(value, *args, **kwargs)
+
+        monkeypatch.setattr(web_main.json, "dumps", count_dumps)
+        for i in range(3):
+            response = client.post("/api/analyze", json={"text": f"Saved analysis number {i}."})
+            assert response.status_code == 200
+        assert len(saved) == len(set(saved)) == 3
+
+    def test_history_limit_zero_keeps_analysis_usable(self, monkeypatch, settings):
+        monkeypatch.setenv("TEXTFORENSICS_HISTORY_MAX", "0")
+        with TestClient(_create_web_app(settings)) as client:
+            response = client.post("/api/analyze", json={"text": "This result is temporary."})
+            assert response.status_code == 200
+            assert client.get("/api/history").json() == {"entries": [], "total": 0, "returned": 0}
 
     def test_history_by_id(self, client):
         # Run analysis

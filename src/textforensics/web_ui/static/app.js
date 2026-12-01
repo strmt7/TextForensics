@@ -644,11 +644,12 @@ async function loadServerHistory() {
     setStatus(elements.historyStatus, 'Loading server history…');
     const request = startHistoryRequest();
     try {
-        const data = await requestJson('/api/history?limit=20', { signal: request.signal });
+        const data = await requestJson('/api/history', { signal: request.signal });
         if (request.signal.aborted) return;
         state.serverHistory = data.entries || [];
         renderCurrentHistory();
-        setStatus(elements.historyStatus, data.total > state.serverHistory.length ? 'Showing the latest 20 analyses.' : '');
+        setStatus(elements.historyStatus, data.total > state.serverHistory.length
+            ? `Showing the latest ${state.serverHistory.length} analyses.` : '');
     } catch (error) {
         if (!request.signal.aborted) setStatus(elements.historyStatus, error.message, true);
     } finally {
@@ -762,11 +763,17 @@ function renderCompareView(comparison, current, earlier) {
     </dl>`;
     elements.compareASummary.innerHTML = summary(current);
     elements.compareBSummary.innerHTML = summary(earlier);
-    elements.compareDetectors.innerHTML = comparison.detector_comparison.map(row => `<div class="compare-detector-item ${row.verdict_changed ? 'changed' : ''}">
-        <div class="detector-name">${escapeHtml(row.detector_id)}</div>
-        <p>Current ${verdictBadge(row.verdict_a)} ${escapeHtml(probabilityLabel(row.score_a) ?? '')}</p>
-        <p>Other ${verdictBadge(row.verdict_b)} ${escapeHtml(probabilityLabel(row.score_b) ?? '')}</p>
-    </div>`).join('') || '<p class="detector-empty">No detector observations to compare.</p>';
+    elements.compareDetectors.innerHTML = comparison.detector_comparison.map(row => {
+        const delta = Number.isFinite(row.score_diff)
+            ? `<p class="detector-meta">Other minus current ${row.score_diff > 0 ? '+' : ''}${(100 * row.score_diff).toFixed(1)} percentage points</p>`
+            : '';
+        return `<div class="compare-detector-item ${row.verdict_changed ? 'changed' : ''}">
+            <div class="detector-name">${escapeHtml(row.detector_id)}</div>
+            <p>Current ${verdictBadge(row.verdict_a)} ${escapeHtml(probabilityLabel(row.score_a) ?? '')}</p>
+            <p>Other ${verdictBadge(row.verdict_b)} ${escapeHtml(probabilityLabel(row.score_b) ?? '')}</p>
+            ${delta}
+        </div>`;
+    }).join('') || '<p class="detector-empty">No detector observations to compare.</p>';
     elements.compareTrustMap.innerHTML = comparison.trust_map_comparison.map(row => `<div class="compare-trust-item ${row.state_changed ? 'changed' : ''}">
         <div class="detector-name">${escapeHtml(dimensionLabel(row.dimension))}</div>
         <p>Current ${trustBadge(row.state_a)}</p>

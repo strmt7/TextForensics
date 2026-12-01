@@ -108,6 +108,11 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - Reopening a browser analysis preserves the submitted text and original runtime.
   Reopening a saved result keeps the history count stable. Interrupted streams
   restore the Analyze button and explain how to retry.
+- Server history filters by the recorded detector family and serializes
+  each new entry once. Streaming sends available observations immediately
+  and builds the final report off the server's event loop.
+- Report comparisons show a calibrated difference only when both
+  observations identify the same detector version, model, and calibration.
 - Local benchmark creation stages the pytest results before saving a
   baseline. Comparisons reject duplicate workloads, invalid timings,
   and mismatched recorded platforms.

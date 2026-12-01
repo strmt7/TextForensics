@@ -569,9 +569,10 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
 
     # ── Server-side history ring buffer ──────────────────────────────
     max_history = int(os.environ.get("TEXTFORENSICS_HISTORY_MAX", "100"))
-    # Total retained-history byte quota: count quota x per-entry quota.
-    max_history_bytes = max_history * _MAX_HISTORY_ENTRY_BYTES
+    if max_history < 0:
+        raise ValueError("TEXTFORENSICS_HISTORY_MAX must be non-negative.")
     history_buffer: OrderedDict[str, dict[str, Any]] = OrderedDict()
+    history_lock = threading.Lock()
 
     def _history_entry_bytes(entry: dict[str, Any]) -> int:
         try:
@@ -582,11 +583,11 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
     def store_analysis(data: dict[str, Any]) -> str | None:
         """Insert or update an analysis result in the ring buffer.
 
-        Returns its server-side ID, or None when the entry exceeds the
-        per-entry byte quota and is refused (never retained). The
-        count quota (``max_history``) and the total byte quota evict
-        the oldest entries first.
+        Each entry is measured once. The entry and count limits together
+        bound retained bytes, and the oldest entries are evicted first.
         """
+        if not max_history:
+            return None
         analysis_id = str(uuid.uuid4())
         entry = {
             "id": analysis_id,
@@ -595,15 +596,10 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
         }
         if _history_entry_bytes(entry) > _MAX_HISTORY_ENTRY_BYTES:
             return None
-        history_buffer[analysis_id] = entry
-        # Evict oldest entries beyond the count / total-byte quotas.
-        while len(history_buffer) > max_history:
-            history_buffer.popitem(last=False)
-        while (
-            history_buffer
-            and sum(_history_entry_bytes(e) for e in history_buffer.values()) > max_history_bytes
-        ):
-            history_buffer.popitem(last=False)
+        with history_lock:
+            history_buffer[analysis_id] = entry
+            while len(history_buffer) > max_history:
+                history_buffer.popitem(last=False)
         return analysis_id
 
     def query_history(
@@ -613,9 +609,10 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
         family: str | None = None,
         min_score: float | None = None,
         max_score: float | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> tuple[list[dict[str, Any]], int]:
         """Return filtered, paginated history entries (metadata only, no full data)."""
-        entries = list(history_buffer.values())
+        with history_lock:
+            entries = tuple(history_buffer.values())
         # Apply filters
         filtered = []
         for entry in entries:
@@ -624,12 +621,11 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
 
             if verdict is not None and consensus.get("verdict") != verdict:
                 continue
-            if family is not None:
-                families = [
-                    v.get("detector_family", "") for v in (consensus.get("family_votes") or [])
-                ]
-                if family not in families:
-                    continue
+            if family is not None and not any(
+                vote.get("family", vote.get("detector_family")) == family
+                for vote in (consensus.get("family_votes") or [])
+            ):
+                continue
             if min_score is not None:
                 score = consensus.get("calibrated_ai_probability")
                 if score is None or score < min_score:
@@ -658,7 +654,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
             )
         # Sort by stored_at descending (newest first)
         filtered.sort(key=lambda e: e["stored_at"], reverse=True)
-        return filtered[offset : offset + limit]
+        return filtered[offset : offset + limit], len(entries)
 
     def secure_response(response):
         response.headers["Cache-Control"] = "no-store"
@@ -941,7 +937,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
         max_score: float | None = None,
     ):
         """Return paginated, filtered analysis history (metadata only)."""
-        entries = query_history(
+        entries, total = query_history(
             limit=limit,
             offset=offset,
             verdict=verdict,
@@ -951,20 +947,22 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
         )
         return {
             "entries": entries,
-            "total": len(history_buffer),
+            "total": total,
             "returned": len(entries),
         }
 
     @app.delete("/api/history")
     def clear_history():
         """Clear all stored analysis history."""
-        history_buffer.clear()
+        with history_lock:
+            history_buffer.clear()
         return {"status": "cleared", "count": 0}
 
     @app.get("/api/history/{analysis_id}")
     def get_history_item(analysis_id: str):
         """Return a single stored analysis result by ID."""
-        entry = history_buffer.get(analysis_id)
+        with history_lock:
+            entry = history_buffer.get(analysis_id)
         if entry is None:
             return JSONResponse(
                 status_code=404,
@@ -1210,7 +1208,6 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                     await websocket.send_json({"type": "started", "message": "Analysis started"})
 
                     # Run analysis in thread pool to avoid blocking
-                    loop = asyncio.get_event_loop()
 
                     # Stream detector results one by one, under the shared
                     # execution policy (default local-only; an active stop
@@ -1220,9 +1217,8 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                     policy = ExecutionPolicy.default_local_only(
                         max_input_bytes=active_settings.max_input_bytes
                     )
-                    detector_results = await loop.run_in_executor(
-                        None,
-                        lambda text=validated_text, pol=policy: run_all_detectors(text, policy=pol),
+                    detector_results = await asyncio.to_thread(
+                        run_all_detectors, validated_text, policy=policy
                     )
 
                     for i, result in enumerate(detector_results):
@@ -1234,21 +1230,20 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                                 "data": result,
                             }
                         )
-                        # Small delay to simulate streaming
-                        await asyncio.sleep(0.05)
 
                     # Build and send final bundle (same policy: local-only
                     # unless an explicitly consented policy is passed).
                     # Exactly-once base observations (IF-06): the bundle
                     # reuses the detector rows already streamed above
                     # instead of running the base detectors a second time.
-                    bundle = build_forensic_bundle(
+                    bundle = await asyncio.to_thread(
+                        build_forensic_bundle,
                         validated_text,
                         execution_policy=policy,
                         observations=detector_results,
                     )
                     result_data = bundle.to_dict()
-                    analysis_id = store_analysis(result_data)
+                    analysis_id = await asyncio.to_thread(store_analysis, result_data)
 
                     # If in a session, broadcast to other collaborators.
                     # The joined session (via join_session) owns routing;
@@ -1542,6 +1537,32 @@ def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[st
     consensus_a = data_a.get("consensus", {})
     consensus_b = data_b.get("consensus", {})
 
+    def probability(observation: dict[str, Any]) -> float | None:
+        value = observation.get("calibrated_ai_probability")
+        if type(value) in (int, float) and 0 <= value <= 1:
+            return float(value)
+        return None
+
+    def comparison_identity(observation: dict[str, Any]) -> tuple[Any, ...] | None:
+        version = observation.get("detector_version")
+        calibration = observation.get("calibration_id")
+        if not isinstance(version, str) or not version:
+            return None
+        if not isinstance(calibration, str) or not calibration:
+            return None
+        runtime = observation.get("runtime") or {}
+        if not isinstance(runtime, dict):
+            return None
+        return (
+            version,
+            calibration,
+            observation.get("detector_family"),
+            observation.get("execution"),
+            runtime.get("provider"),
+            runtime.get("provider_version"),
+            runtime.get("model_id"),
+        )
+
     def _compare_detectors(results_a: list[dict], results_b: list[dict]) -> list[dict[str, Any]]:
         """Pair detector results by detector_id and compute differences."""
         map_a = {d.get("detector_id"): d for d in results_a}
@@ -1550,17 +1571,23 @@ def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[st
 
         comparison = []
         for det_id in all_ids:
-            a = map_a.get(det_id)
-            b = map_b.get(det_id)
-            score_a = a.get("calibrated_ai_probability") if a else None
-            score_b = b.get("calibrated_ai_probability") if b else None
+            a = map_a.get(det_id, {})
+            b = map_b.get(det_id, {})
+            score_a = probability(a)
+            score_b = probability(b)
+            identity = comparison_identity(a)
 
             diff = None
-            if score_a is not None and score_b is not None:
+            if (
+                score_a is not None
+                and score_b is not None
+                and identity is not None
+                and identity == comparison_identity(b)
+            ):
                 diff = round(score_b - score_a, 6)
 
-            verdict_a = a.get("verdict") if a else None
-            verdict_b = b.get("verdict") if b else None
+            verdict_a = a.get("verdict")
+            verdict_b = b.get("verdict")
 
             comparison.append(
                 {
@@ -1571,7 +1598,7 @@ def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[st
                     "verdict_a": verdict_a,
                     "verdict_b": verdict_b,
                     "verdict_changed": verdict_a != verdict_b,
-                    "family": (a.get("detector_family") if a else None),
+                    "family": (a or b).get("detector_family"),
                 }
             )
         return comparison
