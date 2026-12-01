@@ -1221,6 +1221,7 @@ def test_drift_report_rich_does_not_warn(tmp_path):
     assert "Warning: Rich is not installed" not in err
     assert "Drift Report" in out
     assert "Paired samples" in out
+    assert "34 / 34" in out
     assert "stable" in out
     assert "they do not prove authorship" in " ".join(out.split())
     report = json.loads(out_path.read_text(encoding="utf-8"))

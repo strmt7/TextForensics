@@ -820,14 +820,7 @@ def test_compare_failure_detector_only_in_failures():
 
 
 def test_compare_failure_detector_in_both_union_and_failures():
-    """(1381,65) BitOr_BitXor#31: a detector present in the current
-    records AND in the failures (but not in the baseline records)
-    must stay in the comparison. The mutant replaces the second `|`
-    with `^`, giving `baseline | (current ^ failures)`: det-a is in
-    both current and failures, so the XOR drops it and the baseline
-    (which has no det-a) does not re-add it. (Putting det-a in the
-    baseline records too does NOT kill it — the outer `|` re-adds
-    it; that is why the first two versions of this test survived.)"""
+    """A detector appearing in both observations and failures stays in the comparison."""
     obs = _obs()
     base = obs.snapshot_from_observations([_observation(obs, detector_id="det-b")])
     current = _snapshot(obs)

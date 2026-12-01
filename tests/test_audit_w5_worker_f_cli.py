@@ -639,6 +639,30 @@ def test_drift_report_rich_without_output_path_prints_only_summary(tmp_path):
     assert err == ""
 
 
+def test_drift_report_rich_shows_incomplete_probe_coverage(tmp_path):
+    baseline, current, corpus = _snapshot_pair(tmp_path)
+    snapshot = json.loads(current.read_text(encoding="utf-8"))
+    missed = snapshot["records"].pop()
+    snapshot["record_count"] -= 1
+    snapshot["failures"] = [
+        {
+            "sample_id": missed["sample_id"],
+            "detector_id": missed["detector_id"],
+            "error_type": "Timeout",
+        }
+    ]
+    snapshot["failure_count"] = 1
+    _write_json(current, snapshot)
+    args = _drift_report_args(tmp_path, baseline, current, corpus, rich=True)
+
+    code, out, err = _run_captured(args)
+
+    assert code == EXIT_OK
+    assert err == ""
+    assert "33 / 34" in out
+    assert "34 → 33 observations and 0 → 1 failure events" in " ".join(out.split())
+
+
 # ---------------------------------------------------------------------------
 # Capability policy
 # ---------------------------------------------------------------------------

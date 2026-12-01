@@ -29,7 +29,7 @@ import math
 import statistics
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -1388,26 +1388,29 @@ class DriftObservatory:
 
         baseline_by_detector = _records_by_detector(baseline_dict)
         current_by_detector = _records_by_detector(current_dict)
-        # S05: the detector universe is the record detectors UNION the
-        # failure detectors — a detector that only failed in both
-        # snapshots is evidence (it was attempted and failed), not an
-        # absence; dropping it hid total-failure detectors from drift
-        # reports. Skipped detectors (declared but never attempted)
-        # stay out: no attempt, no evidence.
-        failure_detectors: set[str] = set()
-        for snapshot_dict in (baseline_dict, current_dict):
-            for failure in snapshot_dict.get("failures", []):
-                detector_id = failure.get("detector_id") if isinstance(failure, Mapping) else None
+        # Include every detector that returned an observation or recorded a failure.
+        baseline_failures: Counter[str] = Counter()
+        current_failures: Counter[str] = Counter()
+        for snapshot, counts in (
+            (baseline_dict, baseline_failures),
+            (current_dict, current_failures),
+        ):
+            for failure in snapshot["failures"]:
+                detector_id = failure.get("detector_id")
                 if isinstance(detector_id, str) and detector_id:
-                    failure_detectors.add(detector_id)
+                    counts[detector_id] += 1
         detector_ids = sorted(
-            set(baseline_by_detector) | set(current_by_detector) | failure_detectors
+            set(baseline_by_detector).union(
+                current_by_detector, baseline_failures, current_failures
+            )
         )
         detector_reports = [
             self._compare_detector(
                 detector_id,
                 baseline_by_detector.get(detector_id, []),
                 current_by_detector.get(detector_id, []),
+                baseline_failures=baseline_failures[detector_id],
+                current_failures=current_failures[detector_id],
             )
             for detector_id in detector_ids
         ]
@@ -1431,9 +1434,22 @@ class DriftObservatory:
         detector_id: str,
         baseline_records: Sequence[Mapping[str, Any]],
         current_records: Sequence[Mapping[str, Any]],
+        *,
+        baseline_failures: int,
+        current_failures: int,
     ) -> dict[str, Any]:
+        coverage = {
+            "corpus_samples": len(self.samples),
+            "baseline_observations": len(baseline_records),
+            "current_observations": len(current_records),
+            "baseline_failures": baseline_failures,
+            "current_failures": current_failures,
+        }
         if not baseline_records or not current_records:
             status = "missing_in_baseline" if not baseline_records else "missing_in_current"
+            detail = f"Detector {detector_id} is missing from one snapshot."
+            if not baseline_records and not current_records:
+                detail = f"Detector {detector_id} returned no observations in either snapshot."
             score = _compare_score_distribution(
                 [],
                 claim_allowed=False,
@@ -1465,6 +1481,7 @@ class DriftObservatory:
             return {
                 "detector_id": detector_id,
                 "comparable_samples": 0,
+                "probe_coverage": coverage,
                 "drift_claim_allowed": False,
                 "status": status,
                 "drift_detected": False,
@@ -1477,13 +1494,7 @@ class DriftObservatory:
                 "human_slice_fpr": human,
                 "provider_metadata": provider,
                 "supported_regime": regime,
-                "findings": [
-                    _finding(
-                        status,
-                        "warning",
-                        f"Detector {detector_id} is missing from one snapshot.",
-                    )
-                ],
+                "findings": [_finding(status, "warning", detail)],
             }
 
         baseline_index = _index_by_sample(baseline_records)
@@ -1681,6 +1692,7 @@ class DriftObservatory:
         return {
             "detector_id": detector_id,
             "comparable_samples": comparable,
+            "probe_coverage": coverage,
             "drift_claim_allowed": claim_allowed,
             "status": status,
             "drift_detected": drift_detected,

@@ -51,6 +51,11 @@ detector status, paired probes, findings, and limitations. Install
 `textforensics[cli-rich]` to enable it. Add `-o report.json` to save the complete
 report as JSON.
 
+Read paired sample counts against the full probe corpus. The per-detector
+`probe_coverage` field records observations and failure events for each
+snapshot. A stable comparison describes the paired observations, and a
+failure count includes every event recorded for that detector.
+
 For a custom corpus, pass the same `--corpus` file when taking and comparing
 both snapshots.
 

@@ -442,13 +442,30 @@ def print_drift_report(report: dict[str, Any], console: Any = None) -> None:
         table.add_column("Status")
         table.add_column("Paired samples", justify="right")
         for detector in detectors:
+            paired = str(detector["comparable_samples"])
+            coverage = detector.get("probe_coverage")
+            if coverage is not None:
+                paired = f"{paired} / {coverage['corpus_samples']}"
             table.add_row(
                 Text(detector["detector_id"]),
                 Text(detector["status"].replace("_", " ")),
-                str(detector["comparable_samples"]),
+                paired,
             )
         c.print(table)
         for detector in detectors:
+            coverage = detector.get("probe_coverage")
+            if coverage is not None and (
+                detector["comparable_samples"] < coverage["corpus_samples"]
+                or coverage["baseline_failures"]
+                or coverage["current_failures"]
+            ):
+                c.print(
+                    Text(
+                        f"{detector['detector_id']} recorded "
+                        f"{coverage['baseline_observations']} → {coverage['current_observations']} observations "
+                        f"and {coverage['baseline_failures']} → {coverage['current_failures']} failure events."
+                    )
+                )
             for finding in detector["findings"]:
                 c.print(Text(f"{finding['severity'].capitalize()} · {detector['detector_id']}"))
                 c.print(Text(finding["detail"]))

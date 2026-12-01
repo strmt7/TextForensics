@@ -521,6 +521,59 @@ class SnapshotComparisonTests(unittest.TestCase):
         self.assertEqual(report["overall"]["status"], "stable")
         self.assertFalse(report["overall"]["detectors_with_drift"])
 
+    def test_compare_reports_partial_probe_coverage_on_each_side(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        baseline = _make_snapshot(sample_ids[:4], snapshot_id="baseline")
+        current = _make_snapshot(sample_ids[2:5], snapshot_id="current")
+        baseline["corpus_sha256"] = current["corpus_sha256"] = obs.corpus_sha256
+        failure = {
+            "sample_id": sample_ids[0],
+            "detector_id": "test-detector",
+            "error_type": "Timeout",
+        }
+        current["failures"] = [failure, dict(failure)]
+        current["failure_count"] = 2
+
+        report = obs.compare_snapshots(baseline, current)
+        detector = report["detectors"][0]
+        self.assertEqual(detector["status"], "stable")
+        self.assertEqual(detector["comparable_samples"], 2)
+        self.assertEqual(
+            detector["probe_coverage"],
+            {
+                "corpus_samples": 6,
+                "baseline_observations": 4,
+                "current_observations": 3,
+                "baseline_failures": 0,
+                "current_failures": 2,
+            },
+        )
+
+    def test_compare_counts_a_detector_that_failed_in_both_snapshots(self):
+        obs = self._make_obs()
+        failure = {"detector_id": "offline", "error_type": "Unavailable"}
+        baseline = obs.snapshot_from_observations([], failures=[failure])
+        current = obs.snapshot_from_observations([], failures=[failure, dict(failure)])
+
+        report = obs.compare_snapshots(baseline, current)
+        self.assertEqual(report["overall"]["status"], "no_comparable_detectors")
+        detector = report["detectors"][0]
+        self.assertEqual(detector["detector_id"], "offline")
+        self.assertFalse(detector["drift_claim_allowed"])
+        self.assertEqual(detector["comparable_samples"], 0)
+        self.assertEqual(
+            detector["probe_coverage"],
+            {
+                "corpus_samples": 6,
+                "baseline_observations": 0,
+                "current_observations": 0,
+                "baseline_failures": 1,
+                "current_failures": 2,
+            },
+        )
+        self.assertIn("no observations in either snapshot", detector["findings"][0]["detail"])
+
     def test_compare_score_shift_detected(self):
         obs = self._make_obs()
         sample_ids = list(obs.samples.keys())
