@@ -87,6 +87,47 @@ class CliInProcessTests(unittest.TestCase):
         segments = json.loads(out)
         self.assertGreaterEqual(len(segments), 1)
 
+    def test_localize_rich_honors_the_inline_style_without_a_plain_prerender(self):
+        from textforensics.rich_output import HAS_RICH
+
+        if not HAS_RICH:
+            self.skipTest("Rich is an optional dependency")
+        with tempfile.TemporaryDirectory() as tmp:
+            before, after = Path(tmp) / "before.txt", Path(tmp) / "after.txt"
+            before.write_text("Gate opens on Monday.", encoding="utf-8")
+            after.write_text("Gate opens on Tuesday.", encoding="utf-8")
+            argv = ["localize", "diff", str(before), str(after), "--style", "inline", "--rich"]
+            with patch("textforensics.cli.visual_diff") as plain_render:
+                code, out, err = self._run_main(argv)
+            self.assertEqual(code, EXIT_OK, err)
+            plain_render.assert_not_called()
+            self.assertIn("<del>", out)
+            self.assertIn("<ins>", out)
+
+    def test_interrupted_localize_exports_preserve_previous_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            before, after = Path(tmp) / "before.txt", Path(tmp) / "after.txt"
+            before.write_text("Gate opens on Monday.", encoding="utf-8")
+            after.write_text("Gate opens on Tuesday.", encoding="utf-8")
+            target = Path(tmp) / "output.txt"
+            previous = b"previous output\n"
+            for args in (
+                ["diff", str(before), str(after)],
+                ["anomalies", "--file", str(before)],
+            ):
+                with self.subTest(command=args[0]):
+                    target.write_bytes(previous)
+                    with patch(
+                        "textforensics.atomic_io.os.replace", side_effect=OSError("publish failed")
+                    ):
+                        code, out, err = self._run_main(
+                            ["localize", *args, "--output", str(target)]
+                        )
+                    self.assertEqual(code, EXIT_ERROR)
+                    self.assertEqual(out, "")
+                    self.assertTrue(err)
+                    self.assertEqual(target.read_bytes(), previous)
+
     def test_compare_output(self):
         # compare outputs human-readable text (no --json flag)
         with tempfile.TemporaryDirectory() as tmp:
@@ -224,6 +265,23 @@ class CliInProcessTests(unittest.TestCase):
         payload = json.loads(out)
         self.assertIn("trust_map", payload)
         self.assertFalse(payload["input"]["raw_text_included"])
+
+    def test_report_html_is_reproducible_and_omits_raw_text(self):
+        timestamp = "2026-11-25T10:00:00+00:00"
+        argv = ["report", "--html", "--deterministic", "--fixed-timestamp", timestamp]
+        code, html, err = self._run_main(argv, stdin=TEXT)
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertTrue(html.startswith("<!DOCTYPE html>"))
+        self.assertIn(f"<title>TextForensics Report — {timestamp}</title>", html)
+        self.assertIn("<h2>Trust Map</h2>", html)
+        self.assertIn("Not calibrated", html)
+        self.assertNotIn(TEXT, html)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "report.html"
+            code, out, err = self._run_main([*argv, "--output", str(target)], stdin=TEXT)
+            self.assertEqual(code, EXIT_OK, err)
+            self.assertEqual(out.strip(), str(target))
+            self.assertEqual(target.read_text(encoding="utf-8"), html)
 
     def test_interrupted_report_save_preserves_previous_file(self):
         with tempfile.TemporaryDirectory() as tmp:

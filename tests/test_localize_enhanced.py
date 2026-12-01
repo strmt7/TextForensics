@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from textforensics.localize import (
     SegmentResult,
@@ -71,6 +72,17 @@ class VisualDiffTests(unittest.TestCase):
     def test_diff_invalid_style_raises(self):
         with self.assertRaises(ValueError):
             visual_diff("a", "b", style="invalid_style")
+
+    def test_equal_input_skips_sequence_matching_in_each_style(self):
+        source = "Read <notes> & check.\n" * 24
+        with patch("textforensics.localize.difflib.SequenceMatcher") as matcher:
+            side = visual_diff(source, source, style="side_by_side")
+            unified = visual_diff(source, source, style="unified")
+            inline = visual_diff(source, source, style="inline")
+        matcher.assert_not_called()
+        self.assertIn("Read <notes> & check.", side)
+        self.assertEqual(unified, "")
+        self.assertEqual(inline, "Read &lt;notes&gt; &amp; check.\n" * 24)
 
 
 class AnomalyDetectionTests(unittest.TestCase):

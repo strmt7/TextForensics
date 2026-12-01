@@ -247,6 +247,12 @@ for analysis history, comparisons, and report downloads.
 textforensics report --file essay.txt --output report.json
 ```
 
+Save a standalone HTML report suitable for opening in a browser.
+
+```bash
+textforensics report --file essay.txt --html --output report.html
+```
+
 ### Inspect detector/plugin health
 
 ```bash

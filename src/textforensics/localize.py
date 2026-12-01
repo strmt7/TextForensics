@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from .engine import analyze_text
-from .features import SENTENCE_RE, WORD_RE, extract_features
+from .features import SENTENCE_RE, extract_features
 
 
 @dataclass(slots=True)
@@ -49,7 +49,7 @@ def localize_text(
             SegmentResult(
                 index=index,
                 text=chunk,
-                word_count=len(WORD_RE.findall(chunk)),
+                word_count=analysis.word_count,
                 score=analysis.score,
                 confidence=analysis.diagnostic_reliability,
                 verdict=analysis.verdict,
@@ -80,27 +80,35 @@ def visual_diff(
         raise ValueError(
             f"Unknown diff style {style!r}. Expected one of: side_by_side, unified, inline."
         )
+    if style == "inline":
+        return _diff_inline(text1, text2)
 
     lines1 = text1.splitlines(keepends=False)
     lines2 = text2.splitlines(keepends=False)
 
     if style == "unified":
         return _diff_unified(lines1, lines2)
-    if style == "inline":
-        return _diff_inline(text1, text2)
     return _diff_side_by_side(lines1, lines2)
 
 
 def _diff_unified(lines1: list[str], lines2: list[str]) -> str:
     """Return a unified diff string."""
+    if lines1 == lines2:
+        return ""
     diff = difflib.unified_diff(lines1, lines2, fromfile="text1", tofile="text2", lineterm="")
     return "\n".join(diff)
 
 
+def _line_opcodes(lines1: list[str], lines2: list[str]) -> list[tuple[str, int, int, int, int]]:
+    if lines1 == lines2:
+        count = len(lines1)
+        return [("equal", 0, count, 0, count)]
+    return difflib.SequenceMatcher(None, lines1, lines2, autojunk=False).get_opcodes()
+
+
 def _diff_side_by_side(lines1: list[str], lines2: list[str]) -> str:
     """Return a side-by-side diff string with alignment markers."""
-    matcher = difflib.SequenceMatcher(None, lines1, lines2, autojunk=False)
-    blocks = matcher.get_opcodes()
+    blocks = _line_opcodes(lines1, lines2)
 
     rows: list[str] = []
     header = f"{'Line':>6}  {'Original':<40}  |  {'Modified':<40}"
@@ -134,6 +142,8 @@ def _diff_side_by_side(lines1: list[str], lines2: list[str]) -> str:
 
 def _diff_inline(text1: str, text2: str) -> str:
     """Return HTML with <del> and <ins> tags around changed spans."""
+    if text1 == text2:
+        return html.escape(text1)
     matcher = difflib.SequenceMatcher(None, text1, text2, autojunk=False)
     parts: list[str] = []
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():

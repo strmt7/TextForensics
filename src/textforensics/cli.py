@@ -111,13 +111,16 @@ def _read_file_text(path: str, settings: Settings) -> str:
     )
 
 
-def _write_json(path: str | None, payload: Any) -> None:
-    rendered = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
+def _write_rendered(path: str | None, rendered: str) -> None:
     if path:
         write_text_output(path, rendered + "\n")
         print(path)
     else:
         print(rendered)
+
+
+def _write_json(path: str | None, payload: Any) -> None:
+    _write_rendered(path, json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False))
 
 
 def _pretty_analysis(result) -> None:
@@ -701,7 +704,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--deterministic", action="store_true", help="Use fixed timestamp for reproducible output"
     )
     report.add_argument("--fixed-timestamp", help="Fixed ISO timestamp for reproducible output")
-    report.add_argument("--rich", action="store_true", help="Use Rich-formatted terminal output")
+    report_format = report.add_mutually_exclusive_group()
+    report_format.add_argument(
+        "--html", action="store_true", help="Render a standalone HTML report."
+    )
+    report_format.add_argument(
+        "--rich", action="store_true", help="Use Rich-formatted terminal output"
+    )
     report.add_argument(
         "--remote-detector",
         action="append",
@@ -1661,24 +1670,22 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 raise ValueError("diff requires file1 and file2 arguments")
             text1 = _read_file_text(args.file1, settings)
             text2 = _read_file_text(args.file2, settings)
+            if not args.output and getattr(args, "rich", False):
+                from .rich_output import HAS_RICH as _has_rich
+                from .rich_output import print_diff
+
+                if _has_rich:
+                    print_diff(text1, text2, style=args.style)
+                    return EXIT_OK
+                print(
+                    "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]"
+                )
             diff_text = visual_diff(text1, text2, style=args.style)
             if args.output:
-                Path(args.output).write_text(diff_text, encoding="utf-8")
+                write_text_output(args.output, diff_text)
                 print(args.output)
             else:
-                if getattr(args, "rich", False):
-                    from .rich_output import HAS_RICH as _has_rich
-                    from .rich_output import print_diff
-
-                    if _has_rich:
-                        print_diff(text1, text2, style=args.style)
-                    else:
-                        print(
-                            "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]"
-                        )
-                        print(diff_text)
-                else:
-                    print(diff_text)
+                print(diff_text)
         elif subcommand == "anomalies":
             # Use --file or positional file
             file_arg = args.file or args.file1
@@ -1686,14 +1693,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 raise ValueError("anomalies requires --file or positional file argument")
             text = _read_text(file_arg, settings)
             result = detect_anomalous_segments(text, threshold=args.threshold)
-            if args.output:
-                Path(args.output).write_text(
-                    json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-                    encoding="utf-8",
-                )
-                print(args.output)
-            else:
-                _write_json(None, result)
+            _write_json(args.output, result)
         elif subcommand == "segments":
             if args.sentences < 1:
                 raise ValueError("--sentences must be at least 1.")
@@ -1881,7 +1881,12 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         data = bundle.to_dict()
         if args.deterministic:
             data = _strip_runtime_ms(data)
-        _write_json(args.output, data)
+        if args.html:
+            from ._report_render import render_html_report
+
+            _write_rendered(args.output, render_html_report(data))
+        else:
+            _write_json(args.output, data)
         if getattr(args, "rich", False):
             from .rich_output import HAS_RICH as _has_rich
             from .rich_output import print_report_summary

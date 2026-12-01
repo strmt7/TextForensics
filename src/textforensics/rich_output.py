@@ -432,32 +432,26 @@ def print_diff(
 
     Falls back to plain text diff if Rich is not installed.
     """
-    if not HAS_RICH:
-        from .localize import visual_diff as _plain_diff
+    from .localize import _line_opcodes, visual_diff
 
-        print(_plain_diff(text1, text2, style=style))
+    if not HAS_RICH:
+        print(visual_diff(text1, text2, style=style))
         return None
 
     c = console or _console()
 
-    from difflib import SequenceMatcher
-
-    lines1 = text1.splitlines(keepends=False)
-    lines2 = text2.splitlines(keepends=False)
-
-    if style == "unified":
-        from .localize import visual_diff as _plain_diff
-
+    if style != "side_by_side":
         # IF-18: the plain diff is user text, not markup — print it as
         # a literal Text renderable, never through markup parsing.
-        c.print(Text(_plain_diff(text1, text2, style="unified")))
+        c.print(Text(visual_diff(text1, text2, style=style)))
         return None
 
     # Side-by-side with Rich panel. IF-18: both texts are literal user
     # data, so every cell is a Text object (styled spans for changed
     # lines); no user string is ever interpolated into Rich markup.
-    matcher = SequenceMatcher(None, lines1, lines2, autojunk=False)
-    blocks = matcher.get_opcodes()
+    lines1 = text1.splitlines(keepends=False)
+    lines2 = text2.splitlines(keepends=False)
+    blocks = _line_opcodes(lines1, lines2)
 
     table = Table(
         title="Diff: Original → Modified",
