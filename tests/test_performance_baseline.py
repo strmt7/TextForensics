@@ -178,6 +178,44 @@ def test_compare_missing_mean_fails(baseline_mod, tmp_path, capsys):
     assert "mean" in out.lower()
 
 
+@pytest.mark.parametrize("mean", [float("nan"), float("inf"), -1.0, 0.0, True])
+def test_compare_invalid_mean_fails(baseline_mod, tmp_path, capsys, mean):
+    base = _write_json(tmp_path / "baseline.json", _doc([_bench("test_alpha", 1.0)]))
+    curr = _write_json(tmp_path / "current.json", _doc([_bench("test_alpha", mean)]))
+
+    assert baseline_mod.compare_baselines(baseline=base, current=curr) == 1
+    assert "invalid mean" in capsys.readouterr().err
+
+
+def test_compare_duplicate_workload_names_fail(baseline_mod, tmp_path, capsys):
+    base = _write_json(tmp_path / "baseline.json", _doc([_bench("test_alpha", 1.0)]))
+    curr = _write_json(
+        tmp_path / "current.json", _doc([_bench("test_alpha", 1.5), _bench("test_alpha", 1.0)])
+    )
+
+    assert baseline_mod.compare_baselines(baseline=base, current=curr) == 1
+    assert "duplicate benchmark name" in capsys.readouterr().err
+
+
+def test_compare_nonfinite_threshold_fails(baseline_mod, tmp_path, capsys):
+    base = _write_json(tmp_path / "baseline.json", _doc([_bench("test_alpha", 1.0)]))
+    curr = _write_json(tmp_path / "current.json", _doc([_bench("test_alpha", 2.0)]))
+
+    assert baseline_mod.compare_baselines(baseline=base, current=curr, threshold=float("nan")) == 1
+    assert "threshold must be" in capsys.readouterr().err
+
+
+def test_compare_platform_mismatch_fails(baseline_mod, tmp_path, capsys):
+    baseline = _doc([_bench("test_alpha", 1.0)])
+    current = _doc([_bench("test_alpha", 1.0)])
+    current["environment"]["platform"] = "win32"
+    base = _write_json(tmp_path / "baseline.json", baseline)
+    curr = _write_json(tmp_path / "current.json", current)
+
+    assert baseline_mod.compare_baselines(baseline=base, current=curr) == 1
+    assert "platform mismatch" in capsys.readouterr().err
+
+
 def test_compare_missing_baseline_file_fails_cleanly(baseline_mod, tmp_path, capsys):
     """A failed/missing baseline download must fail with an explicit error."""
     curr = _write_json(tmp_path / "current.json", _doc([_bench("test_alpha", 1.0)]))

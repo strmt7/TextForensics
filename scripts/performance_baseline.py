@@ -109,16 +109,14 @@ def stamp_identity(
     """
     try:
         data = load_json(results)
+        benchmarks = _benchmark_means(data)
     except FileNotFoundError:
         print(f"error: results file not found: {results}", file=sys.stderr)
         return 1
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: cannot read results file {results}: {exc}", file=sys.stderr)
         return 1
-    if not isinstance(data, dict):
-        print(f"error: expected a benchmark JSON object in {results}", file=sys.stderr)
-        return 1
-    if not data.get("benchmarks"):
+    if not benchmarks:
         print(f"error: no benchmarks in {results}; refusing to stamp an empty run", file=sys.stderr)
         return 1
     data["environment"] = build_environment_identity(repo_root=repo_root, lockfile=lockfile)
@@ -132,9 +130,38 @@ def stamp_identity(
 
 
 def load_json(path: Path) -> dict[str, Any]:
-    """Load JSON file."""
+    """Load a benchmark JSON object."""
     with path.open("r", encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError("expected a benchmark JSON object")
+    return data
+
+
+def _benchmark_means(data: dict[str, Any]) -> dict[str, float]:
+    results = data.get("benchmarks", [])
+    if not isinstance(results, list):
+        raise ValueError("benchmarks must be a list")
+
+    by_name: dict[str, float] = {}
+    for benchmark in results:
+        name = benchmark.get("name") if isinstance(benchmark, dict) else None
+        if not isinstance(name, str) or not name:
+            raise ValueError("each benchmark must have a nonempty name")
+        if name in by_name:
+            raise ValueError(f"duplicate benchmark name {name!r}")
+        stats = benchmark.get("stats", {})
+        if not isinstance(stats, dict):
+            raise ValueError(f"benchmark {name!r} must have a stats object")
+        mean = stats.get("mean")
+        if mean is None:
+            raise ValueError(f"missing mean for benchmark {name!r}")
+        if type(mean) not in (int, float) or not 0 < mean <= sys.float_info.max:
+            raise ValueError(
+                f"invalid mean for benchmark {name!r}: expected a finite positive duration"
+            )
+        by_name[name] = mean
+    return by_name
 
 
 def save_json(path: Path, data: dict[str, Any]) -> None:
@@ -208,8 +235,8 @@ def compare_baselines(
       or the baseline's identity cannot prove the environment
       (no ``lockfile_sha256``) — a pre-stamp baseline is incomparable,
       not silently plotted;
-    - the Python versions or pinned-lockfile digests differ — the
-      baseline is stale for this environment;
+    - the Python versions or pinned-lockfile digests differ, or both
+      artifacts record different platforms;
     - ``expected_baseline_code_sha`` is given and the baseline's
       recorded code SHA is not that SHA — the artifact did not come
       from the resolved immutable run;
@@ -223,8 +250,13 @@ def compare_baselines(
     between the two files is NOT required — only the environment
     must be identical.
     """
+    if not 1 <= threshold <= sys.float_info.max:
+        print("error: threshold must be a finite ratio of at least 1", file=sys.stderr)
+        return 1
+
     try:
         baseline_data = load_json(baseline)
+        baseline_benchmarks = _benchmark_means(baseline_data)
     except FileNotFoundError:
         print(f"error: baseline file not found: {baseline}", file=sys.stderr)
         print(
@@ -233,15 +265,16 @@ def compare_baselines(
             file=sys.stderr,
         )
         return 1
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: cannot read baseline file {baseline}: {exc}", file=sys.stderr)
         return 1
     try:
         current_data = load_json(current)
+        current_benchmarks = _benchmark_means(current_data)
     except FileNotFoundError:
         print(f"error: current results file not found: {current}", file=sys.stderr)
         return 1
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: cannot read current results file {current}: {exc}", file=sys.stderr)
         return 1
 
@@ -249,6 +282,15 @@ def compare_baselines(
     # incomparable pair before any timing is plotted.
     baseline_identity = extract_identity(baseline_data)
     current_identity = extract_identity(current_data)
+    baseline_platform = baseline_identity.get("platform")
+    current_platform = current_identity.get("platform")
+    if baseline_platform and current_platform and baseline_platform != current_platform:
+        print(
+            f"error: platform mismatch between baseline ({baseline_platform!r}) "
+            f"and current results ({current_platform!r})",
+            file=sys.stderr,
+        )
+        return 1
     if "python_version" not in baseline_identity or "python_version" not in current_identity:
         print(
             "error: missing environment identity: both baseline and "
@@ -321,9 +363,6 @@ def compare_baselines(
         f"lockfile_sha256={current_identity['lockfile_sha256']}"
     )
 
-    baseline_benchmarks = {b["name"]: b for b in baseline_data.get("benchmarks", [])}
-    current_benchmarks = {b["name"]: b for b in current_data.get("benchmarks", [])}
-
     if not baseline_benchmarks:
         print("error: no benchmarks in baseline", file=sys.stderr)
         return 1
@@ -392,33 +431,8 @@ def compare_baselines(
 
     regressions = []
     improvements = []
-    compared = 0
-
     for name in shared_names:
-        base_stats = baseline_benchmarks[name].get("stats", {})
-        curr_stats = current_benchmarks[name].get("stats", {})
-
-        base_mean = base_stats.get("mean")
-        curr_mean = curr_stats.get("mean")
-
-        if base_mean is None or curr_mean is None:
-            print(
-                f"error: missing mean for '{name}' "
-                f"(baseline mean={base_mean!r}, current mean={curr_mean!r}); "
-                "a benchmark without a mean cannot be compared",
-                file=sys.stderr,
-            )
-            return 1
-        if base_mean == 0:
-            print(
-                f"error: baseline mean is 0 for '{name}'; "
-                "a ratio against a zero baseline is undefined",
-                file=sys.stderr,
-            )
-            return 1
-
-        compared += 1
-        ratio = curr_mean / base_mean
+        ratio = current_benchmarks[name] / baseline_benchmarks[name]
         pct_change = (ratio - 1) * 100
 
         if ratio > threshold:
@@ -429,17 +443,17 @@ def compare_baselines(
     print(f"Comparison (threshold: {threshold:.2f}x = {threshold * 100 - 100:.0f}% slower)")
     print(f"  Baseline: {baseline}")
     print(f"  Current:  {current}")
-    print(f"  Total benchmarks compared: {compared}")
+    print(f"  Total benchmarks compared: {len(shared_names)}")
     print()
 
     if regressions:
-        print("REGRESSIONS (>20% slower):")
+        print("REGRESSIONS")
         for name, ratio, pct in regressions:
             print(f"  {name}: {pct:+.1f}% (ratio: {ratio:.3f})")
         print()
 
     if improvements:
-        print("IMPROVEMENTS (>20% faster):")
+        print(f"IMPROVEMENTS (latency ratio below {1 / threshold:.3f})")
         for name, ratio, pct in improvements:
             print(f"  {name}: {pct:+.1f}% (ratio: {ratio:.3f})")
         print()
@@ -495,13 +509,14 @@ def update_baseline(*, baseline: Path, current: Path) -> int:
     """
     try:
         current_data = load_json(current)
+        benchmarks = _benchmark_means(current_data)
     except FileNotFoundError:
         print(f"error: current results file not found: {current}", file=sys.stderr)
         return 1
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: cannot read current results file {current}: {exc}", file=sys.stderr)
         return 1
-    if not current_data.get("benchmarks"):
+    if not benchmarks:
         print(
             f"error: no benchmarks in {current}; refusing to update the baseline", file=sys.stderr
         )
@@ -517,7 +532,7 @@ def update_baseline(*, baseline: Path, current: Path) -> int:
         return 1
     save_json(baseline, current_data)
     print(f"Updated baseline: {baseline}")
-    print(f"  Benchmarks: {len(current_data.get('benchmarks', {}))}")
+    print(f"  Benchmarks: {len(benchmarks)}")
     return 0
 
 
