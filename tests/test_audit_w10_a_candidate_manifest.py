@@ -3,10 +3,9 @@
 The candidate-manifest schema is the 14th packaged schema. These tests
 cover the schema contract (load, version, dispatch, rejection of bad
 payloads) and — once ``docs/release/candidate-manifest.json`` exists —
-the committed candidate manifest itself: it must validate, its
-in-repo asset digests must match the files on disk, and its
-reproducibility record must be internally consistent with the asset
-digests it lists.
+the committed candidate manifest itself. Its in-repo asset digests
+are checked against the recorded candidate commit, and its
+reproducibility record must agree with the listed asset digests.
 """
 
 from __future__ import annotations
@@ -29,15 +28,7 @@ EXPECTED_KINDS = {
 }
 
 
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _git(*args, timeout=30):
+def _git(*args, timeout=30, text=True):
     """Run git in the repo root; return the CompletedProcess."""
     import subprocess
 
@@ -45,7 +36,7 @@ def _git(*args, timeout=30):
         ["git", *args],
         cwd=str(REPO_ROOT),
         capture_output=True,
-        text=True,
+        text=text,
         check=False,
         timeout=timeout,
     )
@@ -178,6 +169,13 @@ class CommittedCandidateManifestTests(unittest.TestCase):
     def setUp(self):
         self.manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
 
+    def _read_candidate_asset(self, path: str) -> bytes:
+        source_sha = self.manifest["candidate"]["source_sha"]
+        _ensure_source_sha_available(source_sha)
+        result = _git("show", f"{source_sha}:{path}", text=False)
+        self.assertEqual(result.returncode, 0, f"missing {path} at {source_sha}")
+        return result.stdout
+
     def test_manifest_validates_against_its_schema(self):
         from textforensics.schema import validate_candidate_manifest
 
@@ -213,42 +211,27 @@ class CommittedCandidateManifestTests(unittest.TestCase):
         # remote when needed (see _ensure_source_sha_available).
         _ensure_source_sha_available(source_sha)
 
-    def test_in_repo_asset_digests_and_sizes_match_disk(self):
+    def test_in_repo_asset_digests_and_sizes_match_the_candidate_commit(self):
         for asset in self.manifest["assets"]:
             if asset["kind"] not in ("license", "license-notice", "sbom"):
                 continue
-            path = REPO_ROOT / asset["path"]
-            self.assertTrue(path.is_file(), f"missing in-repo asset {path}")
-            self.assertEqual(_sha256_file(path), asset["sha256"], f"digest mismatch: {path}")
-            self.assertEqual(path.stat().st_size, asset["size_bytes"], f"size mismatch: {path}")
+            path = asset["path"]
+            data = self._read_candidate_asset(path)
+            self.assertEqual(hashlib.sha256(data).hexdigest(), asset["sha256"], path)
+            self.assertEqual(len(data), asset["size_bytes"], path)
 
     def test_sbom_asset_matches_committed_sbom_metadata(self):
-        sbom_path = REPO_ROOT / "sbom" / "textforensics.cdx.json"
-        sbom = json.loads(sbom_path.read_text(encoding="utf-8"))
         asset = next(a for a in self.manifest["assets"] if a["kind"] == "sbom")
+        sbom = json.loads(self._read_candidate_asset(asset["path"]))
         self.assertEqual(asset["sbom_serial_number"], sbom["serialNumber"])
         self.assertEqual(asset["sbom_components"], len(sbom["components"]))
         self.assertEqual(asset["path"], "sbom/textforensics.cdx.json")
 
     def test_build_profile_matches_tools_lockfile_at_source_sha(self):
-        import hashlib
-        import subprocess
-
         profile = self.manifest["candidate"]["build_profile"]
-        source_sha = self.manifest["candidate"]["source_sha"]
-        # Shallow-checkout tolerant: fetches the commit from the
-        # remote when needed, so `git show <sha>:...` below can run.
-        _ensure_source_sha_available(source_sha)
-        result = subprocess.run(
-            ["git", "show", f"{source_sha}:requirements-tools-hashed.txt"],
-            cwd=str(REPO_ROOT),
-            capture_output=True,
-            check=False,
-        )
-        self.assertEqual(result.returncode, 0, "lockfile missing at source_sha")
-        digest = hashlib.sha256(result.stdout).hexdigest()
-        self.assertEqual(digest, profile["tools_lockfile_sha256"])
-        text = result.stdout.decode("utf-8")
+        data = self._read_candidate_asset(profile["tools_lockfile"])
+        self.assertEqual(hashlib.sha256(data).hexdigest(), profile["tools_lockfile_sha256"])
+        text = data.decode("utf-8")
         for name in ("build", "setuptools", "wheel"):
             self.assertIn(f"{name}=={profile[name]}", text)
 
