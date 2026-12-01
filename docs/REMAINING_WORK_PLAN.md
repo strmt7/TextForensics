@@ -308,20 +308,21 @@ Ordered by a sensible execution sequence, not by priority alone. Items R1–R3 a
 
 ### R6. Benchmark bootstrap — dispatch `benchmark.yml` once with empty `baseline-ref`
 
-**Priority:** Medium. The benchmark workflow has never run on main with a baseline, so there is no performance baseline to compare future runs against. Without a baseline, the benchmark gate cannot detect a performance regression. This is a one-time operational step, not a code change.
+**Priority:** Medium. The cloud workflow fix must reach GitHub `main`
+before the first usable baseline can be published.
 
-**Exact location (verified 2026-11-17):**
-- Workflow: `.github/workflows/benchmark.yml`. `workflow_dispatch` inputs: `python-version` (default `"3.12"`, choices 3.11–3.15), `iterations`, and `baseline-ref` (description: "Git ref for performance baseline comparison (e.g., main, HEAD~1)", required false, default `"main"`). The workflow's own comment (lines 96–100) states: "the only legitimate skip is a workflow_dispatch whose `baseline-ref` input is explicitly empty, and that is reported as `status=skipped` with a reason — never as a pass. The baseline is the latest successful benchmark run on the resolved ref; its run id AND head SHA are recorded so the comparison is against one [specific run]."
-
-**Implementation steps:**
-1. Dispatch the `benchmark.yml` workflow on main **once**, with `baseline-ref` explicitly empty (and `python-version` `"3.12"`, the default). This is done via the GitHub UI (Actions → benchmark → Run workflow → set `baseline-ref` to empty) or via `gh workflow run benchmark.yml --ref main -f baseline-ref=""` (verify the exact `gh` syntax against the workflow's inputs before running it — do not guess the flag format).
-2. Wait for the run to complete. Record the run id, the head SHA it ran against, and its conclusion. The run should complete with a baseline recorded (not a skip, not a failure). If it reports `status=skipped`, that means the empty `baseline-ref` was not passed correctly — re-dispatch with the input explicitly empty and verify the workflow received it.
-3. Confirm the baseline is stored where the next run will find it (the workflow records the run id AND head SHA — verify both are recorded by reading the run's output/artifacts).
-4. **Verify:** the bootstrap run completed successfully; a subsequent dispatch with `baseline-ref` set to `main` (the default) now has a baseline to compare against and does not skip. (Running the second dispatch is optional if the first run's output already proves the baseline is recorded — do not run extra CI jobs without a reason.)
-
-**Verification criteria:** one successful benchmark run on main with an empty `baseline-ref`; the baseline (run id + head SHA) is recorded; a follow-up run with `baseline-ref=main` finds the baseline.
-
-**Dependencies:** none. This is an operational step (a workflow dispatch), not a code wave. It needs no branch, no merge, and no parent verification of a code change. Record the run id + head SHA in `~/MEMORY.md` and in the goal `hidden_files/` (a short note, not a full wave report).
+1. Dispatch `benchmark.yml` on the updated `main` with `baseline-ref`
+   explicitly empty and `python-version` set to `3.12`.
+   `gh workflow run benchmark.yml --ref main -f baseline-ref= -f python-version=3.12`
+2. Record the run ID, head SHA, and workflow conclusion. The bootstrap
+   run should conclude `success`. Its `comparison-status.json` should
+   report `skipped` because the bootstrap creates the baseline.
+3. Check that the run uploaded `performance-baseline-main` and that
+   its `pytest-performance.json` records the run's head SHA and all 12
+   workloads in `scripts/benchmark-slices.txt`.
+4. On the first normal run with `baseline-ref=main`, verify that the
+   resolver selects a successful run with the artifact and that the
+   comparison covers the expected workloads.
 
 ### R7. Code-scanning alert #1 (polynomial-redos) — currently open
 
