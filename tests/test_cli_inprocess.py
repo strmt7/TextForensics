@@ -283,6 +283,68 @@ class CliInProcessTests(unittest.TestCase):
             self.assertEqual(out.strip(), str(target))
             self.assertEqual(target.read_text(encoding="utf-8"), html)
 
+    def test_report_renders_a_saved_bundle_without_analysis(self):
+        fixed_time = "2026-12-01T10:00:00+00:00"
+        argv = ["report", "--deterministic", "--fixed-timestamp", fixed_time]
+        code, json_report, err = self._run_main(argv, stdin=TEXT)
+        self.assertEqual(code, EXIT_OK, err)
+        code, direct_html, err = self._run_main([*argv, "--html"], stdin=TEXT)
+        self.assertEqual(code, EXIT_OK, err)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "saved.json"
+            path.write_text(json_report, encoding="utf-8")
+            with patch("textforensics.cli.build_forensic_bundle", side_effect=AssertionError):
+                code, html, err = self._run_main(["report", "--from-bundle", str(path)])
+                self.assertEqual(code, EXIT_OK, err)
+                self.assertEqual(html, direct_html)
+
+                legacy = json.loads(json_report)
+                legacy["schema"] = "textforensics.forensic-bundle/v1"
+                legacy["trust_map"]["schema"] = "textforensics.trust-map/v1"
+                legacy["consensus"]["ai_probability"] = 0.93
+                path.write_text(json.dumps(legacy), encoding="utf-8")
+                code, html, err = self._run_main(["report", "--from-bundle", str(path), "--html"])
+
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertEqual(html, direct_html)
+        self.assertNotIn(TEXT, html)
+
+    def test_report_preserves_the_saved_bundle_and_existing_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "saved.json"
+            existing_html = Path(tmp) / "report.html"
+            code, saved, err = self._run_main(["report", "--deterministic"], stdin=TEXT)
+            self.assertEqual(code, EXIT_OK, err)
+            source.write_text(saved, encoding="utf-8")
+            existing_html.write_text("Existing report", encoding="utf-8")
+            command = ["report", "--from-bundle", str(source)]
+
+            code, out, err = self._run_main([*command, "-o", str(source)])
+            self.assertEqual(code, EXIT_ERROR)
+            self.assertEqual(out, "")
+            self.assertIn("different output path", err)
+            self.assertEqual(source.read_text(encoding="utf-8"), saved)
+
+            code, out, err = self._run_main([*command, "--text", TEXT])
+            self.assertEqual(code, EXIT_ERROR)
+            self.assertEqual(out, "")
+            self.assertIn("For a saved bundle", err)
+
+            for field, invalid, expected in (
+                ("schema", "textforensics.forensic-bundle/v99", "unsupported forensic-bundle"),
+                ("detector_results", [42], "detector_results must be a list of objects"),
+            ):
+                with self.subTest(field=field):
+                    malformed = json.loads(saved)
+                    malformed[field] = invalid
+                    source.write_text(json.dumps(malformed), encoding="utf-8")
+                    code, out, err = self._run_main([*command, "-o", str(existing_html)])
+                    self.assertEqual(code, EXIT_ERROR)
+                    self.assertEqual(out, "")
+                    self.assertIn(expected, err)
+                    self.assertEqual(existing_html.read_text(encoding="utf-8"), "Existing report")
+
     def test_interrupted_report_save_preserves_previous_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "report.json"

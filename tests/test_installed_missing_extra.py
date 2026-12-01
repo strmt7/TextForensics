@@ -227,6 +227,28 @@ def test_installed_cli_uses_bundled_drift_corpus(bare_venv, tmp_path):
     assert json.loads(fallback.stdout)["overall"]["status"] == "stable"
 
 
+def test_installed_core_renders_a_saved_report(bare_venv, tmp_path):
+    venv_dir, env = bare_venv
+    report = [str(venv_dir / "bin" / "textforensics"), "report"]
+    text = "The volunteers measured the water level at the bridge and recorded it in a log."
+    source = tmp_path / "report.json"
+    output = tmp_path / "report.html"
+    _run([*report, "--text", text, "-o", str(source)], env=env, cwd=tmp_path, timeout=60)
+    _run(
+        [*report, "--from-bundle", str(source), "-o", str(output)],
+        env=env,
+        cwd=tmp_path,
+        timeout=60,
+    )
+
+    html = output.read_text(encoding="utf-8")
+    saved = json.loads(source.read_text(encoding="utf-8"))
+    assert html.startswith("<!DOCTYPE html>")
+    assert saved["content_sha256"][:16] in html
+    assert saved["generated_at_utc"] in html
+    assert text not in html
+
+
 def _assert_clean_missing_extra_failure(
     result: subprocess.CompletedProcess[str], *, expected_line: str
 ) -> None:

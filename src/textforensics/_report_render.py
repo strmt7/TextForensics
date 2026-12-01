@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import html
+import re
+from pathlib import Path
 from typing import Any
 
 
@@ -37,6 +39,44 @@ def _calibrated_display(consensus: dict[str, Any]) -> tuple[str, str]:
         value, cal_id = calibrated
         return f"{float(value) * 100:.1f}%", cal_id
     return "Not calibrated", "Not calibrated"
+
+
+def load_saved_bundle(path: Path) -> dict[str, Any]:
+    """Load the fields needed to render a saved forensic bundle."""
+    from .probe_metrics import strict_json_loads
+    from .schema import validate_bundle_trust_map_pair
+
+    data = strict_json_loads(path.read_bytes())
+    if not isinstance(data, dict):
+        raise ValueError("A saved forensic bundle must be a JSON object.")
+
+    for field in ("input", "consensus", "trust_map"):
+        if not isinstance(data.get(field), dict):
+            raise ValueError(f"Saved bundle {field} must be an object.")
+    trust_map = data["trust_map"]
+    bundle_schema, trust_map_schema = data.get("schema"), trust_map.get("schema")
+    if not isinstance(bundle_schema, str) or not isinstance(trust_map_schema, str):
+        raise ValueError("A saved bundle requires forensic-bundle and Trust Map schema names.")
+    if errors := validate_bundle_trust_map_pair(bundle_schema, trust_map_schema):
+        raise ValueError(errors[0])
+
+    content_hash = data.get("content_sha256")
+    if not isinstance(content_hash, str) or re.fullmatch(r"[a-fA-F0-9]{64}", content_hash) is None:
+        raise ValueError("Saved bundle content_sha256 must be a SHA-256 digest.")
+    if not isinstance(data["consensus"].get("verdict"), str):
+        raise ValueError("Saved bundle consensus verdict must be a string.")
+
+    for field, rows in (
+        ("detector_results", data.get("detector_results", [])),
+        ("detector_failures", data.get("detector_failures", [])),
+        ("trust_map.dimensions", trust_map.get("dimensions", [])),
+    ):
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise ValueError(f"Saved bundle {field} must be a list of objects.")
+    limitations = data.get("limitations", [])
+    if not isinstance(limitations, list) or any(not isinstance(item, str) for item in limitations):
+        raise ValueError("Saved bundle limitations must be a list of strings.")
+    return data
 
 
 def render_html_report(data: dict[str, Any]) -> str:

@@ -700,6 +700,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     report.add_argument("--file", "-f")
     report.add_argument("--text", "-t", help="Provide text directly instead of --file or stdin.")
+    report.add_argument("--from-bundle", metavar="PATH", help="Render a saved JSON bundle as HTML.")
     report.add_argument("--ledger")
     report.add_argument("--output", "-o")
     report.add_argument(
@@ -1382,6 +1383,25 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
     return EXIT_OK if report["verdict"] in ("human", "ai") else EXIT_DOWNGRADED
 
 
+def _render_saved_report(args: argparse.Namespace) -> int:
+    from ._report_render import load_saved_bundle, render_html_report
+
+    analysis_options = (
+        args.file,
+        args.text,
+        args.ledger,
+        args.fixed_timestamp,
+        args.remote_detector,
+    )
+    if args.rich or args.deterministic or any(option is not None for option in analysis_options):
+        raise ValueError("For a saved bundle, use --from-bundle PATH [--html] [-o PATH].")
+    source = Path(args.from_bundle)
+    if args.output is not None and Path(args.output).resolve() == source.resolve():
+        raise ValueError("Choose a different output path for the HTML report.")
+    _write_rendered(args.output, render_html_report(load_saved_bundle(source)))
+    return EXIT_OK
+
+
 def _drift_observatory(corpus_path: str | None) -> DriftObservatory:
     if corpus_path is not None:
         return DriftObservatory(corpus_path=corpus_path)
@@ -1875,6 +1895,8 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 return EXIT_INCOMPLETE
 
     elif args.command == "report":
+        if args.from_bundle is not None:
+            return _render_saved_report(args)
         bundle = build_forensic_bundle(
             _read_text(args.file, settings, text=args.text),
             ledger_path=args.ledger,

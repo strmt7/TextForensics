@@ -61637,9 +61637,9 @@ reason = "iter_detectrl_x_rows: `expect_element = False` at datasets.py:2393. Th
 id = "textforensics.cli:core/ReplaceComparisonOperator_Eq_LtE:70"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
-occurrence = 70
-start_pos = [2494, 41]
-end_pos = [2494, 43]
+occurrence = 71
+start_pos = [2516, 41]
+end_pos = [2516, 43]
 function = "_run_policy_command"
 kind = "domain-equivalent"
 source_text = "=="
@@ -76404,52 +76404,52 @@ reason = "Domain-equivalent mutant (check_bundle_consistency, line 397): `errors
 id = "textforensics.cli:core/AddNot:83"
 module = "textforensics.cli"
 operator = "core/AddNot"
-occurrence = 84
-start_pos = [1626, 15]
-end_pos = [1626, 68]
+occurrence = 86
+start_pos = [1646, 15]
+end_pos = [1646, 68]
 function = "_run"
 kind = "unobservable-value"
 source_text = "hasattr(args, \"deterministic\") and args.deterministic"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, scan branch, line 1614): `hasattr(args, \"deterministic\") and args.deterministic` -> `not hasattr(args, \"deterministic\") and args.deterministic`. The strip is a no-op on every scan payload: AnalysisResult.to_dict() is asdict() over the fields score/verdict/confidence/disagreement/robustness_stability/word_count/analyzers/features/warnings (engine.py), which never carry the detector_results/detector_failures keys _strip_runtime_ms removes. Verified empirically: `scan --json` output contains no 'runtime_ms'/'detector_results'/'detector_failures', with or without --deterministic."
 
 [[equivalent]]
 id = "textforensics.cli:core/ReplaceAndWithOr:11"
 module = "textforensics.cli"
 operator = "core/ReplaceAndWithOr"
-occurrence = 11
-start_pos = [1626, 46]
-end_pos = [1626, 49]
+occurrence = 12
+start_pos = [1646, 46]
+end_pos = [1646, 49]
 function = "_run"
 kind = "unobservable-value"
 source_text = "and"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, scan branch, line 1614): `hasattr(args, 'deterministic') and args.deterministic` -> `hasattr(args, 'deterministic') or args.deterministic`. Same no-op strip as occ 83: the mutant would strip on every scan, but _strip_runtime_ms removes nothing from an AnalysisResult payload (no detector_results/detector_failures keys), so the output is identical with or without --deterministic."
 
 [[equivalent]]
 id = "textforensics.cli:core/ReplaceComparisonOperator_Eq_Is:47"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Eq_Is"
-occurrence = 47
-start_pos = [2099, 35]
-end_pos = [2099, 37]
+occurrence = 48
+start_pos = [2121, 35]
+end_pos = [2121, 37]
 function = "_run"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Domain-equivalent mutant (_run, capability check branch, line 2093): `claim.tier == EvidenceTier.VALIDATED` -> `claim.tier is EvidenceTier.VALIDATED`. EvidenceTier is a plain Enum (policy.py:77, `class EvidenceTier(Enum)`), and Enum members are singletons, so `==` coincides with `is`."
 
 [[equivalent]]
 id = "textforensics.cli:core/ReplaceComparisonOperator_Eq_LtE:36"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
-occurrence = 36
-start_pos = [1870, 37]
-end_pos = [1870, 39]
+occurrence = 37
+start_pos = [1890, 37]
+end_pos = [1890, 39]
 function = "_run"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Domain-equivalent mutant (_run, schema validate branch, line 1864): `len(errors) == 0` -> `len(errors) <= 0`. A length is never negative, so `<= 0` coincides with `== 0` on every input."
 
 [[equivalent]]
@@ -76457,12 +76457,12 @@ id = "textforensics.cli:core/ReplaceComparisonOperator_Is_Eq:0"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Is_Eq"
 occurrence = 0
-start_pos = [2155, 67]
-end_pos = [2155, 69]
+start_pos = [2177, 67]
+end_pos = [2177, 69]
 function = "_run"
 kind = "unobservable-value"
 source_text = "is"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, capability register branch, line 2149): `ledger.get(args.detector, args.capability) is claim` -> `==`. CapabilityLedger.get returns either the identical stored object (via _find, policy.py:316-326, which returns the stored claim with no copy) or None; the claim just registered is that stored object, so `is` is True exactly when `==` is True (dataclass __eq__ on the same object), and `None == claim` is False exactly when `None is claim` is False."
 
 [[equivalent]]
@@ -76470,12 +76470,12 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:6"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 6
-start_pos = [1629, 35]
-end_pos = [1629, 40]
+start_pos = [1649, 35]
+end_pos = [1649, 40]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, scan branch, line 1617): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for scan (cli.py:460, store_true, default False), and main is the only _run caller, so args.rich is always present and the getattr default is never consulted. Same W4 precedent as the other rich-default mutants."
 
 [[equivalent]]
@@ -76483,12 +76483,12 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:7"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 7
-start_pos = [1674, 57]
-end_pos = [1674, 62]
+start_pos = [1694, 57]
+end_pos = [1694, 62]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, localize diff branch, line 1667): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for localize (cli.py:551, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76496,12 +76496,12 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:10"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 8
-start_pos = [1835, 33]
-end_pos = [1835, 38]
+start_pos = [1855, 33]
+end_pos = [1855, 38]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, detectors branch, line 1829): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for detectors (cli.py:663, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76509,12 +76509,12 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:11"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 9
-start_pos = [1894, 33]
-end_pos = [1894, 38]
+start_pos = [1916, 33]
+end_pos = [1916, 38]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, report branch, line 1883): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for report (cli.py:702, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76522,12 +76522,12 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:12"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 10
-start_pos = [1964, 37]
-end_pos = [1964, 42]
+start_pos = [1986, 37]
+end_pos = [1986, 42]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, case export branch, line 1953): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for case export (cli.py:750, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76535,25 +76535,25 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:13"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 11
-start_pos = [2058, 72]
-end_pos = [2058, 77]
+start_pos = [2080, 72]
+end_pos = [2080, 77]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, drift report branch, line 2048): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for drift report (cli.py:922, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
 id = "textforensics.cli:core/ReplaceOrWithAnd:28"
 module = "textforensics.cli"
 operator = "core/ReplaceOrWithAnd"
-occurrence = 26
-start_pos = [2167, 22]
-end_pos = [2167, 24]
+occurrence = 28
+start_pos = [2189, 22]
+end_pos = [2189, 24]
 function = "_run"
 kind = "unobservable-value"
 source_text = "or"
-source_fingerprint = "b8c50521018df7470f42ca0d1910fb37abd3ecd01feb1be214d21871bde7450b"
+source_fingerprint = "8d6155fdd24941c11a9db5b6470cabe94a51f27d37753ae264186185ef805c60"
 reason = "Unobservable-value mutant (_run, capability register branch, line 2161): `if issues or not effective:` -> `if issues and not effective:`. The two predicates coincide on every CLI-registerable claim: validate_claim's three issue sources are exactly the effectiveness failures (no evidence — impossible, the CLI always builds exactly one EvidenceRef; VALIDATED without EXECUTED evidence — not effective; expired, including unparseable valid_until, which claim_is_expired treats as expired — not effective), the CLI's --tier/--label choices are exactly the valid enum members, and the CLI ledger has no evidence resolver, so the resolver-failure path cannot occur. `or` therefore coincides with `and`."
 
 [[equivalent]]

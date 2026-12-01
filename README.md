@@ -253,6 +253,12 @@ Save a standalone HTML report suitable for opening in a browser.
 textforensics report --file essay.txt --html --output report.html
 ```
 
+Render a saved JSON bundle with its original timestamp and detector evidence.
+
+```bash
+textforensics report --from-bundle report.json --output report.html
+```
+
 ### Inspect detector/plugin health
 
 ```bash
