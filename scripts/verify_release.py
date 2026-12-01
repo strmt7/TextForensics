@@ -1149,7 +1149,7 @@ def special_benchmark_compare(gate, ctx):
         "--benchmark-only",
         "--benchmark-min-rounds=5",
         f"--benchmark-compare={baseline}",
-        "--benchmark-compare-fail=mean:1.20",
+        "--benchmark-compare-fail=mean:20%",
         f"--benchmark-json={ctx['work_dir'] / 'pytest-performance-comparison.json'}",
     ]
     command = display_command(argv)

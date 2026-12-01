@@ -12,6 +12,7 @@
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -636,9 +637,15 @@ def test_benchmark_compare_step_uses_fail_closed_helper():
 
 
 def test_benchmark_compare_step_still_fails_on_regression():
-    """The pytest-benchmark threshold comparison stays as the reporting
-    pass: the helper gates comparability, --benchmark-compare-fail
-    still gates the >20% regression."""
+    """The workflow and release verifier use the configured 20% limit."""
+    from pytest_benchmark.utils import parse_compare_fail
+
     step = _step_by_name("Compare performance against baseline")
-    script = str(step.get("run", ""))
-    assert "--benchmark-compare-fail=mean:1.20" in script
+    scripts = (str(step["run"]), (SCRIPTS_DIR / "verify_release.py").read_text(encoding="utf-8"))
+    baseline = {"mean": 0.1}
+    for script in scripts:
+        match = re.search(r"--benchmark-compare-fail=([^\s\"']+)", script)
+        assert match is not None
+        check = parse_compare_fail(match[1])
+        assert check.fails({"mean": 0.119}, baseline) is None
+        assert check.fails({"mean": 0.121}, baseline) is not None

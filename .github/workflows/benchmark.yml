@@ -190,7 +190,7 @@ jobs:
           fi
           if python -m pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5 \
             --benchmark-compare=baseline/pytest-performance.json \
-            --benchmark-compare-fail=mean:1.20 \
+            --benchmark-compare-fail=mean:20% \
             --benchmark-json=pytest-performance-comparison.json; then
             status=passed
           else

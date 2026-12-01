@@ -32,7 +32,9 @@ work started on 2026-11-30 from `48d58ac`.
   preserves an existing baseline if the benchmark process fails. Two
   independent runs on `bae8cda` compared all 12 declared workloads at
   the 1.20 latency ratio threshold on Linux and CPython 3.12.3. The
-  GitHub baseline still needs the dispatch described in §3 R6.
+  workflow and release verifier pass `mean:20%` to pytest-benchmark so
+  its comparison uses a percentage limit. The GitHub baseline still
+  needs the dispatch described in §3 R6.
 - **R7.** The existing sentence splitter uses a possessive whitespace
   quantifier and an immediate punctuation lookbehind. Each whitespace
   run can be tried at most once. The GitHub integration returned

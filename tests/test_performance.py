@@ -170,15 +170,6 @@ class TestDetectorExecutionPerformance:
         benchmark(run)
 
 
-# Performance regression thresholds (20% slower than baseline fails)
-# These are defined as environment variables or can be configured via pytest.ini
-# Format: TEST_NAME: max_ratio (e.g., 1.20 means 20% slower is failure)
-#
-# Example usage:
-# pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5
-#   --benchmark-compare=performance_baseline.json --benchmark-compare-fail=mean:1.20
-#
-# Or set in pytest.ini:
-# [pytest]
-# benchmark_compare_fail = mean:1.20
-# benchmark_compare = performance_baseline.json
+# Compare with a saved run and fail when mean latency rises by more than 20%.
+# python -m pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5 \
+#   --benchmark-compare=performance_baseline.json --benchmark-compare-fail=mean:20%
