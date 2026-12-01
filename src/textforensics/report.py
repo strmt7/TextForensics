@@ -119,6 +119,7 @@ def _robustness_for_detector(
     text: str,
     original_prediction: DetectorPrediction,
     *,
+    variants: Mapping[str, str] | None = None,
     policy: ExecutionPolicy | None = None,
     cancellation: CancellationToken | None = None,
 ) -> dict[str, Any]:
@@ -134,7 +135,8 @@ def _robustness_for_detector(
     support: a partial measurement is visible, never promoted.
     """
     effective_policy = policy or ExecutionPolicy.default_local_only()
-    variants = benign_variants(text)
+    if variants is None:
+        variants = benign_variants(text)
     probes: dict[str, Any] = {}
     scores: list[float] = []
     labels: list[str] = []
@@ -510,18 +512,20 @@ def build_forensic_bundle(
             if failure is not None:
                 failures.append(failure)
 
+    variants = benign_variants(text) if predictions else None
     robustness = [
         _robustness_for_detector(
             detector,
             text,
             prediction,
+            variants=variants,
             policy=effective_policy,
             cancellation=cancellation,
         )
         for detector, prediction in zip(successful_detectors, predictions, strict=True)
     ]
-    counts = text_counts(text)
     conditions: InputConditions = extract_conditions(text, declared=declared_conditions)
+    counts = text_counts(text, word_count=conditions.word_count)
     provenance = verify_ledger(ledger_path) if ledger_path else {}
     provenance = {
         **provenance,

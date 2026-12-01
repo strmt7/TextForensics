@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
 from textforensics.detectors import BuiltinHeuristicDetector
+from textforensics.features import benign_variants
 from textforensics.report import (
     ForensicBundle,
     VerdictIntegrity,
@@ -83,6 +85,28 @@ class BundleContractTests(unittest.TestCase):
         data = build_forensic_bundle(TEXT, detectors=[BuiltinHeuristicDetector()]).to_dict()
         self.assertEqual(data["plugin_health"], [])
         self.assertEqual(len(data["detector_results"]), 1)
+
+    def test_bundle_reuses_variant_texts_and_keeps_each_detector_probe(self):
+        class SecondDetector(BuiltinHeuristicDetector):
+            detector_id = "fixture/second"
+
+        text = f"  {TEXT}\n\n\n-  “Café records”, 12 items. Проба café_v2.  "
+        first = BuiltinHeuristicDetector()
+        second = SecondDetector()
+        with (
+            patch("textforensics.report.benign_variants", wraps=benign_variants) as transform,
+            patch.object(first, "detect", wraps=first.detect) as first_detect,
+            patch.object(second, "detect", wraps=second.detect) as second_detect,
+        ):
+            data = build_forensic_bundle(text, detectors=[first, second]).to_dict()
+
+        transform.assert_called_once_with(text)
+        self.assertEqual(first_detect.call_count, 4)
+        self.assertEqual(second_detect.call_count, 4)
+        self.assertEqual(data["input"]["word_count"], data["input_conditions"]["word_count"])
+        for result in data["robustness"]["detectors"]:
+            self.assertEqual(list(result["probes"]), list(benign_variants(text)))
+            self.assertEqual(result["completeness"]["attempted"], 4)
 
 
 class RobustnessProbeTests(unittest.TestCase):

@@ -98,12 +98,14 @@ def _split_structure(clean: str) -> tuple[list[str], list[str]]:
     return sentences, paragraphs
 
 
-def text_counts(text: str) -> dict[str, int]:
-    """Return the word, sentence, and paragraph counts used in reports."""
+def text_counts(text: str, *, word_count: int | None = None) -> dict[str, int]:
+    """Return report counts, reusing a word count measured with WORD_RE if provided."""
     clean = text.strip()
     sentences, paragraphs = _split_structure(clean)
+    if word_count is None:
+        word_count = sum(1 for _ in WORD_RE.finditer(clean))
     return {
-        "word_count": sum(1 for _ in WORD_RE.finditer(clean)),
+        "word_count": word_count,
         "sentence_count": len(sentences),
         "paragraph_count": len(paragraphs),
     }

@@ -24,6 +24,8 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from .features import WORD_RE as _WORD_RE
+
 CONDITIONS_SCHEMA = "textforensics.input-conditions/v1"
 EXTRACTION_VERSION = "1"
 
@@ -65,7 +67,6 @@ EDITING_REGIMES = frozenset(
 LANGUAGE_CONFIDENCE = frozenset({"high", "medium", "low", "declared", "unknown"})
 DOMAIN_CONFIDENCE = frozenset({"high", "medium", "low", "declared", "unknown"})
 
-_WORD_RE = re.compile(r"\b[\w]+(?:['’][\w]+)?\b", re.UNICODE)
 _LETTER_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 
 # A compact, auditable stopword profile. It is deliberately small: the goal is
