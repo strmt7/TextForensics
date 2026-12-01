@@ -10,7 +10,7 @@
 // thrown by the driven function is captured in `error` (not swallowed
 // by the harness) so the test can assert the real UI code runs clean.
 //
-// Case JSON: {"fn": "complete"|"streaming"|"ws_url"|"export",
+// Case JSON: {"fn": "complete"|"streaming"|"reopen_history"|"socket_close"|"ws_url"|"export",
 //             "bundle": {...}, "extra": {...}}
 //   complete:  handleCompleteAnalysis(bundle, 123)
 //   streaming: updateStreamingDetectorList(bundle.detector_results)
@@ -66,6 +66,8 @@ function makeElement(id, tag) {
     href: '',
     download: '',
     classList: { add() {}, remove() {}, toggle() {} },
+    setAttribute() {},
+    focus() {},
     set innerHTML(v) {
       this._html = String(v);
     },
@@ -107,7 +109,7 @@ class RecordingChart {
   constructor(ctx, config) {
     this.ctx = ctx;
     this.config = config;
-    this.chartArea = { left: 0, top: 0, width: 200, height: 100 };
+    this.chartArea = { left: 0, top: 0, right: 200, bottom: 100 };
     chartCreations.push({
       type: config.type,
       data: config.data,
@@ -128,6 +130,27 @@ class RecordingBlob {
   async text() {
     return this.parts.join('');
   }
+}
+
+class InterruptedSocket {
+  static CLOSING = 2;
+
+  constructor() {
+    this.readyState = 0;
+    queueMicrotask(() => {
+      this.readyState = 1;
+      this.onopen?.();
+    });
+  }
+
+  send() {
+    queueMicrotask(() => {
+      this.readyState = 3;
+      this.onclose?.();
+    });
+  }
+
+  close() { this.readyState = 3; }
 }
 
 const elements = {};
@@ -184,6 +207,9 @@ const sandbox = {
     location: { host: 'test.local:8765', protocol: 'https:' },
   },
   Chart: RecordingChart,
+  WebSocket: InterruptedSocket,
+  AbortController,
+  performance,
   getComputedStyle: () => ({ getPropertyValue: () => '#ffffff' }),
   console,
   URL: { createObjectURL: () => 'blob:fake-url', revokeObjectURL() {} },
@@ -191,6 +217,8 @@ const sandbox = {
   alert() {},
   fetch: stubFetch,
   __error: null,
+  __history: null,
+  __analysisBusy: null,
   __p: null,
 };
 sandbox.globalThis = sandbox;
@@ -203,6 +231,19 @@ switch (testCase.fn) {
     // Real Chart.js invokes draw() during render; the shipped gauge
     // writes its centre text inside an overridden draw().
     driver = `\n;try { handleCompleteAnalysis(${JSON.stringify(bundle)}, 123); if (state.charts.gauge) state.charts.gauge.draw(); } catch (e) { __error = String(e && e.stack || e); }\n`;
+    break;
+  case 'reopen_history':
+    driver = `\n;try {
+      elements.textInput.value = 'Later draft';
+      handleCompleteAnalysis(${JSON.stringify(bundle)}, 123, 'Submitted text');
+      loadHistoryItem(state.history[0].id);
+      __history = { size: state.history.length, text: elements.textInput.value, elapsed: elements.analysisTime.textContent };
+    } catch (e) { __error = String(e && e.stack || e); }\n`;
+    break;
+  case 'socket_close':
+    driver = `\n;elements.textInput.value = 'Submitted text';
+      elements.streamToggle.checked = true;
+      __p = handleAnalyze().then(() => { __analysisBusy = elements.analyzeBtn.disabled; });\n`;
     break;
   case 'streaming':
     driver = `\n;try { updateStreamingDetectorList(${JSON.stringify(bundle.detector_results || [])}); } catch (e) { __error = String(e && e.stack || e); }\n`;
@@ -229,6 +270,8 @@ async function finish() {
   if (sandbox.__p) await sandbox.__p;
   const out = {
     error: sandbox.__error,
+    history: sandbox.__history || null,
+    analysisBusy: sandbox.__analysisBusy,
     wsUrl: sandbox.__wsUrl || null,
     fillTexts,
     charts: chartCreations.map((c) => ({

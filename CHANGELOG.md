@@ -69,6 +69,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Changed
 
+- The web workspace leads with Trust Map coverage and detector observations.
+  Calibrated charts appear when the analysis supplies a corresponding estimate.
+- The browser uses the server comparison endpoint and offers keyboard-accessible
+  history, comparison, and report downloads.
 - Wheel metadata declares an SPDX license expression and packages the
   full AGPL license text.
 - audit anchors are now schema version 2 with versioned directory-hash
@@ -101,6 +105,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Reopening a browser analysis preserves the submitted text and original runtime.
+  Reopening a saved result keeps the history count stable. Interrupted streams
+  restore the Analyze button and explain how to retry.
 - Local benchmark creation stages the pytest results before saving a
   baseline. Comparisons reject duplicate workloads, invalid timings,
   and mismatched recorded platforms.

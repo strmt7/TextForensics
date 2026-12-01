@@ -205,19 +205,17 @@ class TestIF04ServerSide:
         assert consensus["calibrated_ai_probability"] is None
         assert consensus["ensemble_calibration_id"] is None
 
-    def test_real_bundle_through_ui_shows_na_never_a_number(self):
+    def test_real_bundle_through_ui_omits_calibration_charts(self):
         out = _run_harness({"fn": "complete", "bundle": _real_bundle()})
         assert out["error"] is None, out["error"]
-        assert out["fillTexts"][0] == "N/A"
-        assert "not calibrated" in out["fillTexts"][1].lower()
-        for text in out["fillTexts"]:
-            assert not re.search(r"\d+(\.\d+)?%", text), text
+        assert out["charts"] == []
+        assert out["fillTexts"] == []
+        assert "Not calibrated" in out["html"]["verdictDisplay"]
 
     def test_calibrated_bundle_through_ui_shows_exact_value_and_identity(self):
         out = _run_harness({"fn": "complete", "bundle": _calibrated_bundle(0.62)})
         assert out["error"] is None, out["error"]
         assert out["fillTexts"][0] == "62.0%"
-        assert CALIBRATION_ID in out["fillTexts"][1]
         assert "62.0%" in out["texts"]["consensusConfidence"]
         assert CALIBRATION_ID in out["texts"]["consensusConfidence"]
 
@@ -366,19 +364,13 @@ class TestIF05Verified:
 
 @pytest.mark.skipif(not HAS_FASTAPI, reason="fastapi not installed")
 class TestIF06RealBundleThroughUI:
-    def test_complete_path_no_errors_correct_labels_visible_limitations(self):
+    def test_complete_path_renders_coverage_observations_and_limitations(self):
         bundle = _real_bundle()
         out = _run_harness({"fn": "complete", "bundle": bundle})
         assert out["error"] is None, out["error"]
-        # Family chart: labels are the canonical family names.
-        detector_chart = [c for c in out["charts"] if c["type"] == "bar"][0]
-        expected_labels = [
-            v["family"].replace("-", " ") for v in bundle["consensus"]["family_votes"]
-        ]
-        assert detector_chart["labels"] == expected_labels
-        # Gauge chart exists; uncalibrated bundle draws no probability.
-        assert any(c["type"] == "doughnut" for c in out["charts"])
-        # Abstention/limitations visible: at least one limitation renders.
+        assert "coverage" in out["texts"]["trustCoverage"]
+        assert bundle["detector_results"][0]["detector_id"] in out["html"]["detectorList"]
+        assert "Text length" in out["html"]["trustMap"]
         warnings_html = out["html"]["warningsList"]
         assert any(lim[:40] in warnings_html for lim in bundle["limitations"])
         # Raw data + history populated.
@@ -389,9 +381,19 @@ class TestIF06RealBundleThroughUI:
         bundle = _real_bundle()
         out = _run_harness({"fn": "streaming", "bundle": bundle})
         assert out["error"] is None, out["error"]
-        # Streaming updates the detector list and the detector chart.
-        assert bundle["detector_results"][0]["detector_id"] in out["html"]["detectorList"]
-        assert any(c["type"] == "bar" for c in out["charts"])
+        assert bundle["detector_results"][0]["detector_id"] in out["html"]["streamDetectors"]
+        assert out["charts"] == []
+
+    def test_reopening_history_keeps_original_text_runtime_and_count(self):
+        out = _run_harness({"fn": "reopen_history", "bundle": _real_bundle()})
+        assert out["error"] is None, out["error"]
+        assert out["history"] == {"size": 1, "text": "Submitted text", "elapsed": "123 ms"}
+
+    def test_interrupted_stream_restores_the_analysis_button(self):
+        out = _run_harness({"fn": "socket_close"})
+        assert out["error"] is None, out["error"]
+        assert out["analysisBusy"] is False
+        assert "connection closed" in out["texts"]["analysisStatus"]
 
     def test_ws_url_is_wss_under_https_and_ws_under_http(self):
         out = _run_harness(

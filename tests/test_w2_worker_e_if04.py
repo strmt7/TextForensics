@@ -109,20 +109,20 @@ class TestIF04GaugeNoFabrication:
     @pytest.mark.parametrize("verdict", ["ai_like", "human_like", "abstain", "failed"])
     def test_uncalibrated_verdict_shows_no_numerical_probability(self, verdict):
         out = _run({"fn": "gauge", "bundle": _bundle(verdict)})
-        assert out["charts"][0]["datasets"] == [[0, 100]]
-        assert _gauge_texts(out)[0] == "N/A"
-        assert "not calibrated" in _gauge_texts(out)[1].lower()
+        assert out["charts"] == []
+        assert _gauge_texts(out) == []
         _assert_no_numerical_probability(out)
 
     def test_calibrated_value_without_calibration_id_is_unavailable(self):
         out = _run({"fn": "gauge", "bundle": _bundle("ai_like", prob=0.734, cal_id=None)})
-        assert out["charts"][0]["datasets"] == [[0, 100]]
-        assert _gauge_texts(out)[0] == "N/A"
+        assert out["charts"] == []
+        assert _gauge_texts(out) == []
         _assert_no_numerical_probability(out)
 
     def test_calibrated_value_out_of_range_is_unavailable(self):
         out = _run({"fn": "gauge", "bundle": _bundle("ai_like", prob=1.4, cal_id=CALIBRATION_ID)})
-        assert _gauge_texts(out)[0] == "N/A"
+        assert out["charts"] == []
+        assert _gauge_texts(out) == []
         _assert_no_numerical_probability(out)
 
     def test_valid_canonical_calibrated_field_displays_exact_value_and_identity(self):
@@ -131,13 +131,12 @@ class TestIF04GaugeNoFabrication:
         assert out["charts"][0]["datasets"][0][0] == pytest.approx(73.4)
         assert out["charts"][0]["datasets"][0][1] == pytest.approx(26.6)
         assert _gauge_texts(out)[0] == "73.4%"
-        assert CALIBRATION_ID in _gauge_texts(out)[1]
+        assert CALIBRATION_ID in out["gaugeLabel"]
 
     def test_metrics_uncalibrated_shows_no_probability(self):
         out = _run({"fn": "metrics", "bundle": _bundle("ai_like")})
-        text = out["texts"]["consensusConfidence"]
-        assert "%" not in text
-        assert "Families agreeing" in text
+        assert out["texts"].get("consensusConfidence", "") == ""
+        assert out["texts"]["consensusVerdict"] == "AI-like"
 
     def test_metrics_calibrated_shows_exact_value_and_identity(self):
         out = _run(
@@ -149,9 +148,9 @@ class TestIF04GaugeNoFabrication:
 
 
 class TestIF04FamilyChart:
-    def test_missing_family_calibration_is_gap_not_fifty(self):
+    def test_missing_family_calibration_omits_chart(self):
         out = _run({"fn": "detector_chart", "bundle": _bundle("abstain")})
-        assert out["charts"][0]["datasets"] == [[None, None]]
+        assert out["charts"] == []
 
     def test_calibrated_family_displays_exact_value(self):
         votes = [

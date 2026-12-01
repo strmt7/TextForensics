@@ -43,7 +43,7 @@ EXPECTED_NOTICE_FILE = "textforensics/web_ui/static/THIRD-PARTY-NOTICES.txt"
 # Markers that prove the served bytes are the real resources, not an
 # error page or a placeholder.
 APP_JS_MARKER = "renderGaugeChart"
-INDEX_MARKER = "TextForensics - AI Text Detection Dashboard"
+INDEX_MARKER = "TextForensics · Text analysis"
 CHART_JS_MARKER = "Chart.js v4.4.1"
 NOTICE_MARKERS = (
     "Copyright (c) 2014-2022 Chart.js Contributors",
@@ -287,6 +287,8 @@ class TestInstalledServer:
         status, body = _http_get(installed_server_url, "/")
         assert status == 200, f"GET / returned {status}: {body[:500]}"
         assert INDEX_MARKER in body
+        assert "<style>:root" in body
+        assert ".workspace {" in body
         assert "/static/chart.umd.min.js" in body
 
     def test_static_app_js_served(self, installed_server_url: str) -> None:

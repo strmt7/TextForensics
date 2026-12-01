@@ -1,1097 +1,786 @@
-/**
- * TextForensics Web UI - Real-time Analysis & Visualization
- */
+/* TextForensics local analysis workspace */
 
-// State management
+const MAX_TAB_HISTORY = 20;
+const PRIMARY_TRUST_DIMENSIONS = 4;
 const state = {
-    history: [],
     currentAnalysis: null,
-    secondAnalysis: null,
-    ws: null,
-    isStreaming: true,
-    charts: {
-        gauge: null,
-        detector: null
-    },
+    selectedHistory: null,
+    history: [],
+    nextHistoryId: 1,
+    historySource: 'tab',
     serverHistory: [],
-    compareMode: false
+    analysisRequest: null,
+    historyRequest: null,
+    comparisonRequest: null,
+    charts: { gauge: null, detector: null },
 };
 
-// DOM Elements
 const elements = {
     textInput: document.getElementById('textInput'),
+    wordCount: document.getElementById('wordCount'),
+    charCount: document.getElementById('charCount'),
     analyzeBtn: document.getElementById('analyzeBtn'),
     clearBtn: document.getElementById('clearBtn'),
     streamToggle: document.getElementById('streamToggle'),
-    wordCount: document.getElementById('wordCount'),
-    charCount: document.getElementById('charCount'),
+    btnText: document.querySelector('.btn-text'),
+    btnLoader: document.querySelector('.btn-loader'),
+    analysisStatus: document.getElementById('analysisStatus'),
     resultsPanel: document.getElementById('resultsPanel'),
-    consensusVerdict: document.getElementById('consensusVerdict'),
-    consensusConfidence: document.getElementById('consensusConfidence'),
+    resultsPlaceholder: document.getElementById('resultsPlaceholder'),
+    pendingTitle: document.getElementById('pendingTitle'),
+    pendingMessage: document.getElementById('pendingMessage'),
+    streamDetectors: document.getElementById('streamDetectors'),
+    analysisResult: document.getElementById('analysisResult'),
     trustCoverage: document.getElementById('trustCoverage'),
     trustDetails: document.getElementById('trustDetails'),
+    trustMap: document.getElementById('trustMap'),
+    consensusVerdict: document.getElementById('consensusVerdict'),
+    consensusConfidence: document.getElementById('consensusConfidence'),
     familyCount: document.getElementById('familyCount'),
     familyDetails: document.getElementById('familyDetails'),
     analysisTime: document.getElementById('analysisTime'),
-    gaugeChart: document.getElementById('gaugeChart'),
-    detectorChart: document.getElementById('detectorChart'),
     detectorList: document.getElementById('detectorList'),
-    trustMap: document.getElementById('trustMap'),
+    familyChartPanel: document.getElementById('familyChartPanel'),
+    detectorChart: document.getElementById('detectorChart'),
+    calibrationPanel: document.getElementById('calibrationPanel'),
+    gaugeChart: document.getElementById('gaugeChart'),
     verdictDisplay: document.getElementById('verdictDisplay'),
-    historyList: document.getElementById('historyList'),
     warningsList: document.getElementById('warningsList'),
     rawData: document.getElementById('rawData'),
-    versionDisplay: document.getElementById('versionDisplay'),
-    btnText: document.querySelector('.btn-text'),
-    btnLoader: document.querySelector('.btn-loader'),
-    // New elements
+    historyList: document.getElementById('historyList'),
+    localHistoryBtn: document.getElementById('localHistoryBtn'),
+    loadHistoryBtn: document.getElementById('loadHistoryBtn'),
+    historyStatus: document.getElementById('historyStatus'),
     exportJsonBtn: document.getElementById('exportJsonBtn'),
     exportCsvBtn: document.getElementById('exportCsvBtn'),
     exportHtmlBtn: document.getElementById('exportHtmlBtn'),
+    reportStatus: document.getElementById('reportStatus'),
     compareBtn: document.getElementById('compareBtn'),
-    loadHistoryBtn: document.getElementById('loadHistoryBtn'),
+    comparePicker: document.getElementById('comparePicker'),
+    compareForm: document.getElementById('compareForm'),
+    compareSelect: document.getElementById('compareSelect'),
+    compareStatus: document.getElementById('compareStatus'),
+    submitCompareBtn: document.getElementById('submitCompareBtn'),
+    cancelCompareBtn: document.getElementById('cancelCompareBtn'),
     closeCompareBtn: document.getElementById('closeCompareBtn'),
     compareView: document.getElementById('compareView'),
+    compareTitle: document.getElementById('compareTitle'),
     compareASummary: document.getElementById('compareASummary'),
     compareBSummary: document.getElementById('compareBSummary'),
     compareDetectors: document.getElementById('compareDetectors'),
     compareTrustMap: document.getElementById('compareTrustMap'),
-    compareVerdict: document.getElementById('compareVerdict')
+    compareVerdict: document.getElementById('compareVerdict'),
 };
 
-// Initialize
-document.addEventListener('DOMContentLoaded', () => {
-    updateInputStats();
-    setupEventListeners();
-    loadVersion();
-});
+const VERDICT_LABELS = {
+    ai_like: 'AI-like', human_like: 'Human-like', abstain: 'Abstain',
+    insufficient_evidence: 'Insufficient evidence', mixed: 'Mixed', error: 'Error', unknown: 'Unknown',
+};
+const TRUST_LABELS = {
+    strong: 'Strong', supported: 'Supported', partial: 'Partial', mixed: 'Mixed',
+    insufficient: 'Insufficient', unknown: 'Unknown', out_of_scope: 'Out of scope', stale: 'Stale',
+};
+const DIMENSION_LABELS = {
+    language: 'Language', text_length: 'Text length', domain_genre: 'Domain or genre',
+    editing_revision: 'Editing and revision', generator_scope: 'Generator scope',
+    human_population: 'Human population', human_false_positive_evidence: 'Human false positives',
+    temporal_version_stability: 'Version stability', detector_diversity: 'Detector diversity',
+    benign_stability: 'Formatting stability',
+};
 
-// Event Listeners
-function setupEventListeners() {
+function initialize() {
     elements.textInput.addEventListener('input', updateInputStats);
-
-    elements.analyzeBtn.addEventListener('click', handleAnalyze);
-
-    elements.clearBtn.addEventListener('click', handleClear);
-
-    elements.streamToggle.addEventListener('change', (e) => {
-        state.isStreaming = e.target.checked;
+    elements.textInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void handleAnalyze();
+        }
     });
-
-    // Export buttons
+    elements.analyzeBtn.addEventListener('click', handleAnalyze);
+    elements.clearBtn.addEventListener('click', handleClear);
+    elements.localHistoryBtn.addEventListener('click', showTabHistory);
+    elements.loadHistoryBtn.addEventListener('click', loadServerHistory);
+    elements.historyList.addEventListener('click', event => {
+        const row = event.target.closest('button[data-id]');
+        if (!row) return;
+        if (state.historySource === 'tab') loadHistoryItem(row.dataset.id);
+        else void loadHistoryItemById(row.dataset.id);
+    });
     elements.exportJsonBtn.addEventListener('click', () => exportAnalysis('json'));
     elements.exportCsvBtn.addEventListener('click', () => exportAnalysis('csv'));
     elements.exportHtmlBtn.addEventListener('click', () => exportAnalysis('html'));
-
-    // Compare
-    elements.compareBtn.addEventListener('click', toggleCompareMode);
-    elements.closeCompareBtn.addEventListener('click', closeCompareView);
-
-    // Server history
-    elements.loadHistoryBtn.addEventListener('click', loadServerHistory);
+    elements.compareBtn.addEventListener('click', openComparePicker);
+    elements.compareForm.addEventListener('submit', compareSelectedAnalysis);
+    elements.cancelCompareBtn.addEventListener('click', () => elements.comparePicker.close());
+    elements.closeCompareBtn.addEventListener('click', () => {
+        closeCompareView();
+        elements.compareBtn.focus();
+    });
+    elements.comparePicker.addEventListener('close', () => state.comparisonRequest?.abort());
+    updateInputStats();
+    updateCompareButton();
 }
 
-// Update input statistics
+document.addEventListener('DOMContentLoaded', initialize);
+window.addEventListener('pagehide', () => {
+    state.analysisRequest?.abort();
+    state.historyRequest?.abort();
+    state.comparisonRequest?.abort();
+});
+
+function setStatus(element, message = '', isError = false) {
+    element.dataset.state = isError ? 'error' : 'info';
+    element.textContent = message;
+}
+
+function countLabel(count, singular, plural = `${singular}s`) {
+    return `${count} ${count === 1 ? singular : plural}`;
+}
+
 function updateInputStats() {
     const text = elements.textInput.value;
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-    const chars = text.length;
-
-    elements.wordCount.textContent = `${words} word${words !== 1 ? 's' : ''}`;
-    elements.charCount.textContent = `${chars} character${chars !== 1 ? 's' : ''}`;
+    const trimmed = text.trim();
+    const words = trimmed ? trimmed.split(/\s+/).length : 0;
+    let characters = 0;
+    for (const _character of text) characters += 1;
+    elements.wordCount.textContent = countLabel(words, 'word');
+    elements.charCount.textContent = countLabel(characters, 'character');
 }
 
-// Load version
-async function loadVersion() {
-    try {
-        const response = await fetch('/version');
-        const data = await response.json();
-        elements.versionDisplay.textContent = data.version;
-    } catch (e) {
-        elements.versionDisplay.textContent = '0.2.0';
+async function requestJson(url, options) {
+    const response = await fetch(url, options);
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const detail = data.detail || data.error;
+        throw new Error(typeof detail === 'string' ? detail : `Request failed (${response.status}).`);
     }
+    return response.json();
 }
 
-// Handle analyze button click
-async function handleAnalyze() {
-    const text = elements.textInput.value.trim();
-    if (!text) {
-        alert('Please enter some text to analyze.');
-        return;
-    }
+function postJson(data, signal) {
+    return {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        signal,
+    };
+}
 
-    setAnalyzing(true);
-    clearResults();
+function setAnalyzing(analyzing) {
+    elements.analyzeBtn.disabled = analyzing;
+    elements.streamToggle.disabled = analyzing;
+    elements.btnText.classList.toggle('hidden', analyzing);
+    elements.btnLoader.classList.toggle('hidden', !analyzing);
+    elements.resultsPanel.setAttribute('aria-busy', String(analyzing));
+}
 
-    if (state.isStreaming) {
-        await analyzeWithWebSocket(text);
-    } else {
-        await analyzeWithREST(text);
-    }
-
+function cancelAnalysis() {
+    if (!state.analysisRequest) return;
+    state.analysisRequest.abort();
+    state.analysisRequest = null;
     setAnalyzing(false);
 }
 
-// Set analyzing state
-function setAnalyzing(analyzing) {
-    elements.analyzeBtn.disabled = analyzing;
-    elements.btnText.classList.toggle('hidden', analyzing);
-    elements.btnLoader.classList.toggle('hidden', !analyzing);
-}
-
-// Clear results
-function clearResults() {
-    elements.resultsPanel.classList.add('hidden');
+function clearResults(analyzing = false) {
+    state.currentAnalysis = null;
+    state.selectedHistory = null;
+    elements.analysisResult.classList.add('hidden');
+    elements.resultsPlaceholder.classList.remove('hidden');
+    elements.pendingTitle.textContent = analyzing ? 'Analyzing text' : 'Ready to analyze';
+    elements.pendingMessage.textContent = analyzing
+        ? 'Collecting detector observations and validation coverage.'
+        : 'Submit text to see its validation coverage and detector observations.';
+    elements.streamDetectors.textContent = '';
+    closeCompareView();
     destroyCharts();
+    setStatus(elements.reportStatus);
+    updateCompareButton();
 }
 
-// WebSocket URL for the current page (IF-06): `wss:` under HTTPS,
-// `ws:` under HTTP. An HTTPS page must never open an insecure
-// `ws://` socket.
-function webSocketUrl(loc) {
-    const scheme = loc.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${scheme}//${loc.host}/ws/analyze`;
+async function handleAnalyze() {
+    if (state.analysisRequest) return;
+    const text = elements.textInput.value.trim();
+    if (!text) {
+        setStatus(elements.analysisStatus, 'Enter text to analyze.', true);
+        elements.textInput.focus();
+        return;
+    }
+
+    state.historyRequest?.abort();
+    const request = new AbortController();
+    state.analysisRequest = request;
+    const started = performance.now();
+    setStatus(elements.analysisStatus);
+    clearResults(true);
+    setAnalyzing(true);
+    try {
+        const data = elements.streamToggle.checked
+            ? await analyzeWithWebSocket(text, request.signal)
+            : await analyzeWithREST(text, request.signal);
+        if (!request.signal.aborted) {
+            handleCompleteAnalysis(data, Math.round(performance.now() - started), text);
+            setStatus(elements.analysisStatus, 'Analysis complete.');
+            elements.trustCoverage.focus();
+        }
+    } catch (error) {
+        if (!request.signal.aborted) {
+            clearResults();
+            setStatus(elements.analysisStatus, error.message, true);
+        }
+    } finally {
+        if (state.analysisRequest === request) {
+            state.analysisRequest = null;
+            setAnalyzing(false);
+        }
+    }
 }
 
-// Handle WebSocket analysis
-async function analyzeWithWebSocket(text) {
+function handleClear() {
+    cancelAnalysis();
+    state.historyRequest?.abort();
+    elements.textInput.value = '';
+    setStatus(elements.analysisStatus);
+    updateInputStats();
+    clearResults();
+    renderCurrentHistory();
+    elements.textInput.focus();
+}
+
+function webSocketUrl(location) {
+    const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${scheme}//${location.host}/ws/analyze`;
+}
+
+function analyzeWithWebSocket(text, signal) {
     return new Promise((resolve, reject) => {
-        const ws = new WebSocket(webSocketUrl(window.location));
-        state.ws = ws;
-
-        const detectorResults = [];
-        let startTime = Date.now();
-
-        ws.onopen = () => {
-            ws.send(JSON.stringify({ type: 'analyze', text }));
-        };
-
-        ws.onmessage = (event) => {
-            const message = JSON.parse(event.data);
-
-            switch (message.type) {
-                case 'started':
-                    break;
-
-                case 'detector_result':
-                    detectorResults.push(message.data);
-                    updateStreamingDetectorList(detectorResults);
-                    break;
-
-                case 'complete':
-                    const elapsed = Date.now() - startTime;
-                    handleCompleteAnalysis(message.data, elapsed);
-                    ws.close();
-                    resolve();
-                    break;
-
-                case 'error':
-                    ws.close();
-                    reject(new Error(message.message));
-                    break;
+        const socket = new WebSocket(webSocketUrl(window.location));
+        const observations = [];
+        const disconnected = 'The analysis connection closed. Turn off streaming and retry.';
+        function finish(error, bundle) {
+            signal.removeEventListener('abort', abort);
+            socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+            if (socket.readyState < WebSocket.CLOSING) socket.close();
+            if (error) reject(error);
+            else resolve(bundle);
+        }
+        function abort() {
+            finish(signal.reason);
+        }
+        signal.addEventListener('abort', abort, { once: true });
+        if (signal.aborted) {
+            abort();
+            return;
+        }
+        socket.onopen = () => {
+            try {
+                socket.send(JSON.stringify({ type: 'analyze', text }));
+            } catch {
+                finish(new Error(disconnected));
             }
         };
-
-        ws.onerror = (error) => {
-            reject(new Error('WebSocket connection failed'));
+        socket.onmessage = event => {
+            try {
+                const message = JSON.parse(event.data);
+                switch (message.type) {
+                    case 'detector_result':
+                        observations.push(message.data);
+                        updateStreamingDetectorList(observations);
+                        break;
+                    case 'complete':
+                        finish(null, message.data);
+                        break;
+                    case 'error':
+                        finish(new Error(message.message || 'Analysis failed.'));
+                        break;
+                }
+            } catch (error) {
+                finish(error);
+            }
         };
-
-        ws.onclose = () => {
-            state.ws = null;
-        };
+        socket.onerror = socket.onclose = () => finish(new Error(disconnected));
     });
 }
 
-// Handle REST API analysis
-async function analyzeWithREST(text) {
-    const startTime = Date.now();
-
-    try {
-        const response = await fetch('/api/analyze', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text })
-        });
-
-        const result = await response.json();
-        const elapsed = Date.now() - startTime;
-
-        if (!result.success) {
-            throw new Error(result.error || 'Analysis failed');
-        }
-
-        handleCompleteAnalysis(result.data, elapsed);
-    } catch (error) {
-        alert(`Analysis failed: ${error.message}`);
-        throw error;
-    }
+async function analyzeWithREST(text, signal) {
+    const response = await requestJson('/api/analyze', postJson({ text }, signal));
+    if (!response.success) throw new Error(response.error || 'Analysis failed.');
+    return response.data;
 }
 
-// Update detector list during streaming
 function updateStreamingDetectorList(results) {
-    renderDetectorList(results);
-    updateDetectorChart(results);
+    renderDetectorList(results, elements.streamDetectors);
 }
 
-// Streaming detector chart (IF-06): the streaming path previously
-// called `updateDetectorChart`, which did not exist. Group the
-// streamed detector rows by family and render them through the same
-// canonical chart as the complete path. A family keeps its calibrated
-// probability only when it has exactly one member -- the same rule
-// the server consensus uses -- so a multi-detector family never
-// invents a fused probability; it renders as an uncalibrated gap.
-function updateDetectorChart(results) {
-    const byFamily = new Map();
-    for (const result of results || []) {
-        const family = result.detector_family || 'unknown';
-        if (!byFamily.has(family)) byFamily.set(family, []);
-        byFamily.get(family).push(result);
+function handleCompleteAnalysis(data, elapsedMs, text = elements.textInput.value.trim()) {
+    showAnalysis(data, elapsedMs);
+    addToHistory(data, text, elapsedMs);
+    showTabHistory();
+}
+
+function showAnalysis(data, elapsedMs = null) {
+    if (!data?.consensus || !data?.input || !data?.trust_map) {
+        throw new Error('The server did not return a forensic bundle.');
     }
-    const familyVotes = [...byFamily.entries()].map(([family, members]) => {
-        const usable = members.filter(m => m.verdict === 'ai_like' || m.verdict === 'human_like');
-        const ai = usable.filter(m => m.verdict === 'ai_like').length;
-        const human = usable.filter(m => m.verdict === 'human_like').length;
-        const verdict = usable.length === 0 ? 'abstain' : (ai > human ? 'ai_like' : (human > ai ? 'human_like' : 'abstain'));
-        const calibrated = members.length === 1 ? (members[0].calibrated_ai_probability ?? null) : null;
-        return { family, verdict, calibrated_ai_probability: calibrated };
-    });
-    renderDetectorChart({ family_votes: familyVotes });
-}
-
-// Handle complete analysis result
-function handleCompleteAnalysis(data, elapsedMs) {
     state.currentAnalysis = data;
-
-    // Show results panel
-    elements.resultsPanel.classList.remove('hidden');
-
-    // Update metrics
+    closeCompareView();
+    setStatus(elements.reportStatus);
+    elements.resultsPlaceholder.classList.add('hidden');
+    elements.analysisResult.classList.remove('hidden');
     updateMetrics(data, elapsedMs);
-
-    // Render visualizations
     renderGaugeChart(data);
     renderDetectorChart(data.consensus);
     renderDetectorList(data.detector_results);
     renderTrustMap(data.trust_map);
     renderVerdictDisplay(data);
     renderWarnings(data);
-    renderRawData(data);
-
-    // Add to history
-    addToHistory(data);
-
-    // Scroll to results
-    elements.resultsPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    elements.rawData.textContent = JSON.stringify(data, null, 2);
+    updateCompareButton();
 }
 
-// Canonical ensemble probability (IF-04). The server bundle exposes
-// `consensus.calibrated_ai_probability` together with
-// `consensus.ensemble_calibration_id`; a top-level AI-authorship
-// probability is shown ONLY when both are present and the value is a
-// finite number in [0, 1]. Anything else is unavailable -- never a
-// verdict-derived 85/15/50 substitute, and never a read of the
-// legacy uncalibrated field name (no such field exists in the
-// canonical bundle). A missing calibrated probability stays
-// missing/abstained in every surface below.
+// Scores remain distinct from calibrated probabilities in every view.
+function validProbability(value) {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
 function calibratedEnsembleProbability(consensus) {
-    if (!consensus) return null;
-    const value = consensus.calibrated_ai_probability;
-    const calibrationId = consensus.ensemble_calibration_id;
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) return null;
-    if (typeof calibrationId !== 'string' || calibrationId.length === 0) return null;
+    const value = consensus?.calibrated_ai_probability;
+    const calibrationId = consensus?.ensemble_calibration_id;
+    if (!validProbability(value) || typeof calibrationId !== 'string' || !calibrationId) return null;
     return { value, calibrationId };
 }
 
-// Exact calibrated value plus its calibration identity, or null when
-// no calibrated ensemble probability is available.
+function probabilityLabel(value) {
+    return validProbability(value) ? `${(value * 100).toFixed(1)}%` : null;
+}
+
 function formatCalibratedProbability(consensus) {
     const calibrated = calibratedEnsembleProbability(consensus);
-    if (!calibrated) return null;
-    return `${(calibrated.value * 100).toFixed(1)}% (calibration: ${calibrated.calibrationId})`;
+    return calibrated ? `${probabilityLabel(calibrated.value)} (calibration: ${calibrated.calibrationId})` : null;
 }
 
-// Update top metrics
+function formatVerdict(value) {
+    return Object.hasOwn(VERDICT_LABELS, value) ? VERDICT_LABELS[value] : humanize(value);
+}
+
+function formatTrustState(value) {
+    return Object.hasOwn(TRUST_LABELS, value) ? TRUST_LABELS[value] : humanize(value);
+}
+
+function dimensionLabel(value) {
+    return Object.hasOwn(DIMENSION_LABELS, value) ? DIMENSION_LABELS[value] : humanize(value);
+}
+
+function humanize(value) {
+    return String(value ?? 'Unavailable').replace(/[_-]/g, ' ');
+}
+
 function updateMetrics(data, elapsedMs) {
     const consensus = data.consensus;
-    const trustMap = data.trust_map;
-
-    // Consensus verdict
+    const dimensions = data.trust_map.dimensions || [];
+    elements.trustCoverage.textContent = `${formatTrustState(data.trust_map.overall)} coverage`;
     elements.consensusVerdict.textContent = formatVerdict(consensus.verdict);
-    elements.consensusVerdict.className = `metric-value verdict-${consensus.verdict}`;
-
+    elements.familyDetails.textContent = countLabel(data.detector_results?.length ?? 0, 'detector observation');
+    elements.trustDetails.textContent = `${dimensions.filter(d => d.state === 'supported').length} of ${dimensions.length} supported`;
+    elements.familyCount.textContent = consensus.independent_families ?? 0;
+    elements.analysisTime.textContent = elapsedMs === null ? 'Unavailable' : `${elapsedMs} ms`;
     const calibrated = formatCalibratedProbability(consensus);
-    if (calibrated !== null) {
-        elements.consensusConfidence.textContent = `AI Probability: ${calibrated}`;
-    } else {
-        elements.consensusConfidence.textContent = `Families agreeing: ${consensus.independent_families || 0}`;
-    }
-
-    // Trust coverage
-    elements.trustCoverage.textContent = formatTrustState(trustMap.overall);
-    elements.trustCoverage.className = `metric-value trust-${trustMap.overall}`;
-    elements.trustDetails.textContent = `${trustMap.dimensions?.filter(d => d.state === 'supported').length || 0} of ${trustMap.dimensions?.length || 0} dimensions supported`;
-
-    // Family count
-    elements.familyCount.textContent = consensus.independent_families || 0;
-    elements.familyDetails.textContent = `${data.detector_results?.length || 0} detectors total`;
-
-    // Analysis time
-    elements.analysisTime.textContent = `${elapsedMs}ms`;
+    elements.consensusConfidence.textContent = calibrated ? `Calibrated ensemble estimate ${calibrated}` : '';
 }
 
-// Format verdict for display
-function formatVerdict(verdict) {
-    const labels = {
-        'ai_like': 'AI-like',
-        'human_like': 'Human-like',
-        'abstain': 'Abstain',
-        'insufficient_evidence': 'Insufficient Evidence',
-        'mixed': 'Mixed'
-    };
-    return labels[verdict] || verdict;
+function getThemeColor(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-// Format trust state
-function formatTrustState(state) {
-    const labels = {
-        'strong': 'Strong',
-        'supported': 'Supported',
-        'partial': 'Partial',
-        'mixed': 'Mixed',
-        'insufficient': 'Insufficient',
-        'unknown': 'Unknown',
-        'out_of_scope': 'Out of Scope'
-    };
-    return labels[state] || state;
+function destroyChart(key) {
+    state.charts[key]?.destroy();
+    state.charts[key] = null;
 }
 
-// Gauge Chart
+function destroyCharts() {
+    destroyChart('gauge');
+    destroyChart('detector');
+}
+
 function renderGaugeChart(data) {
-    const ctx = elements.gaugeChart.getContext('2d');
-
-    // Determine AI probability: only the canonical calibrated
-    // ensemble probability counts (IF-04). Without it there is no
-    // numerical authorship probability to draw -- no 85/15/50
-    // verdict substitute.
+    destroyChart('gauge');
     const calibrated = calibratedEnsembleProbability(data.consensus);
-    const aiProb = calibrated !== null ? calibrated.value * 100 : null;
+    const show = calibrated !== null && typeof Chart === 'function';
+    elements.calibrationPanel.classList.toggle('hidden', !show);
+    if (!show) return;
 
-    // Destroy existing chart
-    if (state.charts.gauge) {
-        state.charts.gauge.destroy();
-    }
-
-    state.charts.gauge = new Chart(ctx, {
+    const percentage = calibrated.value * 100;
+    elements.gaugeChart.setAttribute('aria-label', `Calibrated ensemble estimate ${formatCalibratedProbability(data.consensus)}`);
+    state.charts.gauge = new Chart(elements.gaugeChart.getContext('2d'), {
         type: 'doughnut',
-        data: {
-            datasets: [{
-                data: aiProb !== null ? [aiProb, 100 - aiProb] : [0, 100],
-                backgroundColor: [
-                    aiProb !== null ? getGaugeColor(aiProb) : 'rgba(255,255,255,0.05)',
-                    'rgba(255,255,255,0.05)'
-                ],
-                borderWidth: 0,
-                circumference: 180,
-                rotation: 270
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            cutout: '75%',
-            plugins: {
-                legend: { display: false },
-                tooltip: { enabled: false }
-            }
-        }
+        data: { datasets: [{
+            data: [percentage, 100 - percentage],
+            backgroundColor: [getThemeColor('--accent'), getThemeColor('--line')],
+            borderWidth: 0,
+        }] },
+        options: { cutout: '74%', plugins: { legend: { display: false }, tooltip: { enabled: false } } },
     });
-
-    // Add center text
-    const originalDraw = state.charts.gauge.draw;
-    state.charts.gauge.draw = function(...args) {
-        originalDraw.apply(this, args);
-
+    const draw = state.charts.gauge.draw;
+    state.charts.gauge.draw = function (...args) {
+        draw.apply(this, args);
+        const { left, right, top, bottom } = this.chartArea;
         const ctx = this.ctx;
-        const centerX = this.chartArea.left + this.chartArea.width / 2;
-        const centerY = this.chartArea.top + this.chartArea.height / 2 + 20;
-
         ctx.save();
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = 'bold 36px system-ui';
-        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#f4f7fa';
-        ctx.fillText(aiProb !== null ? `${aiProb.toFixed(1)}%` : 'N/A', centerX, centerY);
-
-        ctx.font = '12px system-ui';
-        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#9aa4af';
-        ctx.fillText(
-            aiProb !== null ? `AI Probability (calibration: ${calibrated.calibrationId})` : 'AI Probability: not calibrated',
-            centerX, centerY + 30
-        );
+        ctx.font = '650 28px system-ui';
+        ctx.fillStyle = getThemeColor('--text');
+        ctx.fillText(probabilityLabel(calibrated.value), (left + right) / 2, (top + bottom) / 2);
         ctx.restore();
     };
-
     state.charts.gauge.update();
 }
 
-function getGaugeColor(prob) {
-    if (prob < 30) return '#22c55e';
-    if (prob < 70) return '#f59e0b';
-    return '#ef4444';
-}
-
-// Detector Breakdown Chart
 function renderDetectorChart(consensus) {
-    const ctx = elements.detectorChart.getContext('2d');
-
-    // Prepare data from family votes. The canonical bundle names the
-    // field `family` (consensus.FamilyVote); a missing family
-    // calibration is N/A (a gap in the chart), not a 50% substitute
-    // (IF-04). A missing/blank family renders as 'unknown', never a
-    // crash on an undefined label (IF-06).
-    const families = consensus.family_votes || [];
-    const labels = families.map(f => String(f.family || 'unknown').replace(/-/g, ' '));
-    const scores = families.map(f => {
-        const value = f.calibrated_ai_probability;
-        return (typeof value === 'number' && Number.isFinite(value)) ? value * 100 : null;
+    destroyChart('detector');
+    const votes = consensus.family_votes || [];
+    const scores = votes.map(vote => {
+        const value = vote.calibrated_ai_probability;
+        return validProbability(value) ? value * 100 : null;
     });
-    const colors = scores.map(s => s === null ? 'rgba(255,255,255,0.15)' : getGaugeColor(s));
-
-    if (state.charts.detector) {
-        state.charts.detector.destroy();
-    }
-
-    state.charts.detector = new Chart(ctx, {
+    const show = scores.some(score => score !== null) && typeof Chart === 'function';
+    elements.familyChartPanel.classList.toggle('hidden', !show);
+    if (!show) return;
+    state.charts.detector = new Chart(elements.detectorChart.getContext('2d'), {
         type: 'bar',
         data: {
-            labels,
-            datasets: [{
-                label: 'Calibrated AI probability % (uncalibrated: N/A)',
-                data: scores,
-                backgroundColor: colors,
-                borderRadius: 6,
-                maxBarThickness: 50
-            }]
+            labels: votes.map(vote => humanize(vote.family)),
+            datasets: [{ label: 'Calibrated probability (%)', data: scores, backgroundColor: getThemeColor('--accent') }],
         },
         options: {
-            responsive: true,
-            maintainAspectRatio: true,
             indexAxis: 'y',
-            plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: {
-                        label: (ctx) => ctx.raw === null || ctx.raw === undefined ? 'Not calibrated' : `${ctx.dataset.label}: ${ctx.raw.toFixed(1)}%`
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    min: 0,
-                    max: 100,
-                    grid: { color: 'rgba(255,255,255,0.05)' },
-                    ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--muted').trim(), font: { size: 11 } }
-                },
-                y: {
-                    grid: { display: false },
-                    ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text').trim(), font: { size: 12 } }
-                }
-            }
-        }
+            plugins: { legend: { display: false } },
+            scales: { x: { min: 0, max: 100 }, y: { grid: { display: false } } },
+        },
     });
 }
 
-// Detector List
-function renderDetectorList(results) {
-    const container = elements.detectorList;
+function escapeHtml(value) {
+    const element = document.createElement('span');
+    element.textContent = String(value ?? '');
+    return element.innerHTML;
+}
 
-    if (!results || results.length === 0) {
-        container.innerHTML = '<div class="detector-empty">No detector results</div>';
+function escapeAttr(value) {
+    return escapeHtml(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function badge(value, labels, formatter) {
+    const className = Object.hasOwn(labels, value) ? value : 'unknown';
+    return `<span class="${labels === VERDICT_LABELS ? 'verdict-badge' : 'trust-badge'} ${className} badge">${escapeHtml(formatter(value))}</span>`;
+}
+
+function verdictBadge(value) {
+    return badge(value, VERDICT_LABELS, formatVerdict);
+}
+
+function trustBadge(value) {
+    return badge(value, TRUST_LABELS, formatTrustState);
+}
+
+function renderDetectorList(results, container = elements.detectorList) {
+    if (!results?.length) {
+        container.innerHTML = '<p class="detector-empty">No detector observations.</p>';
         return;
     }
-
-    container.innerHTML = results.map((result, index) => {
-        const isFailed = result.failed === true;
-        const score = isFailed ? null : result.score;
-        const verdict = isFailed ? 'error' : (result.verdict || 'unknown');
-        const calibrated = result.calibrated_ai_probability;
-
-        let displayScore = '—';
-        let scorePercent = 0;
-
-        if (calibrated !== null && calibrated !== undefined) {
-            displayScore = `${(calibrated * 100).toFixed(1)}%`;
-            scorePercent = calibrated * 100;
-        } else if (score !== null && score !== undefined) {
-            // Native instrument score: show the raw value with native
-            // semantics only, never as a probability percentage, and
-            // draw no probability-like bar for it (IF-04).
-            const raw = Number(score);
-            displayScore = Number.isFinite(raw) ? `native ${raw.toFixed(3)}` : '—';
-            scorePercent = 0;
-        }
-
-        return `
-            <div class="detector-item">
-                <div class="detector-info">
-                    <div class="detector-name">${escapeHtml(result.detector_id)}</div>
-                    <div class="detector-meta">
-                        v${escapeHtml(result.detector_version)} • ${escapeHtml(result.detector_family)} • ${escapeHtml(result.execution || 'local')}
-                    </div>
-                </div>
-                <div class="detector-score">
-                    <div class="score-bar">
-                        <div class="score-bar-fill" style="width: ${scorePercent}%; background: ${getGaugeColor(scorePercent)}"></div>
-                    </div>
-                    <div class="score-value">${displayScore}</div>
-                    <span class="verdict-badge ${verdict}">${formatVerdict(verdict)}</span>
-                </div>
+    container.innerHTML = results.map(result => {
+        const verdict = result.failed ? 'error' : result.verdict || 'unknown';
+        const probability = result.failed ? null : probabilityLabel(result.calibrated_ai_probability);
+        const score = !result.failed && typeof result.score === 'number' && Number.isFinite(result.score)
+            ? `native ${result.score.toFixed(3)}` : 'Unavailable';
+        const calibration = result.calibration_id ? ` · ${result.calibration_id}` : '';
+        const description = probability ? `${probability} calibrated${calibration}` : score;
+        return `<div class="detector-item">
+            <div>
+                <div class="detector-name">${escapeHtml(result.detector_id)}</div>
+                <div class="detector-meta">${escapeHtml(`v${result.detector_version ?? 'unknown'} · ${humanize(result.detector_family)} · ${result.execution || 'local'}`)}</div>
             </div>
-        `;
+            <div class="detector-score">
+                ${verdictBadge(verdict)}
+                <div class="score-value">${escapeHtml(description)}</div>
+            </div>
+            ${result.score_semantics ? `<p class="detector-semantics">${escapeHtml(result.score_semantics.replaceAll('_', ' '))}</p>` : ''}
+        </div>`;
     }).join('');
 }
 
-// Trust Map Visualization
 function renderTrustMap(trustMap) {
-    const container = elements.trustMap;
-
-    if (!trustMap || !trustMap.dimensions) {
-        container.innerHTML = '<div class="trust-empty">Trust map data unavailable</div>';
+    const dimensions = trustMap?.dimensions || [];
+    if (!dimensions.length) {
+        elements.trustMap.innerHTML = '<p class="trust-empty">No coverage dimensions available.</p>';
         return;
     }
-
-    container.innerHTML = trustMap.dimensions.map(dim => `
-        <div class="trust-dimension">
-            <div class="dimension-header">
-                <span class="dimension-name">${escapeHtml(dim.dimension.replace(/_/g, ' '))}</span>
-                <span class="dimension-state ${dim.state}">${formatTrustState(dim.state)}</span>
-            </div>
-            <div class="dimension-reason">${escapeHtml(dim.reason)}</div>
-        </div>
-    `).join('');
+    const row = dimension => `<div class="trust-dimension">
+        <span class="dimension-name">${escapeHtml(dimensionLabel(dimension.dimension))}</span>
+        ${trustBadge(dimension.state)}
+        <span class="dimension-reason">${escapeHtml(dimension.reason)}</span>
+    </div>`;
+    const primary = dimensions.slice(0, PRIMARY_TRUST_DIMENSIONS).map(row).join('');
+    const rest = dimensions.slice(PRIMARY_TRUST_DIMENSIONS);
+    elements.trustMap.innerHTML = primary + (rest.length ? `<details class="trust-more">
+        <summary>Remaining dimensions (${rest.length})</summary>
+        ${rest.map(row).join('')}
+    </details>` : '');
 }
 
-// Verdict Display
 function renderVerdictDisplay(data) {
-    const container = elements.verdictDisplay;
-    const consensus = data.consensus;
-    const input = data.input;
-
-    const verdictClass = `verdict-${consensus.verdict}`;
-
-    container.innerHTML = `
-        <div class="verdict-card">
-            <h4>Consensus Summary</h4>
-            <div class="verdict-row">
-                <span class="verdict-key">Final Verdict</span>
-                <span class="verdict-value ${verdictClass}">${formatVerdict(consensus.verdict)}</span>
-            </div>
-            <div class="verdict-row">
-                <span class="verdict-key">Independent Families</span>
-                <span class="verdict-value">${consensus.independent_families || 0}</span>
-            </div>
-            <div class="verdict-row">
-                <span class="verdict-key">Family Agreement</span>
-                <span class="verdict-value">${consensus.family_agreement !== null ? (consensus.family_agreement * 100).toFixed(1) + '%' : 'N/A'}</span>
-            </div>
-            <div class="verdict-row">
-                <span class="verdict-key">Calibrated Families</span>
-                <span class="verdict-value">${consensus.calibrated_families || 0}</span>
-            </div>
-            <div class="verdict-row">
-                <span class="verdict-key">AI Probability</span>
-                <span class="verdict-value">${formatCalibratedProbability(consensus) ?? 'Not calibrated'}</span>
-            </div>
-        </div>
-        <div class="verdict-card">
-            <h4>Input Statistics</h4>
-            <div class="verdict-row">
-                <span class="verdict-key">Word Count</span>
-                <span class="verdict-value">${input.word_count || 0}</span>
-            </div>
-            <div class="verdict-row">
-                <span class="verdict-key">Sentence Count</span>
-                <span class="verdict-value">${input.sentence_count || 0}</span>
-            </div>
-            <div class="verdict-row">
-                <span class="verdict-key">Paragraph Count</span>
-                <span class="verdict-value">${input.paragraph_count || 0}</span>
-            </div>
-            <div class="verdict-row">
-                <span class="verdict-key">Content Hash</span>
-                <span class="verdict-value" style="font-family: monospace; font-size: 11px;">${data.content_sha256?.substring(0, 16) || 'N/A'}…</span>
-            </div>
-            <div class="verdict-row">
-                <span class="verdict-key">Generated</span>
-                <span class="verdict-value">${formatDate(data.generated_at_utc)}</span>
-            </div>
-        </div>
-        <div class="verdict-card">
-            <h4>Consensus Details</h4>
-            ${(consensus.family_votes || []).map(vote => `
-                <div class="verdict-row">
-                    <span class="verdict-key">${escapeHtml(String(vote.family || 'unknown').replace(/-/g, ' '))}</span>
-                    <span class="verdict-value">
-                        ${(typeof vote.calibrated_ai_probability === 'number' && Number.isFinite(vote.calibrated_ai_probability)) ? (vote.calibrated_ai_probability * 100).toFixed(1) + '%' : 'Uncalibrated'}
-                        <span class="verdict-badge ${vote.verdict}" style="margin-left: 8px; font-size: 10px;">${formatVerdict(vote.verdict)}</span>
-                    </span>
-                </div>
-            `).join('')}
-        </div>
-    `;
-}
-
-// Warnings
-function renderWarnings(data) {
-    const container = elements.warningsList;
-    // The template must provide #warningsList; a missing container
-    // fails visibly here instead of silently dropping limitations.
-    if (!container) {
-        throw new Error('warningsList element is missing from the page');
-    }
-
-    const warnings = [
-        ...(data.consensus.warnings || []),
-        ...(data.detector_results || []).flatMap(d => d.warnings || []),
-        ...(data.limitations || [])
+    const { consensus, input } = data;
+    const agreement = probabilityLabel(consensus.family_agreement) ?? 'Unavailable';
+    const facts = [
+        ['Word count', input.word_count ?? 'Unavailable'],
+        ['Sentence count', input.sentence_count ?? 'Unavailable'],
+        ['Paragraph count', input.paragraph_count ?? 'Unavailable'],
+        ['Content hash', data.content_sha256 || 'Unavailable'],
+        ['Generated', formatTime(data.generated_at_utc)],
+        ['Family agreement', agreement],
+        ['Calibrated families', consensus.calibrated_families ?? 0],
+        ['AI Probability', formatCalibratedProbability(consensus) ?? 'Not calibrated'],
     ];
-
-    const uniqueWarnings = [...new Set(warnings)];
-
-    if (uniqueWarnings.length === 0) {
-        container.innerHTML = '<div style="color: var(--success);">No warnings or limitations.</div>';
-        return;
-    }
-
-    container.innerHTML = uniqueWarnings.map(w => `
-        <div class="warning-item">
-            <span class="warning-icon">⚠</span>
-            <span>${escapeHtml(w)}</span>
-        </div>
-    `).join('');
+    const votes = consensus.family_votes || [];
+    const voteRows = votes.map(vote => `<div class="verdict-row">
+        <dt class="verdict-key">${escapeHtml(humanize(vote.family))}</dt>
+        <dd class="verdict-value">${escapeHtml(probabilityLabel(vote.calibrated_ai_probability) ?? 'Uncalibrated')} ${verdictBadge(vote.verdict)}</dd>
+    </div>`).join('');
+    elements.verdictDisplay.innerHTML = `<section class="verdict-card">
+        <h4>Document and consensus</h4>
+        <dl>${facts.map(([key, value]) => `<div class="verdict-row"><dt class="verdict-key">${key}</dt><dd class="verdict-value">${escapeHtml(value)}</dd></div>`).join('')}</dl>
+    </section>${votes.length ? `<section class="verdict-card"><h4>Family votes</h4><dl>${voteRows}</dl></section>` : ''}`;
 }
 
-// Raw Data
-function renderRawData(data) {
-    elements.rawData.textContent = JSON.stringify(data, null, 2);
+function renderWarnings(data) {
+    const warnings = new Set([
+        ...(data.consensus.warnings || []),
+        ...(data.detector_results || []).flatMap(detector => detector.warnings || []),
+        ...(data.limitations || []),
+    ]);
+    elements.warningsList.innerHTML = warnings.size
+        ? [...warnings].map(warning => `<li class="warning-item">${escapeHtml(warning)}</li>`).join('')
+        : '<li>No additional warnings or limitations.</li>';
 }
 
-// History
-function addToHistory(data) {
-    // Store only the canonical calibrated ensemble probability (with
-    // its calibration identity); an uncalibrated bundle stores null
-    // and renders no percentage (IF-04).
-    const calibrated = calibratedEnsembleProbability(data.consensus);
-    const historyItem = {
-        id: Date.now(),
-        timestamp: new Date().toISOString(),
-        text: elements.textInput.value.trim(),
-        preview: elements.textInput.value.trim().substring(0, 100) + (elements.textInput.value.length > 100 ? '…' : ''),
-        verdict: data.consensus.verdict,
-        aiProbability: calibrated !== null ? calibrated.value : null,
-        calibrationId: calibrated !== null ? calibrated.calibrationId : null,
-        wordCount: data.input.word_count,
-        data: data
-    };
+function formatTime(stamp) {
+    if (!stamp) return 'Unavailable';
+    const date = new Date(stamp);
+    return Number.isNaN(date.getTime()) ? 'Unavailable' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+}
 
-    state.history.unshift(historyItem);
-
-    // Keep only last 20 items
-    if (state.history.length > 20) {
-        state.history = state.history.slice(0, 20);
-    }
-
+function addToHistory(data, text = elements.textInput.value.trim(), elapsedMs = null) {
+    const id = String(state.nextHistoryId++);
+    state.history.unshift({ id, text, data, elapsedMs });
+    if (state.history.length > MAX_TAB_HISTORY) state.history.pop();
+    state.selectedHistory = { source: 'tab', id };
     renderHistory();
 }
 
+function historyRow(id, label, words, timestamp, consensus, source) {
+    const current = state.selectedHistory?.source === source && state.selectedHistory.id === id;
+    const calibrated = formatCalibratedProbability(consensus);
+    return `<button type="button" class="history-item" data-id="${escapeAttr(id)}" aria-current="${current}">
+        <span class="history-preview">
+            <span class="history-text">${escapeHtml(label)}</span>
+            <span class="history-meta"><span>${escapeHtml(countLabel(words ?? 0, 'word'))}</span><span>${escapeHtml(formatTime(timestamp))}</span></span>
+        </span>
+        <span class="history-verdict">
+            ${verdictBadge(consensus.verdict)}
+            ${calibrated ? `<span class="history-calibration">${escapeHtml(calibrated)}</span>` : ''}
+        </span>
+    </button>`;
+}
+
 function renderHistory() {
-    const container = elements.historyList;
-
-    if (state.history.length === 0) {
-        container.innerHTML = '<div class="history-empty">No analyses yet. Analyze some text to see history.</div>';
-        return;
-    }
-
-    container.innerHTML = state.history.map((item, index) => `
-        <div class="history-item ${index === 0 ? 'active' : ''}" data-index="${index}">
-            <div class="history-preview">
-                <div class="history-text">${escapeHtml(item.preview)}</div>
-                <div class="history-meta">
-                    <span>${escapeHtml(String(item.wordCount ?? 0))} words</span>
-                    <span>${formatTime(item.timestamp)}</span>
-                </div>
-            </div>
-            <div class="history-verdict">
-                <span class="verdict-badge ${verdictClass(item.verdict)}">${escapeHtml(formatVerdict(item.verdict))}</span>
-                ${item.aiProbability !== null && item.aiProbability !== undefined ?
-                    `<span style="font-size: 12px; color: var(--muted);">${(item.aiProbability * 100).toFixed(1)}% (calibration: ${escapeHtml(item.calibrationId || 'unknown')})</span>` : ''}
-            </div>
-        </div>
-    `).join('');
-
-    // Add click handlers
-    container.querySelectorAll('.history-item').forEach(el => {
-        el.addEventListener('click', () => {
-            const index = parseInt(el.dataset.index);
-            loadHistoryItem(index);
-        });
-    });
-}
-
-function loadHistoryItem(index) {
-    const item = state.history[index];
-    if (!item) return;
-
-    // Update input
-    elements.textInput.value = item.text;
-    updateInputStats();
-
-    // Show results
-    handleCompleteAnalysis(item.data, 0);
-
-    // Update active state
-    elements.historyList.querySelectorAll('.history-item').forEach((el, i) => {
-        el.classList.toggle('active', i === index);
-    });
-}
-
-// Handle clear
-function handleClear() {
-    elements.textInput.value = '';
-    updateInputStats();
-    clearResults();
-
-    if (state.ws) {
-        state.ws.close();
-        state.ws = null;
-    }
-}
-
-// Destroy charts
-function destroyCharts() {
-    if (state.charts.gauge) {
-        state.charts.gauge.destroy();
-        state.charts.gauge = null;
-    }
-    if (state.charts.detector) {
-        state.charts.detector.destroy();
-        state.charts.detector = null;
-    }
-}
-
-// Utility functions
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Escape a value for safe inclusion in a double-quoted HTML attribute.
-// escapeHtml() is text-context only: a browser does not escape quotes
-// when serializing a text node, so attribute values need their own
-// escaping (IF-05 history sink).
-function escapeAttr(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
-// Map a verdict to an allowlisted CSS class fragment. Unknown or
-// forged verdicts fall back to "unknown", so imported text can never
-// become a class name or markup in the history sink (IF-05).
-function verdictClass(verdict) {
-    const known = ['ai_like', 'human_like', 'abstain', 'insufficient_evidence', 'mixed'];
-    return known.includes(verdict) ? verdict : 'unknown';
-}
-
-function formatDate(isoString) {
-    if (!isoString) return 'N/A';
-    const date = new Date(isoString);
-    return date.toLocaleString();
-}
-
-function formatTime(isoString) {
-    if (!isoString) return 'N/A';
-    const date = new Date(isoString);
-    return date.toLocaleTimeString();
-}
-
-// Cleanup on page unload
-window.addEventListener('beforeunload', () => {
-    if (state.ws) {
-        state.ws.close();
-    }
-});
-
-// ────────────────────────────────────────────────────────────────────
-// New functionality: Export, Compare, History
-// ────────────────────────────────────────────────────────────────────
-
-// Export through the canonical server implementation (IF-14).
-// Every format is produced by POST /api/export for the current
-// bundle -- the client never builds a format itself, so a `.csv`
-// file can never contain a JSON wrapper. The download honors the
-// response's content type and Content-Disposition filename, and the
-// file extension always agrees with the requested format.
-async function exportAnalysis(format) {
-    if (!state.currentAnalysis) {
-        alert('No analysis to export. Run an analysis first.');
-        return;
-    }
-
-    const response = await fetch('/api/export', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: state.currentAnalysis, format })
-    });
-    if (!response.ok) {
-        alert(`Export failed: ${response.status}.`);
-        throw new Error(`Export failed: ${response.status}`);
-    }
-    const blob = await response.blob();
-    const disposition = response.headers.get('Content-Disposition') || '';
-    const filenameMatch = /filename="([^"]+)"/.exec(disposition);
-    const filename = filenameMatch
-        ? filenameMatch[1]
-        : `textforensics-report-${Date.now()}.${format}`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-}
-
-function toggleCompareMode() {
-    if (!state.currentAnalysis) {
-        alert('No analysis to compare. Run an analysis first.');
-        return;
-    }
-
-    if (state.secondAnalysis) {
-        // Show comparison
-        state.compareMode = true;
-        renderCompareView();
-    } else {
-        // Load a history item for comparison
-        loadHistoryItemForCompare();
-    }
-}
-
-function loadHistoryItemForCompare() {
-    if (state.history.length === 0) {
-        alert('No history items available. Analyze some text first.');
-        return;
-    }
-
-    const selection = prompt(
-        `Select history item (1-${state.history.length}) for comparison:\nLeave empty to cancel.`,
-        '1'
-    );
-
-    const index = parseInt(selection, 10) - 1;
-    if (isNaN(index) || index < 0 || index >= state.history.length) {
-        return;
-    }
-
-    const item = state.history[index];
-    state.secondAnalysis = item.data;
-    renderCompareView();
-}
-
-function renderCompareView() {
-    elements.compareView.classList.remove('hidden');
-
-    const consensusA = state.currentAnalysis?.consensus || {};
-    const consensusB = state.secondAnalysis?.consensus || {};
-
-    const verdictLabels = {
-        'ai_like': 'AI-like',
-        'human_like': 'Human-like',
-        'abstain': 'Abstain',
-        'insufficient_evidence': 'Insufficient Evidence',
-        'mixed': 'Mixed'
-    };
-
-    elements.compareASummary.innerHTML = `
-        <div class="compare-metric"><strong>Verdict:</strong> ${verdictLabels[consensusA.verdict] || consensusA.verdict}</div>
-        <div class="compare-metric"><strong>AI Probability:</strong> ${formatCalibratedProbability(consensusA) ?? 'Not calibrated'}</div>
-        <div class="compare-metric"><strong>Families:</strong> ${consensusA.independent_families || 0}</div>
-    `;
-
-    elements.compareBSummary.innerHTML = `
-        <div class="compare-metric"><strong>Verdict:</strong> ${verdictLabels[consensusB.verdict] || consensusB.verdict}</div>
-        <div class="compare-metric"><strong>AI Probability:</strong> ${formatCalibratedProbability(consensusB) ?? 'Not calibrated'}</div>
-        <div class="compare-metric"><strong>Families:</strong> ${consensusB.independent_families || 0}</div>
-    `;
-
-    renderCompareDetectors();
-    renderCompareTrustMap();
-    renderCompareVerdict();
-}
-
-function renderCompareDetectors() {
-    const resultsA = state.currentAnalysis?.detector_results || [];
-    const resultsB = state.secondAnalysis?.detector_results || [];
-    const mapA = new Map(resultsA.map(d => [d.detector_id, d]));
-    const mapB = new Map(resultsB.map(d => [d.detector_id, d]));
-    const allIds = [...new Set([...mapA.keys(), ...mapB.keys()])].sort();
-
-    elements.compareDetectors.innerHTML = allIds.map(id => {
-        const a = mapA.get(id);
-        const b = mapB.get(id);
-        // Calibrated probabilities only: a native score must never be
-        // rendered as a probability percentage or a pp difference (IF-04).
-        const scoreA = a?.calibrated_ai_probability ?? null;
-        const scoreB = b?.calibrated_ai_probability ?? null;
-        let diff = null;
-        if (scoreA !== null && scoreB !== null) {
-            diff = ((scoreB - scoreA) * 100).toFixed(1);
-        }
-        const verdictChanged = a?.verdict !== b?.verdict;
-
-        return `
-            <div class="compare-detector-item ${verdictChanged ? 'changed' : ''}">
-                <div class="detector-name">${escapeHtml(id)}</div>
-                <div class="detector-scores">
-                    <span class="score-a">${scoreA !== null ? (scoreA * 100).toFixed(1) + '%' : 'N/A'}</span>
-                    <span class="score-diff">${diff !== null ? (diff > 0 ? '↑ ' : '↓ ') + diff + 'pp' : 'N/A'}</span>
-                    <span class="score-b">${scoreB !== null ? (scoreB * 100).toFixed(1) + '%' : 'N/A'}</span>
-                </div>
-                <div class="detector-verdicts">
-                    <span class="verdict-badge ${a?.verdict || 'unknown'}">${formatVerdict(a?.verdict || 'unknown')}</span>
-                    <span class="verdict-badge ${b?.verdict || 'unknown'}">${formatVerdict(b?.verdict || 'unknown')}</span>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-function renderCompareTrustMap() {
-    const trustA = state.currentAnalysis?.trust_map?.dimensions || [];
-    const trustB = state.secondAnalysis?.trust_map?.dimensions || [];
-    const mapA = new Map(trustA.map(d => [d.dimension, d]));
-    const mapB = new Map(trustB.map(d => [d.dimension, d]));
-    const allDims = [...new Set([...mapA.keys(), ...mapB.keys()])].sort();
-
-    elements.compareTrustMap.innerHTML = allDims.map(dim => {
-        const a = mapA.get(dim);
-        const b = mapB.get(dim);
-        const stateChanged = a?.state !== b?.state;
-
-        return `
-            <div class="compare-trust-item ${stateChanged ? 'changed' : ''}">
-                <div class="trust-name">${escapeHtml(dim.replace(/_/g, ' '))}</div>
-                <div class="trust-states">
-                    <span class="trust-badge ${a?.state || 'unknown'}">${a?.state || 'N/A'}</span>
-                    <span class="trust-badge ${b?.state || 'unknown'}">${b?.state || 'N/A'}</span>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-function renderCompareVerdict() {
-    const consensusA = state.currentAnalysis?.consensus || {};
-    const consensusB = state.secondAnalysis?.consensus || {};
-
-    const verdictsMatch = consensusA.verdict === consensusB.verdict;
-    const familiesMatch = (consensusA.independent_families || 0) === (consensusB.independent_families || 0);
-
-    elements.compareVerdict.innerHTML = `
-        <div class="compare-verdict-diff">
-            <div class="verdict-item ${!verdictsMatch ? 'changed' : ''}">
-                <span class="label">Verdict Match:</span>
-                <span class="value ${!verdictsMatch ? 'changed' : ''}">${verdictsMatch ? 'Yes ✓' : 'No ✗'}</span>
-            </div>
-            <div class="verdict-item ${!familiesMatch ? 'changed' : ''}">
-                <span class="label">Family Count Match:</span>
-                <span class="value ${!familiesMatch ? 'changed' : ''}">${familiesMatch ? 'Yes ✓' : 'No ✗'}</span>
-            </div>
-        </div>
-    `;
-}
-
-function closeCompareView() {
-    state.compareMode = false;
-    state.secondAnalysis = null;
-    elements.compareView.classList.add('hidden');
-}
-
-async function loadServerHistory(filter = {}) {
-    try {
-        const params = new URLSearchParams();
-        if (filter.limit) params.append('limit', filter.limit);
-        if (filter.verdict) params.append('verdict', filter.verdict);
-        if (filter.family) params.append('family', filter.family);
-        if (filter.min_score !== undefined && filter.min_score !== null) params.append('min_score', filter.min_score);
-        if (filter.max_score !== undefined && filter.max_score !== null) params.append('max_score', filter.max_score);
-
-        const response = await fetch(`/api/history?${params}`);
-        const data = await response.json();
-        state.serverHistory = data.entries || [];
-
-        renderServerHistory();
-        return data;
-    } catch (e) {
-        console.error('Failed to load history:', e);
-        return [];
-    }
+    elements.historyList.innerHTML = state.history.length ? state.history.map(({ id, text, data }) =>
+        historyRow(id, text || 'Text analysis', data.input.word_count, data.generated_at_utc, data.consensus, 'tab'),
+    ).join('') : '<p class="history-empty">Analyses from this tab will appear here.</p>';
 }
 
 function renderServerHistory() {
-    const container = elements.historyList;
-
-    if (state.serverHistory.length === 0) {
-        container.innerHTML = '<div class="history-empty">No server history available.</div>';
-        return;
-    }
-
-    container.innerHTML = state.serverHistory.map((item, index) => `
-        <div class="history-item ${index === 0 ? 'active' : ''}" data-index="${index}" data-id="${escapeAttr(item.id)}">
-            <div class="history-preview">
-                <div class="history-text">${escapeHtml(item.content_sha256)}</div>
-                <div class="history-meta">
-                    <span>${escapeHtml(String(item.word_count ?? 0))} words</span>
-                    <span>${formatTime(item.stored_at)}</span>
-                </div>
-            </div>
-            <div class="history-verdict">
-                <span class="verdict-badge ${verdictClass(item.verdict)}">${escapeHtml(formatVerdict(item.verdict))}</span>
-                ${item.calibrated_ai_probability !== null && item.calibrated_ai_probability !== undefined ?
-                    `<span style="font-size: 12px; color: var(--muted);">${(item.calibrated_ai_probability * 100).toFixed(1)}%</span>` : ''}
-            </div>
-        </div>
-    `).join('');
-
-    // Add click handlers for history items
-    container.querySelectorAll('.history-item').forEach(el => {
-        el.addEventListener('click', () => {
-            const historyId = el.dataset.id;
-            loadHistoryItemById(historyId);
-        });
-    });
+    elements.historyList.innerHTML = state.serverHistory.length ? state.serverHistory.map(item =>
+        historyRow(item.id, item.content_sha256, item.word_count, item.stored_at, item, 'server'),
+    ).join('') : '<p class="history-empty">No analyses are saved on this server.</p>';
 }
 
-async function loadHistoryItemById(historyId) {
-    try {
-        const response = await fetch(`/api/history/${historyId}`);
-        if (!response.ok) {
-            alert('History item not found.');
-            return;
-        }
-        const data = await response.json();
-        state.currentAnalysis = data.data;
-        handleCompleteAnalysis(data.data, 0);
+function renderCurrentHistory() {
+    if (state.historySource === 'tab') renderHistory();
+    else renderServerHistory();
+    elements.localHistoryBtn.setAttribute('aria-pressed', String(state.historySource === 'tab'));
+    elements.loadHistoryBtn.setAttribute('aria-pressed', String(state.historySource === 'server'));
+    updateCompareButton();
+}
 
-        // Update active state in history list
-        elements.historyList.querySelectorAll('.history-item').forEach(el => {
-            el.classList.toggle('active', el.dataset.id === historyId);
-        });
-    } catch (e) {
-        alert('Failed to load history item: ' + e.message);
+function showTabHistory() {
+    state.historyRequest?.abort();
+    state.historySource = 'tab';
+    setStatus(elements.historyStatus);
+    renderCurrentHistory();
+}
+
+function loadHistoryItem(id) {
+    const item = state.history.find(entry => entry.id === id);
+    if (!item) return;
+    cancelAnalysis();
+    elements.textInput.value = item.text;
+    updateInputStats();
+    setStatus(elements.analysisStatus);
+    state.selectedHistory = { source: 'tab', id };
+    showAnalysis(item.data, item.elapsedMs);
+    renderCurrentHistory();
+    elements.trustCoverage.focus();
+}
+
+function startHistoryRequest() {
+    state.historyRequest?.abort();
+    const request = new AbortController();
+    state.historyRequest = request;
+    return request;
+}
+
+async function loadServerHistory() {
+    state.historySource = 'server';
+    renderCurrentHistory();
+    setStatus(elements.historyStatus, 'Loading server history…');
+    const request = startHistoryRequest();
+    try {
+        const data = await requestJson('/api/history?limit=20', { signal: request.signal });
+        if (request.signal.aborted) return;
+        state.serverHistory = data.entries || [];
+        renderCurrentHistory();
+        setStatus(elements.historyStatus, data.total > state.serverHistory.length ? 'Showing the latest 20 analyses.' : '');
+    } catch (error) {
+        if (!request.signal.aborted) setStatus(elements.historyStatus, error.message, true);
+    } finally {
+        if (state.historyRequest === request) state.historyRequest = null;
     }
+}
+
+async function fetchHistoryBundle(id, signal) {
+    const response = await requestJson(`/api/history/${encodeURIComponent(id)}`, { signal });
+    return response.data;
+}
+
+async function loadHistoryItemById(id) {
+    cancelAnalysis();
+    const request = startHistoryRequest();
+    setStatus(elements.historyStatus, 'Opening analysis…');
+    try {
+        const data = await fetchHistoryBundle(id, request.signal);
+        if (request.signal.aborted) return;
+        state.selectedHistory = { source: 'server', id };
+        showAnalysis(data);
+        renderCurrentHistory();
+        setStatus(elements.analysisStatus);
+        setStatus(elements.historyStatus, 'Opened a saved result. The editor still contains its draft.');
+        elements.trustCoverage.focus();
+    } catch (error) {
+        if (!request.signal.aborted) setStatus(elements.historyStatus, error.message, true);
+    } finally {
+        if (state.historyRequest === request) state.historyRequest = null;
+    }
+}
+
+async function exportAnalysis(format) {
+    const data = state.currentAnalysis;
+    if (!data) return;
+    setStatus(elements.reportStatus);
+    try {
+        const response = await fetch('/api/export', postJson({ data, format }));
+        if (!response.ok) throw new Error(`Download failed (${response.status}).`);
+        const blob = await response.blob();
+        const filename = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1]
+            ?? `textforensics-report-${Date.now()}.${format}`;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        setStatus(elements.reportStatus, error.message, true);
+    }
+}
+
+function comparisonChoices() {
+    const entries = state.historySource === 'tab' ? state.history : state.serverHistory;
+    return entries.filter(item => (
+        state.selectedHistory?.source !== state.historySource || state.selectedHistory.id !== item.id
+    ));
+}
+
+function updateCompareButton() {
+    elements.compareBtn.disabled = !state.currentAnalysis || !comparisonChoices().length;
+    elements.compareBtn.title = elements.compareBtn.disabled ? 'Choose another analysis from history to compare' : '';
+}
+
+function openComparePicker() {
+    const choices = comparisonChoices();
+    if (!state.currentAnalysis || !choices.length) return;
+    elements.compareSelect.innerHTML = choices.map(item => {
+        const words = item.data?.input.word_count ?? item.word_count ?? 0;
+        const stamp = item.data?.generated_at_utc ?? item.stored_at;
+        const name = item.text?.slice(0, 52) || item.content_sha256 || countLabel(words, 'word');
+        return `<option value="${escapeAttr(item.id)}">${escapeHtml(`${name} · ${formatTime(stamp)}`)}</option>`;
+    }).join('');
+    setStatus(elements.compareStatus);
+    elements.comparePicker.showModal();
+}
+
+async function compareSelectedAnalysis(event) {
+    event.preventDefault();
+    const current = state.currentAnalysis;
+    const id = elements.compareSelect.value;
+    if (!current || !id || state.comparisonRequest) return;
+    const request = new AbortController();
+    state.comparisonRequest = request;
+    elements.submitCompareBtn.disabled = true;
+    setStatus(elements.compareStatus, 'Comparing analyses…');
+    try {
+        const earlier = state.historySource === 'tab'
+            ? state.history.find(item => item.id === id)?.data
+            : await fetchHistoryBundle(id, request.signal);
+        if (!earlier) throw new Error('That analysis is no longer available.');
+        const comparison = await requestJson('/api/compare', postJson({ a: current, b: earlier }, request.signal));
+        if (request.signal.aborted || state.currentAnalysis !== current) return;
+        renderCompareView(comparison, current, earlier);
+        elements.comparePicker.close();
+        elements.compareTitle.focus();
+    } catch (error) {
+        if (!request.signal.aborted) setStatus(elements.compareStatus, error.message, true);
+    } finally {
+        state.comparisonRequest = null;
+        elements.submitCompareBtn.disabled = false;
+    }
+}
+
+function renderCompareView(comparison, current, earlier) {
+    const summary = analysis => `<dl>
+        <div class="compare-metric"><dt>Consensus</dt><dd>${escapeHtml(formatVerdict(analysis.consensus?.verdict))}</dd></div>
+        <div class="compare-metric"><dt>Coverage</dt><dd>${escapeHtml(formatTrustState(analysis.trust_map?.overall))}</dd></div>
+        <div class="compare-metric"><dt>Calibrated ensemble estimate</dt><dd>${escapeHtml(formatCalibratedProbability(analysis.consensus) ?? 'Not calibrated')}</dd></div>
+    </dl>`;
+    elements.compareASummary.innerHTML = summary(current);
+    elements.compareBSummary.innerHTML = summary(earlier);
+    elements.compareDetectors.innerHTML = comparison.detector_comparison.map(row => `<div class="compare-detector-item ${row.verdict_changed ? 'changed' : ''}">
+        <div class="detector-name">${escapeHtml(row.detector_id)}</div>
+        <p>Current ${verdictBadge(row.verdict_a)} ${escapeHtml(probabilityLabel(row.score_a) ?? '')}</p>
+        <p>Other ${verdictBadge(row.verdict_b)} ${escapeHtml(probabilityLabel(row.score_b) ?? '')}</p>
+    </div>`).join('') || '<p class="detector-empty">No detector observations to compare.</p>';
+    elements.compareTrustMap.innerHTML = comparison.trust_map_comparison.map(row => `<div class="compare-trust-item ${row.state_changed ? 'changed' : ''}">
+        <div class="detector-name">${escapeHtml(dimensionLabel(row.dimension))}</div>
+        <p>Current ${trustBadge(row.state_a)}</p>
+        <p>Other ${trustBadge(row.state_b)}</p>
+    </div>`).join('') || '<p class="trust-empty">No coverage dimensions to compare.</p>';
+    const verdictChanged = comparison.summary.verdict_changed;
+    const familiesChanged = comparison.summary.families_a !== comparison.summary.families_b;
+    elements.compareVerdict.innerHTML = `<div class="compare-verdict-diff">
+        <div class="verdict-item"><span>Consensus verdict</span><strong>${verdictChanged ? 'Changed' : 'Matched'}</strong></div>
+        <div class="verdict-item"><span>Independent family count</span><strong>${familiesChanged ? 'Changed' : 'Matched'}</strong></div>
+    </div>`;
+    elements.compareView.classList.remove('hidden');
+}
+
+function closeCompareView() {
+    elements.compareView.classList.add('hidden');
 }

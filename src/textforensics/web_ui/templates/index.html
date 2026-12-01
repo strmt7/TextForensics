@@ -3,234 +3,173 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TextForensics - AI Text Detection Dashboard</title>
-    <link rel="stylesheet" href="/static/style.css">
-    <!-- Chart.js is vendored locally (static/chart.umd.min.js, v4.4.1);
-         the page must not fetch third-party JavaScript (local-first). -->
-    <script src="/static/chart.umd.min.js"></script>
+    <title>TextForensics · Text analysis</title>
+    <link rel="icon" href="data:,">
+    <style>{% include 'style.css' %}</style>
+    <script defer src="/static/chart.umd.min.js"></script>
+    <script defer src="/static/app.js"></script>
 </head>
 <body>
-    <!-- Session Join/Create Modal -->
-    <div id="sessionModal" class="modal hidden">
-        <div class="modal-content">
-            <h3>Join or Create Session</h3>
-            <div class="session-form">
-                <input type="text" id="sessionIdInput" placeholder="Enter session code (or leave empty to create)">
-                <input type="text" id="displayNameInput" placeholder="Your name">
-                <button id="joinSessionBtn" class="btn btn-primary">Join Session</button>
-                <button id="createSessionBtn" class="btn btn-secondary">Create New</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- User Presence Sidebar -->
-    <div id="presenceSidebar" class="presence-sidebar">
-        <div class="presence-header">
-            <span class="presence-title">👥 Session</span>
-            <button id="leaveSessionBtn" class="btn btn-secondary btn-sm">Leave</button>
-        </div>
-        <div id="userList" class="user-list">
-            <div class="user-item">Not in a session</div>
-        </div>
-        <div class="session-url">
-            <span id="sessionUrlLabel">Session URL:</span>
-            <code id="sessionUrlDisplay" class="session-url-code"></code>
-            <button id="copySessionUrlBtn" class="btn btn-secondary btn-sm">Copy</button>
-        </div>
-        <button id="shareSessionBtn" class="btn btn-primary btn-sm">Share</button>
-    </div>
-
-    <div class="app-container">
-        <header class="header">
-            <h1>TextForensics</h1>
-            <div class="header-subtitle">AI-Text Detector Evidence & Reliability Audit Dashboard</div>
-            <div class="session-top-bar">
+    <header class="header">
+        <div class="frame header-inner">
+            <a class="wordmark" href="/">
+                <span class="brand-mark" aria-hidden="true"></span>
+                TextForensics
+            </a>
+            <div class="header-meta">
                 <span id="sessionIdDisplay" class="session-id-display{% if not session_id %} hidden{% endif %}">{{ session_id or "" }}</span>
+                <span id="versionDisplay">v{{ version }}</span>
             </div>
-        </header>
+        </div>
+    </header>
 
-        <main class="main-content">
-            <!-- Input Panel -->
-            <section class="panel input-panel">
-                <h2><span class="icon">✎</span> Text Input</h2>
-                <textarea
-                    id="textInput"
-                    placeholder="Paste text here for real-time AI detection analysis. The analysis runs locally on your machine — no data leaves your browser unless you opt in to remote detectors."
-                    rows="8"
-                ></textarea>
-                <div class="input-controls">
-                    <button id="analyzeBtn" class="btn btn-primary">
-                        <span class="btn-text">Analyze</span>
-                        <span class="btn-loader hidden"><span class="spinner"></span>Analyzing...</span>
-                    </button>
-                    <button id="clearBtn" class="btn btn-secondary">Clear</button>
-                    <button id="joinSessionTriggerBtn" class="btn btn-secondary">Join Session</button>
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="streamToggle" checked>
-                        <span>Real-time streaming</span>
-                    </label>
-                    <div class="privacy-notice">Local-first · No telemetry · Your text stays on this machine</div>
-                </div>
+    <main class="frame main-content">
+        <div class="page-intro">
+            <h1>Text analysis</h1>
+            <p>Inspect detector observations and validation coverage for a document.</p>
+        </div>
+
+        <div class="workspace">
+            <section class="panel input-panel" aria-labelledby="textLabel">
+                <h2><label id="textLabel" for="textInput">Text to analyze</label></h2>
+                <textarea id="textInput" rows="8" placeholder="Paste or type a document" aria-describedby="inputNotice"></textarea>
                 <div class="input-stats">
                     <span id="wordCount">0 words</span>
                     <span id="charCount">0 characters</span>
                 </div>
+                <div class="input-actions">
+                    <button id="analyzeBtn" class="btn btn-primary" type="button">
+                        <span class="btn-text">Analyze text</span>
+                        <span class="btn-loader hidden"><span class="spinner" aria-hidden="true"></span>Analyzing…</span>
+                    </button>
+                    <button id="clearBtn" class="btn btn-secondary" type="button">Clear</button>
+                </div>
+                <label class="stream-option">
+                    <input type="checkbox" id="streamToggle" checked>
+                    Stream detector updates
+                </label>
+                <p id="inputNotice" class="input-notice">Text is processed by the TextForensics server.</p>
+                <p id="analysisStatus" class="status-message" role="status" aria-atomic="true"></p>
             </section>
 
-            <!-- Results Dashboard -->
-            <section id="resultsPanel" class="panel results-panel hidden">
-                <!-- Top Metrics Row -->
-                <div class="metrics-grid">
-                    <div class="metric-card">
-                        <div class="metric-label">Consensus Verdict</div>
-                        <div class="metric-value" id="consensusVerdict">—</div>
-                        <div class="metric-sub" id="consensusConfidence"></div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-label">Trust Map Coverage</div>
-                        <div class="metric-value" id="trustCoverage">—</div>
-                        <div class="metric-sub" id="trustDetails"></div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-label">Detector Families</div>
-                        <div class="metric-value" id="familyCount">—</div>
-                        <div class="metric-sub" id="familyDetails"></div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-label">Analysis Time</div>
-                        <div class="metric-value" id="analysisTime">—</div>
-                        <div class="metric-sub">Total runtime</div>
-                    </div>
+            <section id="resultsPanel" class="panel results-panel" aria-labelledby="trustMapTitle">
+                <h2 id="trustMapTitle" class="trust-heading"><span>Trust Map</span></h2>
+                <div id="resultsPlaceholder" class="results-placeholder">
+                    <h3 id="pendingTitle">Ready to analyze</h3>
+                    <p id="pendingMessage">Submit text to see its validation coverage and detector observations.</p>
+                    <div id="streamDetectors" class="detector-list"></div>
                 </div>
+                <div id="analysisResult" class="hidden">
+                    <h3 id="trustCoverage" class="coverage-title" tabindex="-1"></h3>
+                    <div class="evidence-meta">
+                        <span>Consensus <strong id="consensusVerdict"></strong></span>
+                        <span id="familyDetails"></span>
+                        <span id="trustDetails"></span>
+                    </div>
+                    <p id="consensusConfidence" class="calibration-note"></p>
+                    <p class="authorship-note">Text-only analysis cannot establish authorship.</p>
 
-                <!-- Gauge Chart + Detector Breakdown -->
-                <div class="charts-row">
-                    <div class="chart-panel">
-                        <h3>AI Probability Gauge</h3>
-                        <div class="gauge-container">
-                            <canvas id="gaugeChart"></canvas>
-                            <div class="gauge-labels">
-                                <span class="label-human">Human-like</span>
-                                <span class="label-unsure">Uncertain</span>
-                                <span class="label-ai">AI-like</span>
+                    <div id="trustMap" class="trust-map"></div>
+
+                    <div class="result-disclosures">
+                        <details class="disclosure">
+                            <summary>Detector observations</summary>
+                            <div class="disclosure-body">
+                                <div id="detectorList" class="detector-list"></div>
+                                <div id="familyChartPanel" class="calibration-panel hidden">
+                                    <h4>Calibrated detector families</h4>
+                                    <canvas id="detectorChart" role="img" aria-label="Calibrated probabilities by detector family"></canvas>
+                                </div>
                             </div>
-                        </div>
-                        <div class="gauge-legend">
-                            <div class="legend-item">
-                                <span class="legend-color" style="background: #22c55e"></span>
-                                <span>Human-like (0-30%)</span>
+                        </details>
+                        <details class="disclosure">
+                            <summary>Warnings and limitations</summary>
+                            <ul id="warningsList" class="warnings-list disclosure-body"></ul>
+                        </details>
+                        <details class="disclosure">
+                            <summary>Analysis details</summary>
+                            <div class="disclosure-body">
+                                <dl class="result-facts">
+                                    <div><dt>Independent families</dt><dd id="familyCount"></dd></div>
+                                    <div><dt>Elapsed time</dt><dd id="analysisTime"></dd></div>
+                                </dl>
+                                <div id="verdictDisplay" class="verdict-display"></div>
+                                <div id="calibrationPanel" class="calibration-panel hidden">
+                                    <h4>Calibrated ensemble estimate</h4>
+                                    <canvas id="gaugeChart" role="img" aria-label="Calibrated ensemble estimate"></canvas>
+                                </div>
                             </div>
-                            <div class="legend-item">
-                                <span class="legend-color" style="background: #f59e0b"></span>
-                                <span>Uncertain (30-70%)</span>
-                            </div>
-                            <div class="legend-item">
-                                <span class="legend-color" style="background: #ef4444"></span>
-                                <span>AI-like (70-100%)</span>
-                            </div>
+                        </details>
+                        <details class="disclosure raw-data-panel">
+                            <summary>Forensic bundle (JSON)</summary>
+                            <pre id="rawData" class="disclosure-body" tabindex="0"></pre>
+                        </details>
+                    </div>
+
+                    <div class="results-actions" role="group" aria-label="Report actions">
+                        <button id="exportJsonBtn" class="btn btn-primary" type="button">Download JSON</button>
+                        <button id="exportCsvBtn" class="btn btn-secondary" type="button" aria-label="Download CSV">CSV</button>
+                        <button id="exportHtmlBtn" class="btn btn-secondary" type="button" aria-label="Download HTML">HTML</button>
+                        <button id="compareBtn" class="btn btn-secondary" type="button" aria-haspopup="dialog">Compare</button>
+                    </div>
+                    <p id="reportStatus" class="status-message" role="status" aria-atomic="true"></p>
+
+                    <div id="compareView" class="compare-view hidden">
+                        <div class="compare-header">
+                            <h3 id="compareTitle" tabindex="-1">Analysis comparison</h3>
+                            <button id="closeCompareBtn" class="btn btn-secondary" type="button">Close</button>
                         </div>
-                    </div>
-
-                    <div class="chart-panel">
-                        <h3>Detector Breakdown</h3>
-                        <div class="detector-breakdown" id="detectorBreakdown">
-                            <canvas id="detectorChart"></canvas>
+                        <div class="compare-columns">
+                            <section>
+                                <h4>Current analysis</h4>
+                                <div id="compareASummary"></div>
+                            </section>
+                            <section>
+                                <h4>Other analysis</h4>
+                                <div id="compareBSummary"></div>
+                            </section>
                         </div>
-                        <div class="detector-list" id="detectorList"></div>
+                        <section class="compare-section">
+                            <h4>Detector observations</h4>
+                            <div id="compareDetectors" class="compare-grid"></div>
+                        </section>
+                        <section class="compare-section">
+                            <h4>Trust Map</h4>
+                            <div id="compareTrustMap" class="compare-grid"></div>
+                        </section>
+                        <section class="compare-section">
+                            <h4>Consensus changes</h4>
+                            <div id="compareVerdict"></div>
+                        </section>
                     </div>
                 </div>
-
-                <!-- Trust Map Visualization -->
-                <div class="chart-panel full-width">
-                    <h3>Trust Map — Evidence Coverage Assessment</h3>
-                    <div class="trust-map" id="trustMap"></div>
-                </div>
-
-                <!-- Verdict Display -->
-                <div class="chart-panel full-width">
-                    <h3>Detailed Verdict</h3>
-                    <div class="verdict-display" id="verdictDisplay"></div>
-                </div>
-
-                <!-- Warnings & Limitations (IF-06): app.js renders the
-                     bundle's warnings and limitations here; the element
-                     must exist or renderWarnings fails. -->
-                <div class="chart-panel full-width">
-                    <h3>Warnings &amp; Limitations</h3>
-                    <div class="warnings-list" id="warningsList"></div>
-                </div>
-
-                <!-- Historical Analysis List -->
-                <div class="chart-panel full-width">
-                    <h3>Analysis History</h3>
-                    <div class="history-list" id="historyList">
-                        <div class="history-empty">No analyses yet. Analyze some text to see history.</div>
-                    </div>
-                </div>
-
-                <!-- Action buttons row -->
-                <div class="results-actions">
-                    <button id="exportJsonBtn" class="btn btn-secondary" title="Download JSON">
-                        <span>⬇ JSON</span>
-                    </button>
-                    <button id="exportCsvBtn" class="btn btn-secondary" title="Download CSV">
-                        <span>⬇ CSV</span>
-                    </button>
-                    <button id="exportHtmlBtn" class="btn btn-secondary" title="Download HTML">
-                        <span>⬇ HTML</span>
-                    </button>
-                    <button id="compareBtn" class="btn btn-secondary">
-                        <span>⇄ Compare</span>
-                    </button>
-                    <button id="loadHistoryBtn" class="btn btn-secondary">
-                        <span>↻ History</span>
-                    </button>
-                </div>
-
-                <!-- Compare view -->
-                <div id="compareView" class="compare-view hidden">
-                    <div class="compare-header">
-                        <h3>Side-by-Side Comparison</h3>
-                        <button id="closeCompareBtn" class="btn btn-secondary" style="padding: 4px 12px;">✕ Close</button>
-                    </div>
-                    <div class="compare-columns">
-                        <div class="compare-column">
-                            <div class="compare-label">Analysis A</div>
-                            <div id="compareASummary" class="compare-summary"></div>
-                        </div>
-                        <div class="compare-column">
-                            <div class="compare-label">Analysis B</div>
-                            <div id="compareBSummary" class="compare-summary"></div>
-                        </div>
-                    </div>
-                    <div class="compare-section">
-                        <h4>Detector Scores</h4>
-                        <div id="compareDetectors" class="compare-grid"></div>
-                    </div>
-                    <div class="compare-section">
-                        <h4>Trust Map</h4>
-                        <div id="compareTrustMap" class="compare-grid"></div>
-                    </div>
-                    <div class="compare-section">
-                        <h4>Verdict Diff</h4>
-                        <div id="compareVerdict" class="compare-verdict"></div>
-                    </div>
-                </div>
-
-                <!-- Raw Data (Collapsible) -->
-                <details class="raw-data-panel">
-                    <summary>Raw Forensic Bundle (JSON)</summary>
-                    <pre id="rawData"></pre>
-                </details>
             </section>
-        </main>
 
-        <footer class="footer">
-            <span>TextForensics v<span id="versionDisplay"></span></span>
-            <span>| Local-first AI text detection audit layer</span>
-        </footer>
-    </div>
+            <section class="panel history-panel" aria-labelledby="historyTitle">
+                <h2 id="historyTitle">Analysis history</h2>
+                <div class="history-switch" role="group" aria-label="History source">
+                    <button id="localHistoryBtn" class="btn" type="button" aria-pressed="true">This tab</button>
+                    <button id="loadHistoryBtn" class="btn" type="button" aria-pressed="false">Server</button>
+                </div>
+                <p id="historyStatus" class="status-message" role="status" aria-atomic="true"></p>
+                <div id="historyList" class="history-list">
+                    <p class="history-empty">Analyses from this tab will appear here.</p>
+                </div>
+            </section>
+        </div>
+    </main>
 
-    <script src="/static/app.js"></script>
+    <dialog id="comparePicker" aria-labelledby="comparePickerTitle">
+        <form id="compareForm">
+            <h2 id="comparePickerTitle">Compare analyses</h2>
+            <label for="compareSelect">Other analysis</label>
+            <select id="compareSelect" required></select>
+            <p id="compareStatus" class="status-message" role="status" aria-atomic="true"></p>
+            <div class="dialog-actions">
+                <button id="cancelCompareBtn" class="btn btn-secondary" type="button">Cancel</button>
+                <button id="submitCompareBtn" class="btn btn-primary" type="submit">Compare</button>
+            </div>
+        </form>
+    </dialog>
 </body>
 </html>

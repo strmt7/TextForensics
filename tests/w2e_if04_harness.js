@@ -50,9 +50,11 @@ function makeElement(id) {
     _text: '',
     _value: '',
     id: id || '',
+    attributes: {},
     style: {},
     dataset: {},
     classList: { add() {}, remove() {}, toggle() {} },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
     set innerHTML(v) {
       this._html = String(v);
     },
@@ -92,7 +94,7 @@ class RecordingChart {
   constructor(ctx, config) {
     this.ctx = ctx;
     this.config = config;
-    this.chartArea = { left: 0, top: 0, width: 200, height: 100 };
+    this.chartArea = { left: 0, top: 0, right: 200, bottom: 100 };
     chartCreations.push({
       type: config.type,
       data: config.data,
@@ -142,7 +144,7 @@ switch (testCase.fn) {
     // Real Chart.js invokes draw() during render; the shipped gauge
     // writes its centre text inside an overridden draw(), so call it
     // explicitly to capture what would be displayed.
-    driver = `\n;renderGaugeChart(${JSON.stringify(bundle)});\n;state.charts.gauge.draw();\n`;
+    driver = `\n;renderGaugeChart(${JSON.stringify(bundle)});\n;state.charts.gauge?.draw();\n`;
     break;
   case 'metrics':
     driver = `\n;updateMetrics(${JSON.stringify(bundle)}, 123);\n`;
@@ -157,11 +159,9 @@ switch (testCase.fn) {
     driver = `\n;renderDetectorList(${JSON.stringify(bundle.detector_results || [])});\n`;
     break;
   case 'compare': {
-    // Compare view needs both analyses on state + compare elements.
+    // The browser receives the paired rows from /api/compare.
     driver =
-      `\n;state.currentAnalysis = ${JSON.stringify(bundle)};` +
-      `\n;state.secondAnalysis = ${JSON.stringify(extra.second || {})};` +
-      `\n;renderCompareView();\n`;
+      `\n;renderCompareView({ detector_comparison: [], trust_map_comparison: [], summary: {} }, ${JSON.stringify(bundle)}, ${JSON.stringify(extra.second || {})});\n`;
     break;
   }
   case 'history': {
@@ -180,6 +180,7 @@ vm.runInContext(source + driver, sandbox);
 
 const out = {
   fillTexts,
+  gaugeLabel: elements.gaugeChart.attributes['aria-label'] || null,
   charts: chartCreations.map((c) => ({
     type: c.type,
     datasets: (c.data.datasets || []).map((d) => d.data),

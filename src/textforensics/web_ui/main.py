@@ -550,7 +550,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
 
     # Templates
     templates_dir = os.path.join(os.path.dirname(__file__), "templates")
-    templates = Jinja2Templates(directory=templates_dir)
+    templates = Jinja2Templates(directory=[templates_dir, static_dir])
 
     def checked(text: str) -> str:
         try:

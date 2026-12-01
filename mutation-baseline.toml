@@ -81540,7 +81540,7 @@ end_pos = [573, 37]
 function = "create_web_app"
 kind = "unobservable-value"
 source_text = "*"
-source_fingerprint = "9331f40484b6dfc29241b686fbcaa1fa2e40d8a466706d711080dfc5735b79ca"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "ed5ca2bbdd08a8c0314da60d81781197ee5c6802c37e9b345f4362e439bba096"
 reason = "Unobservable-value mutant (create_web_app, line 544): `max_history * _MAX_HISTORY_ENTRY_BYTES` -> `max_history << _MAX_HISTORY_ENTRY_BYTES`. The shifted quota is astronomically larger than the original quota, and the retained total can never exceed the original quota: at most max_history entries are retained (count eviction runs first) and each entry is at most 65536 bytes (the per-entry cap in store_analysis returns None otherwise), so the byte-eviction loop's condition is False for the original quota and for any larger quota alike. The mutant quota never changes eviction."
 
 [[equivalent]]
