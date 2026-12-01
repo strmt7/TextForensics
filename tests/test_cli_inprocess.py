@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import tempfile
@@ -275,6 +276,10 @@ class CliInProcessTests(unittest.TestCase):
         self.assertIn(f"<title>TextForensics Report — {timestamp}</title>", html)
         self.assertIn("<h2>Trust Map</h2>", html)
         self.assertIn("Not calibrated", html)
+        self.assertIn(hashlib.sha256(TEXT.encode("utf-8")).hexdigest(), html)
+        self.assertIn("Higher scores indicate more AI-like patterns", html)
+        self.assertIn("Declared range 0.0 to 1.0", html)
+        self.assertIn("Local execution", html)
         self.assertNotIn(TEXT, html)
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "report.html"
@@ -305,10 +310,20 @@ class CliInProcessTests(unittest.TestCase):
                 legacy["consensus"]["ai_probability"] = 0.93
                 path.write_text(json.dumps(legacy), encoding="utf-8")
                 code, html, err = self._run_main(["report", "--from-bundle", str(path), "--html"])
+                self.assertEqual(code, EXIT_OK, err)
+                self.assertEqual(html, direct_html)
+                self.assertNotIn(TEXT, html)
 
-        self.assertEqual(code, EXIT_OK, err)
-        self.assertEqual(html, direct_html)
-        self.assertNotIn(TEXT, html)
+                observation = legacy["detector_results"][0]
+                observation["native_score_direction"] = "lower_means_ai"
+                observation["score_range"] = [-4.0, 4.0]
+                observation["execution"] = "remote"
+                path.write_text(json.dumps(legacy), encoding="utf-8")
+                code, html, err = self._run_main(["report", "--from-bundle", str(path)])
+                self.assertEqual(code, EXIT_OK, err)
+                self.assertIn("Lower scores indicate more AI-like patterns", html)
+                self.assertIn("Declared range -4.0 to 4.0", html)
+                self.assertIn("Remote execution", html)
 
     def test_report_preserves_the_saved_bundle_and_existing_output(self):
         with tempfile.TemporaryDirectory() as tmp:

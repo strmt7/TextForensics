@@ -486,7 +486,7 @@ class TestExportEndpoint:
             assert ["Detector Failure", "test/unavailable", "TimeoutError"] in rows
             assert ["Detector Failure", "Version", "3.2"] in rows
         else:
-            assert "<th>Native score</th>" in response.text
+            assert '<th scope="col">Native score</th>' in response.text
             assert "Native count of observations" in response.text
             assert "0.0" in response.text
             assert "count-cal-v2" in response.text

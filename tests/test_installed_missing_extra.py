@@ -244,7 +244,7 @@ def test_installed_core_renders_a_saved_report(bare_venv, tmp_path):
     html = output.read_text(encoding="utf-8")
     saved = json.loads(source.read_text(encoding="utf-8"))
     assert html.startswith("<!DOCTYPE html>")
-    assert saved["content_sha256"][:16] in html
+    assert saved["content_sha256"] in html
     assert saved["generated_at_utc"] in html
     assert text not in html
 

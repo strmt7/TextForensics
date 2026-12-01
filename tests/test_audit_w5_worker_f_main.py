@@ -1349,12 +1349,11 @@ class TestReportBuilders:
         assert ["Trust Map", "language", "supported"] in rows
         assert ["Trust Map", "length", "partial"] in rows
 
-    def test_html_report_truncates_hash_to_16_chars(self):
+    def test_html_report_keeps_the_complete_input_digest(self):
         data = _report_bundle()
         html = _build_html_report(data)
         sha = data["content_sha256"]
-        assert sha[:16] + "&hellip;" in html
-        assert sha[:17] not in html
+        assert f"<code>{sha}</code>" in html
 
     def test_comparison_verdict_changed_for_different_verdicts(self):
         a = _report_bundle()
