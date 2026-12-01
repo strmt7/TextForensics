@@ -104,6 +104,10 @@ A top-level probability requires a separately validated ensemble calibration for
 
 Raw submitted text is not included in the report.
 
+New reports compute the content SHA-256 from UTF-8 text after converting
+CRLF and CR line endings to LF. An HTML export from a saved bundle
+preserves the bundle's recorded digest.
+
 ### Sealed case files
 
 Case files (schema `textforensics.case-file/v4`; v1–v3 still
