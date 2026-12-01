@@ -130,12 +130,14 @@ class CoreTests(unittest.TestCase):
         page = client.get("/")
         self.assertEqual(page.status_code, 200)
         self.assertIn("TextForensics", page.text)
-        self.assertIn("Evidence Coverage", page.text)
+        self.assertIn("<span>Trust Map</span>", page.text)
+        self.assertIn('id="trustCoverage"', page.text)
         result = client.post("/api/report", json={"text": HUMANISH}).json()
         self.assertEqual(
             result["schema"],
             "textforensics.forensic-bundle/v2",
         )
+        self.assertTrue(result["trust_map"]["dimensions"])
         self.assertEqual(client.post("/api/report", json={"text": ""}).status_code, 400)
         small = TestClient(
             create_web_app(
