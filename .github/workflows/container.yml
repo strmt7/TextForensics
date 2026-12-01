@@ -258,6 +258,8 @@ jobs:
           # the web console must construct from the installed files.
           docker run --rm --entrypoint python "$IMAGE" \
             -c "from textforensics.web_ui.main import create_web_app; create_web_app(); print('installed web app constructs OK')"
+          docker exec tf-acceptance textforensics drift snapshot --snapshot-id container-acceptance >/dev/null
+          echo "installed drift corpus snapshot OK"
 
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

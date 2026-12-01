@@ -35,11 +35,13 @@ bandit_report.json
 # Python build artifacts
 __pycache__
 *.py[cod]
-*.egg-info
+**/*.egg-info
 *.egg
 .eggs
 build
 dist
+src/textforensics/_build_info.json
+src/textforensics/_sdist_provenance.json
 pip-wheel-metadata
 wheels
 

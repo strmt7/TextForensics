@@ -14,8 +14,8 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 
 WORKDIR /build
 
-# Install build dependencies first for better layer caching
-COPY pyproject.toml README.md LICENSE ./
+# Copy the package metadata and resource manifest before the source.
+COPY pyproject.toml MANIFEST.in README.md LICENSE ./
 COPY src ./src
 
 # Build wheels for the package and its API extras

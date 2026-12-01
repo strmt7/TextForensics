@@ -10,8 +10,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 - Render a saved JSON report as HTML with `report --from-bundle`.
   The export keeps the original timestamp and detector evidence.
-- The default drift probe corpus ships in the wheel and source
-  archive. Drift commands run from an installed package.
+- The default drift probe corpus ships in the wheel, source archive,
+  and OCI image. Drift commands run from an installed package.
 - `benchmark --calibration-dataset`: the CLI can prove a calibration
   dataset disjoint from the evaluation dataset (sample + source-group
   proof) and label the run `held_out_evaluation` only when the proof
