@@ -166,7 +166,13 @@ jobs:
 
       - name: Check README renderability
         run: |
-          python -c "import markdown; markdown.markdown(open('README.md').read())"
+          python - <<'PY'
+          from pathlib import Path
+          from markdown_it import MarkdownIt
+
+          readme = Path("README.md").read_text(encoding="utf-8")
+          assert MarkdownIt("commonmark").render(readme).strip(), "README rendered empty"
+          PY
 
       - name: Build documentation
         # ENG-07: the old `if [ -d "docs" ]` guard made this step
@@ -176,7 +182,8 @@ jobs:
         run: |
           test -d docs || { echo "::error::docs/ directory is missing; cannot build documentation."; exit 1; }
           mkdir -p docs/_build
-          sphinx-build -b html docs docs/_build/html
+          sphinx-build -W -b html docs docs/_build/html
+          test -s docs/_build/html/index.html
           HTML_COUNT=$(find docs/_build/html -name '*.html' | wc -l)
           echo "Built HTML files: $HTML_COUNT"
           test "$HTML_COUNT" -gt 0 || { echo "::error::sphinx-build produced no HTML files."; exit 1; }

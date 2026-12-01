@@ -167,7 +167,7 @@ These are derived from `AGENTS.md` and are enforced in code and tests.
 
 `textforensics.evidence-registry/v1`:
 
-```json
+```text
 {
   "schema": "textforensics.evidence-registry/v1",
   "registry_id": "<sha256 of canonical records>",
@@ -351,7 +351,7 @@ else:
 
 ### 6.3 Serialization
 
-```json
+```text
 {
   "schema": "textforensics.trust-map/v2",
   "overall": "mixed",
@@ -451,7 +451,7 @@ Validation rules remain: finite scores, probability only with calibration ID, no
 
 ### 9.1 Case file
 
-```json
+```text
 {
   "schema": "textforensics.case-file/v4",
   "tool": {"name": "TextForensics", "version": "1.0.0", "git_sha": "..."},

@@ -50,6 +50,13 @@ python -m unittest discover -s tests -v
 
 Before a PR, work through the applicable checks in [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md).
 
+Build the [documentation](docs/index.md) locally with the pinned tools.
+
+```bash
+python -m pip install --require-hashes -r requirements-tools-hashed.txt
+python -m sphinx -W -b html docs docs/_build/html
+```
+
 ---
 
 ## Detector PRs

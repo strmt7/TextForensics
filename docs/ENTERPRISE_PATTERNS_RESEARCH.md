@@ -15,7 +15,7 @@
 6. [Loguru — Structured Logging](#6-loguru)
 7. [pytest-benchmark — Performance Regression Testing](#7-pytest-benchmark)
 8. [pre-commit — Git Hooks, Code Quality Gates](#8-pre-commit)
-9. [Renovate — Automated Dependency Updates](#9-renovate)
+9. [Renovate — Automated Dependency Updates](#9-renovate-automated-dependency-updates)
 10. [GitHub Actions — Reusable Workflows, Matrix Strategies](#10-github-actions)
 11. [Prioritized Implementation Roadmap](#11-prioritized-implementation-roadmap)
 

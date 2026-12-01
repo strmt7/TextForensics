@@ -1,7 +1,7 @@
 # Trust Model — TextForensics
 
 > Living document. Last major update: 2026-11-02.
-> See [AGENTS.md](../AGENTS.md) for the non-negotiable development contract.
+> See [AGENTS.md](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md) for the non-negotiable development contract.
 
 ---
 

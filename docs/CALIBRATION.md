@@ -1,7 +1,7 @@
 # Calibration Guide — TextForensics
 
 > Living document. Last major update: 2026-11-02.
-> See [AGENTS.md](../AGENTS.md) for the non-negotiable development contract.
+> See [AGENTS.md](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md) for the non-negotiable development contract.
 
 ---
 
@@ -124,7 +124,7 @@ disjoint = check_disjointness(fp1, fp2)
 
 ### 2.4 Benchmark Fingerprint Schema
 
-```json
+```text
 {
   "schema": "textforensics.dataset-fingerprint/v1",
   "file_path": "data/raid_en.jsonl",
@@ -154,7 +154,7 @@ The target false positive rate determines how many human-authored texts are inco
 
 The algorithm from `select_threshold`:
 
-```python
+```text
 # 1. Load and separate
 humans = [score for label, score in rows if label == "human"]
 ais    = [score for label, score in rows if label == "ai"]

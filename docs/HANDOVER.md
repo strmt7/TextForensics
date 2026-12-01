@@ -2,7 +2,7 @@
 
 ## Read first
 
-1. [AGENTS.md](../AGENTS.md): scientific/product doctrine.
+1. [AGENTS.md](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md) contains the scientific and product rules.
 2. [Repository audit](audits/2026-11-10/README.md): measured state and limits.
 3. [Release-readiness plan](RELEASE_READINESS_PLAN.md): ordered work packages.
 4. The five linked subsystem reports and [finding
