@@ -1553,9 +1553,9 @@ class EquivalentBaselineTests(unittest.TestCase):
         (87, 16),
         (96, 8),
         (97, 12),
-        (222, 21),
-        (223, 24),
-        (224, 16),
+        (225, 21),
+        (226, 24),
+        (227, 16),
         # textforensics.evidence (71 positions).
         (1031, 23),
         (1033, 23),

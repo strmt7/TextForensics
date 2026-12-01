@@ -107,6 +107,19 @@ class CompareTests(unittest.TestCase):
         self.assertGreater(result.similarity, 0.99)
         self.assertEqual(result.score_delta, 0.0)
 
+    def test_equal_word_sequences_skip_matcher(self):
+        before = "The gate opens at noon. We count the trucks."
+        after = "The gate opens at noon?\nWe count the trucks!"
+        with mock.patch.object(engine, "SequenceMatcher") as matcher:
+            result = compare_texts(before, after)
+
+        matcher.assert_not_called()
+        self.assertEqual(result.similarity, 1.0)
+        self.assertEqual(result.words_added_estimate, 0)
+        self.assertEqual(result.words_removed_estimate, 0)
+        self.assertEqual(result.before_score, analyze_text(before).score)
+        self.assertEqual(result.after_score, analyze_text(after).score)
+
     def test_added_and_removed_estimates_are_consistent(self):
         result = compare_texts("one two three", "one two three four five")
         self.assertGreater(result.words_added_estimate, 0)

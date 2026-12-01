@@ -161,19 +161,22 @@ class ComparisonResult:
 def compare_texts(before: str, after: str) -> ComparisonResult:
     before_words = WORD_RE.findall(before)
     after_words = WORD_RE.findall(after)
-    matcher = SequenceMatcher(a=before_words, b=after_words, autojunk=False)
+    similarity = 1.0
     added = 0
     removed = 0
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag in {"insert", "replace"}:
-            added += j2 - j1
-        if tag in {"delete", "replace"}:
-            removed += i2 - i1
+    if before_words != after_words:
+        matcher = SequenceMatcher(a=before_words, b=after_words, autojunk=False)
+        for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+            if tag in {"insert", "replace"}:
+                added += j2 - j1
+            if tag in {"delete", "replace"}:
+                removed += i2 - i1
+        similarity = round(matcher.ratio(), 4)
 
     a = analyze_text(before)
     b = analyze_text(after)
     return ComparisonResult(
-        similarity=round(matcher.ratio(), 4),
+        similarity=similarity,
         before_score=a.score,
         after_score=b.score,
         score_delta=round(b.score - a.score, 4),
