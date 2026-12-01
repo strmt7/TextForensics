@@ -88,7 +88,10 @@ and shallow checkouts.
 GitHub `main` advanced to the verified cloud checkpoint `c75bd83` after
 authorization. The first hosted benchmark finished measuring, then failed
 to resolve a prior baseline because GitHub supplied the `main` default for
-the empty input. R6 uses an explicit bootstrap flag.
+the empty input. The explicit bootstrap run at `9df792c` succeeded and
+published `performance-baseline-main`. The first normal run resolved that
+artifact and encountered a different runner CPU. R6 measures both
+revisions on one runner. [Bootstrap run](https://github.com/strmt7/TextForensics/actions/runs/46614645679)
 
 ---
 

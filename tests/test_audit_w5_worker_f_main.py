@@ -1204,7 +1204,7 @@ class TestWebSocketMessages:
             second = _follow_up(ws, {"type": "analyze", "text": TEXT})
             assert second["type"] == "error", second
 
-    def test_streaming_delay_is_fifty_milliseconds(self, monkeypatch):
+    def test_streaming_delivers_observations_without_fixed_delay(self, monkeypatch):
         real_sleep = asyncio.sleep
         calls: list = []
 
@@ -1217,10 +1217,9 @@ class TestWebSocketMessages:
         with client.websocket_connect("/ws/analyze") as ws:
             ws.send_json({"type": "analyze", "text": TEXT})
             types = _drain(ws)
-        assert "complete" in types
-        assert 0.05 in calls
-        assert 1.05 not in calls
-        assert -0.95 not in calls
+        assert types[-1] == "complete"
+        assert "detector_result" in types[:-1]
+        assert 0.05 not in calls
 
     def test_broadcast_condition_requires_a_real_session(self):
         # A session with id "" exists but can never be joined through the
