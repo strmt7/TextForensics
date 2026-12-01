@@ -77,6 +77,23 @@ class BundleContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_forensic_bundle("   ")
 
+    def test_bundle_validates_fixed_timestamp_before_running_detectors(self):
+        detector = BuiltinHeuristicDetector()
+        with patch.object(detector, "detect", wraps=detector.detect) as detect:
+            with self.assertRaisesRegex(
+                ValueError, "fixed_timestamp must be an ISO-8601 timestamp"
+            ):
+                build_forensic_bundle(
+                    TEXT, detectors=[detector], deterministic=True, fixed_timestamp="yesterday"
+                )
+            detect.assert_not_called()
+
+        timestamp = "2026-01-03T12:15:00+02:00"
+        result = build_forensic_bundle(
+            TEXT, detectors=[detector], deterministic=True, fixed_timestamp=timestamp
+        )
+        self.assertEqual(result.generated_at_utc, timestamp)
+
     def test_bundle_rejects_no_detectors(self):
         with self.assertRaises(ValueError):
             build_forensic_bundle(TEXT, detectors=[])

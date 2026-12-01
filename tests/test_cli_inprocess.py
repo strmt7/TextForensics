@@ -267,6 +267,28 @@ class CliInProcessTests(unittest.TestCase):
         self.assertIn("trust_map", payload)
         self.assertFalse(payload["input"]["raw_text_included"])
 
+    def test_report_with_invalid_fixed_timestamp_keeps_existing_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "existing.json"
+            previous = b'{"previous": true}\n'
+            output.write_bytes(previous)
+            code, out, err = self._run_main(
+                [
+                    "report",
+                    "--text",
+                    TEXT,
+                    "--deterministic",
+                    "--fixed-timestamp",
+                    "2026-02-31T12:00:00Z",
+                    "-o",
+                    str(output),
+                ]
+            )
+            self.assertEqual(code, EXIT_ERROR)
+            self.assertEqual(out, "")
+            self.assertIn("fixed_timestamp must be an ISO-8601 timestamp", err)
+            self.assertEqual(output.read_bytes(), previous)
+
     def test_report_html_is_reproducible_and_omits_raw_text(self):
         timestamp = "2026-11-25T10:00:00+00:00"
         argv = ["report", "--html", "--deterministic", "--fixed-timestamp", timestamp]

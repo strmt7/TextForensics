@@ -724,7 +724,7 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument(
         "--deterministic", action="store_true", help="Use fixed timestamp for reproducible output"
     )
-    report.add_argument("--fixed-timestamp", help="Fixed ISO timestamp for reproducible output")
+    report.add_argument("--fixed-timestamp", help="ISO-8601 timestamp used with --deterministic.")
     report_format = report.add_mutually_exclusive_group()
     report_format.add_argument(
         "--html", action="store_true", help="Render a standalone HTML report."

@@ -78366,12 +78366,12 @@ id = "textforensics.report:core/ReplaceComparisonOperator_NotEq_Lt:1"
 module = "textforensics.report"
 operator = "core/ReplaceComparisonOperator_NotEq_Lt"
 occurrence = 1
-start_pos = [570, 75]
-end_pos = [570, 77]
+start_pos = [575, 75]
+end_pos = [575, 77]
 function = "build_forensic_bundle"
 kind = "domain-equivalent"
 source_text = "!="
-source_fingerprint = "43cd0718ddbce858a6c9b567cc10ba81cfed5847ac4346234931e0bf5b068704"
+source_fingerprint = "a34786720b60127c7571b43dd8e652b6f4f94a949c4bece597d262356c2c4335"
 reason = "Domain-equivalent mutant (build_forensic_bundle, line 567): `key != \"runtime_ms\"` -> `key < \"runtime_ms\"` in the deterministic strip of failure dicts. DetectorFailure.to_dict() keys are detector_id, detector_version, detector_family, error_type, message, runtime_ms (dataclass field order); every key except \"runtime_ms\" sorts before it ('d'/'e'/'m' < 'r'), so `<` agrees with `!=` on the whole key domain."
 
 [[equivalent]]
@@ -78379,12 +78379,12 @@ id = "textforensics.report:core/ReplaceComparisonOperator_NotEq_Lt:2"
 module = "textforensics.report"
 operator = "core/ReplaceComparisonOperator_NotEq_Lt"
 occurrence = 2
-start_pos = [575, 66]
-end_pos = [575, 68]
+start_pos = [580, 66]
+end_pos = [580, 68]
 function = "build_forensic_bundle"
 kind = "domain-equivalent"
 source_text = "!="
-source_fingerprint = "43cd0718ddbce858a6c9b567cc10ba81cfed5847ac4346234931e0bf5b068704"
+source_fingerprint = "a34786720b60127c7571b43dd8e652b6f4f94a949c4bece597d262356c2c4335"
 reason = "Domain-equivalent mutant (build_forensic_bundle, line 572): `key != \"runtime_ms\"` -> `key < \"runtime_ms\"` in the deterministic strip of robustness probe failures. The item keys are \"probe\" plus the DetectorFailure keys ({\"probe\": name, **failure.to_dict()}); \"probe\" < \"runtime_ms\" ('p' < 'r') and every DetectorFailure key except \"runtime_ms\" sorts before it, so `<` agrees with `!=` on the whole key domain."
 
 [[equivalent]]
@@ -78392,12 +78392,12 @@ id = "textforensics.report:core/ReplaceFalseWithTrue:5"
 module = "textforensics.report"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 5
-start_pos = [615, 93]
-end_pos = [615, 98]
+start_pos = [620, 93]
+end_pos = [620, 98]
 function = "build_forensic_bundle"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "43cd0718ddbce858a6c9b567cc10ba81cfed5847ac4346234931e0bf5b068704"
+source_fingerprint = "a34786720b60127c7571b43dd8e652b6f4f94a949c4bece597d262356c2c4335"
 reason = "Unobservable-value mutant (build_forensic_bundle, line 612): `.get(\"support_eligible\", False)` -> default True in the incomplete-robustness filter. Every robustness row's \"completeness\" is CompletenessAccounting.to_dict(), which always includes \"support_eligible\", so the .get default is never used and the mutant cannot change the filter outcome for any row."
 
 [[equivalent]]
@@ -78405,12 +78405,12 @@ id = "textforensics.report:core/ReplaceTrueWithFalse:5"
 module = "textforensics.report"
 operator = "core/ReplaceTrueWithFalse"
 occurrence = 5
-start_pos = [525, 82]
-end_pos = [525, 86]
+start_pos = [530, 82]
+end_pos = [530, 86]
 function = "build_forensic_bundle"
 kind = "unobservable-value"
 source_text = "True"
-source_fingerprint = "43cd0718ddbce858a6c9b567cc10ba81cfed5847ac4346234931e0bf5b068704"
+source_fingerprint = "a34786720b60127c7571b43dd8e652b6f4f94a949c4bece597d262356c2c4335"
 reason = "Unobservable-value mutant (build_forensic_bundle, line 522): `zip(successful_detectors, predictions, strict=True)` -> strict=False in the robustness comprehension. successful_detectors and predictions are appended in lockstep in both paths (observations rebuild appends both together; fresh execution appends both together), so their lengths are always equal and zip(strict=True) never raises; strict=False is indistinguishable."
 
 [[equivalent]]
@@ -78418,12 +78418,12 @@ id = "textforensics.report:core/ReplaceTrueWithFalse:6"
 module = "textforensics.report"
 operator = "core/ReplaceTrueWithFalse"
 occurrence = 6
-start_pos = [585, 76]
-end_pos = [585, 80]
+start_pos = [590, 76]
+end_pos = [590, 80]
 function = "build_forensic_bundle"
 kind = "unobservable-value"
 source_text = "True"
-source_fingerprint = "43cd0718ddbce858a6c9b567cc10ba81cfed5847ac4346234931e0bf5b068704"
+source_fingerprint = "a34786720b60127c7571b43dd8e652b6f4f94a949c4bece597d262356c2c4335"
 reason = "Unobservable-value mutant (build_forensic_bundle, line 582): `zip(successful_detectors, detector_results, strict=True)` -> strict=False in the determinism loop. detector_results is built from predictions in order ([prediction.to_dict() for prediction in predictions]), and successful_detectors/predictions are lockstep (see occ 5), so the lengths are always equal and strict=False is indistinguishable."
 
 [[equivalent]]

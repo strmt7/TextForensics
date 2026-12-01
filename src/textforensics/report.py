@@ -448,6 +448,11 @@ def build_forensic_bundle(
         raise ValueError("Text must not be empty.")
     if registry is not None and registry_path is not None:
         raise ValueError("Pass registry or registry_path, not both.")
+    if deterministic and fixed_timestamp is not None:
+        try:
+            datetime.fromisoformat(fixed_timestamp)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("fixed_timestamp must be an ISO-8601 timestamp.") from exc
     if registry_path is not None:
         registry = load_registry(registry_path)
 
