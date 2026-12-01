@@ -14,7 +14,7 @@ import bisect
 import hashlib
 import json
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,11 +45,14 @@ def _load_scores(
     path: str | Path,
     *,
     strict: bool = True,
-) -> tuple[list[tuple[str, float]], int]:
+) -> tuple[list[tuple[str, float]], int, str]:
     rows: list[tuple[str, float]] = []
     skipped = 0
-    with Path(path).open("r", encoding="utf-8") as handle:
+    digest = hashlib.sha256()
+    # Keep the original line endings so UTF-8 round-trips to the bytes scored.
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
         for line_number, line in enumerate(handle, start=1):
+            digest.update(line.encode("utf-8"))
             if not line.strip():
                 continue
             try:
@@ -77,7 +80,7 @@ def _load_scores(
 
             score = analyze_text(text, include_robustness=False).score
             rows.append((label, float(score)))
-    return rows, skipped
+    return rows, skipped, digest.hexdigest()
 
 
 def _metrics(
@@ -129,12 +132,12 @@ def benchmark_jsonl(
     *,
     strict: bool = True,
 ) -> dict[str, Any]:
-    rows, skipped = _load_scores(path, strict=strict)
+    rows, skipped, scored_sha = _load_scores(path, strict=strict)
     result = _metrics(rows, threshold)
     result.update(
         {
             "schema": "textforensics.benchmark-result/v1",
-            "dataset_sha256": dataset_sha256(path),
+            "dataset_sha256": scored_sha,
             "skipped": skipped,
             "mode": "diagnostic_fixed_threshold",
             "warning": (
@@ -155,7 +158,7 @@ def calibrate_threshold_jsonl(
     if not 0 <= target_fpr <= 1:
         raise ValueError("target_fpr must be between 0 and 1.")
 
-    rows, skipped = _load_scores(path, strict=strict)
+    rows, skipped, scored_sha = _load_scores(path, strict=strict)
     humans = [score for label, score in rows if label == "human"]
     ais = [score for label, score in rows if label == "ai"]
     if not humans or not ais:
@@ -202,7 +205,7 @@ def calibrate_threshold_jsonl(
         "human_samples": len(humans),
         "ai_samples": len(ais),
         "skipped": skipped,
-        "calibration_dataset_sha256": dataset_sha256(path),
+        "calibration_dataset_sha256": scored_sha,
         "classification_rule": "ai_like iff score >= recommended_threshold",
         "mode": "calibration_only_not_final_evaluation",
         "warning": (
@@ -277,7 +280,9 @@ def benchmark_with_calibration_jsonl(
             "held-out dataset for release-quality validation."
         )
 
-    rows, skipped = _load_scores(path, strict=strict)
+    rows, skipped, scored_sha = _load_scores(path, strict=strict)
+    if scored_sha != evaluation_sha:
+        raise DatasetFormatError("Evaluation dataset changed between fingerprinting and scoring.")
     result = _metrics(rows, float(calibration["recommended_threshold"]))
     if disjointness_proof is not None:
         if (
@@ -320,6 +325,8 @@ def benchmark_with_calibration_jsonl(
             status = "verified"
             overlap = 0
         else:
+            if not (disjointness_proof.training_hash and disjointness_proof.evaluation_hash):
+                raise ValueError("Held-out evaluation requires both dataset fingerprints.")
             mode = "held_out_evaluation"
             status = "verified"
             overlap = 0
@@ -405,10 +412,10 @@ def _sample_and_group_hashes(
     path: Path,
     *,
     strict: bool = True,
-) -> tuple[list[str], list[str], int, list[str]]:
+) -> tuple[list[str], list[str], int, list[str], str]:
     """Hash every row of a JSONL file at sample and group level.
 
-    Returns ``(sample_hashes, group_hashes, valid_row_count, errors)``.
+    Returns ``(sample_hashes, group_hashes, valid_row_count, errors, dataset_sha)``.
     A sample hash covers the raw ``text`` only, so relabelling a row
     does not hide it.  A group hash covers either an explicit source
     identifier (``source_document_id`` / ``document_id`` /
@@ -421,8 +428,10 @@ def _sample_and_group_hashes(
     group_hashes: list[str] = []
     errors: list[str] = []
     count = 0
-    with path.open("r", encoding="utf-8") as handle:
+    digest = hashlib.sha256()
+    with path.open("r", encoding="utf-8", newline="") as handle:
         for line_number, line in enumerate(handle, start=1):
+            digest.update(line.encode("utf-8"))
             if not line.strip():
                 continue
             try:
@@ -460,7 +469,7 @@ def _sample_and_group_hashes(
                 ).hexdigest()
             )
             count += 1
-    return sample_hashes, group_hashes, count, errors
+    return sample_hashes, group_hashes, count, errors, digest.hexdigest()
 
 
 def prove_disjointness(
@@ -511,9 +520,13 @@ def prove_disjointness(
             errors=(f"Could not hash evaluation file: {exc}",),
         )
     try:
-        train_samples, train_groups, train_count, train_errors = _sample_and_group_hashes(
-            training_path, strict=strict
+        train_samples, train_groups, train_count, train_errors, sampled_sha = (
+            _sample_and_group_hashes(training_path, strict=strict)
         )
+        if sampled_sha != training_hash:
+            raise DatasetFormatError(
+                "Training dataset changed between fingerprinting and sampling."
+            )
     except Exception as exc:
         return DisjointnessProof(
             status="unknown",
@@ -526,9 +539,13 @@ def prove_disjointness(
             errors=(f"Could not read training samples: {exc}",),
         )
     try:
-        eval_samples, eval_groups, eval_count, eval_errors = _sample_and_group_hashes(
+        eval_samples, eval_groups, eval_count, eval_errors, sampled_sha = _sample_and_group_hashes(
             evaluation_path, strict=strict
         )
+        if sampled_sha != evaluation_hash:
+            raise DatasetFormatError(
+                "Evaluation dataset changed between fingerprinting and sampling."
+            )
     except Exception as exc:
         return DisjointnessProof(
             status="unknown",
@@ -669,8 +686,9 @@ def _compute_sample_hashes(
     *,
     strict: bool = True,
     include_text: bool = False,
+    update_digest: Callable[[bytes], None] | None = None,
 ) -> tuple[list[str], int]:
-    """Compute hashes for samples in a JSONL file.
+    """Compute sample hashes, optionally feeding the original bytes into a file digest.
 
     Returns:
         Tuple of (list of content hashes, count of valid samples)
@@ -681,8 +699,10 @@ def _compute_sample_hashes(
     hashes: list[str] = []
     count = 0
 
-    with path.open("r", encoding="utf-8") as handle:
+    with path.open("r", encoding="utf-8", newline="") as handle:
         for line_number, line in enumerate(handle, start=1):
+            if update_digest is not None:
+                update_digest(line.encode("utf-8"))
             line = line.strip()
             if not line:
                 continue
@@ -762,8 +782,10 @@ def fingerprint_dataset(
     if not path.exists():
         raise FileNotFoundError(f"Dataset file not found: {path}")
 
-    data_hash = dataset_sha256(path)
-    hashes, count = _compute_sample_hashes(path, strict=strict, include_text=include_text)
+    digest = hashlib.sha256()
+    hashes, count = _compute_sample_hashes(
+        path, strict=strict, include_text=include_text, update_digest=digest.update
+    )
 
     fingerprint_args = {
         "name": name,
@@ -772,7 +794,7 @@ def fingerprint_dataset(
         "filters": filters or {},
         "sample_count": count,
         "content_hashes": tuple(sorted(hashes)),  # Sort for determinism
-        "dataset_hash": data_hash,
+        "dataset_hash": digest.hexdigest(),
     }
 
     return DatasetFingerprint(**fingerprint_args)
@@ -815,12 +837,16 @@ def verify_fingerprint(
             f"Got: {current_hash[:16]}..."
         )
 
-    # Check sample count
+    # Check sample count against the same bytes as the file hash.
+    digest = hashlib.sha256()
     try:
-        _, count = _compute_sample_hashes(path, strict=strict)
+        _, count = _compute_sample_hashes(path, strict=strict, update_digest=digest.update)
     except Exception as exc:
         result["errors"].append(f"Failed to count samples: {exc}")
         return result
+
+    if digest.hexdigest() != current_hash:
+        result["errors"].append("Dataset changed between fingerprinting and sample verification.")
 
     if count != fingerprint.sample_count:
         result["errors"].append(
@@ -870,12 +896,11 @@ def check_disjointness(
         "verified": True,
     }
 
-    # Compute hashes for both datasets
-    hashes1: set[str] = set()
-    hashes2: set[str] = set()
+    digest1 = hashlib.sha256()
+    digest2 = hashlib.sha256()
 
     try:
-        hashes1_raw, _ = _compute_sample_hashes(path1, strict=strict)
+        hashes1_raw, _ = _compute_sample_hashes(path1, strict=strict, update_digest=digest1.update)
     except Exception as exc:
         message = f"Could not compute hashes for path1: {exc}"
         result["warnings"].append(message)
@@ -895,7 +920,7 @@ def check_disjointness(
         return result
 
     try:
-        hashes2_raw, _ = _compute_sample_hashes(path2, strict=strict)
+        hashes2_raw, _ = _compute_sample_hashes(path2, strict=strict, update_digest=digest2.update)
     except Exception as exc:
         message = f"Could not compute hashes for path2: {exc}"
         result["warnings"].append(message)
@@ -925,21 +950,13 @@ def check_disjointness(
         result["shared_samples"] = len(shared)
         result["shared_hashes"] = sorted(shared)
 
-    try:
-        training_hash = dataset_sha256(path1)
-    except OSError:
-        training_hash = ""
-    try:
-        evaluation_hash = dataset_sha256(path2)
-    except OSError:
-        evaluation_hash = ""
     result["proof"] = DisjointnessProof(
         status=("contaminated" if shared else ("verified" if result["verified"] else "unknown")),
         overlap_count=len(shared),
         training_count=len(hashes1_raw),
         evaluation_count=len(hashes2_raw),
-        training_hash=training_hash,
-        evaluation_hash=evaluation_hash,
+        training_hash=digest1.hexdigest(),
+        evaluation_hash=digest2.hexdigest(),
         # This helper checks sample hashes only; group-level overlap was
         # not evaluated here, so it stays unknown (-1). Use
         # prove_disjointness for a full sample+group proof.

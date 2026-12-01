@@ -145,17 +145,11 @@ EXPECTED_PROBE_BM_JSONL = [
     ),
     (
         ("eval-hash-none",),
-        (
-            "ok",
-            "{'threshold': 0.4318000000000001, 'evaluated': 2, 'tp': 0, 'fp': 0, 'tn': 1, 'fn': 1, 'accuracy': 0.5, 'precision': 0.0, 'true_positive_rate': 0.0, 'specificity': 1.0, 'false_positive_rate': 0.0, 'false_negative_rate': 1.0, 'schema': 'textforensics.benchmark-result/v1', 'dataset_sha256': '75e7b49665710a90731a59379639305831ec133da1e4dcc247a50d4e364d2ddb', 'calibration_dataset_sha256': '78b447d5229be7e8a8d850b3f426a6f1aaac7ab01a0f401a0b0932848f1e04d6', 'detector_id': 'textforensics/builtin-heuristic', 'detector_version': '0.1.0', 'skipped': 0, 'mode': 'held_out_evaluation', 'disjointness_status': 'verified', 'overlap_count': 0}",
-        ),
+        ("raise", "ValueError", "Held-out evaluation requires both dataset fingerprints."),
     ),
     (
         ("train-hash-none",),
-        (
-            "ok",
-            "{'threshold': 0.4318000000000001, 'evaluated': 2, 'tp': 0, 'fp': 0, 'tn': 1, 'fn': 1, 'accuracy': 0.5, 'precision': 0.0, 'true_positive_rate': 0.0, 'specificity': 1.0, 'false_positive_rate': 0.0, 'false_negative_rate': 1.0, 'schema': 'textforensics.benchmark-result/v1', 'dataset_sha256': '75e7b49665710a90731a59379639305831ec133da1e4dcc247a50d4e364d2ddb', 'calibration_dataset_sha256': '78b447d5229be7e8a8d850b3f426a6f1aaac7ab01a0f401a0b0932848f1e04d6', 'detector_id': 'textforensics/builtin-heuristic', 'detector_version': '0.1.0', 'skipped': 0, 'mode': 'held_out_evaluation', 'disjointness_status': 'verified', 'overlap_count': 0}",
-        ),
+        ("raise", "ValueError", "Held-out evaluation requires both dataset fingerprints."),
     ),
     (
         ("same-file-allowed",),
@@ -878,30 +872,36 @@ EXPECTED_PROBE_BM_SAMPLE_HASHES = [
         "valid",
         (
             "ok",
-            "(['e0cde269fd5fba43c1382a8a6e0981da28eded97c171c7337afe6c232c21077b', '64cc56ffdcaa2b1d48dfa58e5b691de261846c7a3dbed10677a23eaadbdf4241', '54f449b90db31abba73a14ddced4ee46f260dc54be303d2e37a7388e2a076569', '44901d5a8c3b2ceb98a6bd69608d29db76d2e012840e6dbb8dd7b176988bb100', 'f8a6da8522053dabb3b56ae0290a991b8e3d59618cdd50d9fe5a452012f1ebd7', '0b2dbf68babe258df5ed9b60f748efe3635edbc7fcf87c8ecb1f126a346846ae'], ['a7116605894550e8f0e476d830643572df8b7a75c66c9b519c086e63e9639b2e', '2a6542a308ea33e92d46ec31f2a50984bb726bb9a7a5df411a99308ffd42deab', '72c29b8750ec33f6ab860a8ec173f242ce5c7d3857dc156ab17f6ae3c95bc3ca', '67cd37406cd82d3a75a08e3b57b810dc81cae1047d18f2edae4e9eb1c0f77d7f', 'c1da8366881c69ccfa3bc87952a9d3401e91f9dca421775b18899e213bfa94ec', 'b9043ce33c07e6e8a92a5dd5b493f5257e6114bf117e69c6169505823945e134'], 6, [])",
+            "(['e0cde269fd5fba43c1382a8a6e0981da28eded97c171c7337afe6c232c21077b', '64cc56ffdcaa2b1d48dfa58e5b691de261846c7a3dbed10677a23eaadbdf4241', '54f449b90db31abba73a14ddced4ee46f260dc54be303d2e37a7388e2a076569', '44901d5a8c3b2ceb98a6bd69608d29db76d2e012840e6dbb8dd7b176988bb100', 'f8a6da8522053dabb3b56ae0290a991b8e3d59618cdd50d9fe5a452012f1ebd7', '0b2dbf68babe258df5ed9b60f748efe3635edbc7fcf87c8ecb1f126a346846ae'], ['a7116605894550e8f0e476d830643572df8b7a75c66c9b519c086e63e9639b2e', '2a6542a308ea33e92d46ec31f2a50984bb726bb9a7a5df411a99308ffd42deab', '72c29b8750ec33f6ab860a8ec173f242ce5c7d3857dc156ab17f6ae3c95bc3ca', '67cd37406cd82d3a75a08e3b57b810dc81cae1047d18f2edae4e9eb1c0f77d7f', 'c1da8366881c69ccfa3bc87952a9d3401e91f9dca421775b18899e213bfa94ec', 'b9043ce33c07e6e8a92a5dd5b493f5257e6114bf117e69c6169505823945e134'], 6, [], '04e845a7e24e3ae58ac01810cfc3f670c66afaeddf89f9979310cc5d5632631f')",
         ),
     ),
     (
         "nonascii",
         (
             "ok",
-            "(['f0464def1b620234dd6dd6d16b9657eea046dae24980a63ac25f168440de837f', '1f8f27800fefd091631ffa4a40de1f3770a8844c2c2cfe1c024979627b146183'], ['512917a9edf44c4881e7409974ee19b263c16fb8d14c51a5a3718bff0067c3c4', 'c104791c6d5d4b02a04b56aac44830fd167667552fb36e89031d495a14a8fa16'], 2, [])",
+            "(['f0464def1b620234dd6dd6d16b9657eea046dae24980a63ac25f168440de837f', '1f8f27800fefd091631ffa4a40de1f3770a8844c2c2cfe1c024979627b146183'], ['512917a9edf44c4881e7409974ee19b263c16fb8d14c51a5a3718bff0067c3c4', 'c104791c6d5d4b02a04b56aac44830fd167667552fb36e89031d495a14a8fa16'], 2, [], 'cdfb05bc94ce5638f812655565898c847f8ab10f6ad99409f6d4328123b6233c')",
         ),
     ),
     (
         "nontext",
         (
             "ok",
-            "(['c9614dfb839defaafbe88f94eb91979a3887c598b5d2b0cd7f3216b2fd5d4630', 'cc0bfe9bec92d06ff983878b85c7302f002ff2b9ea73669f87ad239b5771670d'], ['282a3287dacf73163c28bf24dd6e244d6c50ac331fe6316dc2cf4e620c6a5e1f', '6f96ee183bbee1762b9e52f0fb6a4bd6bd4a18385d502f78f1e112e7b9860d5d'], 2, [])",
+            "(['c9614dfb839defaafbe88f94eb91979a3887c598b5d2b0cd7f3216b2fd5d4630', 'cc0bfe9bec92d06ff983878b85c7302f002ff2b9ea73669f87ad239b5771670d'], ['282a3287dacf73163c28bf24dd6e244d6c50ac331fe6316dc2cf4e620c6a5e1f', '6f96ee183bbee1762b9e52f0fb6a4bd6bd4a18385d502f78f1e112e7b9860d5d'], 2, [], 'a9d2d4101aeea3dd5778cca59e2f6ea350c56349a63ac14e935eb89dbe4031c8')",
         ),
     ),
-    ("empty", ("ok", "([], [], 0, [])")),
+    (
+        "empty",
+        (
+            "ok",
+            "([], [], 0, [], 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')",
+        ),
+    ),
     ("bad-strict", ("raise", "ValueError", "Line 2 is not valid JSON")),
     (
         "bad-lenient",
         (
             "ok",
-            "(['15c823ee73cf4a5a711e7b0e5350c5c0aee310faecec762f0c137ef6567fa0c6', '73ce5542ff7d7f90f5fe1f81ef6afc987c23bcf0c286fdc8baaa3278ef9d7712'], ['f2bb3486a82164e48f49fa3ab0818f4e7b4a0cec21f80764e769ec17694f1085', '59e16a1d585f18f8b14a45f555de7e65db55749d3dcfeaa5df92bf2c5a780545'], 2, ['Line 2 is not valid JSON; skipped', 'Line 3 must be a JSON object; skipped'])",
+            "(['15c823ee73cf4a5a711e7b0e5350c5c0aee310faecec762f0c137ef6567fa0c6', '73ce5542ff7d7f90f5fe1f81ef6afc987c23bcf0c286fdc8baaa3278ef9d7712'], ['f2bb3486a82164e48f49fa3ab0818f4e7b4a0cec21f80764e769ec17694f1085', '59e16a1d585f18f8b14a45f555de7e65db55749d3dcfeaa5df92bf2c5a780545'], 2, ['Line 2 is not valid JSON; skipped', 'Line 3 must be a JSON object; skipped'], '6c15fd477739041f3041a23dcdbf66050310608543300978fa54690c3d9cb942')",
         ),
     ),
     (
@@ -912,14 +912,14 @@ EXPECTED_PROBE_BM_SAMPLE_HASHES = [
         "group-precedence",
         (
             "ok",
-            "(['437989768f0e6cc1e565d7b08e477026d7147a83df6928918fe11bfaf0d456ba'], ['c05c4d840d17242644bbf003113301194b08f08363a86840619ae3a50027b3eb'], 1, [])",
+            "(['437989768f0e6cc1e565d7b08e477026d7147a83df6928918fe11bfaf0d456ba'], ['c05c4d840d17242644bbf003113301194b08f08363a86840619ae3a50027b3eb'], 1, [], '9992afb315ca85071112d40e889ff617d9eaa64be1199c204c9752ade61e5be8')",
         ),
     ),
     (
         "group-normalized",
         (
             "ok",
-            "(['7e585d2dc899ac71a4a1430af3de08b318244dd5c12f5fa82cf37652d968c8c7', '72c4e2b870b2e7e342f50b58d9a58cff12b00649f941602ce706a872d038e2e0'], ['43751f2758aba8b3c14d5efd1a2bc8bdcd2dceb6cbb2794fc1f7e294913e75a2', '43751f2758aba8b3c14d5efd1a2bc8bdcd2dceb6cbb2794fc1f7e294913e75a2'], 2, [])",
+            "(['7e585d2dc899ac71a4a1430af3de08b318244dd5c12f5fa82cf37652d968c8c7', '72c4e2b870b2e7e342f50b58d9a58cff12b00649f941602ce706a872d038e2e0'], ['43751f2758aba8b3c14d5efd1a2bc8bdcd2dceb6cbb2794fc1f7e294913e75a2', '43751f2758aba8b3c14d5efd1a2bc8bdcd2dceb6cbb2794fc1f7e294913e75a2'], 2, [], 'd2fd47303d0bdd2184a202bffb7a691d9557327743236e75fb44d01aa281e1d4')",
         ),
     ),
     ("bad-default-strict", ("raise", "ValueError", "Line 2 is not valid JSON")),
@@ -927,21 +927,21 @@ EXPECTED_PROBE_BM_SAMPLE_HASHES = [
         "blank-middle",
         (
             "ok",
-            "(['af71f18a36bb503721a7264db141977bd40899a6b8ebe892a709a3604ae6d61e', 'a08a674ae7e723a72600b50b46e50bed0cfc700df74475fd89f9985a2edd464d'], ['e4d57d45bd6db496ae3eb4b2f1ed4126cb4f15240510db4ecb52a23dfd2ca770', '8f06a2f6cd534bc008b5e75255bf3c1cbd836440fad63823e4d39273a8621e69'], 2, [])",
+            "(['af71f18a36bb503721a7264db141977bd40899a6b8ebe892a709a3604ae6d61e', 'a08a674ae7e723a72600b50b46e50bed0cfc700df74475fd89f9985a2edd464d'], ['e4d57d45bd6db496ae3eb4b2f1ed4126cb4f15240510db4ecb52a23dfd2ca770', '8f06a2f6cd534bc008b5e75255bf3c1cbd836440fad63823e4d39273a8621e69'], 2, [], '644564c690892aae3d66b12a920d51ced2915c0ffab7f7a90b25df437c9e172d')",
         ),
     ),
     (
         "dict-text",
         (
             "ok",
-            "(['1db142fba02657097834255e29cbcc5e925aedff8531d4130c0f0f33b3a36501', 'd552d6e375f6388068e533bad6724728286bddd128b87cc92483478f7a288e08'], ['7740a808aec80a0d608f984e0635b8550239e2585de318b5980934b762c704f3', 'fb041212a3554168f4738980a7106dccfce1a3f35ee6ca36c667bed05c43ffa8'], 2, [])",
+            "(['1db142fba02657097834255e29cbcc5e925aedff8531d4130c0f0f33b3a36501', 'd552d6e375f6388068e533bad6724728286bddd128b87cc92483478f7a288e08'], ['7740a808aec80a0d608f984e0635b8550239e2585de318b5980934b762c704f3', 'fb041212a3554168f4738980a7106dccfce1a3f35ee6ca36c667bed05c43ffa8'], 2, [], '0c0bdf63fb3436c87a505b203d9a5d956f845798994594b5df975b31180d4b06')",
         ),
     ),
     (
         "two-group-fields",
         (
             "ok",
-            "(['69c1fb2f4ff9507494abb39fce47ff3587559942586921b9f00bbab8e2ff6f76', '642742bea12133449656c9ddd1f5c008f0cba643e728d58b78604504f28ef063'], ['102bcd929e9194de9ed89cdf7966c35c189f01a566966dc7e34f36ce9dc76706', '16fa0c78b09e6aecd5cca6d13f142bee6532f8c94ac049cecb2977d71a12da1b'], 2, [])",
+            "(['69c1fb2f4ff9507494abb39fce47ff3587559942586921b9f00bbab8e2ff6f76', '642742bea12133449656c9ddd1f5c008f0cba643e728d58b78604504f28ef063'], ['102bcd929e9194de9ed89cdf7966c35c189f01a566966dc7e34f36ce9dc76706', '16fa0c78b09e6aecd5cca6d13f142bee6532f8c94ac049cecb2977d71a12da1b'], 2, [], '38b7dd19d7d9e1324570c3c0837b0f096b089c0433a30ed95bfa11417b349b65')",
         ),
     ),
 ]

@@ -15,6 +15,7 @@ from ._build_info import (
 )
 from .atomic_io import write_text_output
 from .benchmark import (
+    DatasetFormatError,
     benchmark_jsonl,
     benchmark_with_calibration_jsonl,
     calibrate_threshold_jsonl,
@@ -1769,9 +1770,12 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 disjointness_proof=proof,
             )
             result["disjointness_proof"] = proof.to_dict()
-            result["calibration_dataset_fingerprint"] = fingerprint_dataset(
+            fingerprint = fingerprint_dataset(
                 args.calibration_dataset, name="calibration", split="calibration"
-            ).to_dict()
+            )
+            if fingerprint.dataset_hash != calibration["calibration_dataset_sha256"]:
+                raise DatasetFormatError("Calibration dataset changed after threshold selection.")
+            result["calibration_dataset_fingerprint"] = fingerprint.to_dict()
         elif args.calibration:
             calibration = load_calibration_artifact(args.calibration)
             result = benchmark_with_calibration_jsonl(

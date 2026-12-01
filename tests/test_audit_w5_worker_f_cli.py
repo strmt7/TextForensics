@@ -431,6 +431,29 @@ def test_benchmark_calibration_fingerprint_mismatch_rejected(tmp_path):
         _run_captured(args)
 
 
+def test_benchmark_refuses_calibration_refresh_before_report(tmp_path, monkeypatch):
+    from textforensics.benchmark import fingerprint_dataset
+
+    cal = _dataset_jsonl(tmp_path, "calibration.jsonl")
+    evaluation = _write_text(
+        tmp_path / "evaluation.jsonl",
+        json.dumps({"label": "human", "text": "A distinct record for evaluation."}) + "\n",
+    )
+    replacement = _write_text(
+        tmp_path / "refresh.jsonl",
+        json.dumps({"label": "human", "text": "The input was refreshed."}) + "\n",
+    )
+
+    def refresh_then_fingerprint(path, **kwargs):
+        replacement.replace(cal)
+        return fingerprint_dataset(path, **kwargs)
+
+    monkeypatch.setattr("textforensics.cli.fingerprint_dataset", refresh_then_fingerprint)
+    args = _args(["benchmark", str(evaluation), "--calibration-dataset", str(cal)])
+    with pytest.raises(ValueError, match="Calibration dataset changed after threshold selection"):
+        _run_captured(args)
+
+
 # ---------------------------------------------------------------------------
 # Select-threshold / detectors / report
 # ---------------------------------------------------------------------------

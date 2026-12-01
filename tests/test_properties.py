@@ -381,7 +381,7 @@ def test_threshold_selection_preserves_fpr_target(
         )
         with patch(
             "textforensics.calibration._load_scores",
-            return_value=(rows, 0),
+            return_value=(rows, 0, "0" * 64),
         ):
             result = select_threshold(path, target_fpr=target_fpr)
 
@@ -927,7 +927,7 @@ class TestPropertyInvariants:
 
             with patch(
                 "textforensics.calibration._load_scores",
-                return_value=(all_rows, 0),
+                return_value=(all_rows, 0, "0" * 64),
             ):
                 # Select threshold with lower FPR target
                 result_1 = select_threshold(cal_path_1, target_fpr=target_fpr_1)
@@ -1251,7 +1251,7 @@ class TestPropertyInvariants:
 
                 with patch(
                     "textforensics.calibration._load_scores",
-                    return_value=(single_class_rows, 0),
+                    return_value=(single_class_rows, 0, "0" * 64),
                 ):
                     # Single human sample - should work if we have at least one human
                     try:
@@ -1274,7 +1274,7 @@ class TestPropertyInvariants:
 
             with patch(
                 "textforensics.calibration._load_scores",
-                return_value=(ai_only_rows, 0),
+                return_value=(ai_only_rows, 0, "0" * 64),
             ):
                 try:
                     result = select_threshold(path, target_fpr=target_fpr)

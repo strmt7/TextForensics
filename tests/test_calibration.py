@@ -3676,6 +3676,23 @@ class TestHeldOutDisjointnessAuditW2:
         with pytest.raises(ValueError, match="Contamination"):
             run_calibration_evaluation(cal_path, eval_path, target_fpr=0.5)
 
+    def test_run_calibration_evaluation_binds_proof_to_the_actual_fit(self, tmp_path, monkeypatch):
+        cal_path = tmp_path / "cal.jsonl"
+        eval_path = tmp_path / "eval.jsonl"
+        refreshed = tmp_path / "refresh.jsonl"
+        eval_human = {"label": "human", "text": "An independent notebook entry."}
+        _write_jsonl_rows(cal_path, [_AUDIT_HUMAN, _AUDIT_AI])
+        _write_jsonl_rows(eval_path, [eval_human])
+        _write_jsonl_rows(refreshed, [eval_human, _AUDIT_AI])
+
+        def refresh_then_fit(path, **kwargs):
+            refreshed.replace(cal_path)
+            return select_threshold(path, **kwargs)
+
+        monkeypatch.setattr("textforensics.calibration.select_threshold", refresh_then_fit)
+        with pytest.raises(ValueError, match="proof does not match the calibration dataset"):
+            run_calibration_evaluation(cal_path, eval_path)
+
     def test_run_calibration_evaluation_diagnostic_override_is_diagnostic(self, tmp_path):
         cal_path = tmp_path / "cal.jsonl"
         eval_path = tmp_path / "eval.jsonl"

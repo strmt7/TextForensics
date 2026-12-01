@@ -2,8 +2,12 @@ import hashlib
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
+from textforensics import benchmark, calibration
 from textforensics.benchmark import (
     DatasetFingerprint,
     DatasetFormatError,
@@ -285,7 +289,7 @@ class BenchmarkMutationKillTests(unittest.TestCase):
             write_dataset(path)
             with path.open("a", encoding="utf-8") as handle:
                 handle.write("not json\n")
-            rows, skipped = _load_scores(path, strict=False)
+            rows, skipped, _ = _load_scores(path, strict=False)
             self.assertEqual(len(rows), 4)
             self.assertEqual(skipped, 1)
 
@@ -306,7 +310,7 @@ class BenchmarkMutationKillTests(unittest.TestCase):
                 '{"label": "ai", "text": "' + AI + '"}\n',
                 encoding="utf-8",
             )
-            rows, skipped = _load_scores(path, strict=False)
+            rows, skipped, _ = _load_scores(path, strict=False)
             self.assertEqual(len(rows), 2)
             self.assertEqual(skipped, 1)
 
@@ -328,7 +332,7 @@ class BenchmarkMutationKillTests(unittest.TestCase):
                 '{"label": "ai", "text": "' + AI + '"}\n',
                 encoding="utf-8",
             )
-            rows, skipped = _load_scores(path, strict=False)
+            rows, skipped, _ = _load_scores(path, strict=False)
             self.assertEqual(len(rows), 2)
             self.assertEqual(skipped, 1)
 
@@ -342,7 +346,7 @@ class BenchmarkMutationKillTests(unittest.TestCase):
                 '{"label": "human", "text": "' + HUMAN + '"}\n',
                 encoding="utf-8",
             )
-            rows, skipped = _load_scores(path, strict=False)
+            rows, skipped, _ = _load_scores(path, strict=False)
             self.assertEqual(len(rows), 1)
             self.assertEqual(skipped, 3)
 
@@ -354,7 +358,7 @@ class BenchmarkMutationKillTests(unittest.TestCase):
                 '{"label": "ai", "text": "' + AI + '"}\n\n',
                 encoding="utf-8",
             )
-            rows, skipped = _load_scores(path, strict=False)
+            rows, skipped, _ = _load_scores(path, strict=False)
             self.assertEqual(len(rows), 2)
             self.assertEqual(skipped, 0)
 
@@ -366,7 +370,7 @@ class BenchmarkMutationKillTests(unittest.TestCase):
                 '{"label": "AI", "text": "' + AI + '"}\n',
                 encoding="utf-8",
             )
-            rows, skipped = _load_scores(path)
+            rows, skipped, _ = _load_scores(path)
             self.assertEqual([label for label, _ in rows], ["human", "ai"])
             self.assertEqual(skipped, 0)
 
@@ -1392,7 +1396,7 @@ class BenchmarkMutationKillTests(unittest.TestCase):
                 '{"label": "ai", "text": "' + AI + '"}\n',
                 encoding="utf-8",
             )
-            rows, skipped = _load_scores(path, strict=False)
+            rows, skipped, _ = _load_scores(path, strict=False)
             self.assertEqual(len(rows), 2)
             self.assertEqual(skipped, 1)
 
@@ -1481,6 +1485,188 @@ class BenchmarkMutationKillTests(unittest.TestCase):
 
 def _write_proof_rows(path: Path, rows) -> None:
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("run", "sha_field"),
+    [
+        (benchmark_jsonl, "dataset_sha256"),
+        (calibrate_threshold_jsonl, "calibration_dataset_sha256"),
+    ],
+)
+def test_report_fingerprints_the_bytes_scored(tmp_path, monkeypatch, run, sha_field):
+    dataset = tmp_path / "dataset.jsonl"
+    original = (
+        '\r\n{"label":"human","text":"Café observations"}\r'
+        'not a JSON row\n{"label":"ai","text":"Synthetic sample"}'
+    ).encode()
+    dataset.write_bytes(original)
+    replacement = tmp_path / "refresh.jsonl"
+    _write_proof_rows(replacement, [{"label": "human", "text": "Updated input"}])
+
+    def score_then_refresh(path, *, strict):
+        scored = _load_scores(path, strict=strict)
+        replacement.replace(dataset)
+        return scored
+
+    monkeypatch.setattr(benchmark, "_load_scores", score_then_refresh)
+    report = run(dataset, strict=False)
+    assert report[sha_field] == hashlib.sha256(original).hexdigest()
+    assert report["skipped"] == 1
+
+
+def test_fingerprint_matches_the_bytes_sampled(tmp_path, monkeypatch):
+    dataset = tmp_path / "dataset.jsonl"
+    replacement = tmp_path / "refresh.jsonl"
+    refreshed_text = "Café observations"
+    _write_proof_rows(dataset, [{"label": "human", "text": "Earlier document"}])
+    _write_proof_rows(replacement, [{"label": "human", "text": refreshed_text}])
+    refreshed_sha = dataset_sha256(replacement)
+
+    def refresh_then_read(path, **kwargs):
+        replacement.replace(dataset)
+        return _compute_sample_hashes(path, **kwargs)
+
+    monkeypatch.setattr(benchmark, "_compute_sample_hashes", refresh_then_read)
+    fingerprint = fingerprint_dataset(dataset, "example")
+    assert fingerprint.dataset_hash == refreshed_sha
+    assert fingerprint.content_hashes == (_compute_content_hash(refreshed_text),)
+
+
+def test_verification_rejects_a_refresh_with_the_same_sample_count(tmp_path, monkeypatch):
+    dataset = tmp_path / "dataset.jsonl"
+    replacement = tmp_path / "refresh.jsonl"
+    _write_proof_rows(dataset, [{"label": "human", "text": "First document"}])
+    _write_proof_rows(replacement, [{"label": "human", "text": "Refreshed document"}])
+    fingerprint = fingerprint_dataset(dataset, "example")
+
+    def hash_then_refresh(path):
+        digest = dataset_sha256(path)
+        replacement.replace(dataset)
+        return digest
+
+    monkeypatch.setattr(benchmark, "dataset_sha256", hash_then_refresh)
+    verified = verify_fingerprint(dataset, fingerprint)
+    assert not verified["valid"]
+    assert "Dataset changed between fingerprinting and sample verification." in verified["errors"]
+
+
+def test_sample_overlap_binds_to_the_compared_files(tmp_path, monkeypatch):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    replacement = tmp_path / "refresh.jsonl"
+    _write_proof_rows(training, [{"label": "human", "text": "Training journal"}])
+    _write_proof_rows(evaluation, [{"label": "human", "text": "Evaluation record"}])
+    _write_proof_rows(replacement, [{"label": "human", "text": "Refreshed text"}])
+    fp1 = fingerprint_dataset(training, "training")
+    fp2 = fingerprint_dataset(evaluation, "evaluation")
+
+    def read_then_refresh(path, **kwargs):
+        result = _compute_sample_hashes(path, **kwargs)
+        if path == training:
+            replacement.replace(training)
+        return result
+
+    monkeypatch.setattr(benchmark, "_compute_sample_hashes", read_then_refresh)
+    result = check_disjointness(training, fp1, evaluation, fp2)
+    assert result["disjoint"] is True
+    assert result["proof"]["training_hash"] == fp1.dataset_hash
+    assert result["proof"]["evaluation_hash"] == fp2.dataset_hash
+    assert result["proof"]["group_overlap_count"] == -1
+
+
+@pytest.mark.parametrize("side", ["training", "evaluation"])
+def test_disjointness_proof_is_unknown_when_a_dataset_changes(tmp_path, monkeypatch, side):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    _write_proof_rows(training, [{"label": "human", "text": "Training journal"}])
+    _write_proof_rows(evaluation, [{"label": "human", "text": "Evaluation record"}])
+    refreshed_path = tmp_path / f"{side}.jsonl"
+    replacement = tmp_path / "refresh.jsonl"
+    _write_proof_rows(replacement, [{"label": "human", "text": "Refreshed file contents"}])
+
+    def hash_then_refresh(path):
+        digest = dataset_sha256(path)
+        if path == refreshed_path:
+            replacement.replace(refreshed_path)
+        return digest
+
+    monkeypatch.setattr(benchmark, "dataset_sha256", hash_then_refresh)
+    proof = benchmark.prove_disjointness(training, evaluation)
+    assert proof.status == "unknown"
+    assert proof.group_overlap_count == -1
+    assert "dataset changed between fingerprinting and sampling" in proof.errors[0]
+
+
+@pytest.mark.parametrize("module", [benchmark, calibration])
+def test_evaluation_refuses_a_dataset_changed_after_fingerprinting(tmp_path, monkeypatch, module):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    replacement = tmp_path / "refresh.jsonl"
+    _write_proof_rows(training, [{"label": "human", "text": HUMAN}, {"label": "ai", "text": AI}])
+    _write_proof_rows(evaluation, [{"label": "human", "text": "Evaluation record"}])
+    _write_proof_rows(replacement, [{"label": "human", "text": "Refreshed file contents"}])
+    fitted = calibrate_threshold_jsonl(training)
+
+    def hash_then_refresh(path):
+        digest = dataset_sha256(path)
+        replacement.replace(evaluation)
+        return digest
+
+    monkeypatch.setattr(module, "dataset_sha256", hash_then_refresh)
+    with pytest.raises(DatasetFormatError, match="changed between fingerprinting and scoring"):
+        if module is benchmark:
+            benchmark_with_calibration_jsonl(evaluation, fitted)
+        else:
+            calibration.evaluate_threshold(evaluation, fitted["recommended_threshold"])
+
+
+@pytest.mark.parametrize("missing", ["training_hash", "evaluation_hash"])
+def test_held_out_evaluation_requires_both_fingerprints(tmp_path, missing):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    _write_proof_rows(training, [{"label": "human", "text": HUMAN}, {"label": "ai", "text": AI}])
+    _write_proof_rows(evaluation, [{"label": "human", "text": "Evaluation record"}])
+    fitted = calibrate_threshold_jsonl(training)
+    proof = benchmark.prove_disjointness(training, evaluation)
+    assert proof.status == "verified"
+    incomplete = replace(proof, **{missing: ""})
+
+    with pytest.raises(ValueError, match="requires both dataset fingerprints"):
+        benchmark_with_calibration_jsonl(evaluation, fitted, disjointness_proof=incomplete)
+    with pytest.raises(ValueError, match="requires both dataset fingerprints"):
+        calibration.evaluate_threshold(
+            evaluation,
+            fitted["recommended_threshold"],
+            calibration_dataset_hash=fitted["calibration_dataset_sha256"],
+            disjointness_proof=incomplete,
+        )
+
+
+def test_sample_only_proof_requires_explicit_diagnostic_mode(tmp_path):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    _write_proof_rows(training, [{"label": "human", "text": HUMAN}, {"label": "ai", "text": AI}])
+    _write_proof_rows(evaluation, [{"label": "human", "text": "Evaluation record"}])
+    fitted = calibrate_threshold_jsonl(training)
+    sample_check = check_disjointness(
+        training,
+        fingerprint_dataset(training, "training"),
+        evaluation,
+        fingerprint_dataset(evaluation, "evaluation"),
+    )
+    proof = benchmark.DisjointnessProof.from_dict(sample_check["proof"])
+    assert proof.group_overlap_count == -1
+
+    with pytest.raises(ValueError, match="group overlap was not evaluated"):
+        benchmark_with_calibration_jsonl(evaluation, fitted, disjointness_proof=proof)
+
+    result = benchmark_with_calibration_jsonl(
+        evaluation, fitted, disjointness_proof=proof, diagnostic=True
+    )
+    assert result["mode"] == "diagnostic"
+    assert result["disjointness_status"] == "verified"
+    assert result["overlap_count"] == 0
 
 
 class DisjointnessProofAuditW2Tests(unittest.TestCase):

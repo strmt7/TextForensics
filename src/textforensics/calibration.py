@@ -57,6 +57,7 @@ from typing import Any
 from ._bounded_json import bounded_json_loads
 from .atomic_io import atomic_write_text, write_text_output
 from .benchmark import (
+    DatasetFormatError,
     _compute_sample_hashes,
     _load_scores,
     _metrics,
@@ -1742,10 +1743,7 @@ def select_threshold(
     if not 0 <= target_fpr <= 1:
         raise ValueError("target_fpr must be between 0 and 1")
 
-    calibration_path = Path(calibration_path)
-    dataset_hash = dataset_sha256(calibration_path)
-
-    rows, skipped = _load_scores(calibration_path, strict=strict)
+    rows, skipped, dataset_hash = _load_scores(calibration_path, strict=strict)
     humans = [score for label, score in rows if label == "human"]
     ais = [score for label, score in rows if label == "ai"]
 
@@ -1859,7 +1857,9 @@ def evaluate_threshold(
             "Use allow_same_dataset=True only for diagnostics."
         )
 
-    rows, skipped = _load_scores(test_path, strict=strict)
+    rows, skipped, scored_sha = _load_scores(test_path, strict=strict)
+    if scored_sha != test_hash:
+        raise DatasetFormatError("Evaluation dataset changed between fingerprinting and scoring.")
 
     # Metrics arithmetic lives in benchmark._metrics; this function used
     # to duplicate it inline (Phase 2 wave e dedup — verify.py keeps its
@@ -1909,6 +1909,8 @@ def evaluate_threshold(
             overlap_count = 0
             contamination_detected = False
         else:
+            if not (disjointness_proof.training_hash and disjointness_proof.evaluation_hash):
+                raise ValueError("Held-out evaluation requires both dataset fingerprints.")
             evaluation_mode = "held_out"
             disjointness_status = "verified"
             overlap_count = 0
@@ -2022,6 +2024,8 @@ def validate_no_contamination(
 
     proof = prove_disjointness(calibration_path, test_path, strict=False)
     result["proof"] = proof.to_dict()
+    result["calibration_hash"] = proof.training_hash
+    result["test_hash"] = proof.evaluation_hash
     result["disjointness_status"] = proof.status
     result["group_overlap_count"] = proof.group_overlap_count
     if proof.status == "unknown":
@@ -2154,7 +2158,7 @@ def run_calibration_evaluation(
     evaluation_result = evaluate_threshold(
         evaluation_path,
         calibration_result.threshold,
-        calibration_dataset_hash=validation["calibration_hash"],
+        calibration_dataset_hash=calibration_result.calibration_dataset_hash,
         strict=strict,
         allow_same_dataset=False,
         disjointness_proof=proof,
