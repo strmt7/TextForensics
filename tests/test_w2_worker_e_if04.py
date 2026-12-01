@@ -213,11 +213,13 @@ class TestIF04OtherSurfaces:
                 "execution": "local",
                 "score": 0.723,
                 "calibrated_ai_probability": 0.81,
+                "calibration_id": "detector-cal-v1",
                 "verdict": "ai_like",
             }
         ]
         out = _run({"fn": "detector_list", "bundle": bundle})
         assert "81.0%" in out["html"]["detectorList"]
+        assert "detector-cal-v1" in out["html"]["detectorList"]
 
     def test_compare_view_uncalibrated_is_not_calibrated(self):
         out = _run(

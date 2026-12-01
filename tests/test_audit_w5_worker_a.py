@@ -212,6 +212,52 @@ class TestIF04ServerSide:
         assert out["fillTexts"] == []
         assert "Not calibrated" in out["html"]["verdictDisplay"]
 
+    @pytest.mark.parametrize("with_observation", [True, False])
+    def test_completed_report_retains_detector_failures(self, with_observation):
+        bundle = _real_bundle()
+        if not with_observation:
+            bundle["detector_results"] = []
+        bundle["detector_failures"] = [
+            {
+                "detector_id": "test/unavailable",
+                "detector_version": "3.2",
+                "detector_family": "test",
+                "error_type": "TimeoutError",
+            }
+        ]
+
+        out = _run_harness({"fn": "complete", "bundle": bundle})
+
+        assert out["error"] is None, out["error"]
+        rows = out["html"]["detectorList"]
+        assert ("textforensics/builtin-heuristic" in rows) == with_observation
+        assert "test/unavailable" in rows
+        failure_row = rows.split("test/unavailable", 1)[1]
+        assert "Error" in failure_row
+        assert "TimeoutError" in failure_row
+        assert "local" not in failure_row
+        assert "1 failure" in out["texts"]["familyDetails"]
+
+    def test_detector_native_score_remains_visible_with_calibration(self):
+        bundle = _real_bundle()
+        detector = bundle["detector_results"][0]
+        detector.update(score=0.25, calibrated_ai_probability=0.0, calibration_id="test-cal-v2")
+
+        out = _run_harness({"fn": "complete", "bundle": bundle})
+
+        assert out["error"] is None, out["error"]
+        rows = out["html"]["detectorList"]
+        assert "native 0.250" in rows
+        assert "0.0% calibrated" in rows
+        assert "test-cal-v2" in rows
+
+        detector["calibration_id"] = None
+        unbound = _run_harness({"fn": "complete", "bundle": bundle})
+        assert unbound["error"] is None, unbound["error"]
+        rows = unbound["html"]["detectorList"]
+        assert "native 0.250" in rows
+        assert "0.0%" not in rows
+
     def test_calibrated_bundle_through_ui_shows_exact_value_and_identity(self):
         out = _run_harness({"fn": "complete", "bundle": _calibrated_bundle(0.62)})
         assert out["error"] is None, out["error"]

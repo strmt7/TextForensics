@@ -333,7 +333,9 @@ function showAnalysis(data, elapsedMs = null) {
     updateMetrics(data, elapsedMs);
     renderGaugeChart(data);
     renderDetectorChart(data.consensus);
-    renderDetectorList(data.detector_results);
+    const observations = data.detector_results || [];
+    const failures = (data.detector_failures || []).map(failure => ({ ...failure, failed: true }));
+    renderDetectorList([...observations, ...failures]);
     renderTrustMap(data.trust_map);
     renderVerdictDisplay(data);
     renderWarnings(data);
@@ -383,7 +385,9 @@ function updateMetrics(data, elapsedMs) {
     const dimensions = data.trust_map.dimensions || [];
     elements.trustCoverage.textContent = `${formatTrustState(data.trust_map.overall)} coverage`;
     elements.consensusVerdict.textContent = formatVerdict(consensus.verdict);
-    elements.familyDetails.textContent = countLabel(data.detector_results?.length ?? 0, 'detector observation');
+    const observations = countLabel(data.detector_results?.length ?? 0, 'detector observation');
+    const failures = data.detector_failures?.length ?? 0;
+    elements.familyDetails.textContent = failures ? `${observations} · ${countLabel(failures, 'failure')}` : observations;
     elements.trustDetails.textContent = `${dimensions.filter(d => d.state === 'supported').length} of ${dimensions.length} supported`;
     elements.familyCount.textContent = consensus.independent_families ?? 0;
     elements.analysisTime.textContent = elapsedMs === null ? 'Unavailable' : `${elapsedMs} ms`;
@@ -493,19 +497,22 @@ function renderDetectorList(results, container = elements.detectorList) {
     }
     container.innerHTML = results.map(result => {
         const verdict = result.failed ? 'error' : result.verdict || 'unknown';
-        const probability = result.failed ? null : probabilityLabel(result.calibrated_ai_probability);
+        const calibration = result.calibration_id;
+        const probability = !result.failed && typeof calibration === 'string' && calibration
+            ? probabilityLabel(result.calibrated_ai_probability) : null;
         const score = !result.failed && typeof result.score === 'number' && Number.isFinite(result.score)
             ? `native ${result.score.toFixed(3)}` : 'Unavailable';
-        const calibration = result.calibration_id ? ` · ${result.calibration_id}` : '';
-        const description = probability ? `${probability} calibrated${calibration}` : score;
+        const description = result.failed ? result.error_type || 'Detector failed' : score;
+        const execution = result.execution ? ` · ${result.execution}` : '';
         return `<div class="detector-item">
             <div>
                 <div class="detector-name">${escapeHtml(result.detector_id)}</div>
-                <div class="detector-meta">${escapeHtml(`v${result.detector_version ?? 'unknown'} · ${humanize(result.detector_family)} · ${result.execution || 'local'}`)}</div>
+                <div class="detector-meta">${escapeHtml(`v${result.detector_version ?? 'unknown'} · ${humanize(result.detector_family)}${execution}`)}</div>
             </div>
             <div class="detector-score">
                 ${verdictBadge(verdict)}
                 <div class="score-value">${escapeHtml(description)}</div>
+                ${probability ? `<div class="score-value">${escapeHtml(`${probability} calibrated · ${calibration}`)}</div>` : ''}
             </div>
             ${result.score_semantics ? `<p class="detector-semantics">${escapeHtml(result.score_semantics.replaceAll('_', ' '))}</p>` : ''}
         </div>`;
