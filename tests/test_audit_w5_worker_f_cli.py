@@ -533,7 +533,7 @@ def _snapshot_pair(tmp_path: Path):
     from textforensics.detectors import BuiltinHeuristicDetector
     from textforensics.observatory import DriftObservatory
 
-    corpus_path = Path(__file__).resolve().parent.parent / "testdata" / "drift_corpus.json"
+    corpus_path = Path(__file__).resolve().parents[1] / "src/textforensics/data/drift_corpus.json"
     obs = DriftObservatory(corpus_path=corpus_path)
     baseline = obs.take_snapshot(
         detectors=[BuiltinHeuristicDetector()],
@@ -577,13 +577,15 @@ def test_drift_report_rich_branch_entered(tmp_path, monkeypatch):
     baseline, current, corpus = _snapshot_pair(tmp_path)
     monkeypatch.setattr("textforensics.rich_output.HAS_RICH", False)
     args = _drift_report_args(tmp_path, baseline, current, corpus, rich=True)
-    code, out, _err = _run_captured(args)
+    code, out, err = _run_captured(args)
     assert code == EXIT_OK
-    assert "Warning: Rich is not installed" in out
+    assert out.strip() == args.output
+    assert "Warning: Rich is not installed" in err
     args = _drift_report_args(tmp_path, baseline, current, corpus, rich=False)
-    code, out, _err = _run_captured(args)
+    code, out, err = _run_captured(args)
     assert code == EXIT_OK
-    assert "Warning: Rich is not installed" not in out
+    assert out.strip() == args.output
+    assert "Warning: Rich is not installed" not in err
 
 
 def test_drift_report_rich_neighbor_commands(tmp_path, monkeypatch):
@@ -596,32 +598,22 @@ def test_drift_report_rich_neighbor_commands(tmp_path, monkeypatch):
     for neighbour in ("ru", "repor"):
         args = _drift_report_args(tmp_path, baseline, current, corpus, rich=True)
         args.drift_command = neighbour
-        code, out, _err = _run_captured(args)
+        code, out, err = _run_captured(args)
         assert code == EXIT_OK
-        assert "Warning: Rich is not installed" not in out
+        assert out.strip() == args.output
+        assert "Warning: Rich is not installed" not in err
 
 
-def test_drift_report_rich_printers_not_called_without_data(tmp_path, monkeypatch):
-    """(2055,22) AddNot#130 + (2059,22) AddNot#131: ``drift report
-    --rich`` must NOT call print_trust_map / print_detector_health,
-    because compare_snapshots never produces those keys. The mutants
-    call them with None; the spies record the call."""
+def test_drift_report_rich_without_output_path_prints_only_summary(tmp_path):
     baseline, current, corpus = _snapshot_pair(tmp_path)
-    trust_calls = []
-    health_calls = []
-    monkeypatch.setattr(
-        "textforensics.rich_output.print_trust_map",
-        lambda *a, **k: trust_calls.append((a, k)),
-    )
-    monkeypatch.setattr(
-        "textforensics.rich_output.print_detector_health",
-        lambda *a, **k: health_calls.append((a, k)),
-    )
     args = _drift_report_args(tmp_path, baseline, current, corpus, rich=True)
-    code, _out, _err = _run_captured(args)
+    args.output = None
+    code, out, err = _run_captured(args)
     assert code == EXIT_OK
-    assert trust_calls == []
-    assert health_calls == []
+    assert out.startswith("Drift Report")
+    assert "base-1 → curr-1" in out
+    assert "textforensics.drift-report/v1" not in out
+    assert err == ""
 
 
 # ---------------------------------------------------------------------------

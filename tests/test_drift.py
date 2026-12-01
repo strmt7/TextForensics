@@ -28,7 +28,7 @@ from textforensics.observatory import (
     summarize_alerts,
 )
 
-CORPUS_PATH = os.path.join(os.path.dirname(__file__), "..", "testdata", "drift_corpus.json")
+CORPUS_PATH = Path(__file__).resolve().parents[1] / "src/textforensics/data/drift_corpus.json"
 
 
 def _baseline_snapshot(

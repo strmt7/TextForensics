@@ -25,6 +25,7 @@ the environment.
 
 from __future__ import annotations
 
+import json
 import os
 import socket
 import subprocess
@@ -193,6 +194,37 @@ def api_venv(
     """Fresh venv with the wheel plus the ``[api]`` extra."""
     workdir = tmp_path_factory.mktemp("missing-extra-api-venv")
     return _make_venv(workdir, wheel_path, extra="api")
+
+
+def test_installed_cli_uses_bundled_drift_corpus(bare_venv, tmp_path):
+    venv_dir, env = bare_venv
+    drift = [str(venv_dir / "bin" / "textforensics"), "drift"]
+    baseline = tmp_path / "baseline.json"
+    _run([*drift, "snapshot", "-o", str(baseline)], env=env, cwd=tmp_path, timeout=60)
+    snapshot = json.loads(baseline.read_text(encoding="utf-8"))
+    assert snapshot["schema"] == "textforensics.drift-snapshot/v1"
+    assert snapshot["record_count"] == 34
+    assert snapshot["failure_count"] == 0
+    assert all("text" not in record for record in snapshot["records"])
+
+    for subcommand in ("compare", "report"):
+        result = _run(
+            [*drift, subcommand, str(baseline), str(baseline)], env=env, cwd=tmp_path, timeout=60
+        )
+        report = json.loads(result.stdout)
+        assert report["schema"] == "textforensics.drift-report/v1"
+        assert report["corpus_sha256"] == snapshot["corpus_sha256"]
+        assert report["overall"]["status"] == "stable"
+        assert report["detectors"][0]["comparable_samples"] == snapshot["record_count"]
+
+    fallback = _run(
+        [*drift, "report", str(baseline), str(baseline), "--rich"],
+        env=env,
+        cwd=tmp_path,
+        timeout=60,
+    )
+    assert "Rich is not installed" in fallback.stderr
+    assert json.loads(fallback.stdout)["overall"]["status"] == "stable"
 
 
 def _assert_clean_missing_extra_failure(

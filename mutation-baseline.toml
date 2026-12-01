@@ -61664,8 +61664,8 @@ id = "textforensics.cli:core/ReplaceComparisonOperator_Eq_LtE:70"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
 occurrence = 70
-start_pos = [2495, 41]
-end_pos = [2495, 43]
+start_pos = [2490, 41]
+end_pos = [2490, 43]
 function = "_run_policy_command"
 kind = "domain-equivalent"
 source_text = "=="
@@ -76430,13 +76430,13 @@ reason = "Domain-equivalent mutant (check_bundle_consistency, line 397): `errors
 id = "textforensics.cli:core/AddNot:83"
 module = "textforensics.cli"
 operator = "core/AddNot"
-occurrence = 83
+occurrence = 84
 start_pos = [1625, 15]
 end_pos = [1625, 68]
 function = "_run"
 kind = "unobservable-value"
 source_text = "hasattr(args, \"deterministic\") and args.deterministic"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, scan branch, line 1614): `hasattr(args, \"deterministic\") and args.deterministic` -> `not hasattr(args, \"deterministic\") and args.deterministic`. The strip is a no-op on every scan payload: AnalysisResult.to_dict() is asdict() over the fields score/verdict/confidence/disagreement/robustness_stability/word_count/analyzers/features/warnings (engine.py), which never carry the detector_results/detector_failures keys _strip_runtime_ms removes. Verified empirically: `scan --json` output contains no 'runtime_ms'/'detector_results'/'detector_failures', with or without --deterministic."
 
 [[equivalent]]
@@ -76449,7 +76449,7 @@ end_pos = [1625, 49]
 function = "_run"
 kind = "unobservable-value"
 source_text = "and"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, scan branch, line 1614): `hasattr(args, 'deterministic') and args.deterministic` -> `hasattr(args, 'deterministic') or args.deterministic`. Same no-op strip as occ 83: the mutant would strip on every scan, but _strip_runtime_ms removes nothing from an AnalysisResult payload (no detector_results/detector_failures keys), so the output is identical with or without --deterministic."
 
 [[equivalent]]
@@ -76457,12 +76457,12 @@ id = "textforensics.cli:core/ReplaceComparisonOperator_Eq_Is:47"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Eq_Is"
 occurrence = 47
-start_pos = [2100, 35]
-end_pos = [2100, 37]
+start_pos = [2095, 35]
+end_pos = [2095, 37]
 function = "_run"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Domain-equivalent mutant (_run, capability check branch, line 2093): `claim.tier == EvidenceTier.VALIDATED` -> `claim.tier is EvidenceTier.VALIDATED`. EvidenceTier is a plain Enum (policy.py:77, `class EvidenceTier(Enum)`), and Enum members are singletons, so `==` coincides with `is`."
 
 [[equivalent]]
@@ -76475,7 +76475,7 @@ end_pos = [1866, 39]
 function = "_run"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Domain-equivalent mutant (_run, schema validate branch, line 1864): `len(errors) == 0` -> `len(errors) <= 0`. A length is never negative, so `<= 0` coincides with `== 0` on every input."
 
 [[equivalent]]
@@ -76483,12 +76483,12 @@ id = "textforensics.cli:core/ReplaceComparisonOperator_Is_Eq:0"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Is_Eq"
 occurrence = 0
-start_pos = [2156, 67]
-end_pos = [2156, 69]
+start_pos = [2151, 67]
+end_pos = [2151, 69]
 function = "_run"
 kind = "unobservable-value"
 source_text = "is"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, capability register branch, line 2149): `ledger.get(args.detector, args.capability) is claim` -> `==`. CapabilityLedger.get returns either the identical stored object (via _find, policy.py:316-326, which returns the stored claim with no copy) or None; the claim just registered is that stored object, so `is` is True exactly when `==` is True (dataclass __eq__ on the same object), and `None == claim` is False exactly when `None is claim` is False."
 
 [[equivalent]]
@@ -76501,7 +76501,7 @@ end_pos = [1628, 40]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, scan branch, line 1617): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for scan (cli.py:460, store_true, default False), and main is the only _run caller, so args.rich is always present and the getattr default is never consulted. Same W4 precedent as the other rich-default mutants."
 
 [[equivalent]]
@@ -76514,7 +76514,7 @@ end_pos = [1673, 62]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, localize diff branch, line 1667): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for localize (cli.py:551, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76527,7 +76527,7 @@ end_pos = [1831, 38]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, detectors branch, line 1829): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for detectors (cli.py:663, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76540,7 +76540,7 @@ end_pos = [1890, 38]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, report branch, line 1883): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for report (cli.py:702, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76553,7 +76553,7 @@ end_pos = [1960, 42]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, case export branch, line 1953): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for case export (cli.py:750, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76561,51 +76561,25 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:13"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 11
-start_pos = [2055, 72]
-end_pos = [2055, 77]
+start_pos = [2054, 72]
+end_pos = [2054, 77]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, drift report branch, line 2048): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for drift report (cli.py:922, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
-
-[[equivalent]]
-id = "textforensics.cli:core/ReplaceOrWithAnd:25"
-module = "textforensics.cli"
-operator = "core/ReplaceOrWithAnd"
-occurrence = 25
-start_pos = [2061, 56]
-end_pos = [2061, 58]
-function = "_run"
-kind = "unobservable-value"
-source_text = "or"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
-reason = "Unobservable-value mutant (_run, drift report rich branch, line 2054): `report.get('trust_map') or report.get('trust_map_comparison')` -> `and`. compare_snapshots never produces the 'trust_map' or 'trust_map_comparison' keys (its report has schema/generated_at/snapshot ids/taken_at/corpus_sha256/settings/detectors/overall/limitations; the only 'trust_map_comparison' in the codebase is web_ui/main.py's _build_comparison), so both operands are always None and `None or None` == `None and None` == None."
-
-[[equivalent]]
-id = "textforensics.cli:core/ReplaceOrWithAnd:26"
-module = "textforensics.cli"
-operator = "core/ReplaceOrWithAnd"
-occurrence = 26
-start_pos = [2065, 68]
-end_pos = [2065, 70]
-function = "_run"
-kind = "unobservable-value"
-source_text = "or"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
-reason = "Unobservable-value mutant (_run, drift report rich branch, line 2058): `report.get('detector_health') or report.get('plugin_health')` -> `and`. compare_snapshots never produces the 'detector_health' or 'plugin_health' keys (same report shape as occ 25), so both operands are always None and `or` coincides with `and`."
 
 [[equivalent]]
 id = "textforensics.cli:core/ReplaceOrWithAnd:28"
 module = "textforensics.cli"
 operator = "core/ReplaceOrWithAnd"
-occurrence = 28
-start_pos = [2168, 22]
-end_pos = [2168, 24]
+occurrence = 26
+start_pos = [2163, 22]
+end_pos = [2163, 24]
 function = "_run"
 kind = "unobservable-value"
 source_text = "or"
-source_fingerprint = "755c5de4296c215ed3068de6957cd8ee68fbe74803d1a824d752aa7d71d87bfe"
+source_fingerprint = "71ba3b633d13ed54637bfe879284f0ad68daadb344c9fb68120617d86341d1e6"
 reason = "Unobservable-value mutant (_run, capability register branch, line 2161): `if issues or not effective:` -> `if issues and not effective:`. The two predicates coincide on every CLI-registerable claim: validate_claim's three issue sources are exactly the effectiveness failures (no evidence — impossible, the CLI always builds exactly one EvidenceRef; VALIDATED without EXECUTED evidence — not effective; expired, including unparseable valid_until, which claim_is_expired treats as expired — not effective), the CLI's --tier/--label choices are exactly the valid enum members, and the CLI ledger has no evidence resolver, so the resolver-failure path cannot occur. `or` therefore coincides with `and`."
 
 [[equivalent]]
@@ -79916,8 +79890,8 @@ id = "textforensics.rich_output:core/NumberReplacer:33"
 module = "textforensics.rich_output"
 operator = "core/NumberReplacer"
 occurrence = 33
-start_pos = [461, 17]
-end_pos = [461, 18]
+start_pos = [496, 17]
+end_pos = [496, 18]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "0"
@@ -79942,8 +79916,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_GtE:3"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 2
-start_pos = [482, 17]
-end_pos = [482, 19]
+start_pos = [517, 17]
+end_pos = [517, 19]
 function = "print_diff"
 kind = "domain-equivalent"
 source_text = "=="
@@ -79955,8 +79929,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_GtE:5"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 4
-start_pos = [500, 17]
-end_pos = [500, 19]
+start_pos = [535, 17]
+end_pos = [535, 19]
 function = "print_diff"
 kind = "domain-equivalent"
 source_text = "=="
@@ -79968,8 +79942,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_LtE:4"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
 occurrence = 3
-start_pos = [492, 17]
-end_pos = [492, 19]
+start_pos = [527, 17]
+end_pos = [527, 19]
 function = "print_diff"
 kind = "domain-equivalent"
 source_text = "=="
@@ -79981,8 +79955,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_LtE:5"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
 occurrence = 4
-start_pos = [500, 17]
-end_pos = [500, 19]
+start_pos = [535, 17]
+end_pos = [535, 19]
 function = "print_diff"
 kind = "domain-equivalent"
 source_text = "=="
@@ -79994,8 +79968,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_IsNot:0"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_IsNot"
 occurrence = 0
-start_pos = [474, 42]
-end_pos = [474, 43]
+start_pos = [509, 42]
+end_pos = [509, 43]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
@@ -80007,8 +79981,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_IsNot:1"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_IsNot"
 occurrence = 1
-start_pos = [475, 44]
-end_pos = [475, 45]
+start_pos = [510, 44]
+end_pos = [510, 45]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
@@ -80020,8 +79994,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_LtE:0"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_LtE"
 occurrence = 0
-start_pos = [474, 42]
-end_pos = [474, 43]
+start_pos = [509, 42]
+end_pos = [509, 43]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
@@ -80033,8 +80007,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_LtE:1"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_LtE"
 occurrence = 1
-start_pos = [475, 44]
-end_pos = [475, 45]
+start_pos = [510, 44]
+end_pos = [510, 45]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
@@ -80046,8 +80020,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_NotEq:0"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_NotEq"
 occurrence = 0
-start_pos = [474, 42]
-end_pos = [474, 43]
+start_pos = [509, 42]
+end_pos = [509, 43]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
@@ -80059,8 +80033,8 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_NotEq:1"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_NotEq"
 occurrence = 1
-start_pos = [475, 44]
-end_pos = [475, 45]
+start_pos = [510, 44]
+end_pos = [510, 45]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
@@ -80072,8 +80046,8 @@ id = "textforensics.rich_output:core/ReplaceTrueWithFalse:9"
 module = "textforensics.rich_output"
 operator = "core/ReplaceTrueWithFalse"
 occurrence = 9
-start_pos = [465, 57]
-end_pos = [465, 61]
+start_pos = [500, 57]
+end_pos = [500, 61]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "True"

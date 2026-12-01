@@ -38,7 +38,21 @@ for status in list_detector_health():
 - Human false-positive rate trends
 - Verdict flip rates between snapshots
 
-Compare snapshots recorded against the same probe corpus.
+The installed CLI includes a probe corpus for taking and comparing snapshots.
+
+```bash
+textforensics drift snapshot -o baseline.json
+textforensics drift snapshot -o current.json
+textforensics drift compare baseline.json current.json
+```
+
+Use `drift report baseline.json current.json --rich` for a terminal summary of
+detector status, paired probes, findings, and limitations. Install
+`textforensics[cli-rich]` to enable it. Add `-o report.json` to save the complete
+report as JSON.
+
+For a custom corpus, pass the same `--corpus` file when taking and comparing
+both snapshots.
 
 ```bash
 textforensics drift compare baseline.json current.json --corpus data/probe_corpus.json

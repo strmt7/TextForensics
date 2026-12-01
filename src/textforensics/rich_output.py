@@ -422,6 +422,41 @@ def print_detector_health(
     c.print(table)
 
 
+def print_drift_report(report: dict[str, Any], console: Any = None) -> None:
+    """Print the outcomes, paired sample counts, and limitations of a drift report."""
+    if not HAS_RICH:
+        return
+
+    c = console or _console()
+    baseline = report["baseline_snapshot_id"] or "—"
+    current = report["current_snapshot_id"] or "—"
+    overall = report["overall"]
+    status = overall["status"].replace("_", " ")
+    c.print(Text(f"Drift Report · {baseline} → {current}", style="bold"))
+    c.print(Text(f"{status} · {overall['detectors_compared']} detectors compared"))
+
+    detectors = report["detectors"]
+    if detectors:
+        table = Table(header_style="bold")
+        table.add_column("Detector")
+        table.add_column("Status")
+        table.add_column("Paired samples", justify="right")
+        for detector in detectors:
+            table.add_row(
+                Text(detector["detector_id"]),
+                Text(detector["status"].replace("_", " ")),
+                str(detector["comparable_samples"]),
+            )
+        c.print(table)
+        for detector in detectors:
+            for finding in detector["findings"]:
+                c.print(Text(f"{finding['severity'].capitalize()} · {detector['detector_id']}"))
+                c.print(Text(finding["detail"]))
+
+    for limitation in report["limitations"]:
+        c.print(Text(limitation, style="dim"))
+
+
 def print_diff(
     text1: str,
     text2: str,

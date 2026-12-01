@@ -9,3 +9,4 @@
 # custom command, the include is skipped and the sdist simply carries
 # no provenance (wheels from it verify as unknown, fail closed).
 include src/textforensics/_sdist_provenance.json
+include src/textforensics/data/drift_corpus.json

@@ -39,7 +39,7 @@ from textforensics.observatory import (
     _validate_snapshot_records_structural,
 )
 
-CORPUS_PATH = Path(__file__).resolve().parent.parent / "testdata" / "drift_corpus.json"
+CORPUS_PATH = Path(__file__).resolve().parents[1] / "src/textforensics/data/drift_corpus.json"
 
 ZERO_HASH = "0" * 64
 FULL_HASH = "f" * 64

@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any
 
@@ -890,10 +891,7 @@ def build_parser() -> argparse.ArgumentParser:
     drift_snapshot = drift_sub.add_parser("snapshot", help="Take a detector snapshot.")
     drift_snapshot.add_argument(
         "--corpus",
-        default=str(
-            Path(__file__).resolve().parent.parent.parent / "testdata" / "drift_corpus.json"
-        ),
-        help="Path to a drift corpus JSON file.",
+        help="Path to a drift corpus JSON file (defaults to the bundled probes).",
     )
     drift_snapshot.add_argument("--label", help="Optional human-readable snapshot label.")
     drift_snapshot.add_argument(
@@ -909,10 +907,7 @@ def build_parser() -> argparse.ArgumentParser:
     drift_compare.add_argument("current", help="Path to the current snapshot JSON.")
     drift_compare.add_argument(
         "--corpus",
-        default=str(
-            Path(__file__).resolve().parent.parent.parent / "testdata" / "drift_corpus.json"
-        ),
-        help="Path to a drift corpus JSON file.",
+        help="Path to a drift corpus JSON file (defaults to the bundled probes).",
     )
     drift_compare.add_argument("--output", "-o", help="Write the drift report to this JSON file.")
 
@@ -923,10 +918,7 @@ def build_parser() -> argparse.ArgumentParser:
     drift_report.add_argument("current", help="Path to the current snapshot JSON.")
     drift_report.add_argument(
         "--corpus",
-        default=str(
-            Path(__file__).resolve().parent.parent.parent / "testdata" / "drift_corpus.json"
-        ),
-        help="Path to a drift corpus JSON file.",
+        help="Path to a drift corpus JSON file (defaults to the bundled probes).",
     )
     drift_report.add_argument("--output", "-o", help="Write the drift report to this JSON file.")
     drift_report.add_argument(
@@ -1387,6 +1379,14 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
     else:
         _pretty_mixed_origin(report)
     return EXIT_OK if report["verdict"] in ("human", "ai") else EXIT_DOWNGRADED
+
+
+def _drift_observatory(corpus_path: str | None) -> DriftObservatory:
+    if corpus_path is not None:
+        return DriftObservatory(corpus_path=corpus_path)
+    resource = files("textforensics").joinpath("data", "drift_corpus.json")
+    with as_file(resource) as packaged_path:
+        return DriftObservatory(corpus_path=packaged_path)
 
 
 def _drift_run(args: argparse.Namespace) -> int:
@@ -2035,7 +2035,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
     elif args.command == "drift":
         if args.drift_command == "snapshot":
-            observatory = DriftObservatory(corpus_path=args.corpus)
+            observatory = _drift_observatory(args.corpus)
             snapshot = observatory.take_snapshot(
                 allow_remote=bool(args.allow_remote),
                 snapshot_id=args.snapshot_id,
@@ -2047,28 +2047,23 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         elif args.drift_command == "status":
             return _drift_status(args)
         else:
-            observatory = DriftObservatory(corpus_path=args.corpus)
+            observatory = _drift_observatory(args.corpus)
             baseline = DriftObservatory.read_snapshot_file(args.baseline)
             current = DriftObservatory.read_snapshot_file(args.current)
             report = observatory.compare_snapshots(baseline, current)
-            _write_json(args.output, report)
             if args.drift_command == "report" and getattr(args, "rich", False):
-                from .rich_output import HAS_RICH as _has_rich
-                from .rich_output import print_detector_health, print_trust_map
+                from .rich_output import HAS_RICH, print_drift_report
 
-                if _has_rich:
-                    # Print trust map if present in drift report
-                    trust_map = report.get("trust_map") or report.get("trust_map_comparison")
-                    if trust_map:
-                        print_trust_map(trust_map)
-                    # Print detector health
-                    detector_health = report.get("detector_health") or report.get("plugin_health")
-                    if detector_health:
-                        print_detector_health(detector_health)
-                else:
-                    print(
-                        "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]"
-                    )
+                if HAS_RICH:
+                    if args.output:
+                        _write_json(args.output, report)
+                    print_drift_report(report)
+                    return EXIT_OK
+                print(
+                    "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]",
+                    file=sys.stderr,
+                )
+            _write_json(args.output, report)
 
     elif args.command == "capability":
         # Load ledger from specified path or default location

@@ -1154,7 +1154,7 @@ def _snapshot_pair(tmp_path: Path):
     from textforensics.detectors import BuiltinHeuristicDetector
     from textforensics.observatory import DriftObservatory
 
-    corpus_path = Path(__file__).resolve().parent.parent / "testdata" / "drift_corpus.json"
+    corpus_path = Path(__file__).resolve().parents[1] / "src/textforensics/data/drift_corpus.json"
     obs = DriftObservatory(corpus_path=corpus_path)
     baseline = obs.take_snapshot(
         detectors=[BuiltinHeuristicDetector()],
@@ -1216,9 +1216,15 @@ def test_drift_report_rich_does_not_warn(tmp_path):
             "--rich",
         ]
     )
-    code, out, _err = _run_captured(args)
+    code, out, err = _run_captured(args)
     assert code == EXIT_OK
-    assert "Warning: Rich is not installed" not in out
+    assert "Warning: Rich is not installed" not in err
+    assert "Drift Report" in out
+    assert "Paired samples" in out
+    assert "stable" in out
+    assert "they do not prove authorship" in " ".join(out.split())
+    report = json.loads(out_path.read_text(encoding="utf-8"))
+    assert report["overall"]["status"] == "stable"
 
 
 # ---------------------------------------------------------------------------

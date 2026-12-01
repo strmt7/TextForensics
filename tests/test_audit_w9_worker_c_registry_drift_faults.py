@@ -40,7 +40,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VALIDATION_REGISTRY = REPO_ROOT / "docs" / "validation" / "registry.json"
 EVIDENCE_REGISTRY = REPO_ROOT / "docs" / "evidence" / "registry.json"
-DRIFT_CORPUS = REPO_ROOT / "testdata" / "drift_corpus.json"
+DRIFT_CORPUS = REPO_ROOT / "src/textforensics/data/drift_corpus.json"
 BUILTIN_ID = "textforensics/builtin-heuristic"
 
 EXPECTED_VALIDATION_COUNT = 15
