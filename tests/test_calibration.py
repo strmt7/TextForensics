@@ -3609,6 +3609,27 @@ class TestHeldOutDisjointnessAuditW2:
         assert result.disjointness_status == "verified"
         assert result.overlap_count == 0
 
+    def test_sample_only_proof_requires_diagnostic_mode(self, tmp_path):
+        from textforensics.evidence import DisjointnessProof
+
+        eval_path = tmp_path / "eval.jsonl"
+        _write_jsonl_rows(eval_path, [_AUDIT_HUMAN, _AUDIT_AI])
+        proof = DisjointnessProof(
+            status="verified",
+            overlap_count=0,
+            training_count=2,
+            evaluation_count=2,
+            training_hash=hex64(100),
+            evaluation_hash=dataset_sha256(eval_path),
+            group_overlap_count=-1,
+        )
+        with pytest.raises(ValueError, match="group overlap was not evaluated"):
+            evaluate_threshold(eval_path, 0.5, disjointness_proof=proof)
+        result = evaluate_threshold(eval_path, 0.5, disjointness_proof=proof, diagnostic=True)
+        assert result.evaluation_mode == "diagnostic"
+        assert result.disjointness_status == "verified"
+        assert result.overlap_count == 0
+
     def test_contaminated_proof_raises_and_diagnostic_reports_overlap(self, tmp_path):
         from textforensics.benchmark import prove_disjointness
 
