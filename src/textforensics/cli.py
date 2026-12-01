@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any
@@ -123,6 +124,23 @@ def _write_rendered(path: str | None, rendered: str) -> None:
 
 def _write_json(path: str | None, payload: Any) -> None:
     _write_rendered(path, json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False))
+
+
+def _write_rich_or_json(
+    path: str | None, payload: dict[str, Any], summary: Callable[[], None]
+) -> None:
+    from .rich_output import HAS_RICH
+
+    if HAS_RICH:
+        if path:
+            _write_json(path, payload)
+        summary()
+    else:
+        _write_json(path, payload)
+        print(
+            "Warning: Rich is not installed. Install with pip install 'textforensics[cli-rich]'",
+            file=sys.stderr,
+        )
 
 
 def _pretty_analysis(result) -> None:
@@ -712,7 +730,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--html", action="store_true", help="Render a standalone HTML report."
     )
     report_format.add_argument(
-        "--rich", action="store_true", help="Use Rich-formatted terminal output"
+        "--rich", action="store_true", help="Show a terminal summary. Add --output to save JSON."
     )
     report.add_argument(
         "--remote-detector",
@@ -924,7 +942,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     drift_report.add_argument("--output", "-o", help="Write the drift report to this JSON file.")
     drift_report.add_argument(
-        "--rich", action="store_true", help="Use Rich-formatted terminal output"
+        "--rich", action="store_true", help="Show a terminal summary. Add --output to save JSON."
     )
 
     drift_run = drift_sub.add_parser(
@@ -1913,18 +1931,12 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             from ._report_render import render_html_report
 
             _write_rendered(args.output, render_html_report(data))
-        else:
-            _write_json(args.output, data)
-        if getattr(args, "rich", False):
-            from .rich_output import HAS_RICH as _has_rich
+        elif args.rich:
             from .rich_output import print_report_summary
 
-            if _has_rich:
-                print_report_summary(bundle)
-            else:
-                print(
-                    "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]"
-                )
+            _write_rich_or_json(args.output, data, lambda: print_report_summary(bundle))
+        else:
+            _write_json(args.output, data)
 
     elif args.command == "case":
         if args.case_command == "export":
@@ -2079,19 +2091,12 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             baseline = DriftObservatory.read_snapshot_file(args.baseline)
             current = DriftObservatory.read_snapshot_file(args.current)
             report = observatory.compare_snapshots(baseline, current)
-            if args.drift_command == "report" and getattr(args, "rich", False):
-                from .rich_output import HAS_RICH, print_drift_report
+            if args.drift_command == "report" and args.rich:
+                from .rich_output import print_drift_report
 
-                if HAS_RICH:
-                    if args.output:
-                        _write_json(args.output, report)
-                    print_drift_report(report)
-                    return EXIT_OK
-                print(
-                    "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]",
-                    file=sys.stderr,
-                )
-            _write_json(args.output, report)
+                _write_rich_or_json(args.output, report, lambda: print_drift_report(report))
+            else:
+                _write_json(args.output, report)
 
     elif args.command == "capability":
         # Load ledger from specified path or default location

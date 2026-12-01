@@ -556,9 +556,10 @@ def test_report_rich_does_not_warn():
     """(1848,15) AddNot#108: ``report --rich`` prints the rich summary,
     not the 'Rich is not installed' fallback."""
     args = _args(["report", "--text", FORMULAIC, "--rich"])
-    code, out, _err = _run_captured(args)
+    code, out, err = _run_captured(args)
     assert code == EXIT_OK
-    assert "Warning: Rich is not installed" not in out
+    assert "Forensic Report Summary" in out
+    assert err == ""
 
 
 # ---------------------------------------------------------------------------

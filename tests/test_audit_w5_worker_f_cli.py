@@ -506,14 +506,23 @@ def test_detectors_rich_prints_health_table():
     assert json.loads(out)["plugin_health"][0]["detector_id"] == BUILTIN_ID
 
 
-def test_report_rich_prints_summary_panel():
-    """(1883,22) AddNot#110: ``report --rich`` prints the Rich
-    "Forensic Report Summary" panel; without --rich the output is
-    pure JSON."""
-    args = _args(["report", "--text", FORMULAIC, "--rich"])
+def test_report_rich_prints_summary_panel(tmp_path):
+    """The terminal summary and JSON export each remain readable."""
+    argv = ["report", "--text", FORMULAIC, "--rich"]
+    args = _args(argv)
     code, out, _err = _run_captured(args)
     assert code == EXIT_OK
     assert "Forensic Report Summary" in out
+    assert "textforensics.forensic-bundle/" not in out
+
+    target = tmp_path / "report.json"
+    args = _args([*argv, "-o", str(target)])
+    code, out, _err = _run_captured(args)
+    assert code == EXIT_OK
+    assert "Forensic Report Summary" in out
+    saved = json.loads(target.read_text(encoding="utf-8"))
+    assert saved["schema"].startswith("textforensics.forensic-bundle/")
+
     args = _args(["report", "--text", FORMULAIC])
     code, out, _err = _run_captured(args)
     assert code == EXIT_OK

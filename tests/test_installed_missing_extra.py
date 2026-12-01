@@ -249,6 +249,24 @@ def test_installed_core_renders_a_saved_report(bare_venv, tmp_path):
     assert text not in html
 
 
+def test_installed_core_keeps_json_stdout_when_rich_is_missing(bare_venv, tmp_path):
+    venv_dir, env = bare_venv
+    result = _run(
+        [
+            str(venv_dir / "bin" / "textforensics"),
+            "report",
+            "--rich",
+            "--text",
+            "The field notes record each measurement and the time it was collected.",
+        ],
+        env=env,
+        cwd=tmp_path,
+        timeout=60,
+    )
+    assert "Rich is not installed" in result.stderr
+    assert json.loads(result.stdout)["schema"].startswith("textforensics.forensic-bundle/")
+
+
 def _assert_clean_missing_extra_failure(
     result: subprocess.CompletedProcess[str], *, expected_line: str
 ) -> None:
