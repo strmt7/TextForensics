@@ -1755,6 +1755,8 @@ def select_threshold(
             f"Found {len(humans)} human and {len(ais)} AI samples."
         )
 
+    humans.sort()
+    ais.sort()
     max_score = max(score for _, score in rows)
     candidates = sorted(
         {
@@ -1765,8 +1767,8 @@ def select_threshold(
 
     best: ThresholdSelectionResult | None = None
     for threshold in candidates:
-        fp = sum(score >= threshold for score in humans)
-        tp = sum(score >= threshold for score in ais)
+        fp = len(humans) - bisect.bisect_left(humans, threshold)
+        tp = len(ais) - bisect.bisect_left(ais, threshold)
         fpr = fp / len(humans)
         tpr = tp / len(ais)
 

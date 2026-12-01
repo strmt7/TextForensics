@@ -10,6 +10,7 @@ disjoint (AGENTS.md rule 12).
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import math
@@ -160,6 +161,8 @@ def calibrate_threshold_jsonl(
     if not humans or not ais:
         raise ValueError("Calibration requires at least one human and one AI sample.")
 
+    humans.sort()
+    ais.sort()
     max_score = max(score for _, score in rows)
     candidates = sorted(
         {
@@ -170,8 +173,9 @@ def calibrate_threshold_jsonl(
 
     best: tuple[tuple[float, float, float], float, float, float] | None = None
     for threshold in candidates:
-        fp = sum(score >= threshold for score in humans)
-        tp = sum(score >= threshold for score in ais)
+        # A score equal to the threshold belongs to the positive tail.
+        fp = len(humans) - bisect.bisect_left(humans, threshold)
+        tp = len(ais) - bisect.bisect_left(ais, threshold)
         fpr = fp / len(humans)
         tpr = tp / len(ais)
         if fpr <= target_fpr:

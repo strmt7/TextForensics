@@ -702,12 +702,14 @@ def tpr_at_fpr(
     machines = [s for s, y in zip(oriented, labels, strict=True) if y == 1]
     if not humans or not machines:
         raise ValueError("tpr_at_fpr needs at least one human and one machine item")
+    humans.sort()
+    machines.sort()
     max_score = max(oriented)
     candidates = sorted(set(oriented) | {math.nextafter(max_score, math.inf)})
     best: tuple[tuple[float, float, float], float, float, float] | None = None
     for threshold in candidates:
-        fpr = sum(s >= threshold for s in humans) / len(humans)
-        tpr = sum(s >= threshold for s in machines) / len(machines)
+        fpr = (len(humans) - bisect.bisect_left(humans, threshold)) / len(humans)
+        tpr = (len(machines) - bisect.bisect_left(machines, threshold)) / len(machines)
         if fpr <= target_fpr:
             key = (tpr, -fpr, -threshold)
             if best is None or key > best[0]:

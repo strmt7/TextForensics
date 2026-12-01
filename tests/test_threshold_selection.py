@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
+from textforensics.benchmark import calibrate_threshold_jsonl
 from textforensics.calibration import (
     create_threshold_selection_artifact,
     evaluate_threshold,
@@ -16,6 +21,7 @@ from textforensics.calibration import (
     select_threshold,
     validate_no_contamination,
 )
+from textforensics.probe_metrics import tpr_at_fpr
 
 # Standard test samples
 HUMAN_SAMPLE = (
@@ -59,6 +65,62 @@ def write_evaluation_dataset(
         "".join(json.dumps(row) + "\n" for row in rows),
         encoding="utf-8",
     )
+
+
+@pytest.mark.parametrize(
+    ("humans", "machines", "target_fpr", "benchmark_point", "selection_point"),
+    [
+        (
+            [0.2, 0.5, 0.7, 0.7, 0.8],
+            [0.4, 0.8, 0.8, 0.95],
+            0.6,
+            (0.8, 0.2, 0.75),
+            (0.7, 0.6, 0.75),
+        ),
+        (
+            [0.8, 0.8],
+            [0.8, 0.8],
+            0.25,
+            (math.nextafter(0.8, math.inf), 0.0, 0.0),
+            (math.nextafter(0.8, math.inf), 0.0, 0.0),
+        ),
+    ],
+)
+def test_threshold_search_counts_ties_and_preserves_each_selection_rule(
+    tmp_path, monkeypatch, humans, machines, target_fpr, benchmark_point, selection_point
+):
+    dataset = tmp_path / "scored.jsonl"
+    dataset.write_text(
+        "".join(
+            json.dumps({"label": label, "text": str(score)}) + "\n"
+            for label, scores in (("human", humans), ("ai", machines))
+            for score in scores
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "textforensics.benchmark.analyze_text",
+        lambda text, **kwargs: SimpleNamespace(score=float(text)),
+    )
+    benchmark = calibrate_threshold_jsonl(dataset, target_fpr=target_fpr)
+    assert (
+        benchmark["recommended_threshold"],
+        benchmark["observed_false_positive_rate"],
+        benchmark["observed_true_positive_rate"],
+    ) == benchmark_point
+
+    selection = select_threshold(dataset, target_fpr=target_fpr)
+    assert (selection.threshold, selection.observed_fpr, selection.observed_tpr) == selection_point
+
+    labels = [0] * len(humans) + [1] * len(machines)
+    for direction, sign in (("higher_means_ai", 1), ("lower_means_ai", -1)):
+        probe = tpr_at_fpr(
+            [sign * score for score in humans + machines],
+            labels,
+            target_fpr=target_fpr,
+            direction=direction,
+        )
+        assert (sign * probe["threshold"], probe["achieved_fpr"], probe["tpr"]) == benchmark_point
 
 
 class SelectThresholdTests(unittest.TestCase):
