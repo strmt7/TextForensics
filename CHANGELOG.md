@@ -13,7 +13,7 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   proof) and label the run `held_out_evaluation` only when the proof
   verifies; contaminated pairs, artifact/dataset fingerprint
   mismatches, and unverifiable proofs fail closed. `schema validate
-  --type` now accepts all 13 packaged schema names.
+  --type` now accepts every packaged schema name.
 - atomic state exports and probe-run transactions: observatory,
   model-card, codec, and probe-corpus file writes commit via
   write-temp + fsync + atomic rename, registry read-modify-write runs
@@ -98,6 +98,17 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   forced the vulnerable 79.x line (PYSEC-2026-3447, fixed in 83.0.0;
   GHSA-xmj3-9gf7-h52w, fixed in 84.1.0), found by the pinned
   pip-audit run; the pinned audit now reports 0 findings.
+
+### Fixed
+
+- Local benchmark creation stages the pytest results before saving a
+  baseline. Comparisons reject duplicate workloads, invalid timings,
+  and mismatched recorded platforms.
+- The reproducibility check builds both copies from one commit and
+  uses the tools lockfile from that commit. `--keep` preserves the
+  build directory for inspection.
+- The documentation workflow renders the existing Markdown pages as
+  HTML and verifies relative links.
 
 ### Security
 

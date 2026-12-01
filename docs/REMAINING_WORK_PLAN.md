@@ -27,7 +27,12 @@ work started on 2026-11-30 from `48d58ac`.
 - **R6.** The Benchmark workflow now runs the end-to-end performance
   assertions as ordinary tests. The previous `--benchmark-only`
   invocation selected zero tests and failed while saving results.
-  The workflow resolves the baseline run ID and SHA together.
+  The workflow resolves the baseline run ID and SHA together. Local
+  baseline creation now saves the results of a complete run and
+  preserves an existing baseline if the benchmark process fails. Two
+  independent runs on `bae8cda` compared all 12 declared workloads at
+  the 1.20 latency ratio threshold on Linux and CPython 3.12.3. The
+  GitHub baseline still needs the dispatch described in §3 R6.
 - **R7.** The existing sentence splitter uses a possessive whitespace
   quantifier and an immediate punctuation lookbehind. Each whitespace
   run can be tried at most once. The GitHub integration returned
@@ -44,6 +49,25 @@ work started on 2026-11-30 from `48d58ac`.
   includes its required `httpcore2` companion, and the Python
   refresh regenerates both lockfiles, the container pin and the
   SBOM. The #75 CodeQL analyzer update had failing checks.
+
+The December 1 checks used a detached checkout of `bae8cda`. The
+selected product suites passed 2,945 tests and 87 subtests each on
+Linux and CPython 3.12.3 and 3.15.2. The wheel passed installation,
+deterministic scan, report, and packaged schema checks on all five
+supported Python versions. The source archive installed and a report
+passed schema validation on CPython 3.12.3. All 14 packaged schemas
+validated, and the canonical SBOM still contains 122 components.
+
+Sphinx built 64 HTML pages with warnings treated as errors. Two
+clean exports of `bae8cda` produced byte-identical wheels and source
+archives with the committed tools lockfile. Twine checked all four
+artifacts successfully. The archived candidate manifest checks its
+original artifacts at `2c72b5a` and passed all 14 tests in both full
+and shallow checkouts.
+
+The cloud commits remain local. Automatic approval review rejected
+the GitHub `main` push because it requires explicit authorization.
+Hosted verification and the first benchmark artifact are pending.
 
 ---
 
