@@ -21,6 +21,7 @@ try:
     from fastapi.staticfiles import StaticFiles
     from fastapi.templating import Jinja2Templates
     from pydantic import BaseModel
+    from starlette.concurrency import run_in_threadpool
     from starlette.websockets import WebSocketState
 except ImportError:  # pragma: no cover - optional dependency
     # The [api] extra is absent. The module must stay importable so
@@ -866,7 +867,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
             policy = ExecutionPolicy.default_local_only(
                 max_input_bytes=active_settings.max_input_bytes
             )
-            bundle = build_forensic_bundle(text, execution_policy=policy)
+            bundle = await run_in_threadpool(build_forensic_bundle, text, execution_policy=policy)
         except ValueError:
             return JSONResponse(status_code=400, content={"error": "invalid request"})
         return JSONResponse(status_code=200, content=bundle.to_dict())
@@ -1357,23 +1358,28 @@ def _report_timestamp() -> str:
     return datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
 
 
-def _calibrated_display(consensus: dict[str, Any]) -> tuple[str, str]:
-    """(probability display, calibration-ID display) for a consensus mapping.
-
-    A top-level probability is shown only from the canonical
-    ``calibrated_ai_probability`` field together with its
-    ``ensemble_calibration_id``; anything else is "Not calibrated",
-    never a number (IF-04).
-    """
-    value = consensus.get("calibrated_ai_probability")
-    cal_id = consensus.get("ensemble_calibration_id")
+def _calibrated_value(
+    observation: dict[str, Any], calibration_key: str
+) -> tuple[int | float, str] | None:
+    """Return a displayable probability together with its calibration identity."""
+    value = observation.get("calibrated_ai_probability")
+    cal_id = observation.get(calibration_key)
     if (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
-        and 0.0 <= float(value) <= 1.0
+        and 0.0 <= value <= 1.0
         and isinstance(cal_id, str)
         and cal_id
     ):
+        return value, cal_id
+    return None
+
+
+def _calibrated_display(consensus: dict[str, Any]) -> tuple[str, str]:
+    """Format the ensemble probability and its calibration identity."""
+    calibrated = _calibrated_value(consensus, "ensemble_calibration_id")
+    if calibrated:
+        value, cal_id = calibrated
         return f"{float(value) * 100:.1f}%", cal_id
     return "Not calibrated", "Not calibrated"
 
@@ -1417,18 +1423,23 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
     row("Consensus", "Family Agreement", consensus.get("family_agreement", "N/A"))
     # Section: detectors
     for det in data.get("detector_results", []):
+        probability, calibration_id = _calibrated_value(det, "calibration_id") or (
+            "Not calibrated",
+            "",
+        )
         row("Detector", det.get("detector_id", ""), "")
         row("Detector", "Version", det.get("detector_version", ""))
         row("Detector", "Family", det.get("detector_family", ""))
         row("Detector", "Score", det.get("score", ""))
+        row("Detector", "Score Semantics", det.get("score_semantics", ""))
         row("Detector", "Verdict", det.get("verdict", ""))
-        row(
-            "Detector",
-            "Calibrated AI Probability",
-            det.get("calibrated_ai_probability", "N/A"),
-        )
+        row("Detector", "Calibrated AI Probability", probability)
+        row("Detector", "Calibration ID", calibration_id)
         row("Detector", "Execution", det.get("execution", ""))
         row()
+    for failure in data.get("detector_failures") or []:
+        row("Detector Failure", failure.get("detector_id", ""), failure.get("error_type", ""))
+        row("Detector Failure", "Version", failure.get("detector_version", ""))
     # Section: trust map
     trust_map = data.get("trust_map", {})
     row("Trust Map", "Overall", trust_map.get("overall", ""))
@@ -1469,20 +1480,31 @@ def _build_html_report(data: dict[str, Any]) -> str:
     trust_overall = trust_map.get("overall", "unknown")
     dims = trust_map.get("dimensions", [])
 
-    detectors = data.get("detector_results", [])
     inp = data.get("input", {})
 
-    detectors_html = "".join(
-        f"""<tr>
+    detector_rows = []
+    for d in data.get("detector_results", []):
+        probability, calibration_id = _calibrated_value(d, "calibration_id") or (
+            "Not calibrated",
+            "",
+        )
+        detector_rows.append(
+            f"""<tr>
             <td>{_escape(d.get("detector_id", ""))}</td>
             <td>{_escape(d.get("detector_version", ""))}</td>
             <td>{_escape(d.get("detector_family", ""))}</td>
-            <td>{_escape(d.get("score", ""))}</td>
+            <td>{_escape(d.get("score", ""))}<small>{_escape(d.get("score_semantics", ""))}</small></td>
             <td>{_escape(d.get("verdict", ""))}</td>
-            <td>{_escape(d.get("calibrated_ai_probability", "N/A"))}</td>
+            <td>{_escape(probability)}<small>{_escape(calibration_id)}</small></td>
         </tr>"""
-        for d in detectors
+        )
+    failure_items = "".join(
+        f"<li>{_escape(failure.get('detector_id', ''))} "
+        f"({_escape(failure.get('detector_version', ''))})"
+        f" &middot; {_escape(failure.get('error_type', ''))}</li>"
+        for failure in (data.get("detector_failures") or [])
     )
+    failures_html = f"<h2>Detector Failures</h2><ul>{failure_items}</ul>" if failure_items else ""
 
     trust_dims_html = "".join(
         f"""<tr>
@@ -1503,6 +1525,7 @@ h2 {{ margin-top: 2rem; color: #444; }}
 table {{ border-collapse: collapse; width: 100%; margin: 1rem 0; }}
 th, td {{ border: 1px solid #ccc; padding: 8px 12px; text-align: left; }}
 th {{ background: #f5f5f5; }}
+td small {{ display: block; color: #555; }}
 .verdict {{ font-size: 1.5rem; font-weight: bold; padding: 0.5rem 1rem; border-radius: 6px; display: inline-block; }}
 .verdict-ai_like {{ background: #fee2e2; color: #991b1b; }}
 .verdict-human_like {{ background: #dcfce7; color: #166534; }}
@@ -1520,7 +1543,8 @@ th {{ background: #f5f5f5; }}
 <p>Words: {_escape(inp.get("word_count", "N/A"))} &middot; Sentences: {_escape(inp.get("sentence_count", "N/A"))} &middot; Paragraphs: {_escape(inp.get("paragraph_count", "N/A"))}</p>
 
 <h2>Detector Results</h2>
-<table><tr><th>Detector</th><th>Version</th><th>Family</th><th>Score</th><th>Verdict</th><th>Cal. AI Prob.</th></tr>{detectors_html}</table>
+<table><tr><th>Detector</th><th>Version</th><th>Family</th><th>Native score</th><th>Verdict</th><th>Calibrated probability</th></tr>{"".join(detector_rows)}</table>
+{failures_html}
 
 <h2>Trust Map</h2>
 <p>Overall: {_escape(trust_overall)}</p>

@@ -10,6 +10,7 @@ auto-open, and the ``textforensics web`` CLI dispatch.
 from __future__ import annotations
 
 import sys
+import threading
 import time
 from io import StringIO
 from pathlib import Path
@@ -95,6 +96,25 @@ class TestApiReportAlias:
         # Two separate analyses of the same text agree on every field
         # except the volatile run metadata (timestamps, runtimes).
         assert _strip_volatile(report) == _strip_volatile(analyzed["data"])
+
+    def test_report_build_runs_off_event_loop(self, client, monkeypatch):
+        from textforensics.web_ui import main
+
+        build = main.build_forensic_bundle
+        worker_threads = []
+
+        def record_report_thread(*args, **kwargs):
+            worker_threads.append(threading.get_ident())
+            return build(*args, **kwargs)
+
+        monkeypatch.setattr(main, "build_forensic_bundle", record_report_thread)
+        with client:
+            event_loop_thread = client.portal.call(threading.get_ident)
+            response = client.post("/api/report", json={"text": TEXT})
+
+        assert response.status_code == 200
+        assert len(worker_threads) == 1
+        assert worker_threads[0] != event_loop_thread
 
     def test_report_rejects_invalid_input(self, client):
         assert client.post("/api/report", json={}).status_code == 400

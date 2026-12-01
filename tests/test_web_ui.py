@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import sys
 from pathlib import Path
@@ -443,6 +444,57 @@ class TestExportEndpoint:
         content = resp.content.decode("utf-8")
         assert "<!DOCTYPE html>" in content
         assert "TextForensics" in content
+
+    @pytest.mark.parametrize("fmt", ["csv", "html"])
+    def test_export_keeps_detector_evidence_and_failures(self, client, fmt):
+        data = {
+            "detector_results": [
+                {
+                    "detector_id": "test/count",
+                    "score": 17,
+                    "score_semantics": "Native count of observations",
+                    "verdict": "human_like",
+                    "calibrated_ai_probability": 0.0,
+                    "calibration_id": "count-cal-v2",
+                },
+                {
+                    "detector_id": "test/unbound",
+                    "verdict": "abstain",
+                    "calibrated_ai_probability": 0.95,
+                },
+            ],
+            "detector_failures": [
+                {
+                    "detector_id": "test/unavailable",
+                    "detector_version": "3.2",
+                    "error_type": "TimeoutError",
+                }
+            ],
+        }
+
+        response = client.post("/api/export", json={"data": data, "format": fmt})
+
+        assert response.status_code == 200
+        assert "0.95" not in response.text
+        if fmt == "csv":
+            rows = list(csv.reader(response.text.splitlines()))
+            assert ["Detector", "Score", "17"] in rows
+            assert ["Detector", "Score Semantics", "Native count of observations"] in rows
+            assert ["Detector", "Calibrated AI Probability", "0.0"] in rows
+            assert ["Detector", "Calibration ID", "count-cal-v2"] in rows
+            assert ["Detector", "Calibrated AI Probability", "Not calibrated"] in rows
+            assert ["Detector Failure", "test/unavailable", "TimeoutError"] in rows
+            assert ["Detector Failure", "Version", "3.2"] in rows
+        else:
+            assert "<th>Native score</th>" in response.text
+            assert "Native count of observations" in response.text
+            assert "0.0" in response.text
+            assert "count-cal-v2" in response.text
+            assert "Not calibrated" in response.text
+            assert "Detector Failures" in response.text
+            assert "test/unavailable" in response.text
+            assert "3.2" in response.text
+            assert "TimeoutError" in response.text
 
     def test_export_invalid_format(self, client):
         text = "Sample text for testing invalid export format."
