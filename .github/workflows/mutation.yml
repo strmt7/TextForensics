@@ -18,6 +18,10 @@ on:
           - full
           - diff
           - safety-critical
+      base-sha:
+        description: 'Base commit SHA for manual diff mode (defaults to the parent of HEAD)'
+        required: false
+        type: string
 
 concurrency:
   group: mutation-${{ github.sha }}
@@ -31,7 +35,9 @@ permissions:
 jobs:
   mutation-diff:
     name: Diff-based Mutation (Push)
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: >-
+      github.event_name == 'push' || github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'diff')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -56,32 +62,40 @@ jobs:
 
       - name: Get changed files
         id: changed-files
+        env:
+          PUSH_BASE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MANUAL_BASE_SHA: ${{ inputs.base-sha }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE_SHA="${{ github.event.pull_request.base.sha }}"
-          else
-            # Push events: github.event.before is the pre-push HEAD. origin/main
-            # must NOT be used here — after checkout HEAD == origin/main, so a
-            # diff against it is empty by construction.
-            BASE_SHA="${{ github.event.before }}"
-          fi
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) BASE_SHA="$PR_BASE_SHA" ;;
+            workflow_dispatch) BASE_SHA="$MANUAL_BASE_SHA" ;;
+            push) BASE_SHA="$PUSH_BASE_SHA" ;;
+          esac
           # First push of a branch (or a force-push): `before` is all zeros.
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            BASE_SHA="HEAD~1"
+            BASE_SHA="$(git rev-parse --verify HEAD~1)"
           fi
-          echo "base_sha=$BASE_SHA" >> $GITHUB_OUTPUT
-          CHANGED=$(git diff --name-only "$BASE_SHA...HEAD" -- '*.py' | grep -E '^src/textforensics/(benchmark|trust|consensus|calibration|detectors|analyzers|engine|policy|casefile|execution_policy)\.py$' || true)
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The mutation diff requires a full commit SHA."
+            exit 1
+          fi
+          CHANGED=$(git diff --name-only "$BASE_SHA...HEAD" -- \
+            src/textforensics/{benchmark,trust,consensus,calibration,detectors,analyzers,engine,policy,casefile,execution_policy}.py)
           {
+            echo "base_sha=$BASE_SHA"
             echo "changed_files<<EOF"
             echo "$CHANGED"
             echo "EOF"
-          } >> $GITHUB_OUTPUT
+          } >> "$GITHUB_OUTPUT"
 
       - name: Run diff-based mutation testing
         if: steps.changed-files.outputs.changed_files != ''
         id: mutation-diff
+        env:
+          BASE_SHA: ${{ steps.changed-files.outputs.base_sha }}
         run: |
-          python scripts/run_mutation.py --mode diff --base-sha ${{ steps.changed-files.outputs.base_sha }}
+          python scripts/run_mutation.py --mode diff --base-sha "$BASE_SHA"
 
       - name: No mutation needed
         if: steps.changed-files.outputs.changed_files == ''
@@ -120,7 +134,9 @@ jobs:
 
   mutation-full:
     name: Full Mutation (Weekly / Safety-Critical)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode != 'diff')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -144,12 +160,13 @@ jobs:
           python -m pip install --no-deps -e ".[dev,enterprise]"
 
       - name: Run full mutation testing
+        if: github.event_name == 'schedule' || inputs.mode == 'full'
         id: mutation-full
         run: |
           python scripts/run_mutation.py --mode full
 
       - name: Run safety-critical deep mutation
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'safety-critical'
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'safety-critical'
         id: mutation-safety
         run: |
           python scripts/run_mutation.py --mode safety-critical
@@ -190,16 +207,8 @@ jobs:
           pattern: mutation-results-*
           path: artifacts/
 
-      # ENG-07(6): the full-mutation job is skipped on push/pull_request
-      # by design (it runs only on schedule/workflow_dispatch), but the
-      # old report said nothing about it, so the push check read as
-      # "mutation passed" with no full mutation work executed. This step
-      # writes a machine-readable status file using the shared gate
-      # vocabulary — pass / fail / skipped / not_applicable / zero_work —
-      # with measured work counts and a reason, so the canonical
-      # verification command can observe that no full mutation work
-      # executed for this SHA. A skipped/not_applicable job is recorded
-      # as such; it is never relabelled as passed.
+      # Keep scope and measured work visible in both the status artifact
+      # and the run summary, including jobs skipped by their event conditions.
       - name: Record mutation execution status
         env:
           DIFF_RESULT: ${{ needs.mutation-diff.result }}
@@ -213,8 +222,10 @@ jobs:
           from pathlib import Path
 
           def load_summary(kind):
-              for path in Path("artifacts").glob(f"mutation-results-{kind}-*/summary.json"):
-                  return json.loads(path.read_text(encoding="utf-8"))
+              directory = Path("artifacts") / f"mutation-results-{kind}-{os.environ['SHA']}"
+              for path in (directory / "mutation-results/summary.json", directory / "summary.json"):
+                  if path.is_file():
+                      return json.loads(path.read_text(encoding="utf-8"))
               return None
 
           def job_status(result, summary, *, full_job):
@@ -222,6 +233,8 @@ jobs:
                   if summary and summary.get("skipped_reason") == "no-relevant-changes":
                       return ("skipped", 0, "no-relevant-changes: no safety-critical modules changed")
                   total = int((summary or {}).get("total", 0))
+                  if total == 0:
+                      return ("fail", 0, "successful job has no measured mutation results")
                   return ("pass", total, f"executed {total} mutant(s)")
               if result == "failure":
                   total = int((summary or {}).get("total", 0))
@@ -233,9 +246,7 @@ jobs:
                   return (
                       "not_applicable",
                       0,
-                      "full mutation runs only on schedule/workflow_dispatch; "
-                      "not applicable to push/pull_request events — no full "
-                      "mutation work executed for this SHA",
+                      "full job runs on schedule or in manual full or safety-critical mode",
                   )
               return ("skipped", 0, "job skipped by its event condition")
 
@@ -268,6 +279,19 @@ jobs:
               json.dumps(status, indent=2) + "\n", encoding="utf-8"
           )
           print(json.dumps(status, indent=2))
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as out:
+              print("## Mutation Testing Summary\n", file=out)
+              print("| Job | Status | Mutants executed | Surviving | Killed | Timeout | Reason |", file=out)
+              print("|---|---|---|---|---|---|---|", file=out)
+              for job, summary in (("mutation-diff", diff_summary), ("mutation-full", full_summary)):
+                  info = status["jobs"][job]
+                  measured = summary or {}
+                  print(
+                      f"| {job} | {info['status']} | {info['mutants_executed']} | "
+                      f"{measured.get('surviving', 0)} | {measured.get('killed', 0)} | "
+                      f"{measured.get('timeout', 0)} | {info['reason']} |",
+                      file=out,
+                  )
           PY
 
       - name: Upload mutation status
@@ -276,39 +300,6 @@ jobs:
           name: mutation-status-${{ github.sha }}
           path: mutation-status.json
           retention-days: 90
-
-      - name: Generate summary report
-        run: |
-          echo "## Mutation Testing Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Job | Status | Mutants executed | Reason |" >> $GITHUB_STEP_SUMMARY
-          echo "|-----|--------|------------------|--------|" >> $GITHUB_STEP_SUMMARY
-          python - <<'PY' >> $GITHUB_STEP_SUMMARY
-          import json
-          status = json.load(open("mutation-status.json", encoding="utf-8"))
-          for job, info in status["jobs"].items():
-              print(f"| {job} | {info['status']} | {info['mutants_executed']} | {info['reason']} |")
-          PY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Run | Status | Surviving | Killed | Timeout |" >> $GITHUB_STEP_SUMMARY
-          echo "|-----|--------|-----------|--------|---------|" >> $GITHUB_STEP_SUMMARY
-
-          for artifact in artifacts/mutation-results-*/; do
-            if [ -f "$artifact/summary.json" ]; then
-              name=$(basename "$artifact")
-              surviving=$(jq -r '.surviving // 0' "$artifact/summary.json")
-              killed=$(jq -r '.killed // 0' "$artifact/summary.json")
-              timeout=$(jq -r '.timeout // 0' "$artifact/summary.json")
-              status="✅ Passed"
-              if [ "$surviving" -gt 0 ]; then
-                status="⚠️ Surviving mutants"
-              fi
-              if [ "$timeout" -gt 0 ]; then
-                status="⚠️ Timeouts"
-              fi
-              echo "| $name | $status | $surviving | $killed | $timeout |" >> $GITHUB_STEP_SUMMARY
-            fi
-          done
 
       - name: Fail if any mutation job failed
         # ENG-07: the report job used to stay green while recording a

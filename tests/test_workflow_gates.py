@@ -12,8 +12,13 @@ Covers the workflow files, not live GitHub runs:
   not swallow run_fuzz.py's exit code with `|| true`.
 """
 
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).parent.parent
@@ -136,26 +141,59 @@ def test_deep_verification_schema_job_installs_project_and_imports_real_symbol()
 # ---------------------------------------------------------------------------
 
 
-def test_mutation_full_skip_is_explicit_and_machine_checkable():
-    text = _text("mutation.yml")
-    assert "not_applicable" in text
-    assert "no full mutation work executed" in text
+def test_mutation_workflow_uploads_machine_readable_status():
     workflow = _load("mutation.yml")
-    report_steps = _steps(workflow, "mutation-report")
-    runs = [str(s.get("run", "")) for s in report_steps]
-    joined = "\n".join(runs)
-    assert "mutation-status.json" in joined
-    assert "mutation-full" in joined
+    upload = next(
+        step
+        for step in _steps(workflow, "mutation-report")
+        if step["name"] == "Upload mutation status"
+    )
+    assert upload["with"]["path"] == "mutation-status.json"
+    assert upload["with"]["name"] == "mutation-status-${{ github.sha }}"
 
 
-def test_mutation_report_distinguishes_skipped_from_passed():
+@pytest.mark.parametrize(
+    ("path", "job_result", "summary", "status", "executed"),
+    [
+        ("mutation-results/summary.json", "success", {"total": 200, "killed": 200}, "pass", 200),
+        ("mutation-results/summary.json", "failure", {"total": 200, "surviving": 1}, "fail", 200),
+        ("summary.json", "success", {"skipped_reason": "no-relevant-changes"}, "skipped", 0),
+        (None, "success", None, "fail", 0),
+    ],
+)
+def test_mutation_report_distinguishes_measured_and_skipped_work(
+    tmp_path, path, job_result, summary, status, executed
+):
     workflow = _load("mutation.yml")
     report_steps = _steps(workflow, "mutation-report")
-    joined = "\n".join(str(s.get("run", "")) for s in report_steps)
-    assert "skipped" in joined.lower()
-    assert "passed" in joined.lower()
-    # The summary must carry a row for the full job even when it did not run.
-    assert "mutation-results-full" in joined or "mutation-full" in joined
+    step = next(s for s in report_steps if s["name"] == "Record mutation execution status")
+    script = step["run"].split("\n", 1)[1].rsplit("\nPY", 1)[0]
+    sha = "a" * 40
+    if path:
+        artifact = tmp_path / "artifacts" / f"mutation-results-diff-{sha}" / path
+        artifact.parent.mkdir(parents=True)
+        artifact.write_text(json.dumps(summary), encoding="utf-8")
+    step_summary = tmp_path / "summary.md"
+    subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "DIFF_RESULT": job_result,
+            "FULL_RESULT": "skipped",
+            "EVENT_NAME": "push",
+            "SHA": sha,
+            "GITHUB_STEP_SUMMARY": str(step_summary),
+        },
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    reported = json.loads((tmp_path / "mutation-status.json").read_text(encoding="utf-8"))["jobs"]
+    assert reported["mutation-diff"]["status"] == status
+    assert reported["mutation-diff"]["mutants_executed"] == executed
+    assert reported["mutation-full"]["status"] == "not_applicable"
+    assert f"| mutation-diff | {status} | {executed} |" in step_summary.read_text(encoding="utf-8")
 
 
 def test_mutation_job_status_cancelled_maps_to_fail_not_error():

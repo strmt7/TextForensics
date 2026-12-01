@@ -188,6 +188,10 @@ and KILLED — the entry is now unnecessary and should be removed) and
 ``killed`` / ``surviving`` keep their measured meanings and equivalent
 mutants are never counted as killed (rule 17).
 
+The console reports counts and up to ten unexplained locations. The full
+``mutation-results/summary.json`` retains the proof inventory and every
+identified unexplained survivor.
+
 Exit codes:
 
 - 0: All executed mutations killed (or accepted as equivalent), or a legitimate no-op.
@@ -1847,7 +1851,7 @@ def classify_baseline(
 
     Returns the baseline portion of the summary: how many survivors were
     accepted as equivalent (each matched to a re-validated entry), how many
-    remain unexplained, which entries are stale (failed re-validation),
+    remain unexplained and where, which entries are stale (failed re-validation),
     dormant (valid but no live survivor in this run) or superseded (valid
     but the mutant was executed and killed — the entry is now unnecessary).
     A stale entry never excuses a survivor: a survivor matching a stale
@@ -1862,6 +1866,7 @@ def classify_baseline(
         "equivalent_superseded": 0,
         "equivalent_superseded_ids": [],
         "unexplained_surviving": 0,
+        "unexplained_mutants": [],
         "stale_baseline_entries": [],
         "baseline_entries": len(entries),
     }
@@ -1895,6 +1900,15 @@ def classify_baseline(
             matched_valid.add(entry["id"])
         else:
             result["unexplained_surviving"] += 1
+            module, operator, start_pos, _, occurrence = key
+            result["unexplained_mutants"].append(
+                {
+                    "module": module,
+                    "operator": operator,
+                    "occurrence": occurrence,
+                    "start_pos": list(start_pos),
+                }
+            )
     result["equivalent"] = len(result["equivalent_mutants"])
     for entry in entries:
         if not validation[entry["id"]][0] or entry["id"] in matched_valid:
@@ -2149,6 +2163,7 @@ def parse_results(
         "equivalent_superseded": 0,
         "equivalent_superseded_ids": [],
         "unexplained_surviving": 0,
+        "unexplained_mutants": [],
         "stale_baseline_entries": [],
         "baseline_entries": 0,
     }
@@ -2223,7 +2238,9 @@ def check_results(summary_path: Path) -> int:
     with open(summary_path) as f:
         summary = json.load(f)
 
-    print(f"Mutation Summary: {json.dumps(summary, indent=2)}")
+    counts = {key: value for key, value in summary.items() if isinstance(value, (int, str))}
+    print(f"Mutation Summary: {json.dumps(counts, separators=(',', ':'))}")
+    print(f"Full mutation results in {summary_path}")
 
     # Legitimate no-op: nothing relevant changed. This is a pass, not a
     # failure — it must stay distinguishable from "mutation failed".
@@ -2267,6 +2284,12 @@ def check_results(summary_path: Path) -> int:
             f"({summary.get('equivalent', 0)} accepted as equivalent per "
             f"mutation-baseline.toml, {unexplained} unexplained)!"
         )
+        for mutant in (summary.get("unexplained_mutants") or [])[:10]:
+            line, column = mutant["start_pos"]
+            print(
+                f"  - {mutant['module']}:{line}:{column} "
+                f"({mutant['operator']}:{mutant['occurrence']})"
+            )
         return 2
 
     if summary.get("timeout", 0) > 0:
@@ -2310,6 +2333,7 @@ def _no_op_summary() -> dict[str, Any]:
         "equivalent_superseded": 0,
         "equivalent_superseded_ids": [],
         "unexplained_surviving": 0,
+        "unexplained_mutants": [],
         "stale_baseline_entries": [],
         "baseline_entries": 0,
         "skipped_reason": SKIPPED_REASON_NO_CHANGES,

@@ -71,10 +71,6 @@ ALLOWED_OR_TRUE = {
     # container must not fail the acceptance step.
     ("container.yml", "docker stop tf-acceptance"),
     ("container.yml", "docker stop tf-promote-acceptance"),
-    # mutation.yml: `grep` exits 1 when nothing matches; the empty
-    # CHANGED list is the legitimate no-relevant-changes case, handled
-    # downstream by the skipped-summary branch.
-    ("mutation.yml", "CHANGED=$(git diff"),
     # reproducibility.yml: `diff` exit 1 is diagnostic output inside a
     # branch that already set FAIL=1; the step still exits 1.
     ("reproducibility.yml", "diff <(cat evidence/scan_run_1.json)"),

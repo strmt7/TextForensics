@@ -37,6 +37,16 @@ from textforensics.diagnostics import (
 )
 
 
+@pytest.fixture
+def available_host_resources(monkeypatch):
+    def available(self):
+        return True, "Host resource available."
+
+    monkeypatch.setattr(DiagnosticsEngine, "_check_disk_space", available)
+    monkeypatch.setattr(DiagnosticsEngine, "_check_memory", available)
+    monkeypatch.setattr(DiagnosticsEngine, "_check_storage", available)
+
+
 class TestDefaultChecksAreNotPlaceholders:
     def test_default_database_check_does_not_claim_connected(self):
         engine = create_diagnostics_engine()
@@ -46,6 +56,7 @@ class TestDefaultChecksAreNotPlaceholders:
         assert "connected" not in db["message"].lower()
         assert "not configured" in db["message"].lower()
 
+    @pytest.mark.usefixtures("available_host_resources")
     def test_default_database_failure_is_not_critical(self):
         # No database is configured: the explicit not-configured state
         # degrades readiness, it must not report critical.
@@ -53,6 +64,7 @@ class TestDefaultChecksAreNotPlaceholders:
         state, _ = engine.readiness_assessor.assess()
         assert state == ReadinessState.DEGRADED
 
+    @pytest.mark.usefixtures("available_host_resources")
     def test_unavailable_database_check_never_claims_connected(self):
         engine = create_diagnostics_engine(
             database_check=lambda: (False, "connection refused: synthetic unavailable DB")

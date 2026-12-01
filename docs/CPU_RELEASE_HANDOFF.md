@@ -36,11 +36,27 @@ The serial update records the exact workflow digest from `b37b3f1` and
 retains the historical matrix evidence artifact.
 [Claims job](https://github.com/strmt7/TextForensics/actions/runs/46749100544/job/143006942883)
 
+The serial source checkpoint `ea7bc62` passed all 19 hosted CI jobs,
+including all 33 claims. A clean local run passed 7,299 tests and 8,602
+subtests with seven skips. Its wheel and source archive agreed byte for
+byte with a fresh shallow checkout of the published revision.
+[Serial CI](https://github.com/strmt7/TextForensics/actions/runs/46757113011)
+
 The earlier hosted case-export timing crossed the performance limit on one
 run. A repeat cleared the same limit. Eight local paired trials gave a median
 ratio of 0.976 for wall-time means. Report performance depends in part on the
 filesystem used for case storage.
 [Initial comparison](https://github.com/strmt7/TextForensics/actions/runs/46737634988) · [Repeat](https://github.com/strmt7/TextForensics/actions/runs/46739858933)
+
+The serial checkpoint's first hosted benchmark recorded a 22.6% increase
+in mean time for the 100-word case export. Its median was 12.694 ms against
+12.837 ms. The slowest samples were 82.335 ms and 20.156 ms respectively.
+Eight local pairs gave a median ratio of 1.023 for wall-time means.
+The benchmark workflow now applies the same warmup and sampling profile
+to both revisions. It collects at least 100 rounds and uses a three-second
+sampling target. The comparison still checks each workload's mean
+against a 1.20 ratio.
+[Hosted timing](https://github.com/strmt7/TextForensics/actions/runs/46757113836)
 
 ## Completed implementation
 
@@ -75,6 +91,21 @@ scores and avoids scanning all already-scored rows for each cutoff.
   references and limitations, carried by the same forensic bundle. Its
   three-column layout also carries the existing detector and failure rows.
   [Cross-format tests](../tests/test_web_ui.py)
+- Database readiness tests isolate the database outcome from the host's
+  disk, storage, and memory state. Resource checks have their own fixtures.
+  [Readiness tests](../tests/test_w5_worker_c_if17.py)
+- Calibration coverage now checks a standalone or nested structured proof
+  without a legacy strategy. A legacy declaration still requires a strategy.
+  The prior hosted run found one surviving mutation in this rule. Repeating
+  the 200-item run locally identified the exact change that survived, and
+  the new regression test caught it.
+  [Hosted mutation run](https://github.com/strmt7/TextForensics/actions/runs/46757113160) · [Calibration tests](../tests/test_calibration.py)
+- Mutation logs print measured counts and the locations of unexplained
+  survivors. The JSON artifact retains the full proof inventory. The
+  workflow reads the result from either artifact layout and records
+  skipped work explicitly. Manual diff runs accept a base commit without
+  starting a full campaign.
+  [Mutation workflow](../.github/workflows/mutation.yml)
 
 ## Remaining decisions and recommended order
 
@@ -251,7 +282,9 @@ See [installation profiles](INSTALLATION.md) and
 5. Push only the verified commit to `main`, confirm its exact SHA on GitHub,
    and read the verdicts of the workflows it triggered. For performance,
    check matched workload count and remeasure both revisions on the same
-   runner when a timing exceeds the limit.
+   runner when a timing exceeds the limit. To repeat a mutation diff
+   against a known earlier revision, run the Mutation Testing workflow
+   on `main` with `mode=diff` and its full `base-sha`.
 
 ```bash
 git status --short

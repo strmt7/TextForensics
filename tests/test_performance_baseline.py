@@ -751,6 +751,22 @@ def test_end_to_end_assertions_are_collected_by_the_benchmark_workflow():
     assert "--benchmark-only" not in script
 
 
+def test_workflow_uses_one_sampling_profile_for_both_revisions():
+    job = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["benchmark"]
+    profile = job["env"]["BENCHMARK_PYTEST_ARGS"].split()
+    assert "--benchmark-min-rounds=100" in profile
+    assert "--benchmark-max-time=3" in profile
+    assert "--benchmark-warmup=on" in profile
+    assert "--benchmark-warmup-iterations=10" in profile
+    for name in (
+        "Run pytest-benchmark suite",
+        "Measure baseline revision on current runner",
+    ):
+        script = _step_by_name(name)["run"]
+        assert 'read -r -a benchmark_args <<< "$BENCHMARK_PYTEST_ARGS"' in script
+        assert 'pytest tests/test_performance.py "${benchmark_args[@]}"' in script
+
+
 def test_benchmark_compare_step_uses_fail_closed_helper():
     measure = "Measure baseline revision on current runner"
     compare = "Compare performance against baseline"

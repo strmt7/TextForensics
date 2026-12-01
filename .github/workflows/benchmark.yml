@@ -48,6 +48,11 @@ jobs:
     env:
       BENCHMARK_ITERATIONS: ${{ github.event.inputs.iterations || '5' }}
       BENCHMARK_INCLUDE_MEMORY: ${{ github.event.inputs.include-memory || 'false' }}
+      # Longer, matched sampling keeps filesystem wait variation from
+      # dominating short case-export measurements.
+      BENCHMARK_PYTEST_ARGS: >-
+        --benchmark-only --benchmark-min-rounds=100 --benchmark-max-time=3
+        --benchmark-warmup=on --benchmark-warmup-iterations=10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,7 +82,9 @@ jobs:
 
       - name: Run pytest-benchmark suite (performance regression tests)
         run: |
-          python -m pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5 --benchmark-json=pytest-performance.json
+          read -r -a benchmark_args <<< "$BENCHMARK_PYTEST_ARGS"
+          python -m pytest tests/test_performance.py "${benchmark_args[@]}" \
+            --benchmark-json=pytest-performance.json
 
       # ENG-13: stamp the results with their environment identity (code
       # SHA, Python, pinned-lockfile digest) BEFORE they are compared
@@ -181,7 +188,8 @@ jobs:
           (
             cd "$baseline_dir"
             export PYTHONPATH="$PWD/src"
-            python -m pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5 \
+            read -r -a benchmark_args <<< "$BENCHMARK_PYTEST_ARGS"
+            python -m pytest tests/test_performance.py "${benchmark_args[@]}" \
               --benchmark-json="$GITHUB_WORKSPACE/pytest-performance-paired-baseline.json"
             python scripts/performance_baseline.py stamp --results "$GITHUB_WORKSPACE/pytest-performance-paired-baseline.json"
           )

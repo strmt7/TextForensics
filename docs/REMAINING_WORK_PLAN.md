@@ -3,7 +3,7 @@
 **Status:** `DRAFT-FOR-GREG` — written 2026-11-17, main `3fff202`, after the CI-FIX-3 wave.
 **Purpose:** the exhaustively detailed plan for everything that is still unfinished, still open, or still a decision for Greg — and the exact steps to implement each item. Nothing in this plan authorizes a release, a tag, or a publication. **Greg alone decides the release.**
 
-**How to read this plan.** §1 is the verified snapshot of the repo as it stands. §2 is the process every future wave must follow (condensed from the standing rules, so a future implementer does not have to re-derive them). §3 is the remaining work, one item at a time, each with its exact location, its evidence, its implementation steps, and its verification criteria. §4 is the list of decisions only Greg can make — flagged, never decided here. §5 is the exact path to a stable release once Greg authorizes it. §6 is the standing verification gates. §7 is the distilled lessons. §8 is the evidence appendix.
+**How to read this plan.** Start with the cloud continuation and the current CPU handoff. §1 records the November verification snapshot. §2 describes development and verification. §3 preserves the original work items and their evidence, with completion updates in the cloud continuation. §4 lists decisions reserved for Greg. §5 describes the owner-authorized release path. §6 lists verification gates. §7 records lessons from earlier work. §8 contains the historical evidence.
 
 ## Cloud continuation
 
@@ -272,18 +272,16 @@ The report-card lead stays `unknown`. The honest reading, recorded in the W8 rep
 
 Every future wave follows these rules. They are the distilled standing rules from the audit program; violating them is how the program repeatedly lost time (local-vs-CI blind spots, lost worktrees, stale branches, unverified merges).
 
-### 2.1 Branch and merge discipline (non-negotiable)
+### 2.1 Development on main
 
-- **Development ONLY in main.** No PRs. No lingering branches. Greg does not review code manually.
-- Use short-lived worker branches off main. Integrate each into main **immediately** after verification and **delete the worker branch + worktree right away** — including the **remote** branch (`gh api DELETE refs/heads/<branch>`), not just the local one. The remote must have **only `main`** at all times. Verify with `gh api repos/strmt7/TextForensics/branches --paginate`.
-- Merge by fast-forward of the exact verified commits. Always `git checkout main` and confirm the current branch before a ff-merge (a coordinator once merged into the wrong branch).
-- **Never delete a worktree** until its gitignored working files are committed or copied to the goal `hidden_files/` directory. (A casefile Phase-1 dump was lost this way on 2026-11-09.)
-- Worktrees: one linked worktree per worker under `~/workspace/TextForensics-<wave>-<letter>`. Never run a suite with TMPDIR/basetemp inside a worktree (see §2.3).
-- **No release, tag, or publication** without Greg's explicit permission. No detector-bypass features. Scope is TextForensics only; other repos are read-only.
+- Develop in one thread directly on `main`. Review each staged diff and confirm the checked-out branch before committing.
+- Push the exact verified commit using a normal Git push. Confirm the remote head is the expected ancestor before pushing and verify the published SHA afterward.
+- Keep verification-only checkouts and temporary files outside the working repository. Preserve evidence and existing files before removing a disposable checkout.
+- Greg authorizes releases, tags, and artifact promotion. Keep the development scope within TextForensics and follow the [development contract](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md).
 
 ### 2.2 Verification gates (every wave, every merge)
 
-Parent verification runs on a **fresh checkout** of the exact head (new linked worktree, detached at the head) or with all `__pycache__` deleted + `PYTHONDONTWRITEBYTECODE=1`. Record the worktree path + commit hash in the wave report. The gates are:
+Verify the exact commit in a fresh checkout. Record the checkout path, commit, interpreter and command with the results. The gates below retain the November environment and counts. Use the [current handoff commands](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) for a new checkout.
 
 | Gate | Command (from the fresh checkout) | Expected |
 |---|---|---|
@@ -303,26 +301,25 @@ Parent verification runs on a **fresh checkout** of the exact head (new linked w
 - **SBOM `--check` MUST run in a fresh canonical venv** (Python 3.12.3, pip 24.0, `pip install -r requirements-pinned.txt`, TMPDIR inside the repo + `PIP_NO_CACHE_DIR=1`, venv on workspace disk, never `/tmp`); in the main `.venv` it exits 1 spuriously. **Any worker changing `pyproject.toml` must regenerate the SBOM.** If `requirements-pinned.txt` changes, regenerate `requirements-hashed.txt` with the in-repo generator `scripts/generate_hashed_lock.py` (NOT `~/workspace/gen_hashed_lock.py` — that path is the redundant out-of-repo copy, see §3 item R9) AND the SBOM.
 - `scripts/check_claims.py` rewrites `docs/evidence/report-card.md` as a side effect — revert it (`git checkout -- docs/evidence/report-card.md`) if a failing run dirties it.
 - Update `.secrets.baseline` SURGICALLY only.
-- Never trust `mutation-results/summary.json` blindly — the real proof is the cosmic-ray dump + runner parse. After a union merge, re-derive EVERY count from the resolved baseline via tomllib and diff the FULL computed operator Counter against the test file's literal. Merge the branch HEAD, never an earlier hash. Rebase onto the LOCAL `main` ref, not `origin/main`. Baseline TOML entries live under the `equivalent` key as a LIST.
+- Use the Cosmic Ray dump and runner analysis to verify the mutation summary. After a baseline update, recompute the operator counts with `tomllib` and compare them with the test expectations. Baseline TOML entries are a list under `equivalent`.
 - Never trust a bare `pgrep -f` liveness check — use `ps aux | grep "[c]osmic-ray exec"`. Verify class identity (`is`), not just importability.
 - **Coverage is exact per run, not stable to the line** (±1–2 missed lines with zero `src/` changes) — not a regression signal.
-- **Coordinators ending early / going idle is a RECURRING failure pattern** (W2, W3, W5). Every coordinator/finisher brief must explicitly say: do NOT end with a progress report; if a worker is interrupted, spawn a recovery worker on the same branch/worktree; verify "running"/"alive" claims yourself (ps + git status + branch head). Subagent status labels are UNRELIABLE.
+- When a check is interrupted, inspect the saved output and current commit before resuming it. Verify process status and the final exit code.
 - VM reboots happen often (~every 2 h); `/tmp` is wiped on reboot — keep evidence in goal `hidden_files/`, never `/tmp`. Committed work survives restarts; in-flight processes do not. Commit early and often.
 
 ### 2.3 What "done" means for each item in §3
 
 Each item is done only when ALL of these hold:
-1. The fix/change is merged into main (fast-forward of the exact verified commits), pushed, and read back (remote main SHA matches the local head).
-2. The parent verification gates in §2.2 all pass on a fresh checkout of the exact merged head.
-3. CI on the merged head is green for every workflow the change triggers (CI workflow + any path-filtered workflow: Container, Fuzz, Mutation, etc.), except by-design Sigstore.
-4. The wave report is written in `~/workspace/goals/textforensics-complete-revamp/hidden_files/` with 0 DRAFT/TODO, and `~/MEMORY.md` is updated with the outcome.
-5. Only `main` exists locally and remotely; all worker branches + worktrees are deleted; 0 open PRs.
+1. The local and remote `main` identify the same verified commit.
+2. The applicable verification gates pass in a fresh checkout of that commit.
+3. Hosted results are recorded for the workflows that ran. The first signed release is a prerequisite for Sigstore Verification.
+4. The handoff records the changes, verification and remaining decisions. Preserve supporting logs outside the source tree.
 
 ---
 
 ## 3. Remaining work (one item at a time)
 
-Ordered by a sensible execution sequence, not by priority alone. Items R1–R3 and R6–R8 are independent of each other and may run in parallel (separate workers, separate branches, integrated one at a time). R4 and R5 touch shared mutation infrastructure — run them after R1–R3, or on their own branches with care around the baseline. R10–R12 are ongoing maintenance rules, not one-time waves. R13 is a research program, not a bug fix — do not start it as a wave without Greg's explicit direction.
+Use the cloud continuation to identify completed items and take up open items serially on `main`. R4 and R5 touch shared mutation infrastructure. R10–R12 describe ongoing maintenance. R13 records the detection-power research program and its prerequisites.
 
 ### R1. Flake-fix wave (tests-only) — 3 known flakes
 
@@ -345,7 +342,7 @@ Ordered by a sensible execution sequence, not by priority alone. Items R1–R3 a
 
 **Verification criteria:** each of the 3 tests passes 20/20 under load; full suite green 3×; claims 33/33 ×3; schemas 14 OK; pre-commit 13/13; baseline unchanged (7034/7034/1341/46, 0 stale).
 
-**Dependencies:** none. May run in parallel with R2, R3, R6, R7, R8.
+**Dependencies:** none.
 
 ### R2. Tools lockfile gap — `colorama==0.4.6` on win32 missing
 
@@ -365,7 +362,7 @@ Ordered by a sensible execution sequence, not by priority alone. Items R1–R3 a
 
 **Verification criteria:** `scripts/generate_tools_lock.py --check` exits 0 ("tools pins cover every grid environment"); `colorama==0.4.6` present in `requirements-tools-hashed.txt` with a win32 marker and hash; no pre-existing entry changed version or hash; full suite green; claims 33/33.
 
-**Dependencies:** none. May run in parallel with R1, R3, R6, R7, R8. Do NOT change `requirements-pinned.txt` or `requirements-hashed.txt` in this item.
+**Dependencies:** none. Do NOT change `requirements-pinned.txt` or `requirements-hashed.txt` in this item.
 
 ### R3. Latent 3.15 mutant kills — 300-based `is not` kill tests
 
@@ -386,7 +383,7 @@ Ordered by a sensible execution sequence, not by priority alone. Items R1–R3 a
 
 **Verification criteria:** no `is not <literal>` / `<literal> is not` kill-test assertion remains with a literal in 257–1025 anywhere in `tests/`; every changed kill test still kills its mutant (re-proven); full suite green; baseline 0 stale, Counter 0 diffs.
 
-**Dependencies:** none. May run in parallel with R1, R2, R6, R7, R8. If a baseline refresh is needed, follow the refresh pattern (re-anchor, 0 dropped, kill new live mutants) and record it in the wave report.
+**Dependencies:** none. If a baseline refresh is needed, follow the refresh pattern (re-anchor, 0 dropped, kill new live mutants) and record it in the wave report.
 
 ### R4. Two manifest formats — post-release unification
 
@@ -459,7 +456,7 @@ before the first usable baseline can be published.
 
 **Verification criteria:** alert #1 is either fixed by a code change (and flips to `fixed` on the next CodeQL scan) or proven a false positive with a written, file-referenced proof and added to the documented unfixable set. It is NOT silently dismissed and NOT left uninvestigated.
 
-**Dependencies:** none. May run in parallel with R1, R2, R3, R6, R8. If the fix touches `src/`, it triggers the Container and Fuzz workflows (path filter `src/**`) — read their verdicts on the merged head.
+**Dependencies:** none. If the fix touches `src/`, it triggers the Container and Fuzz workflows (path filter `src/**`) — read their verdicts on the published commit.
 
 ### R8. Bare `json.loads` in other fuzz targets — depth-bound them
 
@@ -482,7 +479,7 @@ before the first usable baseline can be published.
 
 **Verification criteria:** no bare `json.loads` remains on fuzzer-controlled input anywhere in `tests/fuzz/` (grep returns 0 for fuzzer-controlled calls; harness-constructed calls are documented as such with a comment); every production parser reachable from a fuzz target has a fail-closed depth bound; a deeply-nested input is rejected cleanly (no `RecursionError`) in each target; full suite green; baseline 0 stale.
 
-**Dependencies:** none for the harness-side changes. May run in parallel with R1, R2, R3, R6, R7. If a production parser needs a depth bound, that part is a `src/` change — it triggers Container and Fuzz in CI, and it needs a mutation proof if it touches decision-logic code.
+**Dependencies:** none for the harness-side changes. If a production parser needs a depth bound, that part is a `src/` change — it triggers Container and Fuzz in CI, and it needs a mutation proof if it touches decision-logic code.
 
 ### R9. Remove the redundant out-of-repo `gen_hashed_lock.py`
 
@@ -635,11 +632,9 @@ Do not execute any step in this section until Greg explicitly authorizes a relea
 - **Local-vs-CI blind spot (the recurring one).** The local dev `.venv` has api/mcp extras and full git history; CI has only `.[dev]` and a depth-1 checkout. This masked failures four separate times (fastapi, pydantic, the W0 wrong-repo pin, the claims gate 26/33 vs 32/33). Always verify in a bare core-only venv for dependency-class changes, and always quote claims figures with their environment.
 - **Validate every new action pin upstream.** The W0 wrong-repo pin (an `upload-artifact` SHA that existed only in `download-artifact`) was caught by CI, not locally. `gh api repos/<owner>/<repo>/commits/<sha>` for every new pin.
 - **Paginate every `gh api` list read.** The code-scanning count error (30 vs 92) came from reading only the first page.
-- **After ANY branch merge, delete the remote branch too.** Greg corrected this angrily on 2026-11-16 (two CI quick-fix branches were merged but their remote branches lingered). The remote must have only `main`.
 - **Never delete a worktree until its gitignored working files are committed or copied.** A casefile Phase-1 dump (2118 lines) was lost this way.
 - **Parent verification MUST include `pre-commit run --all-files` every time.** The wave-1 CI miss happened because pre-commit was not run locally. After any pre-commit run that modifies files, check `git status` and commit the fixes.
 - **`/tmp` is a 512 MB tmpfs.** Never run claims concurrently with the suite (ENOSPC, 32/33). Always use absolute TMPDIR/basetemp paths outside any repo.
-- **Coordinators go idle.** W2, W3, W5 all had coordinators end early. Every brief must say: do NOT end with a progress report; spawn a recovery worker if one is interrupted; verify "alive" claims yourself.
 - **SBOM `--check` must run in a fresh canonical venv.** In the main `.venv` it exits 1 spuriously. Any `pyproject.toml` change must regenerate the SBOM.
 - **Coverage is exact per run, not stable to the line.** ±1–2 missed lines with zero `src/` changes is not a regression.
 - **A score is not a probability. Never invent benchmark results. Never lower thresholds to make a demo look better.** (House rules, `AGENTS.md`.)

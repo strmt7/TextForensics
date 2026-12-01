@@ -4121,9 +4121,24 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(summary["surviving"], 1)
         self.assertEqual(summary["equivalent"], 0)
         self.assertEqual(summary["unexplained_surviving"], 1)
+        self.assertEqual(
+            summary["unexplained_mutants"],
+            [
+                {
+                    "module": "textforensics.trust",
+                    "operator": "core/AddNot",
+                    "occurrence": 8,
+                    "start_pos": [124, 19],
+                }
+            ],
+        )
         result = self._check_summary(summary)
         self.assertEqual(result.returncode, 2, result.stdout)
         self.assertIn("1 unexplained", result.stdout)
+        self.assertIn("textforensics.trust:124:19 (core/AddNot:8)", result.stdout)
+        self.assertIn("Full mutation results in", result.stdout)
+        self.assertEqual(len(summary["equivalent_dormant_ids"]), 7023)
+        self.assertNotIn(summary["equivalent_dormant_ids"][0], result.stdout)
 
     def test_summary_reports_excluded_count(self):
         """The summary reports equivalent/dormant/superseded/stale transparently."""
@@ -5146,9 +5161,25 @@ class MutationWorkflowTests(unittest.TestCase):
             if s["name"] == "Get changed files"
         )
         script = get_changed["run"]
-        self.assertIn("github.event.before", script)
+        self.assertEqual(get_changed["env"]["PUSH_BASE_SHA"], "${{ github.event.before }}")
+        self.assertIn('push) BASE_SHA="$PUSH_BASE_SHA"', script)
         self.assertNotIn('BASE_SHA="origin/main"', script)
-        self.assertIn("github.event.pull_request.base.sha", script)
+        self.assertEqual(
+            get_changed["env"]["PR_BASE_SHA"], "${{ github.event.pull_request.base.sha }}"
+        )
+        self.assertIn('pull_request) BASE_SHA="$PR_BASE_SHA"', script)
+
+    def test_workflow_dispatch_diff_selects_diff_job_and_base(self):
+        import yaml
+
+        workflow = yaml.safe_load(self.workflow.read_text(encoding="utf-8"))
+        diff = workflow["jobs"]["mutation-diff"]
+        full = workflow["jobs"]["mutation-full"]
+        self.assertIn("inputs.mode == 'diff'", diff["if"])
+        self.assertIn("inputs.mode != 'diff'", full["if"])
+        get_changed = next(s for s in diff["steps"] if s["name"] == "Get changed files")
+        self.assertEqual(get_changed["env"]["MANUAL_BASE_SHA"], "${{ inputs.base-sha }}")
+        self.assertIn('workflow_dispatch) BASE_SHA="$MANUAL_BASE_SHA"', get_changed["run"])
 
     def test_workflow_no_mutation_summary_has_marker(self):
         """The No mutation needed step must write the skipped_reason marker."""

@@ -581,6 +581,12 @@ class TestCalibrationArtifactEligibility:
         )
         assert any("must record evidence" in issue for issue in artifact.validation_issues())
 
+    def test_legacy_disjointness_requires_a_strategy(self):
+        artifact = replace(
+            eligible_artifact(), disjointness={"evidence": "IDs differ"}, content_hash=""
+        )
+        assert artifact.validation_issues() == ["disjointness.strategy must be a non-empty string"]
+
     def test_disjointness_manifest_accepted(self):
         kwargs = eligible_artifact_kwargs()
         kwargs["disjointness"] = {"strategy": "x", "sample_id_manifest_sha256": hex64(7)}
@@ -613,11 +619,7 @@ class TestCalibrationArtifactEligibility:
             _write_jsonl_rows(evaluation, evaluation_rows)
             proof = prove_disjointness(fit, evaluation)
             assert proof.status == ("contaminated" if overlaps else "verified")
-            declaration = {"strategy": "sample_and_group", "evidence": "Synthetic split check"}
-            if nested:
-                declaration["proof"] = proof.to_dict()
-            else:
-                declaration.update(proof.to_dict())
+            declaration = {"proof": proof.to_dict()} if nested else proof.to_dict()
             artifact = replace(
                 eligible_artifact(),
                 fit_dataset=DatasetReference("fit", dataset_sha256(fit), "train", len(rows)),
