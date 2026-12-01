@@ -18,7 +18,7 @@ Use this checklist for every tagged release.
 - [ ] OCI image builds, starts, passes health check, and runs non-root.
 - [ ] `pip check` passes.
 - [ ] Ruff critical checks pass.
-- [ ] `python scripts/validate_schemas.py` reports 12 OK.
+- [ ] `python scripts/validate_schemas.py` passes for every packaged schema.
 - [ ] `pre-commit run --all-files` passes (13 hooks).
 
 ## Security / supply chain

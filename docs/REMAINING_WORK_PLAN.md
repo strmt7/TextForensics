@@ -93,6 +93,30 @@ published `performance-baseline-main`. The first normal run resolved that
 artifact and encountered a different runner CPU. R6 measures both
 revisions on one runner. [Bootstrap run](https://github.com/strmt7/TextForensics/actions/runs/46614645679)
 
+### December 1 CPU checkpoint
+
+The phase numbers below refer to the [implementation plan](IMPLEMENTATION_PLAN.md).
+
+- **P0, P1 and P3.** Split and calibration proofs use the bytes actually
+  read by each run. Sample-only overlap checks remain distinct from
+  source-group disjointness. Threshold sweeps and overlap checking reuse
+  work while preserving counts and score direction. The same-runner
+  benchmark passed all twelve workloads and nine end-to-end limits.
+  [Benchmark run](https://github.com/strmt7/TextForensics/actions/runs/46709557391)
+- **P4 through P7.** The installed CLI can take and compare default
+  drift snapshots. It reports paired coverage and failures from both
+  snapshots. The CLI can also render a saved forensic bundle as HTML.
+  The HTML and browser Trust Map carry evidence references and
+  limitations for each dimension where available.
+- The wheel for `bb0d835` passed clean-install smoke tests on Python
+  3.11–3.15. The source archive passed on Python 3.12. The tests covered
+  build identity, scanner and report output, packaged schemas, calibration,
+  overlap checks and drift snapshots outside the checkout.
+
+Greg will continue GPU qualification for P2. Detection-power research
+is tracked in R13. Additional corpus use depends on the licensing and
+registration decisions in §4. The manifest work in R4 remains post-release.
+
 ---
 
 ## 1. Current state (verified 2026-11-17, main `3fff202`)
