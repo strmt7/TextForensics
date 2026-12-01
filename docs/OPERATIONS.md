@@ -38,12 +38,15 @@ for status in list_detector_health():
 - Human false-positive rate trends
 - Verdict flip rates between snapshots
 
-**How to check:**
-```bash
-# Compare two drift snapshots
-textforensics drift compare --baseline baseline.json --current current.json
+Compare snapshots recorded against the same probe corpus.
 
-# Programmatic
+```bash
+textforensics drift compare baseline.json current.json --corpus data/probe_corpus.json
+```
+
+The Python API can compare snapshots from a saved store.
+
+```python
 from textforensics import DriftObservatory
 
 obs = DriftObservatory(corpus_path="data/probe_corpus.json")
@@ -54,6 +57,12 @@ report = obs.compare_snapshots(obs.snapshots[-2], obs.snapshots[-1])
 if report["overall"]["status"] == "drift_detected":
     print(f"DRIFT: {report['overall']['detectors_with_drift']} detector(s) drifted")
 ```
+
+Paired score statistics require a common native score definition, direction,
+and range. If those declarations differ, the score distribution has status
+`incompatible_score_contract`. Verdict flips are still evaluated on the
+paired observations, and a changed score definition can trigger a configuration
+alert.
 
 **Alerting thresholds:**
 - **Critical**: Human FPR increased by ≥ 5 percentage points

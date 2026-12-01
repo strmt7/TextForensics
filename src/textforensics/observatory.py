@@ -305,6 +305,16 @@ def _index_by_sample(records: Sequence[Mapping[str, Any]]) -> dict[str, dict[str
     return indexed
 
 
+def _native_score_contract(
+    observation: Mapping[str, Any],
+) -> tuple[str | None, str | None, tuple[float, ...]]:
+    return (
+        observation.get("score_semantics"),
+        observation.get("native_score_direction"),
+        tuple(observation.get("score_range") or ()),
+    )
+
+
 def _compare_score_distribution(
     pairs: Sequence[tuple[dict[str, Any], dict[str, Any], str]],
     *,
@@ -315,31 +325,41 @@ def _compare_score_distribution(
     baseline_values: list[float] = []
     current_values: list[float] = []
     deltas: list[float] = []
+    contracts = set()
+    contract_changed = False
     for baseline, current, _ in pairs:
         baseline_score = _coerce_float(baseline.get("score"), "score")
         current_score = _coerce_float(current.get("score"), "score")
         if baseline_score is None or current_score is None:
             continue
+        baseline_contract = _native_score_contract(baseline)
+        current_contract = _native_score_contract(current)
+        contracts.update((baseline_contract, current_contract))
+        contract_changed = contract_changed or baseline_contract != current_contract
         baseline_values.append(baseline_score)
         current_values.append(current_score)
         deltas.append(current_score - baseline_score)
 
-    baseline_summary = _distribution_summary(baseline_values)
-    current_summary = _distribution_summary(current_values)
-    if not deltas:
+    incompatible_contracts = len(contracts) > 1
+    if not deltas or incompatible_contracts:
         return {
             "n_paired": 0,
-            "baseline": baseline_summary,
-            "current": current_summary,
+            "baseline": _distribution_summary(()),
+            "current": _distribution_summary(()),
             "delta_mean": None,
             "mean_abs_delta": None,
             "max_abs_delta": None,
             "standardized_mean_difference": None,
             "shift_magnitude": None,
             "significant": False,
-            "status": "no_paired_scores",
+            "status": "incompatible_score_contract"
+            if incompatible_contracts
+            else "no_paired_scores",
+            "native_score_contract_changed": contract_changed,
         }
 
+    baseline_summary = _distribution_summary(baseline_values)
+    current_summary = _distribution_summary(current_values)
     delta_mean = sum(deltas) / len(deltas)
     mean_abs_delta = sum(abs(delta) for delta in deltas) / len(deltas)
     max_abs_delta = max(abs(delta) for delta in deltas)
@@ -362,6 +382,7 @@ def _compare_score_distribution(
         "shift_magnitude": _round(shift_magnitude),
         "significant": significant,
         "status": "score_distribution_shift" if significant else "stable",
+        "native_score_contract_changed": contract_changed,
     }
 
 
@@ -1523,6 +1544,15 @@ class DriftObservatory:
                     shift_magnitude=score["shift_magnitude"],
                 )
             )
+        if score["status"] == "incompatible_score_contract":
+            findings.append(
+                _finding(
+                    "incompatible_score_contract",
+                    "warning",
+                    "Score comparisons require one native score definition, direction, and range "
+                    "across the paired observations.",
+                )
+            )
         if verdict["significant"]:
             findings.append(
                 _finding(
@@ -1633,6 +1663,7 @@ class DriftObservatory:
         )
         configuration = bool(
             threshold["threshold_changed"]
+            or score["native_score_contract_changed"]
             or calibration["calibration_id_changed"]
             or provider["provider_metadata_changed"]
             or regime["supported_regime_changed"]
@@ -1728,6 +1759,17 @@ def generate_drift_alerts(
                         category="behavioral",
                         message=f"Score distribution shift detected for {detector_id}",
                         recommended_action="Review detector performance on recent data.",
+                        snapshot_id=report.get("snapshot_id"),
+                    )
+                )
+            if score.get("native_score_contract_changed"):
+                alerts.append(
+                    DriftAlert(
+                        detector_id=detector_id,
+                        severity="warning",
+                        category="configuration",
+                        message=f"Native score definition changed for {detector_id}",
+                        recommended_action="Verify the change and collect a comparable baseline.",
                         snapshot_id=report.get("snapshot_id"),
                     )
                 )

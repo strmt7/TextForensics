@@ -534,6 +534,67 @@ class SnapshotComparisonTests(unittest.TestCase):
         overall = report["overall"]
         self.assertEqual(overall["status"], "drift_detected")
         self.assertEqual(overall["detectors_with_drift"], 1)
+        scores = report["detectors"][0]["score_distribution"]
+        self.assertEqual(scores["n_paired"], len(sample_ids))
+        self.assertEqual(scores["delta_mean"], 0.5)
+        self.assertTrue(scores["significant"])
+
+    def test_compare_changed_score_contract_reports_configuration_drift(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        baseline = _make_snapshot(sample_ids, score=0.3, verdict="human_like")
+        baseline["corpus_sha256"] = obs.corpus_sha256
+        for record in baseline["records"]:
+            record.update(native_score_direction="higher_means_ai", score_range=[0, 1])
+
+        for changes in (
+            {"score_range": [0, 100], "score": 30},
+            {"native_score_direction": "lower_means_ai", "score": 0.7},
+            {"score_semantics": "A different instrument output", "score": 0.8},
+        ):
+            with self.subTest(changes=changes):
+                current = {
+                    **baseline,
+                    "snapshot_id": "current",
+                    "records": [dict(record, **changes) for record in baseline["records"]],
+                }
+
+                report = obs.compare_snapshots(baseline, current)
+
+                detector = report["detectors"][0]
+                score = detector["score_distribution"]
+                self.assertEqual(score["status"], "incompatible_score_contract")
+                self.assertEqual(score["n_paired"], 0)
+                self.assertIsNone(score["delta_mean"])
+                self.assertFalse(score["significant"])
+                self.assertFalse(detector["behavioral_drift_detected"])
+                self.assertTrue(detector["configuration_drift_detected"])
+                self.assertEqual(detector["verdict_flips"]["n"], len(sample_ids))
+                self.assertEqual(
+                    [finding["code"] for finding in detector["findings"]],
+                    ["incompatible_score_contract"],
+                )
+                self.assertEqual(
+                    [alert.category for alert in generate_drift_alerts(report["detectors"])],
+                    ["configuration"],
+                )
+
+    def test_compare_mixed_score_contracts_does_not_pool_native_units(self):
+        obs = self._make_obs()
+        baseline = _make_snapshot(list(obs.samples), score=0.3, verdict="human_like")
+        baseline["corpus_sha256"] = obs.corpus_sha256
+        for index, record in enumerate(baseline["records"]):
+            record["score_range"] = [0, 100] if index % 2 else [0, 1]
+
+        report = obs.compare_snapshots(baseline, baseline)
+
+        detector = report["detectors"][0]
+        score = detector["score_distribution"]
+        self.assertEqual(score["status"], "incompatible_score_contract")
+        self.assertEqual(score["baseline"]["n"], 0)
+        self.assertEqual(score["current"]["n"], 0)
+        self.assertFalse(detector["configuration_drift_detected"])
+        self.assertFalse(generate_drift_alerts(report["detectors"]))
 
     def test_compare_verdict_flip(self):
         obs = self._make_obs()
