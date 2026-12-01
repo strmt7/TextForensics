@@ -1,6 +1,7 @@
 /* TextForensics local analysis workspace */
 
 const MAX_TAB_HISTORY = 20;
+const SERVER_HISTORY_PAGE_SIZE = 50;
 const PRIMARY_TRUST_DIMENSIONS = 4;
 const state = {
     currentAnalysis: null,
@@ -9,6 +10,7 @@ const state = {
     nextHistoryId: 1,
     historySource: 'tab',
     serverHistory: [],
+    serverHistoryTotal: 0,
     analysisRequest: null,
     historyRequest: null,
     comparisonRequest: null,
@@ -50,6 +52,7 @@ const elements = {
     historyList: document.getElementById('historyList'),
     localHistoryBtn: document.getElementById('localHistoryBtn'),
     loadHistoryBtn: document.getElementById('loadHistoryBtn'),
+    historyMoreBtn: document.getElementById('historyMoreBtn'),
     historyStatus: document.getElementById('historyStatus'),
     exportJsonBtn: document.getElementById('exportJsonBtn'),
     exportCsvBtn: document.getElementById('exportCsvBtn'),
@@ -99,7 +102,8 @@ function initialize() {
     elements.analyzeBtn.addEventListener('click', handleAnalyze);
     elements.clearBtn.addEventListener('click', handleClear);
     elements.localHistoryBtn.addEventListener('click', showTabHistory);
-    elements.loadHistoryBtn.addEventListener('click', loadServerHistory);
+    elements.loadHistoryBtn.addEventListener('click', () => loadServerHistory());
+    elements.historyMoreBtn.addEventListener('click', () => loadServerHistory(true));
     elements.historyList.addEventListener('click', event => {
         const row = event.target.closest('button[data-id]');
         if (!row) return;
@@ -199,8 +203,8 @@ function clearResults(analyzing = false) {
 
 async function handleAnalyze() {
     if (state.analysisRequest) return;
-    const text = elements.textInput.value.trim();
-    if (!text) {
+    const text = elements.textInput.value;
+    if (!text.trim()) {
         setStatus(elements.analysisStatus, 'Enter text to analyze.', true);
         elements.textInput.focus();
         return;
@@ -311,7 +315,7 @@ function updateStreamingDetectorList(results) {
     renderDetectorList(results, elements.streamDetectors);
 }
 
-function handleCompleteAnalysis(data, elapsedMs, text = elements.textInput.value.trim()) {
+function handleCompleteAnalysis(data, elapsedMs, text = elements.textInput.value) {
     showAnalysis(data, elapsedMs);
     addToHistory(data, text, elapsedMs);
     showTabHistory();
@@ -568,7 +572,7 @@ function formatTime(stamp) {
     return Number.isNaN(date.getTime()) ? 'Unavailable' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function addToHistory(data, text = elements.textInput.value.trim(), elapsedMs = null) {
+function addToHistory(data, text = elements.textInput.value, elapsedMs = null) {
     const id = String(state.nextHistoryId++);
     state.history.unshift({ id, text, data, elapsedMs });
     if (state.history.length > MAX_TAB_HISTORY) state.history.pop();
@@ -593,7 +597,7 @@ function historyRow(id, label, words, timestamp, consensus, source) {
 
 function renderHistory() {
     elements.historyList.innerHTML = state.history.length ? state.history.map(({ id, text, data }) =>
-        historyRow(id, text || 'Text analysis', data.input.word_count, data.generated_at_utc, data.consensus, 'tab'),
+        historyRow(id, text.trimStart().slice(0, 120) || 'Text analysis', data.input.word_count, data.generated_at_utc, data.consensus, 'tab'),
     ).join('') : '<p class="history-empty">Analyses from this tab will appear here.</p>';
 }
 
@@ -604,10 +608,12 @@ function renderServerHistory() {
 }
 
 function renderCurrentHistory() {
-    if (state.historySource === 'tab') renderHistory();
-    else renderServerHistory();
-    elements.localHistoryBtn.setAttribute('aria-pressed', String(state.historySource === 'tab'));
-    elements.loadHistoryBtn.setAttribute('aria-pressed', String(state.historySource === 'server'));
+    const isServerHistory = state.historySource === 'server';
+    if (isServerHistory) renderServerHistory();
+    else renderHistory();
+    elements.localHistoryBtn.setAttribute('aria-pressed', String(!isServerHistory));
+    elements.loadHistoryBtn.setAttribute('aria-pressed', String(isServerHistory));
+    elements.historyMoreBtn.classList.toggle('hidden', !isServerHistory || state.serverHistory.length >= state.serverHistoryTotal);
     updateCompareButton();
 }
 
@@ -638,18 +644,25 @@ function startHistoryRequest() {
     return request;
 }
 
-async function loadServerHistory() {
+async function loadServerHistory(more = false) {
+    if (more && state.historyRequest) return;
     state.historySource = 'server';
     renderCurrentHistory();
     setStatus(elements.historyStatus, 'Loading server history…');
     const request = startHistoryRequest();
+    const previousCount = state.serverHistory.length;
+    const limit = SERVER_HISTORY_PAGE_SIZE + (more ? previousCount : 0);
     try {
-        const data = await requestJson('/api/history', { signal: request.signal });
+        const data = await requestJson(`/api/history?limit=${limit}`, { signal: request.signal });
         if (request.signal.aborted) return;
         state.serverHistory = data.entries || [];
+        state.serverHistoryTotal = data.total;
         renderCurrentHistory();
         setStatus(elements.historyStatus, data.total > state.serverHistory.length
-            ? `Showing the latest ${state.serverHistory.length} analyses.` : '');
+            ? `Showing ${state.serverHistory.length} of ${data.total} saved analyses.` : '');
+        if (more && document.activeElement === elements.historyMoreBtn) {
+            (elements.historyList.children[previousCount] ?? elements.loadHistoryBtn).focus();
+        }
     } catch (error) {
         if (!request.signal.aborted) setStatus(elements.historyStatus, error.message, true);
     } finally {
@@ -721,7 +734,7 @@ function openComparePicker() {
     elements.compareSelect.innerHTML = choices.map(item => {
         const words = item.data?.input.word_count ?? item.word_count ?? 0;
         const stamp = item.data?.generated_at_utc ?? item.stored_at;
-        const name = item.text?.slice(0, 52) || item.content_sha256 || countLabel(words, 'word');
+        const name = item.text?.trimStart().slice(0, 52) || item.content_sha256 || countLabel(words, 'word');
         return `<option value="${escapeAttr(item.id)}">${escapeHtml(`${name} · ${formatTime(stamp)}`)}</option>`;
     }).join('');
     setStatus(elements.compareStatus);

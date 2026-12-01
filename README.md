@@ -234,7 +234,12 @@ See [Installation](docs/INSTALLATION.md) for pip, uv, pipx, offline wheelhouses,
 textforensics web
 ```
 
-The browser UI binds to `127.0.0.1` by default and leads with Trust Map evidence coverage rather than a giant certainty percentage. It requires the `[api]` extra (`pip install "textforensics[api]"`) and opens the browser automatically (disable with `--no-browser`).
+The browser workspace shows Trust Map evidence coverage and detector observations
+alongside the text editor. It requires the `[api]` extra
+(`pip install "textforensics[api]"`) and opens `http://127.0.0.1:8765` by
+default. Pass `--no-browser` to start the server without opening a tab.
+See [Using the browser workspace](docs/INSTALLATION.md#using-the-browser-workspace)
+for analysis history, comparisons, and report downloads.
 
 ### CLI report
 

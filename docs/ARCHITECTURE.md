@@ -565,11 +565,14 @@ Local browser-based interface (FastAPI + WebSocket), started with
   serves the UI (binds to `127.0.0.1` by default; `--allow-remote` for a
   network-visible bind), while `textforensics serve` serves the API only.
   The container image runs `serve`, so it serves no UI.
-- Renders forensic bundles as structured reports, with Trust Map
-  evidence coverage leading instead of a giant certainty percentage
-- Sessions/collaboration, analysis history, JSON/CSV/HTML export,
-  side-by-side bundle comparison, and streamed per-detector results
-  over WebSocket
+- Renders forensic bundles with Trust Map evidence coverage, detector
+  observations, and calibrated estimates when the bundle supplies them.
+- Lists per-tab results and bounded in-memory server history. The
+  workspace calls `/api/export` for JSON, CSV, and HTML downloads and
+  `/api/compare` for side-by-side bundle comparison.
+- Streams detector observations over WebSocket while the report runs.
+  The collaboration session protocol is available via `/api/session`
+  and WebSocket messages.
 - `POST /api/report` returns the raw forensic bundle (compatibility
   alias for the former stdlib UI); `POST /api/analyze` returns the
   `{success, data}` wrapper and stores the result in history

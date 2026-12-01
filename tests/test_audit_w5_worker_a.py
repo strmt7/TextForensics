@@ -389,6 +389,25 @@ class TestIF06RealBundleThroughUI:
         assert out["error"] is None, out["error"]
         assert out["history"] == {"size": 1, "text": "Submitted text", "elapsed": "123 ms"}
 
+    def test_analysis_preserves_input_whitespace_on_submit_and_reopen(self):
+        submitted = "  First paragraph.\n\nSecond paragraph.\n"
+        out = _run_harness(
+            {"fn": "rest_analysis", "bundle": _real_bundle(), "extra": {"text": submitted}}
+        )
+        assert out["error"] is None, out["error"]
+        assert json.loads(out["fetchCalls"][0]["body"])["text"] == submitted
+        assert out["history"] == {"size": 1, "text": submitted}
+
+    def test_server_history_can_open_bundles_beyond_the_first_page(self):
+        entries = [
+            {"id": str(index), "word_count": index, "content_sha256": f"Saved analysis {index}"}
+            for index in range(1, 52)
+        ]
+        out = _run_harness({"fn": "server_history", "extra": {"entries": entries}})
+        assert out["error"] is None, out["error"]
+        assert out["history"] == {"firstCount": 50, "lastCount": 51}
+        assert "Saved analysis 51" in out["html"]["historyList"]
+
     def test_interrupted_stream_restores_the_analysis_button(self):
         out = _run_harness({"fn": "socket_close"})
         assert out["error"] is None, out["error"]

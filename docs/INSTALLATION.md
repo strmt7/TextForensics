@@ -147,6 +147,27 @@ automatically; pass `--no-browser` to skip that. The same
 non-loopback guard applies: `--host 0.0.0.0` without
 `--allow-remote` is refused (exit 3).
 
+### Using the browser workspace
+
+1. Paste a document into **Text to analyze** and choose **Analyze text**.
+   You can also press Ctrl+Enter or Command+Enter. Leave **Stream detector
+   updates** selected to see observations arrive during the analysis. The
+   browser submits the editor text with its surrounding whitespace intact.
+2. Read the **Trust Map** for evidence coverage. Expand **Detector
+   observations** and **Warnings and limitations** for the underlying
+   results, and **Forensic bundle (JSON)** for the report data. Calibrated
+   charts appear when the result contains calibrated estimates.
+3. Use **Download JSON**, **CSV**, or **HTML** to save the current result.
+   Downloads come from the same server report shown in the workspace.
+4. Open an earlier result under **Analysis history**. **This tab** keeps
+   the latest 20 results and their submitted text until the page closes or
+   reloads. **Server** opens results retained in the running process and
+   keeps the current editor draft. Use **Load older analyses** when more
+   server results are available. Choose **Compare** and pick a second
+   result from the selected history source. The comparison shows changes
+   in detector observations, evidence coverage, and consensus. Detector
+   deltas require compatible calibrated observations for both runs.
+
 ## Kubernetes / Nomad / ECS / other schedulers
 
 Use the OCI image and override environment variables. The application has no dependency on Kubernetes APIs, service meshes, cloud metadata endpoints, or vendor SDKs.

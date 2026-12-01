@@ -65,6 +65,24 @@ artifacts successfully. The archived candidate manifest checks its
 original artifacts at `2c72b5a` and passed all 14 tests in both full
 and shallow checkouts.
 
+### Browser and analysis improvements
+
+- The [browser workspace](INSTALLATION.md#using-the-browser-workspace)
+  puts text, Trust Map coverage, and detector observations on the same
+  page. It uses server comparison and export, recovers from interrupted
+  streaming, and preserves the submitted text when reopening an analysis.
+  It can also open older results retained in server memory.
+- The deterministic engine reuses scores for duplicate formatting variants,
+  and reports count document structure directly. The feature, scan, and
+  deterministic report outputs matched across 257 fixtures before and after
+  the changes. On a repeated 10,000-word fixture in the cloud on CPython
+  3.12.3, median scan time fell from 96 ms to 19 ms and median report time
+  from 449 ms to 118 ms across three paired trials.
+- CLI JSON reports and calibration artifacts now replace complete files
+  atomically. Tests covered interrupted publication and reopening existing
+  files. The two removed mutation entries in the web history and calibration
+  save refactors correspond to deleted operations.
+
 The cloud commits remain local. Automatic approval review rejected
 the GitHub `main` push because it requires explicit authorization.
 Hosted verification and the first benchmark artifact are pending.

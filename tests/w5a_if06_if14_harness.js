@@ -10,7 +10,8 @@
 // thrown by the driven function is captured in `error` (not swallowed
 // by the harness) so the test can assert the real UI code runs clean.
 //
-// Case JSON: {"fn": "complete"|"streaming"|"reopen_history"|"socket_close"|"ws_url"|"export",
+// Case JSON: {"fn": "complete"|"streaming"|"reopen_history"|"rest_analysis"|
+//                  "server_history"|"socket_close"|"ws_url"|"export",
 //             "bundle": {...}, "extra": {...}}
 //   complete:  handleCompleteAnalysis(bundle, 123)
 //   streaming: updateStreamingDetectorList(bundle.detector_results)
@@ -185,6 +186,14 @@ async function stubFetch(url, options) {
       return cannedBlob;
     },
     async json() {
+      if (testCase.fn === 'rest_analysis') {
+        return { success: true, data: testCase.bundle };
+      }
+      if (testCase.fn === 'server_history') {
+        const request = new URL(url, 'https://test.local');
+        const limit = Number(request.searchParams.get('limit')) || 50;
+        return { entries: extra.entries.slice(0, limit), total: extra.entries.length };
+      }
       return {};
     },
     async text() {
@@ -239,6 +248,22 @@ switch (testCase.fn) {
       loadHistoryItem(state.history[0].id);
       __history = { size: state.history.length, text: elements.textInput.value, elapsed: elements.analysisTime.textContent };
     } catch (e) { __error = String(e && e.stack || e); }\n`;
+    break;
+  case 'rest_analysis':
+    driver = `\n;elements.textInput.value = ${JSON.stringify(extra.text)};
+      __p = handleAnalyze().then(() => {
+        elements.textInput.value = 'Later draft';
+        loadHistoryItem(state.history[0].id);
+        __history = { size: state.history.length, text: elements.textInput.value };
+      });\n`;
+    break;
+  case 'server_history':
+    driver = `\n;__p = (async () => {
+      await loadServerHistory();
+      const firstCount = state.serverHistory.length;
+      await loadServerHistory(true);
+      __history = { firstCount, lastCount: state.serverHistory.length };
+    })();\n`;
     break;
   case 'socket_close':
     driver = `\n;elements.textInput.value = 'Submitted text';

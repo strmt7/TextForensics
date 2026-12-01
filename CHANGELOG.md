@@ -110,6 +110,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 - Interrupted CLI report, calibration, and threshold artifact saves preserve the
   previous complete file.
+- Browser submissions and reopened drafts preserve leading and trailing
+  whitespace. Older retained analyses are reachable from server history.
 - Reopening a browser analysis preserves the submitted text and original runtime.
   Reopening a saved result keeps the history count stable. Interrupted streams
   restore the Analyze button and explain how to retry.
