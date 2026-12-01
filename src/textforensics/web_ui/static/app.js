@@ -315,6 +315,12 @@ function updateStreamingDetectorList(results) {
     renderDetectorList(results, elements.streamDetectors);
 }
 
+function detectorRows(analysis) {
+    const observations = analysis.detector_results || [];
+    const failures = (analysis.detector_failures || []).map(failure => ({ ...failure, failed: true }));
+    return [...observations, ...failures];
+}
+
 function handleCompleteAnalysis(data, elapsedMs, text = elements.textInput.value) {
     showAnalysis(data, elapsedMs);
     addToHistory(data, text, elapsedMs);
@@ -333,9 +339,7 @@ function showAnalysis(data, elapsedMs = null) {
     updateMetrics(data, elapsedMs);
     renderGaugeChart(data);
     renderDetectorChart(data.consensus);
-    const observations = data.detector_results || [];
-    const failures = (data.detector_failures || []).map(failure => ({ ...failure, failed: true }));
-    renderDetectorList([...observations, ...failures]);
+    renderDetectorList(detectorRows(data));
     renderTrustMap(data.trust_map);
     renderVerdictDisplay(data);
     renderWarnings(data);
@@ -357,6 +361,21 @@ function calibratedEnsembleProbability(consensus) {
 
 function probabilityLabel(value) {
     return validProbability(value) ? `${(value * 100).toFixed(1)}%` : null;
+}
+
+function detectorEvidence(observation) {
+    if (observation?.failed) {
+        return { verdict: 'error', failure: observation.error_type || 'Detector failed' };
+    }
+    const score = observation?.score;
+    const calibrationId = observation?.calibration_id;
+    const probability = typeof calibrationId === 'string' && calibrationId
+        ? probabilityLabel(observation.calibrated_ai_probability) : null;
+    return {
+        verdict: observation?.verdict || null,
+        nativeScore: Number.isFinite(score) ? `native ${score.toFixed(3)}` : null,
+        calibration: probability ? `${probability} calibrated · ${calibrationId}` : null,
+    };
 }
 
 function formatCalibratedProbability(consensus) {
@@ -496,13 +515,8 @@ function renderDetectorList(results, container = elements.detectorList) {
         return;
     }
     container.innerHTML = results.map(result => {
-        const verdict = result.failed ? 'error' : result.verdict || 'unknown';
-        const calibration = result.calibration_id;
-        const probability = !result.failed && typeof calibration === 'string' && calibration
-            ? probabilityLabel(result.calibrated_ai_probability) : null;
-        const score = !result.failed && typeof result.score === 'number' && Number.isFinite(result.score)
-            ? `native ${result.score.toFixed(3)}` : 'Unavailable';
-        const description = result.failed ? result.error_type || 'Detector failed' : score;
+        const { verdict, nativeScore, calibration, failure } = detectorEvidence(result);
+        const description = failure || nativeScore || 'Unavailable';
         const execution = result.execution ? ` · ${result.execution}` : '';
         return `<div class="detector-item">
             <div>
@@ -510,9 +524,9 @@ function renderDetectorList(results, container = elements.detectorList) {
                 <div class="detector-meta">${escapeHtml(`v${result.detector_version ?? 'unknown'} · ${humanize(result.detector_family)}${execution}`)}</div>
             </div>
             <div class="detector-score">
-                ${verdictBadge(verdict)}
+                ${verdictBadge(verdict || 'unknown')}
                 <div class="score-value">${escapeHtml(description)}</div>
-                ${probability ? `<div class="score-value">${escapeHtml(`${probability} calibrated · ${calibration}`)}</div>` : ''}
+                ${calibration ? `<div class="score-value">${escapeHtml(calibration)}</div>` : ''}
             </div>
             ${result.score_semantics ? `<p class="detector-semantics">${escapeHtml(result.score_semantics.replaceAll('_', ' '))}</p>` : ''}
         </div>`;
@@ -783,14 +797,27 @@ function renderCompareView(comparison, current, earlier) {
     </dl>`;
     elements.compareASummary.innerHTML = summary(current);
     elements.compareBSummary.innerHTML = summary(earlier);
-    elements.compareDetectors.innerHTML = comparison.detector_comparison.map(row => {
-        const delta = Number.isFinite(row.score_diff)
-            ? `<p class="detector-meta">Other minus current ${row.score_diff > 0 ? '+' : ''}${(100 * row.score_diff).toFixed(1)} percentage points</p>`
+    const indexDetectors = analysis => new Map(detectorRows(analysis).map(row => [row.detector_id, row]));
+    const currentDetectors = indexDetectors(current);
+    const earlierDetectors = indexDetectors(earlier);
+    const scoreDeltas = new Map(comparison.detector_comparison.map(row => [row.detector_id, row.score_diff]));
+    const detectorIds = [...new Set([...currentDetectors.keys(), ...earlierDetectors.keys()])].sort();
+    const side = (label, evidence) => {
+        const detail = [evidence.failure, evidence.nativeScore, evidence.calibration].filter(Boolean).join(' · ');
+        return `<p>${label} ${verdictBadge(evidence.verdict)} ${escapeHtml(detail)}</p>`;
+    };
+    elements.compareDetectors.innerHTML = detectorIds.map(detectorId => {
+        const currentEvidence = detectorEvidence(currentDetectors.get(detectorId));
+        const earlierEvidence = detectorEvidence(earlierDetectors.get(detectorId));
+        const scoreDiff = scoreDeltas.get(detectorId);
+        const delta = currentEvidence.calibration && earlierEvidence.calibration && Number.isFinite(scoreDiff)
+            ? `<p class="detector-meta">Other minus current ${scoreDiff > 0 ? '+' : ''}${(100 * scoreDiff).toFixed(1)} percentage points</p>`
             : '';
-        return `<div class="compare-detector-item ${row.verdict_changed ? 'changed' : ''}">
-            <div class="detector-name">${escapeHtml(row.detector_id)}</div>
-            <p>Current ${verdictBadge(row.verdict_a)} ${escapeHtml(probabilityLabel(row.score_a) ?? '')}</p>
-            <p>Other ${verdictBadge(row.verdict_b)} ${escapeHtml(probabilityLabel(row.score_b) ?? '')}</p>
+        const changed = currentEvidence.verdict !== earlierEvidence.verdict;
+        return `<div class="compare-detector-item ${changed ? 'changed' : ''}">
+            <div class="detector-name">${escapeHtml(detectorId)}</div>
+            ${side('Current', currentEvidence)}
+            ${side('Other', earlierEvidence)}
             ${delta}
         </div>`;
     }).join('') || '<p class="detector-empty">No detector observations to compare.</p>';

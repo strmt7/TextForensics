@@ -258,6 +258,53 @@ class TestIF04ServerSide:
         assert "native 0.250" in rows
         assert "0.0%" not in rows
 
+    @pytest.mark.parametrize("current_calibration", [None, "fixture-cal-v1"])
+    def test_comparison_retains_native_scores_calibration_and_failed_detectors(
+        self, current_calibration
+    ):
+        from textforensics.web_ui.main import _build_comparison
+
+        current = _real_bundle()
+        earlier = _real_bundle()
+        current["detector_results"][0].update(
+            score=0.25, calibrated_ai_probability=0.80, calibration_id=current_calibration
+        )
+        earlier["detector_results"][0].update(
+            score=0.35, calibrated_ai_probability=0.20, calibration_id="fixture-cal-v1"
+        )
+        current["detector_failures"] = [
+            {"detector_id": "test/unavailable", "error_type": "TimeoutError"}
+        ]
+        earlier["detector_failures"] = [
+            {"detector_id": "test/unavailable", "error_type": "NoOutput"}
+        ]
+        comparison = _build_comparison(current, earlier)
+        assert comparison["detector_comparison"][0]["score_a"] == 0.80
+
+        out = _run_harness(
+            {
+                "fn": "compare",
+                "bundle": current,
+                "extra": {"comparison": comparison, "earlier": earlier},
+            }
+        )
+
+        assert out["error"] is None, out["error"]
+        rows = out["html"]["compareDetectors"]
+        assert "native 0.250" in rows
+        assert "native 0.350" in rows
+        assert "20.0% calibrated" in rows
+        assert "fixture-cal-v1" in rows
+        assert "test/unavailable" in rows
+        assert "TimeoutError" in rows
+        assert "NoOutput" in rows
+        if current_calibration:
+            assert "80.0% calibrated" in rows
+            assert "Other minus current -60.0 percentage points" in rows
+        else:
+            assert "80.0%" not in rows
+            assert "percentage points" not in rows
+
     def test_calibrated_bundle_through_ui_shows_exact_value_and_identity(self):
         out = _run_harness({"fn": "complete", "bundle": _calibrated_bundle(0.62)})
         assert out["error"] is None, out["error"]

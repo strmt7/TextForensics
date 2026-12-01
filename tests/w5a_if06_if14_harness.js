@@ -11,7 +11,7 @@
 // by the harness) so the test can assert the real UI code runs clean.
 //
 // Case JSON: {"fn": "complete"|"streaming"|"reopen_history"|"rest_analysis"|
-//                  "server_history"|"socket_close"|"ws_url"|"export",
+//                  "server_history"|"socket_close"|"ws_url"|"export"|"compare",
 //             "bundle": {...}, "extra": {...}}
 //   complete:  handleCompleteAnalysis(bundle, 123)
 //   streaming: updateStreamingDetectorList(bundle.detector_results)
@@ -240,6 +240,11 @@ switch (testCase.fn) {
     // Real Chart.js invokes draw() during render; the shipped gauge
     // writes its centre text inside an overridden draw().
     driver = `\n;try { handleCompleteAnalysis(${JSON.stringify(bundle)}, 123); if (state.charts.gauge) state.charts.gauge.draw(); } catch (e) { __error = String(e && e.stack || e); }\n`;
+    break;
+  case 'compare':
+    driver = `\n;try {
+      renderCompareView(${JSON.stringify(extra.comparison)}, ${JSON.stringify(bundle)}, ${JSON.stringify(extra.earlier)});
+    } catch (e) { __error = String(e && e.stack || e); }\n`;
     break;
   case 'reopen_history':
     driver = `\n;try {
