@@ -197,7 +197,8 @@ def _produced_files(job):
                     tail = line.split(marker, 1)[1].strip().strip("\"'")
                     produced.add(Path(tail.split()[0]).name if tail else "")
             if "--benchmark-json=" in line:
-                produced.add(line.split("--benchmark-json=", 1)[1].split()[0].strip("\"'"))
+                path = line.split("--benchmark-json=", 1)[1].split()[0].strip("\"'")
+                produced.add(Path(path).name)
             if "mkdir -p " in line:
                 produced.add(Path(line.split("mkdir -p ", 1)[1].strip().split()[0]).name)
             if line.startswith("sphinx-build "):
@@ -212,9 +213,6 @@ def _produced_files(job):
             produced.add(Path(quoted).name)
         if "comparison-status.json" in run:
             produced.add("comparison-status.json")
-        if "pytest-performance" in run:
-            produced.add("pytest-performance.json")
-            produced.add("pytest-performance-comparison.json")
         if "mutation-results/summary.json" in run:
             produced.add("summary.json")
         if "mutation-status.json" in run:

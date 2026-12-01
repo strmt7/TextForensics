@@ -216,6 +216,7 @@ def compare_baselines(
     threshold: float = 1.20,
     expected_benchmarks: list[str] | None = None,
     expected_baseline_code_sha: str | None = None,
+    validate_only: bool = False,
 ) -> int:
     """Compare current results against baseline.
 
@@ -249,6 +250,10 @@ def compare_baselines(
     detect regressions from code changes), so code-SHA equality
     between the two files is NOT required — only the environment
     must be identical.
+
+    ``validate_only`` checks both records through workload matching.
+    Use it to validate an archived run before measuring its revision
+    alongside the current code on the same runner.
     """
     if not 1 <= threshold <= sys.float_info.max:
         print("error: threshold must be a finite ratio of at least 1", file=sys.stderr)
@@ -429,6 +434,10 @@ def compare_baselines(
             )
             return 1
 
+    if validate_only:
+        print(f"Validated {len(shared_names)} matched benchmark workload(s).")
+        return 0
+
     regressions = []
     improvements = []
     for name in shared_names:
@@ -591,6 +600,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Head SHA of the resolved baseline run; the baseline artifact must record it",
     )
 
+    compare_parser.add_argument(
+        "--validate-only",
+        action="store_true",
+        help="Validate the run identity and workload coverage before remeasuring on one runner",
+    )
+
     # Stamp command
     stamp_parser = subparsers.add_parser(
         "stamp", help="Stamp benchmark results with their environment identity"
@@ -655,6 +670,7 @@ def main(argv: list[str] | None = None) -> int:
             threshold=args.threshold,
             expected_benchmarks=expected,
             expected_baseline_code_sha=args.expected_baseline_code_sha,
+            validate_only=args.validate_only,
         )
     elif args.command == "stamp":
         return stamp_identity(results=args.results, lockfile=args.lockfile)

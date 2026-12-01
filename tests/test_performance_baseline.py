@@ -89,6 +89,34 @@ def _doc(benchmarks: list, **identity_overrides) -> dict:
     return data
 
 
+def test_archived_baseline_validation_checks_identity_without_comparing_timings(
+    baseline_mod, tmp_path, capsys
+):
+    baseline = _write_json(tmp_path / "archived.json", _doc([_bench("test_alpha", 0.1)]))
+    current = _write_json(tmp_path / "current.json", _doc([_bench("test_alpha", 0.2)]))
+    command = [
+        "compare",
+        "--baseline",
+        str(baseline),
+        "--current",
+        str(current),
+        "--expected-benchmarks",
+        "test_alpha",
+    ]
+
+    assert baseline_mod.main([*command, "--validate-only"]) == 0
+    output = capsys.readouterr().out
+    assert "Validated 1 matched benchmark workload" in output
+    assert "Total benchmarks compared" not in output
+    assert (
+        baseline_mod.main([*command, "--validate-only", "--expected-baseline-code-sha", "c" * 40])
+        == 1
+    )
+    assert "code_sha mismatch" in capsys.readouterr().err
+    assert baseline_mod.main(command) == 1
+    assert "Performance regression detected" in capsys.readouterr().out
+
+
 def test_create_stamps_benchmark_json_even_with_pytest_console_output(
     baseline_mod, tmp_path, monkeypatch
 ):
@@ -620,13 +648,11 @@ def test_benchmark_download_step_is_not_optional():
 
 
 def test_benchmark_compare_step_fails_when_baseline_missing():
-    """ENG-13: missing baseline must fail, never 'Skipping comparison'."""
-    step = _step_by_name("Compare performance against baseline")
-    script = str(step.get("run", ""))
-    assert "Skipping comparison" not in script
-    assert "No baseline found" not in script
-    assert "exit 1" in script
-    assert "baseline" in script.lower()
+    step = _step_by_name("Measure baseline revision on current runner")
+    assert "required" in step["if"]
+    script = str(step["run"])
+    assert script.startswith("python scripts/performance_baseline.py compare --validate-only")
+    assert "--baseline baseline/pytest-performance.json" in script
 
 
 # ---------------------------------------------------------------------------
@@ -689,18 +715,26 @@ def test_end_to_end_assertions_are_collected_by_the_benchmark_workflow():
 
 
 def test_benchmark_compare_step_uses_fail_closed_helper():
-    """The workflow's comparison must run the fail-closed helper FIRST
-    (overlap / means / identity / predeclared slices / resolved-run
-    SHA), before pytest-benchmark's own --benchmark-compare, whose
-    zero-overlap result is a vacuous pass."""
-    step = _step_by_name("Compare performance against baseline")
-    script = str(step.get("run", ""))
-    assert "performance_baseline.py compare" in script
-    assert "--expected-benchmarks-file scripts/benchmark-slices.txt" in script
-    assert "--expected-baseline-code-sha" in script
-    helper_pos = script.index("performance_baseline.py compare")
-    bench_pos = script.index("--benchmark-compare")
-    assert helper_pos < bench_pos, "fail-closed helper must gate the pytest-benchmark compare"
+    measure = "Measure baseline revision on current runner"
+    compare = "Compare performance against baseline"
+    assert (
+        _step_index("Download performance baseline") < _step_index(measure) < _step_index(compare)
+    )
+    measure_script = str(_step_by_name(measure)["run"])
+    assert measure_script.index("--validate-only") < measure_script.index("git worktree add")
+    assert measure_script.index("git worktree add") < measure_script.index("-m pytest")
+    assert '"$baseline_dir" "$BASELINE_SHA"' in measure_script
+    assert (
+        '--benchmark-json="$GITHUB_WORKSPACE/pytest-performance-paired-baseline.json"'
+        in measure_script
+    )
+    for script in (measure_script, str(_step_by_name(compare)["run"])):
+        assert "performance_baseline.py compare" in script
+        assert "--expected-benchmarks-file scripts/benchmark-slices.txt" in script
+        assert "--expected-baseline-code-sha" in script
+    compare_script = str(_step_by_name(compare)["run"])
+    assert "--baseline pytest-performance-paired-baseline.json" in compare_script
+    assert "-m pytest" not in compare_script
 
 
 def test_benchmark_compare_step_still_fails_on_regression():
@@ -708,11 +742,11 @@ def test_benchmark_compare_step_still_fails_on_regression():
     from pytest_benchmark.utils import parse_compare_fail
 
     step = _step_by_name("Compare performance against baseline")
-    scripts = (str(step["run"]), (SCRIPTS_DIR / "verify_release.py").read_text(encoding="utf-8"))
+    assert "--threshold 1.20" in step["run"]
+    release_verifier = (SCRIPTS_DIR / "verify_release.py").read_text(encoding="utf-8")
     baseline = {"mean": 0.1}
-    for script in scripts:
-        match = re.search(r"--benchmark-compare-fail=([^\s\"']+)", script)
-        assert match is not None
-        check = parse_compare_fail(match[1])
-        assert check.fails({"mean": 0.119}, baseline) is None
-        assert check.fails({"mean": 0.121}, baseline) is not None
+    match = re.search(r"--benchmark-compare-fail=([^\s\"']+)", release_verifier)
+    assert match is not None
+    check = parse_compare_fail(match[1])
+    assert check.fails({"mean": 0.119}, baseline) is None
+    assert check.fails({"mean": 0.121}, baseline) is not None

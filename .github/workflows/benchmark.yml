@@ -158,6 +158,34 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ steps.resolve-baseline.outputs.run_id }}
 
+      # Hosted runners can have different CPU models. The artifact proves
+      # the baseline revision and workloads. Measure that revision on this
+      # runner for the latency comparison.
+      - name: Measure baseline revision on current runner
+        if: steps.resolve-baseline.outputs.status == 'required'
+        env:
+          BASELINE_SHA: ${{ steps.resolve-baseline.outputs.baseline_sha }}
+        run: |
+          python scripts/performance_baseline.py compare --validate-only \
+            --baseline baseline/pytest-performance.json \
+            --current pytest-performance.json \
+            --expected-benchmarks-file scripts/benchmark-slices.txt \
+            --expected-baseline-code-sha "$BASELINE_SHA"
+          baseline_dir="$(mktemp -d "$RUNNER_TEMP/textforensics-baseline-XXXXXX")"
+          git worktree add --quiet --detach "$baseline_dir" "$BASELINE_SHA"
+          trap 'git worktree remove --force "$baseline_dir"' EXIT
+          if ! cmp -s requirements-hashed.txt "$baseline_dir/requirements-hashed.txt"; then
+            echo "::error::The checked-out baseline dependency lock differs from the runner's installed lock."
+            exit 1
+          fi
+          (
+            cd "$baseline_dir"
+            export PYTHONPATH="$PWD/src"
+            python -m pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5 \
+              --benchmark-json="$GITHUB_WORKSPACE/pytest-performance-paired-baseline.json"
+            python scripts/performance_baseline.py stamp --results "$GITHUB_WORKSPACE/pytest-performance-paired-baseline.json"
+          )
+
       - name: Compare performance against baseline
         env:
           BASELINE_STATUS: ${{ steps.resolve-baseline.outputs.status }}
@@ -171,33 +199,13 @@ jobs:
             jq -n --arg reason "$BASELINE_REASON" '{status: "skipped", reason: $reason, compared: 0}' > comparison-status.json
             exit 0
           fi
-          if [ ! -f "baseline/pytest-performance.json" ]; then
-            echo "::error::Baseline artifact is missing pytest-performance.json (resolved run $BASELINE_RUN_ID on ref $BASELINE_BRANCH). Comparison is required and cannot proceed without a baseline."
-            jq -n --arg run "$BASELINE_RUN_ID" --arg ref "$BASELINE_BRANCH" \
-              '{status: "error", reason: "baseline artifact missing pytest-performance.json", run_id: $run, ref: $ref, compared: 0}' > comparison-status.json
-            exit 1
-          fi
-          echo "Comparing against baseline from run $BASELINE_RUN_ID (ref $BASELINE_BRANCH, head $BASELINE_SHA)"
-          # ENG-13: the fail-closed helper gates comparability FIRST
-          # (matched workload identities, means present, identical
-          # pinned environment, predeclared slices, baseline from the
-          # resolved run). The pytest-benchmark compare flag alone is
-          # vacuous on zero overlap, so it runs only after the helper
-          # has proven the comparison is real.
-          if ! python scripts/performance_baseline.py compare \
-            --baseline baseline/pytest-performance.json \
+          echo "Comparing with the same-runner measurement of baseline run $BASELINE_RUN_ID (ref $BASELINE_BRANCH, head $BASELINE_SHA)"
+          if python scripts/performance_baseline.py compare \
+            --baseline pytest-performance-paired-baseline.json \
             --current pytest-performance.json \
+            --threshold 1.20 \
             --expected-benchmarks-file scripts/benchmark-slices.txt \
             --expected-baseline-code-sha "$BASELINE_SHA"; then
-            echo "::error::Baseline comparison refused: the baseline is missing, stale, or incomparable (see the helper output above)."
-            jq -n --arg run "$BASELINE_RUN_ID" --arg ref "$BASELINE_BRANCH" \
-              '{status: "error", reason: "baseline incomparable", run_id: $run, ref: $ref, compared: 0}' > comparison-status.json
-            exit 1
-          fi
-          if python -m pytest tests/test_performance.py --benchmark-only --benchmark-min-rounds=5 \
-            --benchmark-compare=baseline/pytest-performance.json \
-            --benchmark-compare-fail=mean:20% \
-            --benchmark-json=pytest-performance-comparison.json; then
             status=passed
           else
             status=failed
@@ -214,7 +222,7 @@ jobs:
           path: |
             benchmark-results.json
             pytest-performance.json
-            pytest-performance-comparison.json
+            pytest-performance-paired-baseline.json
             comparison-status.json
           if-no-files-found: warn
           retention-days: 90
@@ -253,10 +261,10 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ -f pytest-performance-comparison.json ]; then
-            echo '### Performance Comparison (vs baseline)' >> "$GITHUB_STEP_SUMMARY"
+          if [ -f pytest-performance-paired-baseline.json ]; then
+            echo '### Baseline revision measured on this runner' >> "$GITHUB_STEP_SUMMARY"
             echo '```json' >> "$GITHUB_STEP_SUMMARY"
-            cat pytest-performance-comparison.json >> "$GITHUB_STEP_SUMMARY"
+            cat pytest-performance-paired-baseline.json >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -272,7 +280,7 @@ jobs:
           else
             echo "No comparison status was recorded (comparison did not run)." >> "$GITHUB_STEP_SUMMARY"
           fi
-          for artifact in benchmark-results.json pytest-performance.json pytest-performance-comparison.json comparison-status.json; do
+          for artifact in benchmark-results.json pytest-performance.json pytest-performance-paired-baseline.json comparison-status.json; do
             if [ -f "$artifact" ]; then
               echo "- Artifact present: $artifact" >> "$GITHUB_STEP_SUMMARY"
             else

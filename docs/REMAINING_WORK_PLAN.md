@@ -32,9 +32,9 @@ work started on 2026-11-30 from `48d58ac`.
   preserves an existing baseline if the benchmark process fails. Two
   independent runs on `bae8cda` compared all 12 declared workloads at
   the 1.20 latency ratio threshold on Linux and CPython 3.12.3. The
-  workflow and release verifier pass `mean:20%` to pytest-benchmark so
-  its comparison uses a percentage limit. The GitHub baseline still
-  needs the dispatch described in §3 R6.
+  release verifier passes `mean:20%` to pytest-benchmark. The hosted
+  workflow applies the same limit to both revisions measured on one
+  runner.
 - **R7.** The existing sentence splitter uses a possessive whitespace
   quantifier and an immediate punctuation lookbehind. Each whitespace
   run can be tried at most once. The GitHub integration returned
@@ -342,8 +342,10 @@ before the first usable baseline can be published.
    its `pytest-performance.json` records the run's head SHA and all 12
    workloads in `scripts/benchmark-slices.txt`.
 4. On the first normal run with `baseline-ref=main`, verify that the
-   resolver selects a successful run with the artifact and that the
-   comparison covers the expected workloads.
+   resolver selects a successful run with the artifact. The workflow
+   checks its SHA, pinned environment, and workload list before checking
+   out the resolved revision. Confirm both revisions are measured on the
+   same runner and the 20% comparison covers all 12 workloads.
 
 ### R7. Code-scanning alert #1 (polynomial-redos) — currently open
 
