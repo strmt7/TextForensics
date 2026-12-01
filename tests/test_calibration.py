@@ -3676,6 +3676,31 @@ class TestHeldOutDisjointnessAuditW2:
         with pytest.raises(ValueError, match="Contamination"):
             run_calibration_evaluation(cal_path, eval_path, target_fpr=0.5)
 
+    def test_evaluation_errors_explain_group_only_overlap(self, tmp_path):
+        from textforensics.benchmark import prove_disjointness
+
+        cal_path = tmp_path / "cal.jsonl"
+        eval_path = tmp_path / "eval.jsonl"
+        _write_jsonl_rows(cal_path, [{**_AUDIT_HUMAN, "source_document_id": "shared"}, _AUDIT_AI])
+        _write_jsonl_rows(
+            eval_path,
+            [
+                {
+                    "label": "human",
+                    "text": "The notebook contains a second entry about the calibration sample.",
+                    "source_document_id": "shared",
+                }
+            ],
+        )
+        proof = prove_disjointness(cal_path, eval_path)
+        assert proof.overlap_count == 0
+        assert proof.group_overlap_count == 1
+        message = r"source-group overlap \(count 1\)"
+        with pytest.raises(ValueError, match=message):
+            evaluate_threshold(eval_path, 0.5, disjointness_proof=proof)
+        with pytest.raises(ValueError, match=message):
+            run_calibration_evaluation(cal_path, eval_path)
+
     def test_run_calibration_evaluation_binds_proof_to_the_actual_fit(self, tmp_path, monkeypatch):
         cal_path = tmp_path / "cal.jsonl"
         eval_path = tmp_path / "eval.jsonl"

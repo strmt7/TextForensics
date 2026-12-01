@@ -119,6 +119,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Held-out evaluation errors identify shared source groups when the
+  samples themselves differ.
 - Benchmarks and calibration checks use fingerprints of the exact input
   bytes, including original line endings, and require proof of the binding
   to label calibrated evaluation as held out.

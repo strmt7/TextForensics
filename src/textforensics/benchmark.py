@@ -332,9 +332,11 @@ def benchmark_with_calibration_jsonl(
             overlap = 0
     elif disjointness_proof.status == "contaminated":
         if not diagnostic:
+            overlap_description = _describe_overlap(
+                disjointness_proof.overlap_count, disjointness_proof.group_overlap_count
+            )
             raise ValueError(
-                "Contamination detected: "
-                f"{disjointness_proof.overlap_count} overlapping samples "
+                f"Contamination detected: {overlap_description} "
                 "between calibration and evaluation datasets. "
                 "Use disjoint datasets to prevent data leakage."
             )
@@ -1040,3 +1042,10 @@ def validate_disjointness(
             f"samples between calibration and evaluation datasets. "
             f"Use disjoint datasets to prevent data leakage."
         )
+
+
+def _describe_overlap(sample_overlap: int, group_overlap: int) -> str:
+    """Describe the overlap after a split has been marked contaminated."""
+    if sample_overlap:
+        return f"{sample_overlap} overlapping samples"
+    return f"source-group overlap (count {group_overlap})"

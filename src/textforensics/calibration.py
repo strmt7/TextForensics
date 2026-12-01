@@ -59,6 +59,7 @@ from .atomic_io import atomic_write_text, write_text_output
 from .benchmark import (
     DatasetFormatError,
     _compute_sample_hashes,
+    _describe_overlap,
     _load_scores,
     _metrics,
     dataset_sha256,
@@ -1917,9 +1918,11 @@ def evaluate_threshold(
             contamination_detected = False
     elif disjointness_proof.status == "contaminated":
         if not diagnostic:
+            overlap_description = _describe_overlap(
+                disjointness_proof.overlap_count, disjointness_proof.group_overlap_count
+            )
             raise ValueError(
-                "Contamination detected: "
-                f"{disjointness_proof.overlap_count} overlapping samples "
+                f"Contamination detected: {overlap_description} "
                 "between calibration and evaluation datasets. "
                 "Use disjoint datasets to prevent data leakage."
             )
@@ -2135,9 +2138,12 @@ def run_calibration_evaluation(
     proof = DisjointnessProof.from_dict(validation["proof"])
     if validation["contamination_detected"]:
         if not diagnostic:
+            overlap_description = _describe_overlap(
+                validation["shared_samples"], proof.group_overlap_count
+            )
             raise ValueError(
-                f"Contamination detected: {validation['shared_samples']} overlapping "
-                f"samples. Calibration and evaluation datasets must be disjoint."
+                f"Contamination detected: {overlap_description}. "
+                "Calibration and evaluation datasets must be disjoint."
             )
     elif not validation["valid"] and not diagnostic:
         raise ValueError(

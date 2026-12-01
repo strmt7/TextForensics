@@ -197,7 +197,7 @@ class CliInProcessTests(unittest.TestCase):
             eval_ai = "Moreover, this approach is fundamentally flawed and fails."
             for p, h, a in [(cal, cal_human, cal_ai), (evalf, eval_human, eval_ai)]:
                 p.write_text(
-                    json.dumps({"label": "human", "text": h})
+                    json.dumps({"label": "human", "text": h, "source_document_id": "shared"})
                     + "\n"
                     + json.dumps({"label": "ai", "text": a})
                     + "\n",
@@ -216,15 +216,24 @@ class CliInProcessTests(unittest.TestCase):
                 ["benchmark", str(evalf), "--calibration", str(cal_out)]
             )
             self.assertEqual(code, EXIT_OK, err)
-            # W2 (CORE-06): the CLI only has the calibration artifact's
-            # file hash, not the calibration dataset itself, so it
-            # cannot supply a disjointness proof; the run is honestly
-            # labelled diagnostic, never held out.  Wiring a
-            # --calibration-dataset option so the CLI can prove
-            # disjointness is follow-up for the coordinator (W5).
+            # The artifact alone supports a diagnostic comparison.
             result = json.loads(out)
             self.assertEqual(result["mode"], "diagnostic")
             self.assertEqual(result["disjointness_status"], "unknown")
+
+            code, out, err = self._run_main(
+                [
+                    "benchmark",
+                    str(evalf),
+                    "--calibration",
+                    str(cal_out),
+                    "--calibration-dataset",
+                    str(cal),
+                ]
+            )
+            self.assertEqual(code, EXIT_ERROR, err)
+            self.assertEqual(out, "")
+            self.assertIn("source-group overlap (count 1)", err)
 
     def test_benchmark_same_dataset_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
