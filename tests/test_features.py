@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from collections import Counter
 
 from textforensics.features import (
     AI_CLICHES,
@@ -12,6 +13,7 @@ from textforensics.features import (
     _entropy,
     _sentence_starts,
     extract_features,
+    text_counts,
 )
 
 
@@ -78,13 +80,13 @@ class HelperTests(unittest.TestCase):
         self.assertGreater(_cv([1, 2, 3]), 0.0)
 
     def test_entropy_is_zero_for_empty(self):
-        self.assertEqual(_entropy([]), 0.0)
+        self.assertEqual(_entropy(Counter(), 0), 0.0)
 
     def test_entropy_is_zero_for_single_repeated_token(self):
-        self.assertAlmostEqual(_entropy(["a", "a"]), 0.0)
+        self.assertAlmostEqual(_entropy(Counter(a=2), 2), 0.0)
 
     def test_entropy_is_positive_for_mixed_tokens(self):
-        self.assertGreater(_entropy(["a", "b"]), 0.0)
+        self.assertGreater(_entropy(Counter(a=1, b=1), 2), 0.0)
 
 
 class SentenceStartsTests(unittest.TestCase):
@@ -96,6 +98,13 @@ class SentenceStartsTests(unittest.TestCase):
 
 
 class FeatureExtractionTests(unittest.TestCase):
+    def test_text_counts_use_the_same_segmentation_as_features(self):
+        for text in ("", " \t\n", "...?!", "Café. École. مرحبًا!", "- one\n\n- two\r\n"):
+            with self.subTest(text=text):
+                counts = text_counts(text)
+                features = extract_features(text)
+                self.assertEqual(counts, {key: features[key] for key in counts})
+
     def test_empty_text_yields_zero_counts(self):
         f = extract_features("")
         self.assertEqual(f["word_count"], 0)

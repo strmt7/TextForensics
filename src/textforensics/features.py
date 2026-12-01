@@ -4,6 +4,7 @@ import math
 import re
 import statistics
 from collections import Counter
+from itertools import islice
 from typing import Any
 
 WORD_RE = re.compile(r"\b[\w]+(?:['’][\w]+)?\b", re.UNICODE)
@@ -14,6 +15,7 @@ WORD_RE = re.compile(r"\b[\w]+(?:['’][\w]+)?\b", re.UNICODE)
 # py/polynomial-redos on the ``\s+`` form) and preserves the exact split
 # behaviour for every input. Requires Python >= 3.11 (see pyproject).
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s++(?=[A-Z0-9\"'“‘(])")
+_PARAGRAPH_RE = re.compile(r"\n\s*\n")
 
 _LIST_PREFIX_RE = re.compile(r"(?m)^(?P<leading>\s*+)(?P<bullet>[-*+]\s++)?")
 
@@ -73,11 +75,9 @@ def _cv(values: list[int]) -> float:
     return statistics.pstdev(values) / mean
 
 
-def _entropy(items: list[str]) -> float:
-    if not items:
+def _entropy(counts: Counter[str], total: int) -> float:
+    if not total:
         return 0.0
-    counts = Counter(items)
-    total = len(items)
     return -sum((n / total) * math.log2(n / total) for n in counts.values())
 
 
@@ -90,23 +90,40 @@ def _sentence_starts(sentences: list[str]) -> list[str]:
     return starts
 
 
-def extract_features(text: str) -> dict[str, Any]:
-    clean = text.strip()
-    words = WORD_RE.findall(clean)
-    lower_words = [w.lower() for w in words]
-    sentences = [s.strip() for s in SENTENCE_RE.split(clean) if s.strip()]
+def _split_structure(clean: str) -> tuple[list[str], list[str]]:
+    sentences = [segment for part in SENTENCE_RE.split(clean) if (segment := part.strip())]
     if not sentences and clean:
         sentences = [clean]
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", clean) if p.strip()]
+    paragraphs = [segment for part in _PARAGRAPH_RE.split(clean) if (segment := part.strip())]
+    return sentences, paragraphs
+
+
+def text_counts(text: str) -> dict[str, int]:
+    """Return the word, sentence, and paragraph counts used in reports."""
+    clean = text.strip()
+    sentences, paragraphs = _split_structure(clean)
+    return {
+        "word_count": sum(1 for _ in WORD_RE.finditer(clean)),
+        "sentence_count": len(sentences),
+        "paragraph_count": len(paragraphs),
+    }
+
+
+def extract_features(text: str) -> dict[str, Any]:
+    clean = text.strip()
+    lower_words = [word.lower() for word in WORD_RE.findall(clean)]
+    sentences, paragraphs = _split_structure(clean)
 
     sentence_lengths = [len(WORD_RE.findall(s)) for s in sentences]
     paragraph_lengths = [len(WORD_RE.findall(p)) for p in paragraphs]
-    token_count = len(words)
+    token_count = len(lower_words)
     vocab = Counter(lower_words)
     hapax = sum(1 for n in vocab.values() if n == 1)
 
-    trigrams = [tuple(lower_words[i : i + 3]) for i in range(max(0, token_count - 2))]
-    trigram_counts = Counter(trigrams)
+    trigram_total = max(0, token_count - 2)
+    trigram_counts = Counter(
+        zip(lower_words, islice(lower_words, 1, None), islice(lower_words, 2, None), strict=False)
+    )
     repeated_trigrams = sum(n - 1 for n in trigram_counts.values() if n > 1)
 
     lower = clean.lower()
@@ -126,14 +143,14 @@ def extract_features(text: str) -> dict[str, Any]:
         "paragraph_length_cv": _cv(paragraph_lengths),
         "type_token_ratio": (len(vocab) / token_count) if token_count else 0.0,
         "hapax_ratio": (hapax / len(vocab)) if vocab else 0.0,
-        "word_entropy": _entropy(lower_words),
+        "word_entropy": _entropy(vocab, token_count),
         "transition_density": (transition_hits * 100 / token_count) if token_count else 0.0,
         "cliche_density": (cliche_hits * 100 / token_count) if token_count else 0.0,
         "contraction_density": (len(CONTRACTION_RE.findall(clean)) * 100 / token_count)
         if token_count
         else 0.0,
         "punctuation_variety": punctuation_types,
-        "repeated_trigram_ratio": (repeated_trigrams / len(trigrams)) if trigrams else 0.0,
+        "repeated_trigram_ratio": (repeated_trigrams / trigram_total) if trigram_total else 0.0,
         "repeated_sentence_start_ratio": (repeated_starts / len(starts)) if starts else 0.0,
         "question_rate": (clean.count("?") / max(1, len(sentences))),
         "semicolon_rate": (clean.count(";") / max(1, len(sentences))),

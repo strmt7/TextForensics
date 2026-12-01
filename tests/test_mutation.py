@@ -1551,12 +1551,12 @@ class EquivalentBaselineTests(unittest.TestCase):
         # textforensics.engine (8 positions).
         (17, 81),
         (22, 22),
-        (84, 16),
-        (93, 8),
-        (94, 12),
-        (219, 21),
-        (220, 24),
-        (221, 16),
+        (87, 16),
+        (96, 8),
+        (97, 12),
+        (222, 21),
+        (223, 24),
+        (224, 16),
         # textforensics.evidence (71 positions).
         (1031, 23),
         (1033, 23),
@@ -3209,7 +3209,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in engine_unobs},
-            {(22, 22), (84, 16), (93, 8), (94, 12)},
+            {(22, 22), (87, 16), (96, 8), (97, 12)},
         )
         self.assertEqual({e["source_text"] for e in engine_unobs}, {"2", "0.0", "1.0"})
         # Two functions, hence two fingerprints (the three

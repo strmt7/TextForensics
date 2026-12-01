@@ -39,7 +39,7 @@ from .execution_policy import (
     ExecutionPolicy,
     assert_execution_allowed,
 )
-from .features import benign_variants, extract_features
+from .features import benign_variants, text_counts
 from .ledger import text_sha256, verify_ledger
 from .trust import TrustMap, assess_trust_map
 
@@ -520,7 +520,7 @@ def build_forensic_bundle(
         )
         for detector, prediction in zip(successful_detectors, predictions, strict=True)
     ]
-    features = extract_features(text)
+    counts = text_counts(text)
     conditions: InputConditions = extract_conditions(text, declared=declared_conditions)
     provenance = verify_ledger(ledger_path) if ledger_path else {}
     provenance = {
@@ -632,7 +632,7 @@ def build_forensic_bundle(
         legacy = {
             "verdict_integrity": _integrity_dict(
                 predictions,
-                int(features["word_count"]),
+                counts["word_count"],
                 robustness,
             ),
             "deprecated": True,
@@ -643,9 +643,7 @@ def build_forensic_bundle(
         generated_at_utc=generated_at_utc,
         content_sha256=text_sha256(text),
         input={
-            "word_count": features["word_count"],
-            "sentence_count": features["sentence_count"],
-            "paragraph_count": features["paragraph_count"],
+            **counts,
             "raw_text_included": False,
         },
         input_conditions=conditions.to_dict(),

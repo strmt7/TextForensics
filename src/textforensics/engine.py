@@ -76,8 +76,11 @@ def _analyze_text_internal(
     stability = 1.0
     if include_robustness:
         variant_scores = []
-        for variant in benign_variants(text).values():
-            variant_score, _, _ = _base_score(variant)
+        # Identical formatting variants have the same deterministic score.
+        for variant in dict.fromkeys(benign_variants(text).values()):
+            variant_score = score
+            if variant != text:
+                variant_score, _, _ = _base_score(variant)
             variant_scores.append(variant_score)
         if variant_scores:
             stability = max(

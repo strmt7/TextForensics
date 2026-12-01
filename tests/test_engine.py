@@ -54,6 +54,19 @@ class EngineContractTests(unittest.TestCase):
 
 
 class RobustnessTests(unittest.TestCase):
+    def test_analysis_scores_each_distinct_formatting_variant_once(self):
+        for text in ("I wrote the totals in the notebook.", "A note with    extra spaces."):
+            with (
+                self.subTest(text=text),
+                mock.patch.object(engine, "_base_score", wraps=engine._base_score) as score,
+            ):
+                result = analyze_text(text)
+                measured = [call.args[0] for call in score.call_args_list]
+                expected = set(benign_variants(text).values())
+                self.assertEqual(len(measured), len(expected))
+                self.assertEqual(set(measured), expected)
+                self.assertGreaterEqual(result.robustness_stability, 0.0)
+
     def test_benign_variants_include_original(self):
         text = "Hello world.\n\nSecond sentence."
         variants = benign_variants(text)
@@ -221,7 +234,7 @@ class EngineMutationKillTests(unittest.TestCase):
             mock.patch.object(
                 engine,
                 "benign_variants",
-                return_value={"original": "x", "variant": "y"},
+                return_value={"first": "y", "second": "z"},
             )
         )
         if disagreement is not None:
@@ -406,7 +419,7 @@ class EngineMutationKillTests(unittest.TestCase):
             mock.patch.object(
                 engine,
                 "benign_variants",
-                return_value={"original": "x", "variant": "y"},
+                return_value={"first": "y", "second": "z"},
             ),
         ):
             result = analyze_text("x")
@@ -424,7 +437,7 @@ class EngineMutationKillTests(unittest.TestCase):
             mock.patch.object(
                 engine,
                 "benign_variants",
-                return_value={"original": "x", "variant": "y"},
+                return_value={"first": "y", "second": "z"},
             ),
         ):
             result = _analyze_text_internal("x")

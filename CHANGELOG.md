@@ -73,6 +73,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   Calibrated charts appear when the analysis supplies a corresponding estimate.
 - The browser uses the server comparison endpoint and offers keyboard-accessible
   history, comparison, and report downloads.
+- The built-in analysis reuses scores for identical formatting variants.
+  Reports count text structure directly, and feature extraction reuses
+  token frequencies and streams trigrams into its frequency table.
 - Wheel metadata declares an SPDX license expression and packages the
   full AGPL license text.
 - audit anchors are now schema version 2 with versioned directory-hash
