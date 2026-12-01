@@ -210,7 +210,7 @@ async function handleAnalyze() {
         return;
     }
 
-    state.historyRequest?.abort();
+    cancelHistoryRequest();
     const request = new AbortController();
     state.analysisRequest = request;
     const started = performance.now();
@@ -218,11 +218,11 @@ async function handleAnalyze() {
     clearResults(true);
     setAnalyzing(true);
     try {
-        const data = elements.streamToggle.checked
+        const { data, analysis_id: serverId } = elements.streamToggle.checked
             ? await analyzeWithWebSocket(text, request.signal)
             : await analyzeWithREST(text, request.signal);
         if (!request.signal.aborted) {
-            handleCompleteAnalysis(data, Math.round(performance.now() - started), text);
+            handleCompleteAnalysis(data, Math.round(performance.now() - started), text, serverId);
             setStatus(elements.analysisStatus, 'Analysis complete.');
             elements.trustCoverage.focus();
         }
@@ -241,7 +241,7 @@ async function handleAnalyze() {
 
 function handleClear() {
     cancelAnalysis();
-    state.historyRequest?.abort();
+    cancelHistoryRequest();
     elements.textInput.value = '';
     setStatus(elements.analysisStatus);
     updateInputStats();
@@ -260,12 +260,12 @@ function analyzeWithWebSocket(text, signal) {
         const socket = new WebSocket(webSocketUrl(window.location));
         const observations = [];
         const disconnected = 'The analysis connection closed. Turn off streaming and retry.';
-        function finish(error, bundle) {
+        function finish(error, result) {
             signal.removeEventListener('abort', abort);
             socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
             if (socket.readyState < WebSocket.CLOSING) socket.close();
             if (error) reject(error);
-            else resolve(bundle);
+            else resolve(result);
         }
         function abort() {
             finish(signal.reason);
@@ -291,7 +291,7 @@ function analyzeWithWebSocket(text, signal) {
                         updateStreamingDetectorList(observations);
                         break;
                     case 'complete':
-                        finish(null, message.data);
+                        finish(null, message);
                         break;
                     case 'error':
                         finish(new Error(message.message || 'Analysis failed.'));
@@ -308,7 +308,7 @@ function analyzeWithWebSocket(text, signal) {
 async function analyzeWithREST(text, signal) {
     const response = await requestJson('/api/analyze', postJson({ text }, signal));
     if (!response.success) throw new Error(response.error || 'Analysis failed.');
-    return response.data;
+    return response;
 }
 
 function updateStreamingDetectorList(results) {
@@ -321,9 +321,9 @@ function detectorRows(analysis) {
     return [...observations, ...failures];
 }
 
-function handleCompleteAnalysis(data, elapsedMs, text = elements.textInput.value) {
+function handleCompleteAnalysis(data, elapsedMs, text = elements.textInput.value, serverId = null) {
     showAnalysis(data, elapsedMs);
-    addToHistory(data, text, elapsedMs);
+    addToHistory(data, text, elapsedMs, serverId);
     showTabHistory();
 }
 
@@ -612,16 +612,23 @@ function formatTime(stamp) {
     return Number.isNaN(date.getTime()) ? 'Unavailable' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function addToHistory(data, text = elements.textInput.value, elapsedMs = null) {
+function addToHistory(data, text = elements.textInput.value, elapsedMs = null, serverId = null) {
     const id = String(state.nextHistoryId++);
-    state.history.unshift({ id, text, data, elapsedMs });
+    state.history.unshift({ id, serverId, text, data, elapsedMs });
     if (state.history.length > MAX_TAB_HISTORY) state.history.pop();
-    state.selectedHistory = { source: 'tab', id };
+    state.selectedHistory = { tabId: id, serverId };
     renderHistory();
 }
 
-function historyRow(id, label, words, timestamp, consensus, source) {
-    const current = state.selectedHistory?.source === source && state.selectedHistory.id === id;
+function isCurrentHistoryItem(id, source, serverId = null) {
+    const current = state.selectedHistory;
+    if (!current) return false;
+    if (source === 'server') return current.serverId === id;
+    return current.tabId === id || (serverId !== null && current.serverId === serverId);
+}
+
+function historyRow(id, label, words, timestamp, consensus, source, serverId = null) {
+    const current = isCurrentHistoryItem(id, source, serverId);
     const calibrated = formatCalibratedProbability(consensus);
     return `<button type="button" class="history-item" data-id="${escapeAttr(id)}" aria-current="${current}">
         <span class="history-preview">
@@ -636,8 +643,8 @@ function historyRow(id, label, words, timestamp, consensus, source) {
 }
 
 function renderHistory() {
-    elements.historyList.innerHTML = state.history.length ? state.history.map(({ id, text, data }) =>
-        historyRow(id, text.trimStart().slice(0, 120) || 'Text analysis', data.input.word_count, data.generated_at_utc, data.consensus, 'tab'),
+    elements.historyList.innerHTML = state.history.length ? state.history.map(({ id, serverId, text, data }) =>
+        historyRow(id, text.trimStart().slice(0, 120) || 'Text analysis', data.input.word_count, data.generated_at_utc, data.consensus, 'tab', serverId),
     ).join('') : '<p class="history-empty">Analyses from this tab will appear here.</p>';
 }
 
@@ -657,10 +664,15 @@ function renderCurrentHistory() {
     updateCompareButton();
 }
 
-function showTabHistory() {
+function cancelHistoryRequest() {
     state.historyRequest?.abort();
-    state.historySource = 'tab';
+    state.historyRequest = null;
     setStatus(elements.historyStatus);
+}
+
+function showTabHistory() {
+    cancelHistoryRequest();
+    state.historySource = 'tab';
     renderCurrentHistory();
 }
 
@@ -671,7 +683,7 @@ function loadHistoryItem(id) {
     elements.textInput.value = item.text;
     updateInputStats();
     setStatus(elements.analysisStatus);
-    state.selectedHistory = { source: 'tab', id };
+    state.selectedHistory = { tabId: id, serverId: item.serverId };
     showAnalysis(item.data, item.elapsedMs);
     renderCurrentHistory();
     elements.trustCoverage.focus();
@@ -716,13 +728,16 @@ async function fetchHistoryBundle(id, signal) {
 }
 
 async function loadHistoryItemById(id) {
-    cancelAnalysis();
+    if (state.analysisRequest) {
+        cancelAnalysis();
+        clearResults();
+    }
     const request = startHistoryRequest();
     setStatus(elements.historyStatus, 'Opening analysis…');
     try {
         const data = await fetchHistoryBundle(id, request.signal);
         if (request.signal.aborted) return;
-        state.selectedHistory = { source: 'server', id };
+        state.selectedHistory = { serverId: id };
         showAnalysis(data);
         renderCurrentHistory();
         setStatus(elements.analysisStatus);
@@ -758,9 +773,7 @@ async function exportAnalysis(format) {
 
 function comparisonChoices() {
     const entries = state.historySource === 'tab' ? state.history : state.serverHistory;
-    return entries.filter(item => (
-        state.selectedHistory?.source !== state.historySource || state.selectedHistory.id !== item.id
-    ));
+    return entries.filter(item => !isCurrentHistoryItem(item.id, state.historySource, item.serverId));
 }
 
 function updateCompareButton() {

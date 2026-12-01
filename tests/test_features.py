@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import unittest
 from collections import Counter
+from unittest import mock
 
+from textforensics import features as feature_module
 from textforensics.features import (
     AI_CLICHES,
     CONTRACTION_RE,
@@ -118,6 +120,21 @@ class FeatureExtractionTests(unittest.TestCase):
     def test_word_count_matches_regex(self):
         f = extract_features("one two three four")
         self.assertEqual(f["word_count"], 4)
+
+    def test_feature_extraction_skips_recounting_unsplit_text(self):
+        examples = (
+            ("\u00a0Café’s couriers checked crate 2.\t", 5, 5, 0.0, 1),
+            ("Café’s couriers checked crate 2. They returned early.", 8, 4, 0.25, 3),
+        )
+        for text, word_count, mean_length, sentence_cv, scans in examples:
+            with self.subTest(text=text):
+                with mock.patch.object(feature_module, "WORD_RE", wraps=WORD_RE) as word_re:
+                    features = extract_features(text)
+                self.assertEqual(features["word_count"], word_count)
+                self.assertEqual(features["mean_sentence_length"], mean_length)
+                self.assertEqual(features["sentence_length_cv"], sentence_cv)
+                self.assertEqual(features["paragraph_length_cv"], 0.0)
+                self.assertEqual(word_re.findall.call_count, scans)
 
     def test_type_token_ratio_is_between_zero_and_one(self):
         f = extract_features("the cat the cat the dog")

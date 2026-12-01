@@ -268,6 +268,24 @@ class CliInProcessTests(unittest.TestCase):
         self.assertIn("plugin_health", payload)
         self.assertTrue(payload["plugin_health"])
 
+    def test_detectors_rich_shows_health(self):
+        from textforensics.rich_output import HAS_RICH
+
+        if not HAS_RICH:
+            self.skipTest("Rich is an optional dependency")
+        code, out, err = self._run_main(["detectors", "--rich"])
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertIn("Detector Health", out)
+        self.assertIn("builtin-heuristic", out)
+        self.assertNotIn('"detectors"', out)
+
+    def test_detectors_rich_fallback_keeps_stdout_json(self):
+        with patch("textforensics.rich_output.HAS_RICH", False):
+            code, out, err = self._run_main(["detectors", "--rich"])
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertTrue(json.loads(out)["plugin_health"])
+        self.assertIn("Rich is not installed", err)
+
     def test_report_json(self):
         # report outputs JSON by default
         code, out, err = self._run_main(["report"], stdin=TEXT)

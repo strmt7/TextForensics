@@ -175,11 +175,10 @@ def test_scan_results_long_spaced_detector_name_stays_on_one_line():
 # ---------------------------------------------------------------------------
 
 
-def test_report_summary_hash_and_defaults():
-    """Hash is 16 chars + ellipsis; missing scores are 0.00.
+def test_report_summary_hash_and_missing_integrity():
+    """Hash is 16 chars + ellipsis and missing integrity is omitted.
 
-    Kills NumberReplacer occ 18/19 (182: [:16] -> [:17]/[:15]) and
-    occ 20/21 (193: missing integrity score default 0.0 -> 1.0/-1.0).
+    Kills NumberReplacer occ 18/19 (182: [:16] -> [:17]/[:15]).
     """
     console = _console()
     print_report_summary(
@@ -188,16 +187,20 @@ def test_report_summary_hash_and_defaults():
     )
     out = _text(console)
     assert "abababababababab\u2026" in out
-    assert "(score 0.00)" in out
+    assert "integrity grade" not in out.lower()
 
 
-def test_report_summary_word_count_and_integrity_branches():
-    """Dict inputs take the .get branch; a score of 0.75 is shown.
+@pytest.mark.parametrize(
+    "legacy_fields",
+    [
+        {"verdict_integrity": {"grade": "A", "score": 0.75}},
+        {"legacy": {"verdict_integrity": {"grade": "A", "score": 0.75}}},
+    ],
+)
+def test_report_summary_word_count_and_legacy_integrity(legacy_fields):
+    """Display available legacy integrity values with a legacy label.
 
-    Kills AddNot occ 12 (184: dict word_count -> "-"), AddNot
-    occ 15 (193: dict integrity score -> 0.0) and NumberReplacer
-    occ 22/23 (193: non-dict integrity score default 0.0 -> 1.0/-1.0,
-    via integrity="not-a-dict" below).
+    Kills AddNot occ 12 (184: dict word_count -> "-").
     """
     console = _console()
     print_report_summary(
@@ -205,19 +208,13 @@ def test_report_summary_word_count_and_integrity_branches():
             "content_sha256": "ab" * 32,
             "input": {"word_count": 250},
             "trust_map": {},
-            "verdict_integrity": {"grade": "A", "score": 0.75},
+            **legacy_fields,
         },
         console=console,
     )
     out = _text(console)
     assert "Word count: 250" in out
-    assert "(score 0.75)" in out
-    console = _console()
-    print_report_summary(
-        {"content_sha256": "ab" * 32, "verdict_integrity": "not-a-dict"},
-        console=console,
-    )
-    assert "(score 0.00)" in _text(console)
+    assert "Legacy integrity grade: A (score 0.75)" in out
 
 
 def test_report_summary_consensus_and_provenance_panels():
@@ -238,6 +235,7 @@ def test_report_summary_consensus_and_provenance_panels():
     out = _text(console)
     assert "Consensus" in out
     assert "Family agreement: 0.8" in out
+    assert "Independent families: 2" in out
     assert "Provenance" in out
     assert "Ledger valid: True" in out
 
@@ -321,11 +319,7 @@ def test_trust_map_header_and_long_dimension_name():
     )
     out = _text(console)
     assert "Dimension" in out
-    # print_trust_map prints the table TWICE (pre-existing behaviour
-    # in the W5 code: c.print(table) appears twice at the end of
-    # print_trust_map), so the name appears on two lines; with
-    # no_wrap=False it would wrap onto two lines per print (four).
-    assert len([ln for ln in out.splitlines() if "word" in ln]) == 2
+    assert len([ln for ln in out.splitlines() if "word" in ln]) == 1
 
 
 # ---------------------------------------------------------------------------

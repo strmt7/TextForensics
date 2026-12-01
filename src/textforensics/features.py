@@ -114,11 +114,16 @@ def text_counts(text: str, *, word_count: int | None = None) -> dict[str, int]:
 def extract_features(text: str) -> dict[str, Any]:
     clean = text.strip()
     lower_words = [word.lower() for word in WORD_RE.findall(clean)]
+    token_count = len(lower_words)
     sentences, paragraphs = _split_structure(clean)
 
-    sentence_lengths = [len(WORD_RE.findall(s)) for s in sentences]
-    paragraph_lengths = [len(WORD_RE.findall(p)) for p in paragraphs]
-    token_count = len(lower_words)
+    # A single sentence accounts for all words. A single paragraph has zero length variation.
+    sentence_lengths = (
+        [token_count] if len(sentences) == 1 else [len(WORD_RE.findall(s)) for s in sentences]
+    )
+    paragraph_length_cv = 0.0
+    if len(paragraphs) > 1:
+        paragraph_length_cv = _cv([len(WORD_RE.findall(p)) for p in paragraphs])
     vocab = Counter(lower_words)
     hapax = sum(1 for n in vocab.values() if n == 1)
 
@@ -142,7 +147,7 @@ def extract_features(text: str) -> dict[str, Any]:
         "paragraph_count": len(paragraphs),
         "mean_sentence_length": statistics.mean(sentence_lengths) if sentence_lengths else 0.0,
         "sentence_length_cv": _cv(sentence_lengths),
-        "paragraph_length_cv": _cv(paragraph_lengths),
+        "paragraph_length_cv": paragraph_length_cv,
         "type_token_ratio": (len(vocab) / token_count) if token_count else 0.0,
         "hapax_ratio": (hapax / len(vocab)) if vocab else 0.0,
         "word_entropy": _entropy(vocab, token_count),

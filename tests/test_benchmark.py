@@ -1669,6 +1669,67 @@ def test_sample_only_proof_requires_explicit_diagnostic_mode(tmp_path):
     assert result["overlap_count"] == 0
 
 
+@pytest.mark.parametrize(
+    ("training_id", "evaluation_id"),
+    [
+        ("training-source", "evaluation-source"),
+        ("training-source", None),
+        (None, "evaluation-source"),
+    ],
+)
+def test_normalized_text_overlap_with_different_source_ids(tmp_path, training_id, evaluation_id):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    training_row = {"label": "human", "text": "The hummingbird left at dawn."}
+    evaluation_row = {"label": "human", "text": "  THE hummingbird   left at dawn.  "}
+    if training_id is not None:
+        training_row["source_document_id"] = training_id
+    if evaluation_id is not None:
+        evaluation_row["source_document_id"] = evaluation_id
+    _write_proof_rows(training, [training_row, {"label": "ai", "text": AI}])
+    _write_proof_rows(evaluation, [evaluation_row])
+
+    proof = benchmark.prove_disjointness(training, evaluation)
+    assert proof.status == "contaminated"
+    assert proof.overlap_count == 0
+    assert proof.group_overlap_count == 1
+    assert proof.training_count == 2
+    assert proof.evaluation_count == 1
+    assert proof.training_hash == hashlib.sha256(training.read_bytes()).hexdigest()
+    assert proof.evaluation_hash == hashlib.sha256(evaluation.read_bytes()).hexdigest()
+
+    fitted = calibrate_threshold_jsonl(training)
+    with pytest.raises(ValueError, match=r"source-group overlap \(count 1\)"):
+        benchmark_with_calibration_jsonl(evaluation, fitted, disjointness_proof=proof)
+
+
+def test_normalized_text_adds_only_overlap_unaccounted_for_by_shared_group(tmp_path):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    shared = {"label": "human", "text": "The latch is brass.", "source_document_id": "shared"}
+    _write_proof_rows(
+        training,
+        [
+            shared,
+            {"label": "human", "text": "First window draft.", "source_document_id": "window"},
+            {"label": "human", "text": "A gull flew inland.", "source_document_id": "gull-a"},
+        ],
+    )
+    _write_proof_rows(
+        evaluation,
+        [
+            shared,
+            {"label": "human", "text": "Revised window notes.", "source_document_id": "window"},
+            {"label": "human", "text": " A GULL flew inland. ", "source_document_id": "gull-b"},
+        ],
+    )
+
+    proof = benchmark.prove_disjointness(training, evaluation)
+    assert proof.status == "contaminated"
+    assert proof.overlap_count == 1
+    assert proof.group_overlap_count == 3
+
+
 class DisjointnessProofAuditW2Tests(unittest.TestCase):
     """CORE-06: held-out labels require a sample/group-level
     disjointness proof; reordering, relabelling and near-duplicate

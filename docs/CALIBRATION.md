@@ -74,9 +74,11 @@ uses the middle and right columns of this diagram.
 
 `prove_disjointness` checks for shared text and shared source-document
 groups. Give excerpts and revisions of one source the same
-`source_document_id` and keep that group within one split. The accepted identifiers also include
-`document_id`, `source_id` and `group_id`. When an identifier is absent,
-group matching falls back to whitespace- and case-normalized text.
+`source_document_id` and keep that group within one split. The accepted
+identifiers also include `document_id`, `source_id` and `group_id`.
+Group matching compares whitespace- and case-normalized text across all
+rows, including rows with different or missing IDs. When the same group
+matches that text in both splits, the proof counts the overlap once.
 
 ```python
 from textforensics import prove_disjointness

@@ -296,7 +296,7 @@ class SdistWithProvenance(sdist):
             epoch_int = int(epoch)
         except ValueError:
             return
-        if epoch_int <= 0:
+        if epoch_int < 0:
             return
         for dirpath, dirnames, filenames in os.walk(base_dir):
             for name in filenames:
@@ -330,7 +330,7 @@ class SdistWithProvenance(sdist):
             epoch_int = int(epoch)
         except ValueError:
             return
-        if epoch_int <= 0:
+        if epoch_int < 0:
             return
         for archive in self.archive_files:
             if not archive.endswith(".tar.gz"):

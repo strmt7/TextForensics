@@ -414,17 +414,19 @@ def _sample_and_group_hashes(
     path: Path,
     *,
     strict: bool = True,
+    group_pairs: set[tuple[str, bytes]] | None = None,
 ) -> tuple[list[str], list[str], int, list[str], str]:
     """Hash every row of a JSONL file at sample and group level.
 
     Returns ``(sample_hashes, group_hashes, valid_row_count, errors, dataset_sha)``.
     A sample hash covers the raw ``text`` only, so relabelling a row
-    does not hide it.  A group hash covers either an explicit source
-    identifier (``source_document_id`` / ``document_id`` /
-    ``source_id`` / ``group_id``) or the whitespace/case-normalized
-    text, so sentence/edited variants of one source document cannot
-    cross splits undetected.  In strict mode an unparseable line
-    raises; otherwise it is skipped and recorded in ``errors``.
+    does not hide it. The primary group uses the source identifier
+    (``source_document_id`` / ``document_id`` /
+    ``source_id`` / ``group_id``) when present and normalized text otherwise.
+    When supplied, ``group_pairs`` collects each primary group hash paired
+    with its whitespace/case-normalized text hash.
+    In strict mode an unparseable line raises. In lenient mode it is skipped
+    and recorded in ``errors``.
     """
     sample_hashes: list[str] = []
     group_hashes: list[str] = []
@@ -452,14 +454,13 @@ def _sample_and_group_hashes(
             if not isinstance(text, str):
                 text = json.dumps(text, sort_keys=True, ensure_ascii=False)
             sample_hashes.append(_compute_content_hash(text))
-            group_key: str | None = None
+            normalized = _normalize_text_for_group(text)
+            group_key = f"text:{normalized}"
             for field_name in _GROUP_ID_FIELDS:
                 value = row.get(field_name)
                 if isinstance(value, str) and value.strip():
                     group_key = f"id:{field_name}:{value.strip()}"
                     break
-            if group_key is None:
-                group_key = f"text:{_normalize_text_for_group(text)}"
             group_hashes.append(
                 hashlib.sha256(
                     json.dumps(
@@ -470,6 +471,9 @@ def _sample_and_group_hashes(
                     ).encode("utf-8")
                 ).hexdigest()
             )
+            if group_pairs is not None:
+                normalized_hash = hashlib.sha256(normalized.encode("utf-8")).digest()
+                group_pairs.add((group_hashes[-1], normalized_hash))
             count += 1
     return sample_hashes, group_hashes, count, errors, digest.hexdigest()
 
@@ -483,8 +487,10 @@ def prove_disjointness(
     """Prove (or fail to prove) that two JSONL datasets are disjoint.
 
     Sample-level overlap catches reordered, relabelled and duplicated
-    rows; group-level overlap catches repeated source-document ids
-    with changed text and whitespace/case variants of the same text.
+    rows. Group-level overlap catches repeated source IDs with changed text
+    and whitespace/case variants of the same text regardless of source ID.
+    A normalized-text match counts separately only when no shared group
+    already matches that text on both sides.
     Any read/parse failure, or an empty side, yields status
     ``"unknown"`` — never ``"verified"``.  With ``strict=False``
     unparseable lines are skipped and recorded in ``errors``; the
@@ -521,9 +527,11 @@ def prove_disjointness(
             group_overlap_count=-1,
             errors=(f"Could not hash evaluation file: {exc}",),
         )
+    train_group_pairs: set[tuple[str, bytes]] = set()
+    eval_group_pairs: set[tuple[str, bytes]] = set()
     try:
         train_samples, train_groups, train_count, train_errors, sampled_sha = (
-            _sample_and_group_hashes(training_path, strict=strict)
+            _sample_and_group_hashes(training_path, strict=strict, group_pairs=train_group_pairs)
         )
         if sampled_sha != training_hash:
             raise DatasetFormatError(
@@ -542,7 +550,7 @@ def prove_disjointness(
         )
     try:
         eval_samples, eval_groups, eval_count, eval_errors, sampled_sha = _sample_and_group_hashes(
-            evaluation_path, strict=strict
+            evaluation_path, strict=strict, group_pairs=eval_group_pairs
         )
         if sampled_sha != evaluation_hash:
             raise DatasetFormatError(
@@ -572,7 +580,10 @@ def prove_disjointness(
             errors=errors + ("An empty dataset cannot prove disjointness.",),
         )
     overlap = len(set(train_samples) & set(eval_samples))
-    group_overlap = len(set(train_groups) & set(eval_groups))
+    shared_groups = set(train_groups) & set(eval_groups)
+    shared_texts = {text for _, text in train_group_pairs} & {text for _, text in eval_group_pairs}
+    texts_in_shared_groups = {text for _, text in train_group_pairs & eval_group_pairs}
+    group_overlap = len(shared_groups) + len(shared_texts - texts_in_shared_groups)
     status = "contaminated" if (overlap or group_overlap) else "verified"
     return DisjointnessProof(
         status=status,

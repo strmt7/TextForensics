@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -85,6 +87,24 @@ class TestPageRendering:
         resp = client.get("/")
         assert resp.headers.get("X-Content-Type-Options") == "nosniff"
         assert resp.headers.get("Cache-Control") == "no-store"
+
+
+@pytest.mark.parametrize("case", ["history-cancellation", "comparison-selection"])
+def test_browser_interactions(case):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not available for the browser interaction test")
+    harness = Path(__file__).with_name("web_ui_interactions_harness.js")
+    app_js = src_path / "textforensics" / "web_ui" / "static" / "app.js"
+    result = subprocess.run(
+        [node, str(harness), str(app_js), case],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "Browser interaction checks passed."
 
 
 # ── Health / Version endpoints ──────────────────────────────────────
@@ -211,6 +231,7 @@ class TestAnalyzeResponseModel:
         resp = AnalyzeResponse(success=False, error="something broke")
         assert resp.success is False
         assert resp.error == "something broke"
+        assert resp.analysis_id is None
 
 
 # ── Integration: run_all_detectors ─────────────────────────────────
@@ -684,24 +705,19 @@ class TestHistoryEndpoint:
         with TestClient(_create_web_app(settings)) as client:
             response = client.post("/api/analyze", json={"text": "This result is temporary."})
             assert response.status_code == 200
+            assert response.json()["analysis_id"] is None
             assert client.get("/api/history").json() == {"entries": [], "total": 0, "returned": 0}
 
     def test_history_by_id(self, client):
-        # Run analysis
-        text = "Single text for history ID lookup."
-        resp = client.post("/api/analyze", json={"text": text})
-        data = resp.json()["data"]
-        _ = data.get("id", "")
-
-        # Note: The current implementation stores with UUID, so we need to get it from history first
-        resp = client.get("/api/history?limit=1")
-        history_data = resp.json()
-        entries = history_data.get("entries", [])
-
-        if entries:
-            entry_id = entries[0]["id"]
-            resp = client.get(f"/api/history/{entry_id}")
-            assert resp.status_code == 200
+        response = client.post("/api/analyze", json={"text": "Single text for history ID lookup."})
+        assert response.status_code == 200
+        result = response.json()
+        analysis_id = result["analysis_id"]
+        entries = client.get("/api/history?limit=1").json()["entries"]
+        assert entries[0]["id"] == analysis_id
+        saved = client.get(f"/api/history/{analysis_id}")
+        assert saved.status_code == 200
+        assert saved.json()["data"] == result["data"]
 
     def test_history_not_found(self, client):
         resp = client.get("/api/history/nonexistent-id")
@@ -735,22 +751,18 @@ class TestWebSocketHistoryStorage:
         with client.websocket_connect("/ws/analyze") as ws:
             ws.send_json({"type": "analyze", "text": text})
 
-            messages = []
             for _ in range(20):
-                try:
-                    data = ws.receive_json()
-                    messages.append(data)
-                    if data.get("type") == "complete":
-                        break
-                except Exception:
+                result = ws.receive_json()
+                if result["type"] == "complete":
                     break
 
-        assert len(messages) >= 1
-
-        # Check that analysis was stored in history
-        resp = client.get("/api/history?limit=1")
-        history_data = resp.json()
-        assert history_data["total"] >= 1
+        assert result["type"] == "complete"
+        analysis_id = result["analysis_id"]
+        entries = client.get("/api/history?limit=1").json()["entries"]
+        assert entries[0]["id"] == analysis_id
+        saved = client.get(f"/api/history/{analysis_id}")
+        assert saved.status_code == 200
+        assert saved.json()["data"] == result["data"]
 
 
 # -- Collaboration Session Management -----------------------------------

@@ -482,6 +482,7 @@ if BaseModel is not None:
         success: bool
         data: dict[str, Any] | None = None
         error: str | None = None
+        analysis_id: str | None = None
 
     class ExportRequest(BaseModel):
         data: dict[str, Any]
@@ -811,8 +812,8 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
             )
             bundle = build_forensic_bundle(checked(req.text), execution_policy=policy)
             result = bundle.to_dict()
-            store_analysis(result)
-            return AnalyzeResponse(success=True, data=result)
+            analysis_id = store_analysis(result)
+            return AnalyzeResponse(success=True, data=result, analysis_id=analysis_id)
         except HTTPException:
             raise
         except Exception as exc:
@@ -1259,7 +1260,9 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                             exclude_ws_key=ws_key,
                         )
 
-                    await websocket.send_json({"type": "complete", "data": result_data})
+                    await websocket.send_json(
+                        {"type": "complete", "data": result_data, "analysis_id": analysis_id}
+                    )
 
                 else:
                     await websocket.send_json(_ws_error_body(422))

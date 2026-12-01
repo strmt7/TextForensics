@@ -31,6 +31,7 @@ Test layout:
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
@@ -299,12 +300,9 @@ def build_venv(tmp_path_factory):
     return python
 
 
-@pytest.fixture(scope="module")
-def built_sdist(tmp_path_factory, build_venv):
-    """Build a real sdist from the repo under test; return its path."""
-    outdir = tmp_path_factory.mktemp("w6b-sdist")
+def _build_sdist(build_venv: Path, outdir: Path, *, epoch: str = "1704067200") -> Path:
     env = {
-        "SOURCE_DATE_EPOCH": "1704067200",
+        "SOURCE_DATE_EPOCH": epoch,
         "PYTHONHASHSEED": "0",
     }
     result = _run(
@@ -324,6 +322,23 @@ def built_sdist(tmp_path_factory, build_venv):
     sdists = sorted(outdir.glob("*.tar.gz"))
     assert len(sdists) == 1, sdists
     return sdists[0]
+
+
+@pytest.fixture(scope="module")
+def built_sdist(tmp_path_factory, build_venv):
+    """Build a real sdist from the repo under test; return its path."""
+    return _build_sdist(build_venv, tmp_path_factory.mktemp("w6b-sdist"))
+
+
+def test_sdist_normalizes_zero_epoch(tmp_path, build_venv):
+    sdist_path = _build_sdist(build_venv, tmp_path, epoch="0")
+
+    with (
+        gzip.open(sdist_path, "rb") as compressed,
+        tarfile.open(fileobj=compressed, mode="r:") as archive,
+    ):
+        assert {member.mtime for member in archive.getmembers()} == {0}
+        assert compressed.mtime == 0
 
 
 def _read_provenance_from_sdist(sdist_path: Path) -> dict:

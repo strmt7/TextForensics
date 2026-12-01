@@ -16,11 +16,12 @@
 
 **How to check:**
 ```bash
-# List all detectors and their health
 textforensics detectors --health
+```
 
-# Programmatic
+```python
 from textforensics import list_detector_health
+
 for status in list_detector_health():
     print(f"{status['entry_point']}: {status['status']} ({status.get('detector_id', '?')})")
 ```
@@ -46,8 +47,8 @@ textforensics drift snapshot -o current.json
 textforensics drift compare baseline.json current.json
 ```
 
-Use `drift report baseline.json current.json --rich` for a terminal summary of
-detector status, paired probes, findings, and limitations. Install
+Use `textforensics drift report baseline.json current.json --rich` for a terminal
+summary of detector status, paired probes, findings, and limitations. Install
 `textforensics[cli-rich]` to enable it. Add `-o report.json` to save the complete
 report as JSON.
 
@@ -63,19 +64,27 @@ both snapshots.
 textforensics drift compare baseline.json current.json --corpus data/probe_corpus.json
 ```
 
-The Python API can compare snapshots from a saved store.
+The Python API can compare the baseline and current snapshots created with
+the bundled corpus.
 
 ```python
+from importlib.resources import as_file, files
+
 from textforensics import DriftObservatory
 
-obs = DriftObservatory(corpus_path="data/probe_corpus.json")
-obs.load_snapshots("artifacts/drift/snapshots.json")
+corpus = files("textforensics").joinpath("data", "drift_corpus.json")
+with as_file(corpus) as corpus_path:
+    obs = DriftObservatory(corpus_path=corpus_path)
+obs.load_snapshots("baseline.json")
+obs.load_snapshots("current.json", replace=False)
 report = obs.compare_snapshots(obs.snapshots[-2], obs.snapshots[-1])
 
 # Check for drift
 if report["overall"]["status"] == "drift_detected":
     print(f"DRIFT: {report['overall']['detectors_with_drift']} detector(s) drifted")
 ```
+
+Use `obs.save_snapshots("snapshots.json")` to save both snapshots in one store.
 
 Paired score statistics require a common native score definition, direction,
 and range. If those declarations differ, the score distribution has status
@@ -85,7 +94,7 @@ alert.
 
 **Alerting thresholds:**
 - **Critical**: Human FPR increased by ≥ 5 percentage points
-- **Critical**: Behavioral drift detected with claim_allowed=True
+- **Critical**: A detector reports `behavioral_drift_detected` with `drift_claim_allowed`
 - **Warning**: Score distribution shift above threshold
 - **Warning**: Calibration artifact changed without version explanation
 - **Warning**: Provider version metadata missing or changed
@@ -97,20 +106,36 @@ alert.
 - Dataset fingerprint stability (no silent contamination)
 - Calibration-evaluation disjointness
 
-**How to check:**
+Supply separate calibration and evaluation JSONL files with `text` and `label`
+fields. Use `human` or `ai` labels and share a `source_document_id` across
+samples derived from the same document. The benchmark checks sample and
+source-group overlap and records `held_out_evaluation` when disjointness is
+verified. Save each run to a fresh output path and use `verify` to recompute its
+metrics from the recorded counts.
+
 ```bash
-# Run benchmark evaluation
-textforensics benchmark run --dataset data/raid_en.jsonl
+textforensics benchmark artifacts/benchmark/raid_en_evaluation.jsonl \
+  --calibration-dataset artifacts/benchmark/raid_en_calibration.jsonl \
+  > artifacts/benchmark/raid_en_evaluation_result.json
+textforensics verify --benchmark artifacts/benchmark/raid_en_evaluation_result.json
+```
 
-# Verify dataset fingerprint
-textforensics benchmark fingerprint --verify --file data/raid_en.jsonl
+Save the evaluation dataset fingerprint when recording the run inputs.
 
-# Programmatic
-from textforensics import verify_benchmark, verify_calibration
+```bash
+textforensics fingerprint artifacts/benchmark/raid_en_evaluation.jsonl \
+  --name raid_en --split evaluation -o artifacts/benchmark/raid_en_fingerprint.json
+```
 
-report = verify_benchmark("artifacts/benchmark/raid_en_evaluation.json")
+Later, check the dataset against the saved fingerprint.
+
+```python
+from textforensics import load_fingerprint, verify_fingerprint
+
+fingerprint = load_fingerprint("artifacts/benchmark/raid_en_fingerprint.json")
+report = verify_fingerprint("artifacts/benchmark/raid_en_evaluation.jsonl", fingerprint)
 if not report["valid"]:
-    print(f"BENCHMARK FAILURE: {report['errors']}")
+    raise SystemExit(report["errors"])
 ```
 
 **Alerting thresholds:**
@@ -168,7 +193,7 @@ artifacts/
 ```
 
 **Integrity:**
-- Calibration artifacts contain `calibration_record_hash` for self-verification
+- Threshold-selection artifacts contain a `calibration_record_hash`
 - Case files contain `case_sha256` for integrity verification
 - Dataset fingerprints hash sample-level content
 - Provenance ledgers use chained hashes
@@ -182,13 +207,24 @@ result = verify_case_file_path('artifacts/case-files/case_20261102.json')
 print('Valid:', result['valid'], 'Errors:', result['errors'])
 "
 
-# Verify calibration artifact hash
-python -c "
-from textforensics import load_threshold_artifact
-artifact = load_threshold_artifact('artifacts/calibration/en_builtin_v0_1_0.json')
-print('Dataset hash:', artifact['calibration_dataset_hash'])
-print('Record hash:', artifact['calibration_record_hash'])
-"
+# Verify the hash of a threshold-selection artifact
+python - <<'PY'
+import hashlib
+import json
+
+from textforensics.calibration import load_threshold_artifact
+
+artifact = load_threshold_artifact("artifacts/calibration/en_builtin_heuristic_v0_1_0.json")
+expected_hash = artifact.pop("calibration_record_hash")
+canonical = json.dumps(
+    artifact, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+)
+actual_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+if actual_hash != expected_hash:
+    raise SystemExit("Calibration record hash mismatch.")
+print("Dataset hash:", artifact["calibration_dataset_hash"])
+print("Verified record hash:", actual_hash)
+PY
 ```
 
 ---
@@ -203,14 +239,16 @@ print('Record hash:', artifact['calibration_record_hash'])
 cp backup/artifacts/calibration/en_builtin_heuristic_v0_1_0.json \
    artifacts/calibration/
 
-# Verify the restored artifact
+# Read the restored threshold and calibration FPR
 python -c "
-from textforensics import load_threshold_artifact
+from textforensics.calibration import load_threshold_artifact
 artifact = load_threshold_artifact('artifacts/calibration/en_builtin_heuristic_v0_1_0.json')
 print('Threshold:', artifact['threshold'])
 print('FPR:', artifact['observed_false_positive_rate'])
 "
 ```
+
+After restoring, verify the record hash using the backup integrity check above.
 
 **Provenance ledger:**
 ```bash
@@ -226,12 +264,17 @@ if result['errors']:
 ```
 
 **Drift snapshots:**
+
+Load the saved store with the same corpus used to take the snapshots. This
+example uses a backed-up custom corpus. For snapshots from the bundled corpus,
+load the resource as shown in the monitoring example.
+
 ```bash
 # Restore and verify drift snapshots
 python -c "
 from textforensics import DriftObservatory
 
-obs = DriftObservatory(corpus_path='data/probe_corpus.json')
+obs = DriftObservatory(corpus_path='artifacts/drift/probe_corpus.json')
 obs.load_snapshots('artifacts/drift/snapshots.json')
 print(f'Loaded {len(obs.snapshots)} snapshots')
 print(f'Corpus hash: {obs.corpus_sha256}')
@@ -240,24 +283,29 @@ print(f'Corpus hash: {obs.corpus_sha256}')
 
 ### 3.2 Calibration Replay
 
-When calibration artifacts are lost, replay the calibration pipeline:
+Replay with the original datasets, detector version, and target FPR. To
+recreate a threshold-selection artifact, run `select-threshold` on the
+calibration split.
+
+```bash
+textforensics select-threshold data/calibration/en.jsonl --target-fpr 0.01 \
+  -o artifacts/calibration/en_builtin_heuristic_v0_1_0.json
+```
+
+Replay the held-out evaluation and compare the threshold and FPR against
+your saved results.
 
 ```python
-from textforensics import run_calibration_evaluation
+from textforensics.calibration import run_calibration_evaluation
 
-# Replay with committed data
 result = run_calibration_evaluation(
     calibration_path="data/calibration/en.jsonl",
     evaluation_path="data/evaluation/en.jsonl",
     target_fpr=0.01,
 )
 
-# Verify results match expected values
-cal = result["calibration_result"]
-eval_ = result["evaluation_result"]
-
-assert abs(cal["threshold"] - EXPECTED_THRESHOLD) < 0.001
-assert eval_["contamination_detected"] is False
+print("Threshold:", result["calibration_result"]["threshold"])
+print("Held-out FPR:", result["evaluation_result"]["false_positive_rate"])
 ```
 
 ### 3.3 Audit Anchor Recovery
@@ -312,7 +360,7 @@ When a case file's provenance chain is broken:
    - No version change? → Investigate data distribution change
 3. Revalidate calibration:
    ```python
-   from textforensics import run_calibration_evaluation
+   from textforensics.calibration import run_calibration_evaluation
 
    result = run_calibration_evaluation(cal_path, eval_path, target_fpr=0.01)
    ```
@@ -331,12 +379,13 @@ When a case file's provenance chain is broken:
 1. **Do not publish or use results from a contaminated benchmark**
 2. Identify the contamination source:
    ```python
-   from textforensics import validate_no_contamination
+   from textforensics.calibration import validate_no_contamination
 
    report = validate_no_contamination(cal_path, eval_path)
    if report["contamination_detected"]:
-       print(f"Shared samples: {report['shared_samples']}")
-       print(f"Shared hashes: {report['shared_hashes'][:5]}")
+       print(f"Shared samples: {report['proof']['overlap_count']}")
+       print(f"Shared source groups: {report['group_overlap_count']}")
+       print(f"Shared sample hashes: {report['shared_hashes'][:5]}")
    ```
 3. Recreate disjoint datasets from authoritative source
 4. Re-run calibration and evaluation with fresh data

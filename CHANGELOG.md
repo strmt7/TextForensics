@@ -78,6 +78,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   evidence references and limitations alongside each covered dimension.
 - Drift reports show paired probe coverage and failures on both sides
   of a comparison.
+- Terminal reports show the consensus verdict, family counts, and warnings.
+  The Trust Map renders once.
 - Threshold sweeps reuse sorted scores when counting outcomes. Dataset
   overlap checks reuse fingerprints from the same content read.
 - The web workspace leads with Trust Map coverage and detector observations.
@@ -86,7 +88,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   history, comparison, and report downloads.
 - The built-in analysis reuses scores for identical formatting variants.
   Reports count text structure directly, and feature extraction reuses
-  token frequencies and streams trigrams into its frequency table.
+  token frequencies, avoids redundant word scans for single paragraphs,
+  and streams trigrams into its frequency table.
 - Wheel metadata declares an SPDX license expression and packages the
   full AGPL license text.
 - audit anchors are now schema version 2 with versioned directory-hash
@@ -119,6 +122,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Browser history clears canceled loading states. Comparisons use the saved
+  analysis ID to exclude the current run across tab and server history.
+- Held-out validation detects normalized text duplicates across source IDs.
 - Held-out evaluation errors identify shared source groups when the
   samples themselves differ.
 - Benchmarks and calibration checks use fingerprints of the exact input
@@ -126,6 +132,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   to label calibrated evaluation as held out.
 - Rich report output shows a terminal summary. When Rich is unavailable,
   the CLI writes valid JSON and sends the warning to stderr.
+- Detector health uses the same Rich and JSON fallback behavior.
+- Reproducible source archives honor `SOURCE_DATE_EPOCH=0`.
 - Deterministic reports reject malformed fixed timestamps before running detectors.
 - Readiness checks look for critical disk shortages on every configured storage path,
   even after a warning on an earlier path.

@@ -514,6 +514,13 @@ def test_report_rich_prints_summary_panel(tmp_path):
     assert code == EXIT_OK
     assert "Forensic Report Summary" in out
     assert "textforensics.forensic-bundle/" not in out
+    assert "Verdict: abstain" in out
+    assert "Independent families: 1" in out
+    assert "Voting families: 0" in out
+    assert "Family agreement: Unavailable" in out
+    assert "Consensus requires multiple methodologically independent" in out
+    assert "integrity grade" not in out.lower()
+    assert out.count("text_length") == 1
 
     target = tmp_path / "report.json"
     args = _args([*argv, "-o", str(target)])

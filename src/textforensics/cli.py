@@ -685,7 +685,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="List installed detector adapters.",
     )
     detectors.add_argument("--health", action="store_true")
-    detectors.add_argument("--rich", action="store_true", help="Use Rich-formatted terminal output")
+    detectors.add_argument("--rich", action="store_true", help="Show detector health as a table.")
 
     # Schema validation commands
     schema_cmd = sub.add_parser("schema", help="Validate and inspect JSON schemas.")
@@ -1869,19 +1869,16 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
     elif args.command == "detectors":
         payload = {
             "detectors": list_detector_metadata(),
-            "plugin_health": list_detector_health() if args.health else [],
+            "plugin_health": list_detector_health() if args.health or args.rich else [],
         }
-        _write_json(None, payload)
-        if getattr(args, "rich", False):
-            from .rich_output import HAS_RICH as _has_rich
+        if args.rich:
             from .rich_output import print_detector_health
 
-            if _has_rich:
-                print_detector_health(payload["plugin_health"])
-            else:
-                print(
-                    "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]"
-                )
+            _write_rich_or_json(
+                None, payload, lambda: print_detector_health(payload["plugin_health"])
+            )
+        else:
+            _write_json(None, payload)
 
     elif args.command == "schema":
         from .schema import (

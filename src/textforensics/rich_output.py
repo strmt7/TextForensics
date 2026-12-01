@@ -187,19 +187,27 @@ def print_report_summary(
     trust_map = data.get("trust_map", {})
     overall = trust_map.get("overall", "unknown") if isinstance(trust_map, dict) else "unknown"
 
-    # Integrity
-    integrity = data.get("verdict_integrity", {})
-    grade = integrity.get("grade", "N/A") if isinstance(integrity, dict) else "N/A"
-    int_score = integrity.get("score", 0.0) if isinstance(integrity, dict) else 0.0
-
     # IF-18: every interpolated value below is report data, escaped
     # before it meets the trusted markup tags.
+    summary = (
+        f"[bold]Content SHA-256:[/] {escape(str(content_hash))}\n"
+        f"[bold]Word count:[/] {escape(str(word_count))}\n"
+        f"[bold]Trust Map overall:[/] [bold]{escape(str(overall))}[/]"
+    )
+    legacy = data.get("legacy")
+    integrity = data.get("verdict_integrity")
+    if integrity is None and isinstance(legacy, dict):
+        integrity = legacy.get("verdict_integrity")
+    if isinstance(integrity, dict):
+        grade = integrity.get("grade")
+        score = integrity.get("score")
+        if isinstance(grade, str) and type(score) in (int, float):
+            summary += (
+                f"\n[bold]Legacy integrity grade:[/] [bold]{escape(grade)}[/] (score {score:.2f})"
+            )
     c.print(
         Panel(
-            f"[bold]Content SHA-256:[/] {escape(str(content_hash))}\n"
-            f"[bold]Word count:[/] {escape(str(word_count))}\n"
-            f"[bold]Trust Map overall:[/] [bold]{escape(str(overall))}[/]\n"
-            f"[bold]Integrity grade:[/] [bold]{escape(str(grade))}[/] (score {int_score:.2f})",
+            summary,
             title="Forensic Report Summary",
             border_style="blue",
         )
@@ -211,14 +219,25 @@ def print_report_summary(
     # Consensus panel
     consensus = data.get("consensus", {})
     if consensus:
-        agreement = consensus.get("family_agreement", "-")
-        families = consensus.get("family_count", "-")
+        verdict = str(consensus.get("verdict", "unknown"))
+        agreement = consensus.get("family_agreement")
+        agreement_text = "Unavailable" if agreement is None else str(agreement)
+        families = consensus.get("independent_families", consensus.get("family_count", "-"))
+        consensus_lines = [
+            f"[bold]Verdict:[/] {escape(verdict)}",
+            f"[bold]Independent families:[/] {escape(str(families))}",
+        ]
+        if (voting_families := consensus.get("voting_families")) is not None:
+            consensus_lines.append(f"[bold]Voting families:[/] {escape(str(voting_families))}")
+        consensus_lines.append(f"[bold]Family agreement:[/] {escape(agreement_text)}")
+        consensus_lines.extend(
+            f"[yellow]{escape(str(warning))}[/]" for warning in consensus.get("warnings") or ()
+        )
         c.print(
             Panel(
-                f"[bold]Family agreement:[/] {escape(str(agreement))}\n"
-                f"[bold]Families:[/] {escape(str(families))}",
+                "\n".join(consensus_lines),
                 title="Consensus",
-                border_style="green",
+                border_style=_verdict_style(verdict),
             )
         )
 
@@ -369,8 +388,6 @@ def print_trust_map(
             Text(str(d_state), style=style),
             Text(str(d_reason)),
         )
-
-    c.print(table)
 
     c.print(table)
 

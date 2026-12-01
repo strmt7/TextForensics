@@ -15,16 +15,23 @@ Core:
   silently succeeding.
 
 Optional surfaces:
-- API server: `textforensics[api]`
+- API server and browser UI: `textforensics[api]`
 - MCP server: `textforensics[mcp]`
 - both: `textforensics[all]`
 
 ## pip / virtualenv
 
+Create a virtual environment from the root of the TextForensics checkout.
+
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
+```
+
+Activate it with `source .venv/bin/activate` on macOS or Linux. On Windows,
+use `.venv\Scripts\activate.bat` in Command Prompt or
+`.\.venv\Scripts\Activate.ps1` in PowerShell. Then install TextForensics.
+
+```bash
 python -m pip install -U pip
 python -m pip install .
 textforensics --version
@@ -49,13 +56,16 @@ For optional extras, use the package-manager syntax supported by your pipx versi
 
 ## uv
 
+Run these commands from the root of the checkout.
+
 ```bash
 uv venv
-uv pip install -e .
-uv run textforensics --version
+uv pip install .
+uv run --no-sync textforensics --version
 ```
 
-TextForensics does not require uv; this is only an alternative installer.
+The `--no-sync` flag runs the CLI using the virtual environment prepared by
+`uv pip install`.
 
 ## Docker
 
@@ -70,11 +80,9 @@ Then check:
 http://127.0.0.1:8765/healthz
 ```
 
-The image runs `textforensics serve` (see `Dockerfile`: `CMD
-["serve"]`), so it serves the JSON API only — the browser UI is not
-available from the container (`GET /` returns 404; the API has no
-root route). To run the browser UI, use `textforensics web` on a
-bare server (see below) instead of the container image.
+The image defaults to `textforensics serve`, which provides the JSON API
+and returns 404 for `GET /`. See the browser UI setup below for the
+separate `textforensics web` command.
 
 The image:
 - runs as an unprivileged numeric UID/GID;
@@ -131,6 +139,9 @@ textforensics serve --host 0.0.0.0 --allow-remote
 This guard reduces accidental exposure; it is not authentication.
 
 ## Browser UI (bare server / VM)
+
+The browser UI requires the `api` extra. From the checkout, install it with
+`python -m pip install ".[api]"` in your virtual environment.
 
 `textforensics serve` is API-only: it serves no HTML at `/` (that
 route returns 404). The browser UI is a separate command,
@@ -198,10 +209,19 @@ Invalid configuration fails fast.
 
 ## Offline environments
 
-The core package has no mandatory third-party runtime dependency. Build/download wheels for optional extras in a connected environment, transfer the wheelhouse, then install with:
+Build the TextForensics wheelhouse in a connected environment from the checkout.
+
+```bash
+python -m pip wheel --wheel-dir wheels .
+```
+
+Transfer the `wheels` directory to the offline environment and install from it.
 
 ```bash
 python -m pip install --no-index --find-links=/path/to/wheels textforensics
 ```
+
+For API and browser UI support, build with `".[api]"` in place of `.` and
+install `"textforensics[api]"` from the transferred wheelhouse.
 
 Detector model adapters may have their own model-weight and dependency requirements. Each adapter must document those separately.
