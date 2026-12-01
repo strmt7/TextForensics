@@ -12,6 +12,7 @@ from ._build_info import (
     get_version,
     verify_build_identity,
 )
+from .atomic_io import write_text_output
 from .benchmark import (
     benchmark_jsonl,
     benchmark_with_calibration_jsonl,
@@ -113,7 +114,7 @@ def _read_file_text(path: str, settings: Settings) -> str:
 def _write_json(path: str | None, payload: Any) -> None:
     rendered = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
     if path:
-        Path(path).write_text(rendered + "\n", encoding="utf-8")
+        write_text_output(path, rendered + "\n")
         print(path)
     else:
         print(rendered)

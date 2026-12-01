@@ -44,12 +44,9 @@ calibration is not ensemble calibration (AGENTS.md, hard rule 3).
 from __future__ import annotations
 
 import bisect
-import contextlib
 import hashlib
 import json
 import math
-import os
-import tempfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -58,6 +55,7 @@ from types import MappingProxyType
 from typing import Any
 
 from ._bounded_json import bounded_json_loads
+from .atomic_io import atomic_write_text, write_text_output
 from .benchmark import (
     _compute_sample_hashes,
     _load_scores,
@@ -1168,37 +1166,7 @@ class CalibrationManager:
         return self.storage_path / f"{artifact.content_hash}.json"
 
     def _save_artifact(self, artifact: CalibrationArtifact) -> None:
-        target = self._artifact_path(artifact)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        rendered = (
-            json.dumps(
-                artifact.to_dict(),
-                indent=2,
-                ensure_ascii=False,
-                allow_nan=False,
-            )
-            + "\n"
-        )
-        temp_path: str | None = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                dir=target.parent,
-                prefix=f".{target.name}.",
-                suffix=".tmp",
-                delete=False,
-            ) as handle:
-                temp_path = handle.name
-                handle.write(rendered)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, target)
-            temp_path = None
-        finally:
-            if temp_path is not None:
-                with contextlib.suppress(FileNotFoundError):
-                    os.unlink(temp_path)
+        atomic_write_text(self._artifact_path(artifact), _render_calibration_artifact(artifact))
 
     def store(
         self,
@@ -1575,19 +1543,12 @@ def load_calibration_artifact(path: str | Path) -> CalibrationArtifact:
     return CalibrationArtifact.from_dict(payload)
 
 
+def _render_calibration_artifact(artifact: CalibrationArtifact) -> str:
+    return json.dumps(artifact.to_dict(), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
 def save_calibration_artifact(artifact: CalibrationArtifact, path: str | Path) -> None:
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        json.dumps(
-            artifact.to_dict(),
-            indent=2,
-            ensure_ascii=False,
-            allow_nan=False,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    write_text_output(path, _render_calibration_artifact(artifact), create_parents=True)
 
 
 # ---------------------------------------------------------------------------
@@ -2122,10 +2083,10 @@ def create_threshold_selection_artifact(
     """
     output_path = Path(output_path)
     artifact = calibration_result.to_dict()
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(
+    write_text_output(
+        output_path,
         json.dumps(artifact, indent=2, sort_keys=True, ensure_ascii=False),
-        encoding="utf-8",
+        create_parents=True,
     )
     return output_path
 

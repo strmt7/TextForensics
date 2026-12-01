@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from textforensics.calibration import (
     create_threshold_selection_artifact,
@@ -429,6 +430,23 @@ class ArtifactSerializationTests(unittest.TestCase):
             created = create_threshold_selection_artifact(result, artifact_path)
             self.assertEqual(created, artifact_path)
             self.assertTrue(artifact_path.exists())
+
+    def test_failed_threshold_save_preserves_prior_artifact(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = root / "cal.jsonl"
+            write_calibration_dataset(dataset)
+            result = select_threshold(dataset, target_fpr=0.05)
+            target = create_threshold_selection_artifact(result, root / "threshold.json")
+            previous = target.read_bytes()
+
+            with (
+                patch("textforensics.atomic_io.os.replace", side_effect=OSError("publish failed")),
+                self.assertRaisesRegex(OSError, "publish failed"),
+            ):
+                create_threshold_selection_artifact(result, target)
+            self.assertEqual(target.read_bytes(), previous)
+            self.assertEqual(set(root.iterdir()), {dataset, target})
 
 
 class ThresholdTrackingTests(unittest.TestCase):

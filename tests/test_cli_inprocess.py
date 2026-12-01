@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 from textforensics.cli import build_parser, main
 from textforensics.constants import (
@@ -223,6 +224,48 @@ class CliInProcessTests(unittest.TestCase):
         payload = json.loads(out)
         self.assertIn("trust_map", payload)
         self.assertFalse(payload["input"]["raw_text_included"])
+
+    def test_interrupted_report_save_preserves_previous_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "report.json"
+            previous = b'{"previous_report": true}\n'
+            target.write_bytes(previous)
+            write_text = Path.write_text
+
+            def partial_write(path, data, *args, **kwargs):
+                if path == target:
+                    write_text(path, data[:3], *args, **kwargs)
+                    raise OSError("simulated report write failure")
+                return write_text(path, data, *args, **kwargs)
+
+            with (
+                patch.object(Path, "write_text", partial_write),
+                patch("textforensics.atomic_io.os.replace", side_effect=OSError("publish failed")),
+            ):
+                code, out, err = self._run_main(["report", "--output", str(target)], stdin=TEXT)
+
+            self.assertEqual(code, EXIT_ERROR)
+            self.assertEqual(out, "")
+            self.assertTrue(err)
+            self.assertEqual(target.read_bytes(), previous)
+            self.assertEqual(list(target.parent.iterdir()), [target])
+
+    def test_report_output_updates_symlink_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "report.json"
+            alias = target.with_name("latest.json")
+            target.write_text("{}", encoding="utf-8")
+            try:
+                alias.symlink_to(target.name)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"Symlinks are unavailable: {exc}")
+
+            code, out, err = self._run_main(["report", "--output", str(alias)], stdin=TEXT)
+
+            self.assertEqual(code, EXIT_OK, err)
+            self.assertEqual(out.strip(), str(alias))
+            self.assertTrue(alias.is_symlink())
+            self.assertIn("trust_map", json.loads(target.read_text(encoding="utf-8")))
 
     def test_web_remote_bind_guard(self):
         code, out, err = self._run_main(["web", "--host", "0.0.0.0", "--no-browser"])

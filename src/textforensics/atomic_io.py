@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import stat
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -86,6 +87,23 @@ def atomic_write_bytes(path: str | Path, data: bytes) -> None:
 def atomic_write_text(path: str | Path, text: str, *, encoding: str = "utf-8") -> None:
     """Publish ``text`` at ``path`` atomically (UTF-8 bytes, see module docstring)."""
     atomic_write_bytes(path, text.encode(encoding))
+
+
+def write_text_output(path: str | Path, text: str, *, create_parents: bool = False) -> None:
+    """Publish a user-selected file, following symlinks and supporting stream paths."""
+    path = Path(path)
+    if create_parents:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        regular_file = stat.S_ISREG(path.stat().st_mode)
+    except FileNotFoundError:
+        regular_file = True
+
+    destination = path.resolve() if regular_file else path
+    if regular_file and destination.parent.is_dir():
+        atomic_write_text(destination, text)
+    else:
+        path.write_text(text, encoding="utf-8")
 
 
 @contextmanager

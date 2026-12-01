@@ -1108,12 +1108,12 @@ class EquivalentBaselineTests(unittest.TestCase):
         (41, 13),
         (43, 13),
         # textforensics.atomic_io (6 positions).
-        (50, 33),
-        (86, 32),
-        (92, 24),
-        (105, 19),
-        (109, 29),
-        (122, 23),
+        (51, 33),
+        (87, 32),
+        (110, 24),
+        (123, 19),
+        (127, 29),
+        (140, 23),
         # textforensics.benchmark (47 positions).
         (35, 29),
         (38, 46),
@@ -1188,113 +1188,112 @@ class EquivalentBaselineTests(unittest.TestCase):
         (395, 49),
         (397, 36),
         (397, 52),
-        # textforensics.calibration (106 positions).
-        (161, 13),
-        (161, 16),
-        (384, 32),
-        (385, 24),
-        (385, 62),
-        (391, 23),
-        (391, 64),
-        (396, 32),
-        (396, 59),
-        (423, 27),
-        (441, 25),
-        (445, 25),
-        (448, 47),
-        (451, 17),
-        (451, 30),
-        (455, 25),
-        (493, 23),
-        (495, 43),
-        (501, 23),
-        (502, 36),
-        (504, 69),
+        # textforensics.calibration (105 positions).
+        (159, 13),
+        (159, 16),
+        (382, 32),
+        (383, 24),
+        (383, 62),
+        (389, 23),
+        (389, 64),
+        (394, 32),
+        (394, 59),
+        (421, 27),
+        (439, 25),
+        (443, 25),
+        (446, 47),
+        (449, 17),
+        (449, 30),
+        (453, 25),
+        (491, 23),
+        (493, 43),
+        (499, 23),
+        (500, 36),
+        (502, 69),
+        (503, 27),
         (505, 27),
-        (507, 27),
+        (508, 23),
         (510, 23),
         (512, 23),
-        (514, 23),
-        (523, 17),
-        (538, 31),
-        (538, 56),
-        (539, 31),
-        (539, 56),
-        (567, 18),
-        (567, 52),
-        (602, 20),
-        (663, 54),
-        (872, 54),
-        (1069, 36),
-        (1097, 36),
-        (1133, 41),
-        (1157, 62),
-        (1172, 36),
-        (1208, 28),
-        (1209, 35),
-        (1210, 46),
-        (1211, 36),
-        (1213, 38),
-        (1214, 45),
-        (1215, 40),
-        (1216, 35),
-        (1217, 26),
-        (1218, 33),
-        (1219, 24),
-        (1220, 36),
-        (1221, 22),
-        (1222, 19),
-        (1223, 25),
-        (1224, 36),
-        (1225, 20),
-        (1303, 59),
-        (1306, 79),
-        (1318, 83),
-        (1347, 37),
-        (1399, 8),
-        (1401, 15),
-        (1420, 8),
-        (1422, 27),
-        (1440, 36),
-        (1442, 15),
-        (1469, 36),
-        (1471, 27),
-        (1492, 37),
-        (1495, 17),
-        (1495, 20),
-        (1513, 83),
-        (1517, 18),
-        (1520, 53),
-        (1522, 29),
-        (1536, 17),
-        (1537, 61),
-        (1562, 49),
-        (1566, 40),
-        (1578, 71),
-        (1752, 26),
-        (1788, 54),
-        (1789, 51),
-        (1827, 39),
-        (1828, 16),
-        (1829, 43),
-        (1830, 44),
-        (1838, 65),
-        (1838, 91),
-        (1845, 19),
-        (1848, 34),
-        (1851, 42),
-        (1927, 53),
-        (1933, 35),
-        (1934, 50),
-        (1953, 35),
-        (2004, 26),
-        (2005, 19),
-        (2068, 20),
-        (2073, 15),
-        (2083, 38),
-        (2117, 21),
-        (2134, 26),
-        (2135, 25),
+        (521, 17),
+        (536, 31),
+        (536, 56),
+        (537, 31),
+        (537, 56),
+        (565, 18),
+        (565, 52),
+        (600, 20),
+        (661, 54),
+        (870, 54),
+        (1067, 36),
+        (1095, 36),
+        (1131, 41),
+        (1155, 62),
+        (1176, 28),
+        (1177, 35),
+        (1178, 46),
+        (1179, 36),
+        (1181, 38),
+        (1182, 45),
+        (1183, 40),
+        (1184, 35),
+        (1185, 26),
+        (1186, 33),
+        (1187, 24),
+        (1188, 36),
+        (1189, 22),
+        (1190, 19),
+        (1191, 25),
+        (1192, 36),
+        (1193, 20),
+        (1271, 59),
+        (1274, 79),
+        (1286, 83),
+        (1315, 37),
+        (1367, 8),
+        (1369, 15),
+        (1388, 8),
+        (1390, 27),
+        (1408, 36),
+        (1410, 15),
+        (1437, 36),
+        (1439, 27),
+        (1460, 37),
+        (1463, 17),
+        (1463, 20),
+        (1481, 83),
+        (1485, 18),
+        (1488, 53),
+        (1490, 29),
+        (1504, 17),
+        (1505, 61),
+        (1530, 49),
+        (1534, 40),
+        (1550, 71),
+        (1713, 26),
+        (1749, 54),
+        (1750, 51),
+        (1788, 39),
+        (1789, 16),
+        (1790, 43),
+        (1791, 44),
+        (1799, 65),
+        (1799, 91),
+        (1806, 19),
+        (1809, 34),
+        (1812, 42),
+        (1888, 53),
+        (1894, 35),
+        (1895, 50),
+        (1914, 35),
+        (1965, 26),
+        (1966, 19),
+        (2029, 20),
+        (2034, 15),
+        (2044, 38),
+        (2078, 21),
+        (2095, 26),
+        (2096, 25),
         # textforensics.casefile (98 positions).
         (246, 41),
         (319, 4),
@@ -1395,22 +1394,22 @@ class EquivalentBaselineTests(unittest.TestCase):
         (2390, 31),
         (2391, 29),
         # textforensics.cli (16 positions).
-        (1615, 15),
-        (1615, 46),
-        (1618, 35),
-        (1668, 41),
-        (1690, 79),
-        (1830, 33),
-        (1865, 37),
-        (1884, 33),
-        (1954, 37),
-        (2049, 72),
-        (2055, 56),
-        (2059, 68),
-        (2094, 35),
-        (2150, 67),
-        (2162, 22),
-        (2489, 41),
+        (1616, 15),
+        (1616, 46),
+        (1619, 35),
+        (1669, 41),
+        (1691, 79),
+        (1831, 33),
+        (1866, 37),
+        (1885, 33),
+        (1955, 37),
+        (2050, 72),
+        (2056, 56),
+        (2060, 68),
+        (2095, 35),
+        (2151, 67),
+        (2163, 22),
+        (2490, 41),
         # textforensics.consensus (28 positions).
         (77, 69),
         (81, 24),
@@ -2417,8 +2416,8 @@ class EquivalentBaselineTests(unittest.TestCase):
         finally:
             Path(temp_path).unlink(missing_ok=True)
 
-    def test_baseline_file_loads_with_7033_entries(self):
-        """The baseline has exactly 7033 verified equivalent mutants.
+    def test_baseline_file_loads_with_7032_entries(self):
+        """The baseline has exactly 7032 verified equivalent mutants.
 
         69 annotation BitOr mutants + 4 unreachable-condition
         NumberReplacer mutants for trust (see the baseline file's header
@@ -2605,14 +2604,16 @@ class EquivalentBaselineTests(unittest.TestCase):
         their positions were corrected to the live (105, 32) sites —
         see hidden_files/audit-w6-f-proof-state.md section 5.)
         The web history refactor removed the redundant total-byte product
-        and its single equivalent mutant (7034 -> 7033).
+        and its single equivalent mutant (7034 -> 7033). Shared atomic
+        writes removed the redundant calibration mkdir and its equivalent
+        mutant (7033 -> 7032).
         """
         self.assertEqual(self.baseline["version"], 1)
         self.assertEqual(self.baseline["source_run"], "42393966895")
         self.assertEqual(self.baseline["source_commit"], "153b5ab")
         entries = self.baseline["entries"]
-        self.assertEqual(len(entries), 7033)
-        self.assertEqual(len({e["id"] for e in entries}), 7033, "entry ids must be unique")
+        self.assertEqual(len(entries), 7032)
+        self.assertEqual(len({e["id"] for e in entries}), 7032, "entry ids must be unique")
         keys = {
             (
                 e["module"],
@@ -2623,7 +2624,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             )
             for e in entries
         }
-        self.assertEqual(len(keys), 7033, "match keys must be unique")
+        self.assertEqual(len(keys), 7032, "match keys must be unique")
         from collections import Counter
 
         self.assertEqual(
@@ -2735,7 +2736,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 "core/ReplaceContinueWithBreak": 11,
                 "core/ReplaceFalseWithTrue": 25,
                 "core/ReplaceOrWithAnd": 14,
-                "core/ReplaceTrueWithFalse": 31,
+                "core/ReplaceTrueWithFalse": 30,
                 "core/ReplaceUnaryOperator_Delete_Not": 2,
                 "core/ReplaceUnaryOperator_Delete_USub": 3,
                 "core/ReplaceUnaryOperator_USub_Invert": 2,
@@ -2815,11 +2816,11 @@ class EquivalentBaselineTests(unittest.TestCase):
                 self.assertEqual(len(entry["source_fingerprint"]), 64)
 
     def test_runtime_entries(self):
-        """The 1097 runtime entries carry their equivalence proofs."""
+        """The 1096 runtime entries carry their equivalence proofs."""
         runtime = [
             e for e in self.baseline["entries"] if e["kind"] in self.runner.BASELINE_RUNTIME_KINDS
         ]
-        self.assertEqual(len(runtime), 1097)
+        self.assertEqual(len(runtime), 1096)
         unreachable = [e for e in runtime if e["kind"] == "unreachable-condition"]
         self.assertEqual(len(unreachable), 23)
         by_id = {e["id"]: e for e in runtime}
@@ -2922,7 +2923,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 95,
                 99,
                 105,
-                128,
+                126,
                 130,
                 131,
                 192,
@@ -3171,7 +3172,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         isotonic = [
             e
             for e in unobservable
-            if e["module"] == "textforensics.calibration" and tuple(e["start_pos"]) == (448, 47)
+            if e["module"] == "textforensics.calibration" and tuple(e["start_pos"]) == (446, 47)
         ]
         self.assertEqual(len(isotonic), 2)
         self.assertEqual({e["occurrence"] for e in isotonic}, {36, 37})
@@ -3184,9 +3185,9 @@ class EquivalentBaselineTests(unittest.TestCase):
             if e["source_text"] == "False" and e["module"] == "textforensics.calibration"
         ]
         self.assertEqual(len(coerce_false), 1)
-        self.assertEqual({e["occurrence"] for e in coerce_false}, {12})
+        self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1495, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1463, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False
@@ -3195,7 +3196,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # message above.)
         coerce = [e for e in unobservable if e["function"] == "_coerce_label"]
         self.assertEqual(len(coerce), 2)
-        self.assertEqual({e["occurrence"] for e in coerce}, {12, 128})
+        self.assertEqual({e["occurrence"] for e in coerce}, {9, 126})
         self.assertEqual({e["source_text"] for e in coerce}, {"0", "False"})
         self.assertEqual(len({e["source_fingerprint"] for e in coerce}), 1)
         # The four engine entries (full 322-item session at dd8bd83):
@@ -3271,7 +3272,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # Final per-module counts: _build_info 3,
         # _standalone_verify 95, adversarial 19, analyzers 4,
         # atomic_io 3, benchmark 34, bundle 12, bundle_consistency
-        # 4, calibration 83, casefile 27, cli 3, consensus 11,
+        # 4, calibration 82, casefile 27, cli 3, consensus 11,
         # datasets 10, detection_cache 15, detectors 4, dsse 1,
         # ed25519 17, engine 1, evidence 45, execution_policy 10,
         # explain 11, ledger 6, mixed_origin 6, model_card 5,
@@ -3307,7 +3308,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # (W7: the F re-proof append added dsse 1 and ed25519 17
         # (new modules): 795 -> 813.)
         domain = [e for e in runtime if e["kind"] == "domain-equivalent"]
-        self.assertEqual(len(domain), 815)
+        self.assertEqual(len(domain), 814)
         self.assertEqual(
             {e["module"] for e in domain},
             {
@@ -3542,7 +3543,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # entries in the changed function, plus 4 appended by the
         # defect-fix targeted proof: 56 + 22 + 5 - 3 + 4 = 84.
         calib_domain = [e for e in domain if e["module"] == "textforensics.calibration"]
-        self.assertEqual(len(calib_domain), 83)
+        self.assertEqual(len(calib_domain), 82)
         self.assertEqual(
             {e["occurrence"] for e in calib_domain},
             {
@@ -3558,6 +3559,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 10,
                 11,
                 12,
+                13,
                 14,
                 15,
                 16,
@@ -3590,7 +3592,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "sites — was deleted; the other three targeted-proof appends reuse occurrences "
             "37/38/39; the W4 refresh dropped the CalibrationArtifact.validation_issues "
             "domain entry (84 -> 83) because worker C rewrote validation_issues for the "
-            "CORE-04 content-hash tamper check",
+            "CORE-04 content-hash tamper check; shared atomic writes removed the old "
+            "mkdir and moved the later ReplaceTrueWithFalse sites",
         )
         self.assertEqual(
             {e["function"] for e in calib_domain},
@@ -3603,7 +3606,6 @@ class EquivalentBaselineTests(unittest.TestCase):
                 "CalibrationCurve.from_dict",
                 "CalibrationCurve.is_legacy",
                 "CalibrationManager._load_all",
-                "CalibrationManager._save_artifact",
                 "CalibrationManager.get_calibrated_result_for_identity",
                 "CalibrationManager.get_calibrated_score_for_identity",
                 "_probability_metrics",
@@ -4144,10 +4146,10 @@ class EquivalentBaselineTests(unittest.TestCase):
             "baseline_entries",
         ):
             self.assertIn(key, summary, f"summary is missing {key}")
-        self.assertEqual(summary["baseline_entries"], 7033)
+        self.assertEqual(summary["baseline_entries"], 7032)
         self.assertEqual(summary["equivalent"], 2)
-        # The other 7031 entries matched no live survivor in this run.
-        self.assertEqual(summary["equivalent_dormant"], 7031)
+        # The other 7030 entries matched no live survivor in this run.
+        self.assertEqual(summary["equivalent_dormant"], 7030)
         self.assertEqual(summary["equivalent_superseded"], 0)
         self.assertEqual(summary["stale_baseline_entries"], [])
         # Raw counts are never relabelled: the survivors stay in `surviving`.
@@ -4166,7 +4168,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(summary["equivalent_mutants"], [entries[0]["id"]])
         self.assertEqual(summary["equivalent_superseded"], 1)
         self.assertEqual(summary["equivalent_superseded_ids"], [entries[1]["id"]])
-        self.assertEqual(summary["equivalent_dormant"], 7031)
+        self.assertEqual(summary["equivalent_dormant"], 7030)
         self.assertEqual(summary["unexplained_surviving"], 0)
         result = self._check_summary(summary)
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -4303,7 +4305,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         Regression test for the Core 3.11 CI stall (test 2562 exceeded
         10 minutes on CPython 3.11.18): ``validate_baseline_entry``
         used to re-read, re-parse and re-walk the module for every one
-        of the 7033 entries. The per-module context cache must parse
+        of the 7032 entries. The per-module context cache must parse
         each of the 46 modules once, and a second full classify must
         parse nothing. (The cache cap in scripts/run_mutation.py is
         64: at the W3 cap of 32 the 37-module W4 baseline evicted
@@ -4321,7 +4323,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         try:
             runner.ast.parse = counting_parse
             summary = runner.classify_baseline([], self.baseline, self.project_root)
-            self.assertEqual(summary["baseline_entries"], 7033)
+            self.assertEqual(summary["baseline_entries"], 7032)
             self.assertEqual(len(summary["stale_baseline_entries"]), 0)
             self.assertEqual(calls["n"], 46, "one parse per distinct module")
             # A second full classify hits the cache: no further parses,
@@ -4408,7 +4410,7 @@ class EquivalentBaselineTests(unittest.TestCase):
     def test_domain_equivalent_mutants_accepted(self):
         """Survivors matching re-validated domain-equivalent entries are accepted (exit 0)."""
         runtime = [e for e in self.baseline["entries"] if e["kind"] == "domain-equivalent"]
-        self.assertEqual(len(runtime), 815)
+        self.assertEqual(len(runtime), 814)
         self.assertEqual(
             {e["module"] for e in runtime},
             {
@@ -4459,9 +4461,9 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         records = [self._record_for_entry(e, "survived") for e in runtime]
         summary = self.runner.parse_results(records, self.baseline, self.project_root)
-        self.assertEqual(summary["total"], 815)
-        self.assertEqual(summary["surviving"], 815)
-        self.assertEqual(summary["equivalent"], 815)
+        self.assertEqual(summary["total"], 814)
+        self.assertEqual(summary["surviving"], 814)
+        self.assertEqual(summary["equivalent"], 814)
         self.assertEqual(summary["unexplained_surviving"], 0)
         self.assertEqual(summary["equivalent_mutants"], [e["id"] for e in runtime])
         result = self._check_summary(summary)
@@ -4774,22 +4776,25 @@ class EquivalentBaselineTests(unittest.TestCase):
         """A well-formed synthetic "ulp-equivalent" entry.
 
         Built with the runner's own helpers at the real position of the
-        `>=` in `_sigmoid`'s `if value >= 0.0:` (calibration.py,
-        L161:13), with a sweep bound and domain for the synthetic record.
+        `>=` in `_sigmoid`'s `if value >= 0.0:`, with a sweep bound
+        and domain for the synthetic record.
         """
         import ast
 
         source = (self.project_root / "src" / "textforensics" / "calibration.py").read_text()
         tree = ast.parse(source)
-        name, node = self.runner._enclosing_function(tree, 161, 13)
+        condition = "    if value >= 0.0:"
+        line = source.splitlines().index(condition) + 1
+        column = condition.index(">=")
+        name, node = self.runner._enclosing_function(tree, line, column)
         self.assertEqual(name, "_sigmoid")
         return {
             "id": "test:ulp-equivalent",
             "module": "textforensics.calibration",
             "operator": "core/ReplaceComparisonOperator_GtE_LtE",
             "occurrence": 0,
-            "start_pos": [161, 13],
-            "end_pos": [161, 15],
+            "start_pos": [line, column],
+            "end_pos": [line, column + 2],
             "function": name,
             "kind": "ulp-equivalent",
             "reason": ("synthetic measured bound in _sigmoid for validator tests (source_text >=)"),

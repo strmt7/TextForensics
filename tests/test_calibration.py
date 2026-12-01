@@ -1302,6 +1302,21 @@ class TestConvenienceFunctions:
             loaded = load_calibration_artifact(path)
             assert loaded == artifact
 
+    def test_failed_calibration_save_preserves_prior_artifact(self, tmp_path, monkeypatch):
+        path = tmp_path / "artifact.json"
+        artifact = eligible_artifact()
+        save_calibration_artifact(artifact, path)
+        prior = path.read_bytes()
+
+        def fail_replace(source, destination):
+            raise OSError("calibration publication failed")
+
+        monkeypatch.setattr("textforensics.atomic_io.os.replace", fail_replace)
+        with pytest.raises(OSError, match="calibration publication failed"):
+            save_calibration_artifact(artifact, path)
+        assert path.read_bytes() == prior
+        assert list(tmp_path.iterdir()) == [path]
+
     def test_load_invalid_json_raises_calibration_error(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "artifact.json"
