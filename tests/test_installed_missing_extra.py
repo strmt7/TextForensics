@@ -316,6 +316,55 @@ class TestBareConsoleScripts:
         )
         _assert_clean_missing_extra_failure(result, expected_line=expected_line)
 
+    def test_bare_asgi_modules_remain_importable(
+        self, bare_venv: tuple[Path, dict[str, str]]
+    ) -> None:
+        venv_dir, clean_env = bare_venv
+        _run(
+            [
+                str(venv_dir / "bin" / "python"),
+                "-c",
+                "from textforensics.api import app as api_app; "
+                "from textforensics.web_ui.main import app as web_app; "
+                "assert api_app is None and web_app is None",
+            ],
+            env=clean_env,
+            cwd=venv_dir,
+            timeout=30,
+        )
+
+
+@pytest.mark.parametrize("app_target", ["textforensics.api:app", "textforensics.web_ui.main:app"])
+@pytest.mark.parametrize("configured_port", ["18765", "invalid"])
+def test_installed_asgi_app_uses_configuration_at_loading(
+    api_venv: tuple[Path, dict[str, str]],
+    app_target: str,
+    configured_port: str,
+) -> None:
+    venv_dir, clean_env = api_venv
+    result = subprocess.run(
+        [
+            str(venv_dir / "bin" / "python"),
+            "-c",
+            "import sys; from uvicorn.importer import import_from_string; "
+            "app = import_from_string(sys.argv[1]); "
+            "assert app is import_from_string(sys.argv[1]); "
+            "print(app.state.textforensics_settings.port)",
+            app_target,
+        ],
+        capture_output=True,
+        text=True,
+        env=dict(clean_env, TEXTFORENSICS_PORT=configured_port),
+        cwd=venv_dir,
+        timeout=30,
+    )
+    if configured_port == "invalid":
+        assert result.returncode != 0
+        assert "TEXTFORENSICS_PORT must be an integer." in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == configured_port
+
 
 class TestWebHonoursEnvBind:
     """W9 F2: the installed ``textforensics-web`` binds TEXTFORENSICS_PORT."""
@@ -388,24 +437,51 @@ class TestServeWebEnvBind:
 
         monkeypatch.setenv("TEXTFORENSICS_HOST", "127.0.0.1")
         monkeypatch.setenv("TEXTFORENSICS_PORT", "18765")
+        monkeypatch.setenv("TEXTFORENSICS_ACCESS_LOG", "0")
+        monkeypatch.setenv("TEXTFORENSICS_LOG_LEVEL", "ERROR")
         with patch("uvicorn.run") as mock_run:
-            serve_web(host="127.0.0.1", port=9997)
+            serve_web(host="127.0.0.1", port=9997, access_log=True, log_level="warning")
         mock_run.assert_called_once()
         call_kwargs = mock_run.call_args[1]
         assert call_kwargs["host"] == "127.0.0.1"
         assert call_kwargs["port"] == 9997
+        assert call_kwargs["access_log"] is True
+        assert call_kwargs["log_level"] == "warning"
 
     def test_serve_web_defaults_without_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from textforensics.web_ui.main import serve_web
 
         monkeypatch.delenv("TEXTFORENSICS_HOST", raising=False)
         monkeypatch.delenv("TEXTFORENSICS_PORT", raising=False)
+        monkeypatch.delenv("TEXTFORENSICS_ACCESS_LOG", raising=False)
+        monkeypatch.delenv("TEXTFORENSICS_LOG_LEVEL", raising=False)
         with patch("uvicorn.run") as mock_run:
             serve_web()
         mock_run.assert_called_once()
         call_kwargs = mock_run.call_args[1]
         assert call_kwargs["host"] == "127.0.0.1"
         assert call_kwargs["port"] == 8765
+        assert call_kwargs["access_log"] is False
+        assert call_kwargs["log_level"] == "info"
+
+    @pytest.mark.parametrize("arguments", [("web", "--no-browser"), ("web-fastapi",), ()])
+    def test_web_entry_points_honor_logging_settings(
+        self, monkeypatch: pytest.MonkeyPatch, arguments: tuple[str, ...]
+    ) -> None:
+        from textforensics import cli
+        from textforensics.web_ui import main as web_main
+
+        monkeypatch.setenv("TEXTFORENSICS_ACCESS_LOG", "0")
+        monkeypatch.setenv("TEXTFORENSICS_LOG_LEVEL", "CRITICAL")
+        with patch("uvicorn.run") as mock_run:
+            if arguments:
+                monkeypatch.setattr(sys, "argv", ["textforensics", *arguments])
+                assert cli.main() == 0
+            else:
+                web_main.main()
+        mock_run.assert_called_once()
+        assert mock_run.call_args.kwargs["access_log"] is False
+        assert mock_run.call_args.kwargs["log_level"] == "critical"
 
 
 class TestEntryPointMainCleanExit:

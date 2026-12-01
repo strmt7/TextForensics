@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `scan --compact` and `report --compact` emit compact JSON for tools
+  and model context. MCP tools use compact JSON text by default.
+
 - Render a saved JSON report as HTML with `report --from-bundle`.
   The export keeps the original timestamp and detector evidence.
 - The default drift probe corpus ships in the wheel, source archive,
@@ -121,6 +124,26 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   pip-audit run; the pinned audit now reports 0 findings.
 
 ### Fixed
+
+- Diagnostic calibrations expose their status in detector evidence and leave
+  the probability field empty. Structured calibration proofs verify both
+  dataset fingerprints, row counts, and sample and group disjointness.
+- Held-out threshold evaluation requires the fit fingerprint. Legacy proofs
+  without a group count remain usable for sample-only diagnostics, and
+  fingerprinted overlap checks flag changes to either dataset.
+- Mixed-origin verdicts require validation coverage for the lengths of
+  contributing segments. The Trust Map preserves the largest false-positive
+  bound when evidence records reuse a slice label.
+- Standalone reports include the original consensus and detector warnings.
+  The browser identifies the submitted run when a draft changes, distinguishes
+  repeated runs in comparison controls, and counts matching history entries
+  before pagination.
+- Web entry points honor configured logging. Direct ASGI startup surfaces
+  invalid settings before serving requests.
+- Drift comparisons without a compatible corpus or comparable detectors
+  retain their diagnostic reports and report an incomplete status.
+- CI builds use the installed pinned backend. Performance checks use the
+  archived revision and measure it with the current runner's interpreter.
 
 - Browser history clears canceled loading states. Comparisons use the saved
   analysis ID to exclude the current run across tab and server history.

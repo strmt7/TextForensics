@@ -26,10 +26,8 @@ import pytest
 def test_serve_web_signature_pins_optional_host_port():
     """serve_web keeps its A-fix signature: host/port are optional.
 
-    The A-fix made host/port default to the environment (``str | None``
-    / ``int | None`` = None). Pinning the full rendered signature
-    observes the declared parameter types, so any change to the
-    annotation text fails here.
+    Omitted host, port, and logging parameters use the environment.
+    Pin the annotations and defaults that expose that behavior.
     """
     import inspect
 
@@ -37,8 +35,8 @@ def test_serve_web_signature_pins_optional_host_port():
 
     assert str(inspect.signature(serve_web)) == (
         "(host: 'str | None' = None, port: 'int | None' = None, *, "
-        "allow_remote: 'bool' = False, access_log: 'bool' = True, "
-        "log_level: 'str' = 'info', max_input_bytes: 'int | None' = None, "
+        "allow_remote: 'bool' = False, access_log: 'bool | None' = None, "
+        "log_level: 'str | None' = None, max_input_bytes: 'int | None' = None, "
         "open_browser: 'bool' = False) -> 'None'"
     )
 

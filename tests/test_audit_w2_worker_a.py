@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -794,6 +795,34 @@ class Core02V2Tests(unittest.TestCase):
             dim = coverage.dimensions["human_false_positive_evidence"]
             self.assertNotEqual(dim.state, "supported")
             self.assertEqual(dim.observed.get("fpr_ci_upper"), 0.9)
+
+    def test_v2_worst_slice_governs_when_records_share_slice_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fingerprint, bench_hash, run_hash = _write_artifacts(root)
+            good = _v2_record(
+                benchmark_fingerprint=fingerprint,
+                benchmark_hash=bench_hash,
+                run_hash=run_hash,
+            )
+            adverse_slice = replace(
+                good.slices[0],
+                metrics={"fpr": MetricEstimate(value=0.8, n=200, ci_lower=0.7, ci_upper=0.9)},
+            )
+            for good_id, adverse_id in (("ev-z", "ev-a"), ("ev-a", "ev-z")):
+                with self.subTest(good_id=good_id):
+                    registry = EvidenceRegistry(
+                        [
+                            replace(good, evidence_id=good_id),
+                            replace(good, evidence_id=adverse_id, slices=(adverse_slice,)),
+                        ]
+                    )
+                    coverage = _v2_coverage(registry, **_eligible_inputs(registry, root))
+                    dim = coverage.dimensions["human_false_positive_evidence"]
+                    self.assertEqual(dim.state, "partial")
+                    self.assertEqual(dim.observed["fpr_ci_upper"], 0.9)
+                    self.assertEqual(dim.observed["fpr_ci_uppers_by_slice"], {"s1": 0.9})
+                    self.assertIn(adverse_id, dim.evidence_refs)
 
 
 # ---------------------------------------------------------------------------
@@ -1648,7 +1677,9 @@ class DefectFixTypesTests(unittest.TestCase):
             full = prove_disjointness(cal_path, eval_path)
             self.assertEqual(full.status, "verified")
             self.assertEqual(full.group_overlap_count, 0)
-            result = evaluate_threshold(eval_path, 0.5, disjointness_proof=full)
+            result = evaluate_threshold(
+                eval_path, 0.5, calibration_dataset_hash=full.training_hash, disjointness_proof=full
+            )
             self.assertEqual(result.evaluation_mode, "held_out")
             # Rebind the sample-only proof to these files: same hashes as
             # the full proof, only the group overlap is unevaluated.
@@ -1876,7 +1907,9 @@ class DefectFixKillTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cal_path, eval_path = self._eval_files(Path(tmp))
             full = prove_disjointness(cal_path, eval_path)
-            held_out = evaluate_threshold(eval_path, 0.5, disjointness_proof=full)
+            held_out = evaluate_threshold(
+                eval_path, 0.5, calibration_dataset_hash=full.training_hash, disjointness_proof=full
+            )
             self.assertEqual(held_out.evaluation_mode, "held_out")
             self.assertEqual(held_out.overlap_count, 0)
             self.assertIs(held_out.contamination_detected, False)

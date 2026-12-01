@@ -117,6 +117,75 @@ Greg will continue GPU qualification for P2. Detection-power research
 is tracked in R13. Additional corpus use depends on the licensing and
 registration decisions in §4. The manifest work in R4 remains post-release.
 
+### December 1 architecture review
+
+The CPU review covered the analysis engine, calibration and evidence,
+forensic reports and replay, browser workflows, installed interfaces, and
+builds. The next design decisions concern the contracts shared by those
+components.
+
+1. **Input identity and replay (P0, P6, P7).** Reports hash a canonical LF
+   representation. The detector can still score a string containing bare
+   carriage returns differently from the same text read from a file, even
+   when both yield the same report hash. Version the representation used
+   for analysis and record that version with new observations. Preserve
+   the original behavior for earlier cases. Verify parity across Python,
+   CLI files and stdin, HTTP, browser streaming and MCP, including the
+   recorded text hash and detector output.
+   [Forensic reports](https://github.com/strmt7/TextForensics#forensic-reports)
+2. **Evidence used at analysis and replay (P3, P4, P6).** The Python report
+   builder accepts a registry, artifact verification, input declarations
+   and a split proof. The standard CLI, HTTP and MCP report paths use
+   the default unregistered context. Design one interface for a verified
+   evidence context before adding transport-specific flags. Record the
+   evidence identities, eligibility policy and time used to assess
+   freshness. Evaluate applicability at each record's own operating point
+   and full input regime. Case replay needs distinct outcomes for structural
+   verification, matched input and detector checks that actually ran.
+   Verify that an unchanged evidence snapshot re-derives the same
+   Trust Map and that omitted evidence leaves coverage unknown.
+   [Trust Map](TRUST_MODEL.md)
+3. **Holdout and metric contracts (P1, P3).** Bind each threshold and
+   calibration record to the dataset that fitted it and to the scorer
+   that ran. A legacy sample-only proof can lack its group count, and
+   an evaluation with only AI samples can report a human false-positive
+   rate of zero. Version promotion rules that require explicit group
+   checks and bind both dataset fingerprints. Include positive and
+   negative denominators and represent undefined rates explicitly.
+   Preserve the earlier artifacts for inspection and replay.
+   [Calibration and validation](CALIBRATION.md)
+4. **Detector applicability and provider revisions (P0, P2, P3).** The
+   built-in adapter can emit a categorical native verdict outside its
+   stated language and length coverage. Align native verdict eligibility
+   with those bounds as a versioned change. Preserve earlier observations
+   and their replay and revalidate applicable evidence for the new
+   version. Future remote calibration needs to bind the observed provider
+   revision as well as the model and detector identity. Treat artifacts
+   with incomplete revision provenance as diagnostic during migration.
+   [Detector protocol](https://github.com/strmt7/TextForensics#tfdp2-detector-protocol)
+5. **Localized anomaly interpretation (P2, P7).** The default anomaly
+   threshold is 2.0. With four chunks, an internally standardized
+   population z-score has a maximum of `sqrt(3)`, so that threshold
+   cannot flag any chunk. Establish a reference distribution and a
+   minimum usable segment count before revising the public diagnostic.
+   Report the tested unit and calibration scope with the result. Test
+   multilingual sentence boundaries and word-boundary handling in
+   inferred domain signals under the same versioned input profile.
+   [Localization implementation](../src/textforensics/localize.py)
+6. **Repeatable release inputs (P6, P7).** Builds agreed within the
+   pinned build profile. Changing the POSIX umask changed artifact
+   member modes and hashes. Specify the umask and archive metadata in
+   the reproducible build recipe. Use a fresh output directory for
+   each comparison. Derive installed image provenance
+   from the exact source used by the build and verify it on the
+   resulting package inside the candidate image.
+   [Docker installation](INSTALLATION.md#docker)
+
+The report card still records an unknown worst-slice human false-positive
+rate. The software checks exercise the contracts and package behavior.
+Detector qualification needs separate held-out runs on permitted corpora.
+[Evidence report card](evidence/report-card.md)
+
 ---
 
 ## 1. Current state (verified 2026-11-17, main `3fff202`)

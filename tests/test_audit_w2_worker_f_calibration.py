@@ -382,15 +382,16 @@ EXPECTED_PROBE_CAL_EVALUATE_THRESHOLD = [
     (
         ("verified", 0, False),
         (
-            "ok",
-            "EvaluationResult(threshold=0.5, tp=0, fp=0, tn=4, fn=4, accuracy=0.5, fpr=0.0, fnr=1.0, tpr=0.0, specificity=1.0, precision=0.0, evaluated=8, test_dataset_hash='bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', calibration_dataset_hash='', evaluation_mode='held_out', contamination_detected=False, disjointness_status='verified', overlap_count=0, training_hash='0000000000000000000000000000000000000000000000000000000000000001', evaluation_hash='bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f')",
+            "raise",
+            "ValueError",
+            "Held-out evaluation requires the threshold's fit fingerprint.",
         ),
     ),
     (
         ("verified", 0, True),
         (
             "ok",
-            "EvaluationResult(threshold=0.5, tp=0, fp=0, tn=4, fn=4, accuracy=0.5, fpr=0.0, fnr=1.0, tpr=0.0, specificity=1.0, precision=0.0, evaluated=8, test_dataset_hash='bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', calibration_dataset_hash='', evaluation_mode='held_out', contamination_detected=False, disjointness_status='verified', overlap_count=0, training_hash='0000000000000000000000000000000000000000000000000000000000000001', evaluation_hash='bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f')",
+            "EvaluationResult(threshold=0.5, tp=0, fp=0, tn=4, fn=4, accuracy=0.5, fpr=0.0, fnr=1.0, tpr=0.0, specificity=1.0, precision=0.0, evaluated=8, test_dataset_hash='bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', calibration_dataset_hash='', evaluation_mode='diagnostic', contamination_detected=False, disjointness_status='verified', overlap_count=0, training_hash='0000000000000000000000000000000000000000000000000000000000000001', evaluation_hash='bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f')",
         ),
     ),
     (

@@ -209,6 +209,43 @@ def create_baseline(*, output: Path) -> int:
     return 0
 
 
+def _timing_environment_error(
+    baseline_identity: dict[str, Any], current_identity: dict[str, Any]
+) -> str | None:
+    baseline_platform = baseline_identity.get("platform")
+    current_platform = current_identity.get("platform")
+    if baseline_platform and current_platform and baseline_platform != current_platform:
+        return (
+            f"platform mismatch between baseline ({baseline_platform!r}) "
+            f"and current results ({current_platform!r})"
+        )
+    if "python_version" not in baseline_identity or "python_version" not in current_identity:
+        return (
+            "missing environment identity: both baseline and "
+            "current results must record python_version (stamp the run "
+            "with `performance_baseline.py stamp`)"
+        )
+    if baseline_identity["python_version"] != current_identity["python_version"]:
+        return (
+            "python_version mismatch: baseline measured on "
+            f"{baseline_identity['python_version']!r}, current run on "
+            f"{current_identity['python_version']!r}"
+        )
+    if "lockfile_sha256" not in baseline_identity or "lockfile_sha256" not in current_identity:
+        return (
+            "missing lockfile identity: both baseline and "
+            "current results must record lockfile_sha256 (stamp the run "
+            "with `performance_baseline.py stamp`)"
+        )
+    if baseline_identity["lockfile_sha256"] != current_identity["lockfile_sha256"]:
+        return (
+            "lockfile mismatch: baseline measured against "
+            f"lockfile sha256 {baseline_identity['lockfile_sha256']}, "
+            f"current run against {current_identity['lockfile_sha256']}"
+        )
+    return None
+
+
 def compare_baselines(
     *,
     baseline: Path,
@@ -218,42 +255,17 @@ def compare_baselines(
     expected_baseline_code_sha: str | None = None,
     validate_only: bool = False,
 ) -> int:
-    """Compare current results against baseline.
+    """Check baseline provenance and coverage before comparing timings.
 
-    Comparison is REQUIRED when this function is called: it fails
-    (nonzero exit, explicit error) on a missing baseline file, on zero
-    overlapping benchmark names, on a baseline benchmark missing from
-    the current results (renamed/dropped), and on a missing mean in
-    either file. It never reports "No significant changes detected"
-    unless at least one benchmark was actually compared. The printed
-    "Total benchmarks compared" is the matched (shared-name) count.
+    Both results must have valid means for all baseline and predeclared
+    workloads. The baseline must record the expected code SHA when one
+    is supplied.
 
-    ENG-13 (W7): a comparison is only valid for identical pinned
-    code/environment and the predeclared slices. It additionally
-    refuses when:
-
-    - either file lacks environment identity (no ``python_version``),
-      or the baseline's identity cannot prove the environment
-      (no ``lockfile_sha256``) — a pre-stamp baseline is incomparable,
-      not silently plotted;
-    - the Python versions or pinned-lockfile digests differ, or both
-      artifacts record different platforms;
-    - ``expected_baseline_code_sha`` is given and the baseline's
-      recorded code SHA is not that SHA — the artifact did not come
-      from the resolved immutable run;
-    - ``expected_benchmarks`` is given and any predeclared slice has
-      no matched result — a slice missing from both files is still a
-      failure, not a smaller comparison.
-
-    The baseline and current code SHAs legitimately differ (the
-    baseline is the older main commit; the comparison exists to
-    detect regressions from code changes), so code-SHA equality
-    between the two files is NOT required — only the environment
-    must be identical.
-
-    ``validate_only`` checks both records through workload matching.
-    Use it to validate an archived run before measuring its revision
-    alongside the current code on the same runner.
+    ``validate_only`` verifies the archived run's source identity and
+    workload coverage before remeasuring its revision on the current
+    runner. The archived environment may differ from the current one.
+    Comparing timings requires matching Python and lockfile identities
+    and matching platforms when both are recorded.
     """
     if not 1 <= threshold <= sys.float_info.max:
         print("error: threshold must be a finite ratio of at least 1", file=sys.stderr)
@@ -283,58 +295,7 @@ def compare_baselines(
         print(f"error: cannot read current results file {current}: {exc}", file=sys.stderr)
         return 1
 
-    # Identical pinned code/environment (ENG-13): refuse an
-    # incomparable pair before any timing is plotted.
     baseline_identity = extract_identity(baseline_data)
-    current_identity = extract_identity(current_data)
-    baseline_platform = baseline_identity.get("platform")
-    current_platform = current_identity.get("platform")
-    if baseline_platform and current_platform and baseline_platform != current_platform:
-        print(
-            f"error: platform mismatch between baseline ({baseline_platform!r}) "
-            f"and current results ({current_platform!r})",
-            file=sys.stderr,
-        )
-        return 1
-    if "python_version" not in baseline_identity or "python_version" not in current_identity:
-        print(
-            "error: missing environment identity: both baseline and "
-            "current results must record python_version (stamp the run "
-            "with `performance_baseline.py stamp`); a comparison "
-            "without identity is incomparable",
-            file=sys.stderr,
-        )
-        return 1
-    if baseline_identity["python_version"] != current_identity["python_version"]:
-        print(
-            "error: python_version mismatch: baseline measured on "
-            f"{baseline_identity['python_version']!r}, current run on "
-            f"{current_identity['python_version']!r}; refusing to "
-            "compare across interpreter versions",
-            file=sys.stderr,
-        )
-        return 1
-    if "lockfile_sha256" not in baseline_identity or "lockfile_sha256" not in current_identity:
-        print(
-            "error: missing lockfile identity: both baseline and "
-            "current results must record lockfile_sha256 (stamp the run "
-            "with `performance_baseline.py stamp`); a baseline that "
-            "cannot prove its pinned environment is incomparable "
-            "(pre-stamp baselines: re-run the benchmark workflow on "
-            "main to publish a stamped baseline)",
-            file=sys.stderr,
-        )
-        return 1
-    if baseline_identity["lockfile_sha256"] != current_identity["lockfile_sha256"]:
-        print(
-            "error: lockfile mismatch: baseline measured against "
-            f"lockfile sha256 {baseline_identity['lockfile_sha256']}, "
-            f"current run against {current_identity['lockfile_sha256']}; "
-            "the baseline is stale for this pinned environment — "
-            "re-publish the baseline from main instead of comparing",
-            file=sys.stderr,
-        )
-        return 1
     if expected_baseline_code_sha is not None:
         baseline_sha = baseline_identity.get("code_sha")
         if baseline_sha is None:
@@ -355,19 +316,6 @@ def compare_baselines(
                 file=sys.stderr,
             )
             return 1
-    print(
-        "Baseline identity: code_sha="
-        f"{baseline_identity.get('code_sha')} "
-        f"python_version={baseline_identity['python_version']} "
-        f"lockfile_sha256={baseline_identity['lockfile_sha256']}"
-    )
-    print(
-        "Current identity: code_sha="
-        f"{current_identity.get('code_sha')} "
-        f"python_version={current_identity['python_version']} "
-        f"lockfile_sha256={current_identity['lockfile_sha256']}"
-    )
-
     if not baseline_benchmarks:
         print("error: no benchmarks in baseline", file=sys.stderr)
         return 1
@@ -437,6 +385,24 @@ def compare_baselines(
     if validate_only:
         print(f"Validated {len(shared_names)} matched benchmark workload(s).")
         return 0
+
+    current_identity = extract_identity(current_data)
+    environment_error = _timing_environment_error(baseline_identity, current_identity)
+    if environment_error is not None:
+        print(f"error: {environment_error}", file=sys.stderr)
+        return 1
+    print(
+        "Baseline identity: code_sha="
+        f"{baseline_identity.get('code_sha')} "
+        f"python_version={baseline_identity['python_version']} "
+        f"lockfile_sha256={baseline_identity['lockfile_sha256']}"
+    )
+    print(
+        "Current identity: code_sha="
+        f"{current_identity.get('code_sha')} "
+        f"python_version={current_identity['python_version']} "
+        f"lockfile_sha256={current_identity['lockfile_sha256']}"
+    )
 
     regressions = []
     improvements = []
@@ -603,7 +569,7 @@ def main(argv: list[str] | None = None) -> int:
     compare_parser.add_argument(
         "--validate-only",
         action="store_true",
-        help="Validate the run identity and workload coverage before remeasuring on one runner",
+        help="Validate the archived source identity and workload coverage before remeasurement",
     )
 
     # Stamp command

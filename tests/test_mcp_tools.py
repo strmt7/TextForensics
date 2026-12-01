@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from textforensics import constants
 
@@ -382,6 +385,20 @@ class TestDriftCompare(unittest.TestCase):
         self.assertIn("report", result)
         self.assertIn("detectors", result["report"])
 
+    def test_compare_incompatible_corpora_reports_incomplete(self):
+        baseline, _ = self._make_snapshots()
+        smaller_corpus = {**SAMPLE_CORPUS, "samples": SAMPLE_CORPUS["samples"][:1]}
+        current = drift_snapshot(
+            {"corpus": smaller_corpus, "observations": SAMPLE_OBSERVATIONS[:1]}
+        )["snapshot"]
+
+        result = drift_compare({"corpus": SAMPLE_CORPUS, "baseline": baseline, "current": current})
+
+        self.assertTrue(result["success"])
+        self.assertEqual(result["exit_code"], constants.EXIT_INCOMPLETE)
+        self.assertEqual(result["report"]["overall"]["status"], "corpus_mismatch")
+        self.assertEqual(result["report"]["overall"]["detectors_compared"], 0)
+
     def test_missing_params(self):
         result = drift_compare({})
         self.assertFalse(result["success"])
@@ -460,6 +477,30 @@ class TestCheckContamination(unittest.TestCase):
         )
         self.assertFalse(result["success"])
         self.assertEqual(result["exit_code"], constants.EXIT_ERROR)
+
+    def test_changed_fingerprint_input_is_not_disjoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first.jsonl"
+            second = Path(tmp) / "second.jsonl"
+            first.write_text(json.dumps({"text": "The first record."}) + "\n", encoding="utf-8")
+            second.write_text(json.dumps({"text": "The second record."}) + "\n", encoding="utf-8")
+            fp1 = fingerprint_dataset({"path": str(first), "name": "first"})["fingerprint"]
+            fp2 = fingerprint_dataset({"path": str(second), "name": "second"})["fingerprint"]
+            second.write_text(json.dumps({"text": "The revised record."}) + "\n", encoding="utf-8")
+            result = check_contamination(
+                {
+                    "dataset1_path": str(first),
+                    "fingerprint1": fp1,
+                    "dataset2_path": str(second),
+                    "fingerprint2": fp2,
+                }
+            )
+
+        comparison = result["contamination_check"]
+        self.assertEqual(result["exit_code"], constants.EXIT_DOWNGRADED)
+        self.assertFalse(comparison["disjoint"])
+        self.assertFalse(comparison["verified"])
+        self.assertEqual(comparison["proof"]["status"], "unknown")
 
 
 if __name__ == "__main__":

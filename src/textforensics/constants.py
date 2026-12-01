@@ -11,6 +11,14 @@ EXIT_DOWNGRADED = 1  # analysis complete, coverage partial/insufficient
 EXIT_INCOMPLETE = 2  # abstained detectors, missing calibration
 EXIT_ERROR = 3  # configuration/runtime error
 
+DRIFT_INCOMPLETE_STATES = frozenset(
+    {
+        "corpus_mismatch",
+        "no_detectors_compared",
+        "no_comparable_detectors",
+    }
+)
+
 _EXIT_NAMES: dict[int, str] = {
     EXIT_OK: "EXIT_OK",
     EXIT_DOWNGRADED: "EXIT_DOWNGRADED",

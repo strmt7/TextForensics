@@ -1575,6 +1575,44 @@ def test_sample_overlap_binds_to_the_compared_files(tmp_path, monkeypatch):
     assert result["proof"]["group_overlap_count"] == -1
 
 
+@pytest.mark.parametrize("role", ["training", "evaluation"])
+def test_sample_overlap_refuses_a_dataset_that_differs_from_its_fingerprint(tmp_path, role):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    _write_proof_rows(training, [{"label": "human", "text": "Training journal"}])
+    _write_proof_rows(evaluation, [{"label": "human", "text": "Evaluation record"}])
+    fp1 = fingerprint_dataset(training, "training")
+    fp2 = fingerprint_dataset(evaluation, "evaluation")
+
+    refreshed = tmp_path / f"{role}.jsonl"
+    _write_proof_rows(refreshed, [{"label": "human", "text": "Refreshed file contents"}])
+    comparison = check_disjointness(training, fp1, evaluation, fp2)
+
+    assert comparison["disjoint"] is False
+    assert comparison["verified"] is False
+    assert comparison["proof"]["status"] == "unknown"
+    assert comparison["proof"][f"{role}_hash"] == dataset_sha256(refreshed)
+    assert comparison["proof"][f"{role}_count"] == 1
+    path_number = 1 if role == "training" else 2
+    assert comparison["errors"] == [f"File hash mismatch for path{path_number}."]
+
+
+def test_sample_overlap_compares_fingerprint_counts(tmp_path):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    _write_proof_rows(training, [{"label": "human", "text": "Training journal"}])
+    _write_proof_rows(evaluation, [{"label": "human", "text": "Evaluation record"}])
+    fp1 = fingerprint_dataset(training, "training")
+    fp2 = fingerprint_dataset(evaluation, "evaluation")
+
+    comparison = check_disjointness(training, fp1, evaluation, replace(fp2, sample_count=10))
+
+    assert comparison["disjoint"] is False
+    assert comparison["verified"] is False
+    assert comparison["proof"]["status"] == "unknown"
+    assert comparison["errors"] == ["Sample count mismatch for path2."]
+
+
 @pytest.mark.parametrize("side", ["training", "evaluation"])
 def test_disjointness_proof_is_unknown_when_a_dataset_changes(tmp_path, monkeypatch, side):
     training = tmp_path / "training.jsonl"
@@ -1643,7 +1681,8 @@ def test_held_out_evaluation_requires_both_fingerprints(tmp_path, missing):
         )
 
 
-def test_sample_only_proof_requires_explicit_diagnostic_mode(tmp_path):
+@pytest.mark.parametrize("legacy", [False, True])
+def test_sample_only_proof_requires_explicit_diagnostic_mode(tmp_path, legacy):
     training = tmp_path / "training.jsonl"
     evaluation = tmp_path / "evaluation.jsonl"
     _write_proof_rows(training, [{"label": "human", "text": HUMAN}, {"label": "ai", "text": AI}])
@@ -1655,7 +1694,10 @@ def test_sample_only_proof_requires_explicit_diagnostic_mode(tmp_path):
         evaluation,
         fingerprint_dataset(evaluation, "evaluation"),
     )
-    proof = benchmark.DisjointnessProof.from_dict(sample_check["proof"])
+    proof_payload = sample_check["proof"]
+    if legacy:
+        del proof_payload["group_overlap_count"]
+    proof = benchmark.DisjointnessProof.from_dict(proof_payload)
     assert proof.group_overlap_count == -1
 
     with pytest.raises(ValueError, match="group overlap was not evaluated"):

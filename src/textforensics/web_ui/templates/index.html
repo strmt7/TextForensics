@@ -32,7 +32,7 @@
         <div class="workspace">
             <section class="panel input-panel" aria-labelledby="textLabel">
                 <h2><label id="textLabel" for="textInput">Text to analyze</label></h2>
-                <textarea id="textInput" rows="8" placeholder="Paste or type a document" aria-describedby="inputNotice"></textarea>
+                <textarea id="textInput" rows="8" placeholder="Paste or type a document" aria-describedby="inputNotice draftStatus"></textarea>
                 <div class="input-stats">
                     <span id="wordCount">0 words</span>
                     <span id="charCount">0 characters</span>
@@ -50,6 +50,7 @@
                 </label>
                 <p id="inputNotice" class="input-notice">Text is processed by the TextForensics server.</p>
                 <p id="analysisStatus" class="status-message" role="status" aria-atomic="true"></p>
+                <p id="draftStatus" class="status-message" role="status" aria-atomic="true"></p>
             </section>
 
             <section id="resultsPanel" class="panel results-panel" aria-labelledby="trustMapTitle">
@@ -61,6 +62,7 @@
                 </div>
                 <div id="analysisResult" class="hidden">
                     <h3 id="trustCoverage" class="coverage-title" tabindex="-1"></h3>
+                    <p id="resultIdentity" class="result-identity"></p>
                     <div class="evidence-meta">
                         <span>Consensus <strong id="consensusVerdict"></strong></span>
                         <span id="familyDetails"></span>

@@ -158,9 +158,9 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ steps.resolve-baseline.outputs.run_id }}
 
-      # Hosted runners can have different CPU models. The artifact proves
-      # the baseline revision and workloads. Measure that revision on this
-      # runner for the latency comparison.
+      # Use the archived artifact to check the baseline revision and
+      # workload coverage. Measure that revision on the current runner
+      # so the latency comparison uses the same interpreter and CPU.
       - name: Measure baseline revision on current runner
         if: steps.resolve-baseline.outputs.status == 'required'
         env:

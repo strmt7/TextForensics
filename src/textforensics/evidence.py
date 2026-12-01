@@ -1060,11 +1060,8 @@ class DisjointnessProof:
     def from_dict(cls, payload: Mapping[str, Any]) -> DisjointnessProof:
         if not isinstance(payload, Mapping):
             raise EvidenceError("disjointness proof must be an object.")
-        # No silent coercion: values pass through and __post_init__
-        # validates them. A payload that does not record group overlap
-        # (the pre-fix 6-field evidence shape) reads as zero group
-        # overlap, matching benchmark.py's pre-fix from_dict default;
-        # only the eligibility predicate decides what a proof confers.
+        # Older payloads can describe sample overlap alone. Missing
+        # group measurements are unknown and cannot establish eligibility.
         return cls(
             status=payload["status"],
             overlap_count=payload["overlap_count"],
@@ -1072,7 +1069,7 @@ class DisjointnessProof:
             evaluation_count=payload["evaluation_count"],
             training_hash=payload.get("training_hash"),
             evaluation_hash=payload.get("evaluation_hash"),
-            group_overlap_count=payload.get("group_overlap_count", 0),
+            group_overlap_count=payload.get("group_overlap_count", -1),
             errors=tuple(payload.get("errors", ())),
         )
 
@@ -1774,19 +1771,24 @@ def _worst_fpr_dimension(
     worst statistic is still recorded in ``observed`` when computable
     so conflicting evidence stays visible.
     """
-    uppers: dict[str, float] = {}
+    # Slice IDs are local to an evidence record. Keep the highest bound
+    # for each label in the existing report field and retain its record ID.
+    uppers: dict[str, tuple[float, str]] = {}
     missing: list[str] = []
-    for _record, slice_, fpr in fpr_pairs:
+    for record, slice_, fpr in fpr_pairs:
         if fpr is None or not fpr.has_ci or fpr.ci_upper is None:
             missing.append(slice_.slice_id)
-        else:
-            uppers[slice_.slice_id] = fpr.ci_upper
+            continue
+        previous = uppers.get(slice_.slice_id)
+        if previous is None or fpr.ci_upper > previous[0]:
+            uppers[slice_.slice_id] = (fpr.ci_upper, record.evidence_id)
     observed = dict(dimension.observed)
-    if uppers:
-        worst_slice = max(uppers, key=lambda name: uppers[name])
-        observed["fpr_ci_upper"] = uppers[worst_slice]
+    worst_slice = max(uppers, key=lambda name: uppers[name][0], default=None)
+    if worst_slice is not None:
+        worst, worst_evidence_id = uppers[worst_slice]
+        observed["fpr_ci_upper"] = worst
         observed["fpr_ci_upper_worst_slice"] = worst_slice
-        observed["fpr_ci_uppers_by_slice"] = dict(uppers)
+        observed["fpr_ci_uppers_by_slice"] = {name: upper for name, (upper, _) in uppers.items()}
         observed["fpr_ceiling"] = fpr_ceiling
     if dimension.state != "supported":
         return DimensionCoverage(
@@ -1797,7 +1799,7 @@ def _worst_fpr_dimension(
             observed=observed,
             limitations=dimension.limitations,
         )
-    if missing or not uppers:
+    if missing or worst_slice is None:
         return DimensionCoverage(
             dimension=dimension.dimension,
             state="partial",
@@ -1816,8 +1818,7 @@ def _worst_fpr_dimension(
             observed=observed,
             limitations=dimension.limitations,
         )
-    worst_slice = max(uppers, key=lambda name: uppers[name])
-    worst = uppers[worst_slice]
+    evidence_refs = tuple(dict.fromkeys((*dimension.evidence_refs, worst_evidence_id)))
     if worst > fpr_ceiling:
         return DimensionCoverage(
             dimension=dimension.dimension,
@@ -1827,7 +1828,7 @@ def _worst_fpr_dimension(
                 f"{worst:.3f} (slice {worst_slice}), which exceeds the "
                 f"{fpr_ceiling:.2f} ceiling; a better slice cannot substitute."
             ),
-            evidence_refs=dimension.evidence_refs,
+            evidence_refs=evidence_refs,
             observed=observed,
             limitations=dimension.limitations,
         )
@@ -1838,7 +1839,7 @@ def _worst_fpr_dimension(
             dimension.reason + f" Worst required-slice FPR CI upper is {worst:.3f} "
             f"(slice {worst_slice}; ceiling {fpr_ceiling:.2f})."
         ),
-        evidence_refs=dimension.evidence_refs,
+        evidence_refs=evidence_refs,
         observed=observed,
         limitations=dimension.limitations,
     )

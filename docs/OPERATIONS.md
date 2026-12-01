@@ -58,7 +58,8 @@ snapshot. A stable comparison describes the paired observations, and a
 failure count includes every event recorded for that detector.
 
 For a custom corpus, pass the same `--corpus` file when taking and comparing
-both snapshots.
+both snapshots. A corpus mismatch or a comparison with no shared detector
+exits with code 2 and still emits the diagnostic report.
 
 ```bash
 textforensics drift compare baseline.json current.json --corpus data/probe_corpus.json

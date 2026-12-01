@@ -3498,7 +3498,7 @@ EXPECTED_PROBE_EV_IDENTITY_PROOF = [
         "proof-fromdict-class",
         (
             "ok",
-            "DisjointnessProof(status='verified', overlap_count=0, training_count=10, evaluation_count=10, training_hash='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', evaluation_hash='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', group_overlap_count=0, errors=())",
+            "DisjointnessProof(status='verified', overlap_count=0, training_count=10, evaluation_count=10, training_hash='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', evaluation_hash='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', group_overlap_count=-1, errors=())",
         ),
     ),
     ("ident-fromdict-nonmap", ("raise", "EvidenceError", "inference identity must be an object.")),

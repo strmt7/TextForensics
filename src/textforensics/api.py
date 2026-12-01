@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from contextlib import suppress
 from typing import Any
 
 from ._bounded_json import checked_json_text
@@ -246,10 +245,15 @@ def create_app(settings: Settings | None = None):
     return app
 
 
-app = None
-# Lets `uvicorn textforensics.api:app` work when extras are installed.
-with suppress(RuntimeError, ValueError):
+def __getattr__(name: str) -> FastAPI | None:
+    # Resolve the ASGI app when the server requests it. Keep ordinary module
+    # imports available and let an invalid configuration fail app loading.
+    if name != "app":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    if FastAPI is None or BaseModel is None:
+        return None
     app = create_app()
+    return globals().setdefault("app", app)
 
 
 # ---------------------------------------------------------------------------

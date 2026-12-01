@@ -4,12 +4,16 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 
 const app = readFileSync(process.argv[2], 'utf8');
+const testCase = process.argv[3];
 const makeElement = () => ({
     value: '',
     dataset: {},
+    listeners: {},
     classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener(type, listener) { this.listeners[type] = listener; },
     setAttribute() {},
     focus() {},
+    showModal() {},
 });
 
 const sandbox = {
@@ -38,6 +42,12 @@ const sandbox = {
         });
     },
 };
+
+if (testCase === 'submitted-text-identity') {
+    sandbox.fetch = () => new Promise(resolve => {
+        sandbox.completeAnalysis = data => resolve({ ok: true, json: async () => ({ success: true, data }) });
+    });
+}
 
 const cases = {
     'history-cancellation': `
@@ -82,19 +92,65 @@ const cases = {
     addToHistory(bundle, text, null, 'second');
     state.serverHistory.unshift(stored('second'));
     assert.deepEqual(comparisonChoices().map(item => item.id), ['first']);
+    addToHistory(bundle, text, null, 'third');
+    state.serverHistory.unshift(stored('third'));
+    state.currentAnalysis = bundle;
+    openComparePicker();
+    const optionLabels = () => [...elements.compareSelect.innerHTML.matchAll(/<option[^>]+>(.*?)<\\/option>/g)].map(match => match[1]);
+    assert.deepEqual(optionLabels().map(label => label.split(' · ')[0]), ['Saved run second', 'Saved run first']);
+    renderServerHistory();
+    assert.match(elements.historyList.innerHTML, /Saved run second/);
 
     state.selectedHistory = { serverId: 'first' };
     showTabHistory();
-    assert.deepEqual(comparisonChoices().map(item => item.id), ['2']);
+    assert.deepEqual(comparisonChoices().map(item => item.id), ['3', '2']);
     assert.match(elements.historyList.innerHTML, /data-id="1" aria-current="true"/);
+    assert.match(elements.historyList.innerHTML, /Tab run 3/);
+    openComparePicker();
+    assert.deepEqual(optionLabels().map(label => label.split(' · ')[0]), ['Tab run 3', 'Tab run 2']);
 
     addToHistory(bundle, text);
     addToHistory(bundle, text);
-    assert.deepEqual(comparisonChoices().map(item => item.id), ['3', '2', '1']);
+    assert.deepEqual(comparisonChoices().map(item => item.id), ['4', '3', '2', '1']);
+`,
+    'submitted-text-identity': `
+    initialize();
+    const submitted = 'Three submitted words';
+    const bundle = {
+        input: { word_count: 3 },
+        content_sha256: '0123456789ab'.repeat(6).slice(0, 64),
+        generated_at_utc: '2026-12-01T10:00:00Z',
+        consensus: { verdict: 'abstain' },
+        trust_map: { overall: 'partial' },
+    };
+    elements.textInput.value = submitted;
+    const running = handleAnalyze();
+    elements.textInput.value = 'Edited draft';
+    elements.textInput.listeners.input();
+    assert.match(elements.draftStatus.textContent, /running analysis uses the submitted text/);
+    completeAnalysis(bundle);
+    await running;
+
+    assert.equal(state.currentAnalysis, bundle);
+    assert.match(elements.resultIdentity.textContent, /Submitted text · 3 words · .*SHA-256 0123456789ab/);
+    assert.match(elements.draftStatus.textContent, /result and downloads describe the submitted text/);
+    elements.textInput.value = submitted;
+    elements.textInput.listeners.input();
+    assert.equal(elements.draftStatus.textContent, '');
+    elements.textInput.value += ' again';
+    elements.textInput.listeners.input();
+    assert.match(elements.draftStatus.textContent, /result and downloads describe the submitted text/);
+
+    showAnalysis(bundle);
+    assert.match(elements.draftStatus.textContent, /opened from server history/);
+    loadHistoryItem('1');
+    assert.equal(elements.textInput.value, submitted);
+    assert.equal(elements.draftStatus.textContent, '');
+    handleClear();
+    assert.equal(elements.draftStatus.textContent, '');
 `,
 };
 
-const testCase = process.argv[3];
 assert.ok(Object.hasOwn(cases, testCase), 'Choose a browser interaction case');
 const checks = vm.runInNewContext(app + '\n(async () => {\n' + cases[testCase] + '\n})()', sandbox);
 

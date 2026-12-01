@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+from html import escape
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -286,6 +287,35 @@ class CliInProcessTests(unittest.TestCase):
         self.assertTrue(json.loads(out)["plugin_health"])
         self.assertIn("Rich is not installed", err)
 
+    def test_incompatible_drift_snapshots_keep_the_diagnostic_report(self):
+        from importlib.resources import files
+
+        from textforensics.constants import EXIT_INCOMPLETE
+
+        corpus_path = files("textforensics").joinpath("data", "drift_corpus.json")
+        corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline = Path(tmp) / "baseline.json"
+            current = Path(tmp) / "current.json"
+            smaller = Path(tmp) / "smaller.json"
+            corpus["samples"].pop()
+            smaller.write_text(json.dumps(corpus), encoding="utf-8")
+            code, _, err = self._run_main(["drift", "snapshot", "-o", str(baseline)])
+            self.assertEqual(code, EXIT_OK, err)
+            code, _, err = self._run_main(
+                ["drift", "snapshot", "--corpus", str(smaller), "-o", str(current)]
+            )
+            self.assertEqual(code, EXIT_OK, err)
+            for operation in ("compare", "report"):
+                with self.subTest(operation=operation):
+                    code, out, err = self._run_main(
+                        ["drift", operation, str(baseline), str(current)]
+                    )
+                    self.assertEqual(code, EXIT_INCOMPLETE, err)
+                    result = json.loads(out)
+                    self.assertEqual(result["overall"]["status"], "corpus_mismatch")
+                    self.assertEqual(result["overall"]["detectors_compared"], 0)
+
     def test_report_json(self):
         # report outputs JSON by default
         code, out, err = self._run_main(["report"], stdin=TEXT)
@@ -293,6 +323,18 @@ class CliInProcessTests(unittest.TestCase):
         payload = json.loads(out)
         self.assertIn("trust_map", payload)
         self.assertFalse(payload["input"]["raw_text_included"])
+
+    def test_compact_analysis_preserves_every_json_field(self):
+        for command, pretty in (("scan", ["--json"]), ("report", [])):
+            with self.subTest(command=command):
+                args = [command, "--deterministic", "--text", TEXT]
+                code, complete, err = self._run_main([*args, *pretty])
+                self.assertEqual(code, EXIT_OK, err)
+                code, compact, err = self._run_main([*args, "--compact"])
+                self.assertEqual(code, EXIT_OK, err)
+                self.assertEqual(json.loads(compact), json.loads(complete))
+                self.assertEqual(len(compact.splitlines()), 1)
+                self.assertLess(len(compact), len(complete))
 
     def test_report_with_invalid_fixed_timestamp_keeps_existing_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -344,6 +386,13 @@ class CliInProcessTests(unittest.TestCase):
         self.assertEqual(code, EXIT_OK, err)
         code, direct_html, err = self._run_main([*argv, "--html"], stdin=TEXT)
         self.assertEqual(code, EXIT_OK, err)
+        payload = json.loads(json_report)
+        consensus_warnings = payload["consensus"]["warnings"]
+        detector_warnings = payload["detector_results"][0]["warnings"]
+        self.assertTrue(consensus_warnings)
+        self.assertTrue(detector_warnings)
+        for warning in [*consensus_warnings, *detector_warnings]:
+            self.assertIn(f"<li>{escape(warning)}</li>", direct_html)
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "saved.json"
@@ -364,6 +413,8 @@ class CliInProcessTests(unittest.TestCase):
                 self.assertNotIn(TEXT, html)
 
                 observation = legacy["detector_results"][0]
+                observation.pop("warnings")
+                legacy["consensus"].pop("warnings")
                 observation["native_score_direction"] = "lower_means_ai"
                 observation["score_range"] = [-4.0, 4.0]
                 observation["execution"] = "remote"

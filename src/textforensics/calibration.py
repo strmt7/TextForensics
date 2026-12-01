@@ -113,6 +113,7 @@ THRESHOLD_SELECTION_SCHEMA = "textforensics.threshold-selection/v1"
 THRESHOLD_CALIBRATION_SCHEMA = "textforensics.calibration/v1"
 #: Schema of the evaluation results produced by ``evaluate_threshold``.
 EVALUATION_RESULT_SCHEMA = "textforensics.evaluation-result/v1"
+_DISJOINTNESS_PROOF_SCHEMA = "textforensics.disjointness-proof/v1"
 #: Current calibration-curve contract (v3): temperature input semantics
 #: are explicit (``"probability"`` or ``"logit"``).  See module docstring.
 CURVE_SCHEMA = "textforensics.calibration-curve/v3"
@@ -692,6 +693,8 @@ class CalibrationArtifact:
     present and the evaluation is held out and disjoint from fitting.  A
     fit-only artifact may still be inspected and applied by diagnostics with
     ``allow_unvalidated=True``; the result is then marked ``unvalidated``.
+    A structured disjointness proof may be supplied directly or as the
+    ``proof`` entry of the disjointness declaration.
     """
 
     artifact_id: str
@@ -1013,20 +1016,68 @@ class CalibrationArtifact:
 
     def _disjointness_declaration_issues(self) -> list[str]:
         issues: list[str] = []
-        strategy = self.disjointness.get("strategy")
-        if not isinstance(strategy, str) or not strategy.strip():
-            issues.append("disjointness.strategy must be a non-empty string")
-        evidence = self.disjointness.get("evidence")
-        manifest = self.disjointness.get("sample_id_manifest_sha256")
-        if not evidence and not manifest:
+        declaration = self.disjointness
+        schema = declaration.get("schema")
+        proofs: list[Any] = []
+        if (
+            (isinstance(schema, str) and schema.startswith("textforensics.disjointness-proof/"))
+            or "group_overlap_count" in declaration
+            or {"status", "overlap_count"} <= declaration.keys()
+        ):
+            proofs.append(declaration)
+        if "proof" in declaration:
+            proofs.append(declaration["proof"])
+
+        manifest = declaration.get("sample_id_manifest_sha256")
+        if not proofs or "strategy" in declaration:
+            strategy = declaration.get("strategy")
+            if not isinstance(strategy, str) or not strategy.strip():
+                issues.append("disjointness.strategy must be a non-empty string")
+        if not proofs and not declaration.get("evidence") and not manifest:
             issues.append(
                 "disjointness must record evidence (evidence text or sample_id_manifest_sha256)"
             )
+        for proof in proofs:
+            issues.extend(self._structured_disjointness_issues(proof))
         if manifest is not None:
             try:
                 _sha256_hex(manifest, "disjointness.sample_id_manifest_sha256")
             except CalibrationError as exc:
                 issues.append(str(exc))
+        return issues
+
+    def _structured_disjointness_issues(self, payload: Any) -> list[str]:
+        if not isinstance(payload, Mapping):
+            return ["disjointness proof must be a mapping"]
+        if payload.get("schema", _DISJOINTNESS_PROOF_SCHEMA) != _DISJOINTNESS_PROOF_SCHEMA:
+            return ["disjointness proof has an unsupported schema"]
+        if "group_overlap_count" not in payload:
+            return ["disjointness proof must record group_overlap_count"]
+        try:
+            proof = DisjointnessProof.from_dict(payload)
+        except (KeyError, TypeError, ValueError) as exc:
+            return [f"invalid disjointness proof ({exc})"]
+
+        issues: list[str] = []
+        if proof.status != "verified":
+            issues.append(f"disjointness proof status must be 'verified', got {proof.status!r}")
+        if proof.overlap_count != 0 or proof.group_overlap_count != 0:
+            issues.append("disjointness proof must verify zero sample and group overlap")
+        for field_name, dataset, fingerprint, count in (
+            ("fit_dataset", self.fit_dataset, proof.training_hash, proof.training_count),
+            (
+                "evaluation_dataset",
+                self.evaluation_dataset,
+                proof.evaluation_hash,
+                proof.evaluation_count,
+            ),
+        ):
+            if dataset is None:
+                continue
+            if fingerprint != dataset.fingerprint_sha256:
+                issues.append(f"disjointness proof must match {field_name}.fingerprint_sha256")
+            if count != dataset.sample_count:
+                issues.append(f"disjointness proof must match {field_name}.sample_count")
         return issues
 
     def _metric_issues(self) -> list[str]:
@@ -1819,7 +1870,9 @@ def evaluate_threshold(
 
     The result is labelled ``held_out`` only when the caller supplies a
     :class:`DisjointnessProof` with status ``"verified"`` for exactly
-    this evaluation file, with group overlap evaluated and zero. A
+    this evaluation file and the supplied fit dataset fingerprint, with
+    group overlap evaluated and zero. Pass ``diagnostic=True`` to
+    inspect a threshold with no recorded fit fingerprint. A
     verified sample-only proof (``group_overlap_count == -1``: group
     disjointness never evaluated) never yields ``held_out`` — it raises
     unless ``diagnostic=True``, like an unknown proof. Without a proof
@@ -1912,7 +1965,9 @@ def evaluate_threshold(
         else:
             if not (disjointness_proof.training_hash and disjointness_proof.evaluation_hash):
                 raise ValueError("Held-out evaluation requires both dataset fingerprints.")
-            evaluation_mode = "held_out"
+            if not calibration_dataset_hash and not diagnostic:
+                raise ValueError("Held-out evaluation requires the threshold's fit fingerprint.")
+            evaluation_mode = "held_out" if calibration_dataset_hash else "diagnostic"
             disjointness_status = "verified"
             overlap_count = 0
             contamination_detected = False

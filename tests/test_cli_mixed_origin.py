@@ -50,6 +50,25 @@ class MixedOriginCliTests(unittest.TestCase):
             check=False,
         )
 
+    def run_with_registry(self, text, record):
+        from tests.test_audit_w2_worker_a import _v3_registry
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "registry.json"
+            path.write_text(json.dumps(_v3_registry(record).to_dict()), encoding="utf-8")
+            return self.run_cli(
+                "mixed-origin",
+                "--text",
+                text,
+                "--json",
+                "--language",
+                "en",
+                "--domain",
+                "news",
+                "--registry",
+                str(path),
+            )
+
     def test_json_report_withheld_without_regime(self):
         # No --language/--domain and no segment record yet: condition
         # (iv) withholds the verdict; exit code 1 (downgraded).
@@ -70,39 +89,58 @@ class MixedOriginCliTests(unittest.TestCase):
         # therefore — honestly, per audit W2 CORE-11 — no longer lifts
         # withholding; it must NOT be promoted to supported to make
         # this test pass.
-        from tests.test_audit_w2_worker_a import _segment_record_dict, _v3_registry
+        from tests.test_audit_w2_worker_a import _segment_record_dict
 
-        with tempfile.TemporaryDirectory() as tmp:
-            registry_path = Path(tmp) / "registry.json"
-            # to_dict() computes the registry_id from the records, so
-            # the file's hash matches its contents.
-            registry_path.write_text(
-                json.dumps(
-                    _v3_registry(_segment_record_dict()).to_dict(),
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
-            result = self.run_cli(
-                "mixed-origin",
-                "--text",
-                LIBRARY_TEXT,
-                "--json",
-                "--language",
-                "en",
-                "--domain",
-                "news",
-                "--registry",
-                str(registry_path),
-            )
+        result = self.run_with_registry(
+            "Opening day. " + LIBRARY_TEXT, _segment_record_dict(floor_words=20)
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = json.loads(result.stdout)
         self.assertEqual(payload["verdict"], "human")
         self.assertEqual(payload["withheld_reasons"], [])
         self.assertEqual(payload["collaboration_type"], "HH")
         self.assertTrue(payload["regime"]["validation_slice_covered"])
-        self.assertTrue(all(s["evidence"] == "human-consistent" for s in payload["segments"]))
+        first, *segments = payload["segments"]
+        self.assertEqual(first["evidence"], "insufficient")
+        self.assertTrue(segments)
+        self.assertTrue(all(s["evidence"] == "human-consistent" for s in segments))
         self.assertNotIn("Mill Street", result.stdout)
+
+    def test_in_range_document_with_short_segments_is_withheld(self):
+        from tests.test_audit_w2_worker_a import _segment_record_dict
+
+        result = self.run_with_registry(LIBRARY_TEXT, _segment_record_dict(floor_words=80))
+        payload = json.loads(result.stdout)
+        self.assertGreaterEqual(payload["input"]["word_count"], 80)
+        self.assertTrue(payload["segments"])
+        self.assertTrue(all(s["n_words"] < 80 for s in payload["segments"]))
+        self.assertTrue(all(s["evidence"] == "human-consistent" for s in payload["segments"]))
+        self.assertEqual(result.returncode, EXIT_DOWNGRADED, result.stderr)
+        self.assertEqual(payload["verdict"], "withheld")
+        self.assertFalse(payload["regime"]["validation_slice_covered"])
+        self.assertTrue(any("no_validation_slice" in r for r in payload["withheld_reasons"]))
+
+    def test_one_out_of_range_verdict_segment_withholds_document_verdict(self):
+        from tests.test_audit_w2_worker_a import _segment_record_dict
+        from textforensics.validation import compute_signature
+
+        record = _segment_record_dict(floor_words=20)
+        record["regime"]["length_bucket"].update(
+            max_words=29, measured_median_words=27, measured_max_words=29
+        )
+        record["signature"] = compute_signature(record)
+        result = self.run_with_registry(LIBRARY_TEXT, record)
+        payload = json.loads(result.stdout)
+        first, *segments = payload["segments"]
+        self.assertGreater(first["n_words"], 29)
+        self.assertEqual(first["evidence"], "human-consistent")
+        self.assertTrue(segments)
+        self.assertTrue(all(20 <= s["n_words"] <= 29 for s in segments))
+        self.assertTrue(all(s["evidence"] == "human-consistent" for s in segments))
+        self.assertEqual(result.returncode, EXIT_DOWNGRADED, result.stderr)
+        self.assertEqual(payload["verdict"], "withheld")
+        self.assertFalse(payload["regime"]["validation_slice_covered"])
+        self.assertTrue(any("no_validation_slice" in r for r in payload["withheld_reasons"]))
 
     def test_json_report_withheld_with_uncovered_domain(self):
         # A declared regime outside the segment record's domains

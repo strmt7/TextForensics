@@ -117,6 +117,39 @@ def test_archived_baseline_validation_checks_identity_without_comparing_timings(
     assert "Performance regression detected" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("archived_python", ["3.11.11", "3.12.11"])
+def test_archived_baseline_can_be_remeasured_on_new_python(
+    baseline_mod, tmp_path, capsys, archived_python
+):
+    archived = _write_json(
+        tmp_path / "archived.json",
+        _doc([_bench("test_alpha", 0.1)], python_version=archived_python),
+    )
+    current = _write_json(
+        tmp_path / "current.json",
+        _doc([_bench("test_alpha", 0.2)], code_sha="b" * 40, python_version="3.12.12"),
+    )
+    paired = _write_json(
+        tmp_path / "paired.json", _doc([_bench("test_alpha", 0.19)], python_version="3.12.12")
+    )
+    command = [
+        "compare",
+        "--current",
+        str(current),
+        "--expected-benchmarks",
+        "test_alpha",
+        "--expected-baseline-code-sha",
+        "a" * 40,
+    ]
+
+    assert baseline_mod.main([*command, "--baseline", str(archived), "--validate-only"]) == 0
+    assert "Validated 1 matched benchmark workload" in capsys.readouterr().out
+    assert baseline_mod.main([*command, "--baseline", str(archived)]) == 1
+    assert "python_version mismatch" in capsys.readouterr().err
+    assert baseline_mod.main([*command, "--baseline", str(paired)]) == 0
+    assert "Total benchmarks compared: 1" in capsys.readouterr().out
+
+
 def test_create_stamps_benchmark_json_even_with_pytest_console_output(
     baseline_mod, tmp_path, monkeypatch
 ):
@@ -402,13 +435,17 @@ def test_compare_pytest_benchmark_native_identity_is_read(baseline_mod, tmp_path
 # ---------------------------------------------------------------------------
 
 
-def test_compare_missing_predeclared_slice_fails(baseline_mod, tmp_path, capsys):
+@pytest.mark.parametrize("validate_only", [False, True])
+def test_compare_missing_predeclared_slice_fails(baseline_mod, tmp_path, capsys, validate_only):
     """A predeclared slice absent from BOTH files is still a failure: the
     compared set must cover the declared slices, not just the overlap."""
     base = _write_json(tmp_path / "baseline.json", _doc([_bench("test_alpha", 1.0)]))
     curr = _write_json(tmp_path / "current.json", _doc([_bench("test_alpha", 1.0)]))
     code = baseline_mod.compare_baselines(
-        baseline=base, current=curr, expected_benchmarks=["test_alpha", "test_missing_slice"]
+        baseline=base,
+        current=curr,
+        expected_benchmarks=["test_alpha", "test_missing_slice"],
+        validate_only=validate_only,
     )
     captured = capsys.readouterr()
     out = captured.out + captured.err

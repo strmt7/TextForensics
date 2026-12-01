@@ -83,6 +83,7 @@ class McpServerTests(unittest.TestCase):
         payload = json.loads(text)
         self.assertFalse(payload["input"]["raw_text_included"])
         self.assertNotIn("A test sentence", text)
+        self.assertEqual(text, json.dumps(payload, separators=(",", ":"), ensure_ascii=False))
 
     def test_case_file_tool_omits_raw_text(self):
         result = self._call(

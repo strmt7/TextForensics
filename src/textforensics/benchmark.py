@@ -880,7 +880,8 @@ def check_disjointness(
 ) -> dict[str, Any]:
     """Check if two datasets are disjoint (no overlap).
 
-    This is critical for preventing benchmark contamination.
+    Compare sample hashes only after confirming that the rows and bytes
+    read from both paths match the supplied fingerprints.
 
     Fail-closed: if the content hashes for either dataset cannot be
     computed, the check is unverifiable and the result must NOT claim
@@ -895,7 +896,7 @@ def check_disjointness(
         - shared_hashes: list of shared content hashes
         - warnings: list of potential issues
         - errors: list of failures that prevented verification
-        - verified: True only if both datasets were hashed successfully
+        - verified: True only if both datasets match the supplied fingerprints
     """
     path1 = Path(path1)
     path2 = Path(path2)
@@ -913,7 +914,9 @@ def check_disjointness(
     digest2 = hashlib.sha256()
 
     try:
-        hashes1_raw, _ = _compute_sample_hashes(path1, strict=strict, update_digest=digest1.update)
+        hashes1_raw, count1 = _compute_sample_hashes(
+            path1, strict=strict, update_digest=digest1.update
+        )
     except Exception as exc:
         message = f"Could not compute hashes for path1: {exc}"
         result["warnings"].append(message)
@@ -933,7 +936,9 @@ def check_disjointness(
         return result
 
     try:
-        hashes2_raw, _ = _compute_sample_hashes(path2, strict=strict, update_digest=digest2.update)
+        hashes2_raw, count2 = _compute_sample_hashes(
+            path2, strict=strict, update_digest=digest2.update
+        )
     except Exception as exc:
         message = f"Could not compute hashes for path2: {exc}"
         result["warnings"].append(message)
@@ -952,11 +957,34 @@ def check_disjointness(
         ).to_dict()
         return result
 
+    training_hash = digest1.hexdigest()
+    evaluation_hash = digest2.hexdigest()
+    for role, fingerprint, actual_hash, count in (
+        ("path1", fp1, training_hash, count1),
+        ("path2", fp2, evaluation_hash, count2),
+    ):
+        if actual_hash != fingerprint.dataset_hash:
+            result["errors"].append(f"File hash mismatch for {role}.")
+        if count != fingerprint.sample_count:
+            result["errors"].append(f"Sample count mismatch for {role}.")
+    if result["errors"]:
+        result["warnings"] = result["errors"].copy()
+        result["disjoint"] = False
+        result["verified"] = False
+        result["proof"] = DisjointnessProof(
+            status="unknown",
+            overlap_count=-1,
+            training_count=count1,
+            evaluation_count=count2,
+            training_hash=training_hash,
+            evaluation_hash=evaluation_hash,
+            group_overlap_count=-1,
+            errors=tuple(result["errors"]),
+        ).to_dict()
+        return result
+
     return _sample_overlap_result(
-        hashes1_raw,
-        hashes2_raw,
-        training_hash=digest1.hexdigest(),
-        evaluation_hash=digest2.hexdigest(),
+        hashes1_raw, hashes2_raw, training_hash=training_hash, evaluation_hash=evaluation_hash
     )
 
 

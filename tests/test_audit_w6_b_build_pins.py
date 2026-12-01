@@ -31,6 +31,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
@@ -268,6 +269,19 @@ class TestNoWorkflowInstallsUnpinnedBuildInput:
                 "installing a hash-pinned lockfile (ENG-10: the build "
                 "inputs would be ambient, not the pinned profile)"
             )
+
+    def test_ci_package_build_uses_installed_backend(self):
+        ci = yaml.safe_load((WORKFLOWS_DIR / "ci.yml").read_text(encoding="utf-8"))
+        commands = [
+            line.strip()
+            for step in ci["jobs"]["package"]["steps"]
+            for line in step.get("run", "").splitlines()
+        ]
+        build = next(command for command in commands if command.startswith("python -m build"))
+        install = "python -m pip install --require-hashes -r requirements-hashed.txt"
+
+        assert "--no-isolation" in build.split()
+        assert commands.index(install) < commands.index(build)
 
 
 class TestNoWorkflowBuildInputIsFloating:

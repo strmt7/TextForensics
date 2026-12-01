@@ -74,6 +74,7 @@ from __future__ import annotations
 import dataclasses
 import unittest
 
+from textforensics._report_render import render_html_report
 from textforensics.calibration import (
     CalibrationArtifact,
     CalibrationCurve,
@@ -320,6 +321,37 @@ class TestDetectorsW6Killers(unittest.TestCase):
                 config_hash=BUILTIN_CONFIG_HASH,
                 regime=BUILTIN_REGIME,
             )
+
+    def test_unvalidated_artifact_is_diagnostic_in_the_prediction_and_report(self):
+        prediction = self._current_prediction()
+        artifact = dataclasses.replace(self._artifact(), evaluation_dataset=None, content_hash="")
+        diagnostic = apply_calibration(
+            prediction,
+            artifact,
+            config_hash=BUILTIN_CONFIG_HASH,
+            regime=BUILTIN_REGIME,
+            allow_unvalidated=True,
+        )
+
+        self.assertIsNone(diagnostic.calibrated_ai_probability)
+        self.assertIsNone(diagnostic.calibration_id)
+        self.assertIsNone(diagnostic.calibration)
+        self.assertEqual(diagnostic.score, prediction.score)
+        self.assertEqual(diagnostic.verdict, prediction.verdict)
+        self.assertEqual(diagnostic.evidence[:-1], prediction.evidence)
+        self.assertEqual(
+            diagnostic.evidence[-1],
+            {
+                "calibration_diagnostic": {
+                    "value": artifact.curve.calibrate(prediction.score),
+                    "calibration_id": BUILTIN_CALIBRATION_ID,
+                    "status": "unvalidated",
+                    "probability_eligible": False,
+                },
+            },
+        )
+        html = render_html_report({"detector_results": [diagnostic.to_dict()]})
+        self.assertIn("<td>Not calibrated<small></small></td>", html)
 
     def test_binding_with_greater_declared_version_refused(self):
         prediction = self._calibrated_prediction(detector_version="9.9.9")

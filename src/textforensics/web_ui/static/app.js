@@ -5,6 +5,7 @@ const SERVER_HISTORY_PAGE_SIZE = 50;
 const PRIMARY_TRUST_DIMENSIONS = 4;
 const state = {
     currentAnalysis: null,
+    analysisText: null,
     selectedHistory: null,
     history: [],
     nextHistoryId: 1,
@@ -27,6 +28,7 @@ const elements = {
     btnText: document.querySelector('.btn-text'),
     btnLoader: document.querySelector('.btn-loader'),
     analysisStatus: document.getElementById('analysisStatus'),
+    draftStatus: document.getElementById('draftStatus'),
     resultsPanel: document.getElementById('resultsPanel'),
     resultsPlaceholder: document.getElementById('resultsPlaceholder'),
     pendingTitle: document.getElementById('pendingTitle'),
@@ -34,6 +36,7 @@ const elements = {
     streamDetectors: document.getElementById('streamDetectors'),
     analysisResult: document.getElementById('analysisResult'),
     trustCoverage: document.getElementById('trustCoverage'),
+    resultIdentity: document.getElementById('resultIdentity'),
     trustDetails: document.getElementById('trustDetails'),
     trustMap: document.getElementById('trustMap'),
     consensusVerdict: document.getElementById('consensusVerdict'),
@@ -92,7 +95,10 @@ const DIMENSION_LABELS = {
 };
 
 function initialize() {
-    elements.textInput.addEventListener('input', updateInputStats);
+    elements.textInput.addEventListener('input', () => {
+        updateInputStats();
+        updateDraftStatus();
+    });
     elements.textInput.addEventListener('keydown', event => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
@@ -151,6 +157,18 @@ function updateInputStats() {
     elements.charCount.textContent = countLabel(characters, 'character');
 }
 
+function updateDraftStatus() {
+    let message = '';
+    if (state.analysisText === null && state.currentAnalysis) {
+        message = 'This result was opened from server history. Use Analyze text to run the editor draft.';
+    } else if (state.analysisText !== null && elements.textInput.value !== state.analysisText) {
+        message = state.currentAnalysis
+            ? 'The result and downloads describe the submitted text. The editor contains a different draft.'
+            : 'The running analysis uses the submitted text. The editor has newer changes.';
+    }
+    if (elements.draftStatus.textContent !== message) setStatus(elements.draftStatus, message);
+}
+
 async function requestJson(url, options) {
     const response = await fetch(url, options);
     if (!response.ok) {
@@ -187,6 +205,7 @@ function cancelAnalysis() {
 
 function clearResults(analyzing = false) {
     state.currentAnalysis = null;
+    state.analysisText = null;
     state.selectedHistory = null;
     elements.analysisResult.classList.add('hidden');
     elements.resultsPlaceholder.classList.remove('hidden');
@@ -198,6 +217,7 @@ function clearResults(analyzing = false) {
     closeCompareView();
     destroyCharts();
     setStatus(elements.reportStatus);
+    updateDraftStatus();
     updateCompareButton();
 }
 
@@ -216,6 +236,7 @@ async function handleAnalyze() {
     const started = performance.now();
     setStatus(elements.analysisStatus);
     clearResults(true);
+    state.analysisText = text;
     setAnalyzing(true);
     try {
         const { data, analysis_id: serverId } = elements.streamToggle.checked
@@ -322,20 +343,23 @@ function detectorRows(analysis) {
 }
 
 function handleCompleteAnalysis(data, elapsedMs, text = elements.textInput.value, serverId = null) {
-    showAnalysis(data, elapsedMs);
+    showAnalysis(data, elapsedMs, text);
     addToHistory(data, text, elapsedMs, serverId);
     showTabHistory();
 }
 
-function showAnalysis(data, elapsedMs = null) {
+function showAnalysis(data, elapsedMs = null, text = null) {
     if (!data?.consensus || !data?.input || !data?.trust_map) {
         throw new Error('The server did not return a forensic bundle.');
     }
     state.currentAnalysis = data;
+    state.analysisText = text;
     closeCompareView();
     setStatus(elements.reportStatus);
     elements.resultsPlaceholder.classList.add('hidden');
     elements.analysisResult.classList.remove('hidden');
+    elements.resultIdentity.textContent = `Submitted text · ${bundleIdentity(data)}`;
+    updateDraftStatus();
     updateMetrics(data, elapsedMs);
     renderGaugeChart(data);
     renderDetectorChart(data.consensus);
@@ -609,7 +633,21 @@ function renderWarnings(data) {
 function formatTime(stamp) {
     if (!stamp) return 'Unavailable';
     const date = new Date(stamp);
-    return Number.isNaN(date.getTime()) ? 'Unavailable' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    return Number.isNaN(date.getTime()) ? 'Unavailable' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'medium' });
+}
+
+function bundleIdentity(data) {
+    const words = data.input?.word_count;
+    const hash = data.content_sha256?.slice(0, 12);
+    return [
+        Number.isInteger(words) ? countLabel(words, 'word') : 'Word count unavailable',
+        formatTime(data.generated_at_utc),
+        hash && `SHA-256 ${hash}…`,
+    ].filter(Boolean).join(' · ');
+}
+
+function historyRunLabel(id, source) {
+    return source === 'tab' ? `Tab run ${id}` : `Saved run ${id.slice(0, 12)}`;
 }
 
 function addToHistory(data, text = elements.textInput.value, elapsedMs = null, serverId = null) {
@@ -633,7 +671,7 @@ function historyRow(id, label, words, timestamp, consensus, source, serverId = n
     return `<button type="button" class="history-item" data-id="${escapeAttr(id)}" aria-current="${current}">
         <span class="history-preview">
             <span class="history-text">${escapeHtml(label)}</span>
-            <span class="history-meta"><span>${escapeHtml(countLabel(words ?? 0, 'word'))}</span><span>${escapeHtml(formatTime(timestamp))}</span></span>
+            <span class="history-meta"><span>${escapeHtml(historyRunLabel(id, source))}</span><span>${escapeHtml(countLabel(words ?? 0, 'word'))}</span><span>${escapeHtml(formatTime(timestamp))}</span></span>
         </span>
         <span class="history-verdict">
             ${verdictBadge(consensus.verdict)}
@@ -684,7 +722,7 @@ function loadHistoryItem(id) {
     updateInputStats();
     setStatus(elements.analysisStatus);
     state.selectedHistory = { tabId: id, serverId: item.serverId };
-    showAnalysis(item.data, item.elapsedMs);
+    showAnalysis(item.data, item.elapsedMs, item.text);
     renderCurrentHistory();
     elements.trustCoverage.focus();
 }
@@ -737,8 +775,9 @@ async function loadHistoryItemById(id) {
     try {
         const data = await fetchHistoryBundle(id, request.signal);
         if (request.signal.aborted) return;
-        state.selectedHistory = { serverId: id };
-        showAnalysis(data);
+        const fromTab = state.history.find(item => item.serverId === id);
+        state.selectedHistory = { tabId: fromTab?.id, serverId: id };
+        showAnalysis(data, null, fromTab?.text ?? null);
         renderCurrentHistory();
         setStatus(elements.analysisStatus);
         setStatus(elements.historyStatus, 'Opened a saved result. The editor still contains its draft.');
@@ -788,7 +827,8 @@ function openComparePicker() {
         const words = item.data?.input.word_count ?? item.word_count ?? 0;
         const stamp = item.data?.generated_at_utc ?? item.stored_at;
         const name = item.text?.trimStart().slice(0, 52) || item.content_sha256 || countLabel(words, 'word');
-        return `<option value="${escapeAttr(item.id)}">${escapeHtml(`${name} · ${formatTime(stamp)}`)}</option>`;
+        const label = `${historyRunLabel(item.id, state.historySource)} · ${name} · ${formatTime(stamp)}`;
+        return `<option value="${escapeAttr(item.id)}">${escapeHtml(label)}</option>`;
     }).join('');
     setStatus(elements.compareStatus);
     elements.comparePicker.showModal();
@@ -799,18 +839,20 @@ async function compareSelectedAnalysis(event) {
     const current = state.currentAnalysis;
     const id = elements.compareSelect.value;
     if (!current || !id || state.comparisonRequest) return;
+    const source = state.historySource;
+    const currentLabel = selectedRunLabel();
     const request = new AbortController();
     state.comparisonRequest = request;
     elements.submitCompareBtn.disabled = true;
     setStatus(elements.compareStatus, 'Comparing analyses…');
     try {
-        const earlier = state.historySource === 'tab'
+        const earlier = source === 'tab'
             ? state.history.find(item => item.id === id)?.data
             : await fetchHistoryBundle(id, request.signal);
         if (!earlier) throw new Error('That analysis is no longer available.');
         const comparison = await requestJson('/api/compare', postJson({ a: current, b: earlier }, request.signal));
         if (request.signal.aborted || state.currentAnalysis !== current) return;
-        renderCompareView(comparison, current, earlier);
+        renderCompareView(comparison, current, earlier, currentLabel, historyRunLabel(id, source));
         elements.comparePicker.close();
         elements.compareTitle.focus();
     } catch (error) {
@@ -821,14 +863,23 @@ async function compareSelectedAnalysis(event) {
     }
 }
 
-function renderCompareView(comparison, current, earlier) {
-    const summary = analysis => `<dl>
+function selectedRunLabel() {
+    const { tabId, serverId } = state.selectedHistory ?? {};
+    if (state.historySource === 'server' && serverId) return historyRunLabel(serverId, 'server');
+    if (tabId) return historyRunLabel(tabId, 'tab');
+    return serverId ? historyRunLabel(serverId, 'server') : '';
+}
+
+function renderCompareView(comparison, current, earlier, currentLabel = '', earlierLabel = '') {
+    const summary = (analysis, label) => `<dl>
+        ${label ? `<div class="compare-metric"><dt>Run</dt><dd>${escapeHtml(label)}</dd></div>` : ''}
+        <div class="compare-metric"><dt>Submitted text</dt><dd>${escapeHtml(bundleIdentity(analysis))}</dd></div>
         <div class="compare-metric"><dt>Consensus</dt><dd>${escapeHtml(formatVerdict(analysis.consensus?.verdict))}</dd></div>
         <div class="compare-metric"><dt>Coverage</dt><dd>${escapeHtml(formatTrustState(analysis.trust_map?.overall))}</dd></div>
         <div class="compare-metric"><dt>Calibrated ensemble estimate</dt><dd>${escapeHtml(formatCalibratedProbability(analysis.consensus) ?? 'Not calibrated')}</dd></div>
     </dl>`;
-    elements.compareASummary.innerHTML = summary(current);
-    elements.compareBSummary.innerHTML = summary(earlier);
+    elements.compareASummary.innerHTML = summary(current, currentLabel);
+    elements.compareBSummary.innerHTML = summary(earlier, earlierLabel);
     const indexDetectors = analysis => new Map(detectorRows(analysis).map(row => [row.detector_id, row]));
     const currentDetectors = indexDetectors(current);
     const earlierDetectors = indexDetectors(earlier);

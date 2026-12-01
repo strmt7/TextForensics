@@ -4,6 +4,11 @@ This file is the durable handoff contract for human and AI contributors. Read it
 
 Current audit and implementation state: [handover](docs/HANDOVER.md).
 
+Start with the current checkpoint in the [remaining work plan](docs/REMAINING_WORK_PLAN.md).
+Use the relevant operation, schema, and focused tests to locate a contract.
+Query generated proof inventories, fixtures, and dependency records by key
+or path. Open the surrounding records when a change spans multiple contracts.
+
 ## North star
 
 **TextForensics is an independent audit layer for AI-text detection.**

@@ -312,12 +312,7 @@ def drift_compare(params: dict[str, Any]) -> dict[str, Any]:
     except (ValueError, TypeError) as exc:
         return _error_response(f"Comparison error: {exc}", constants.EXIT_ERROR)
 
-    overall = report.get("overall", {})
-    has_drift = overall.get("status") == "drift_detected"
-    return _ok_response(
-        {"report": report},
-        constants.EXIT_DOWNGRADED if has_drift else constants.EXIT_OK,
-    )
+    return _ok_response({"report": report}, _drift_exit_code(report))
 
 
 def drift_report(params: dict[str, Any]) -> dict[str, Any]:
@@ -356,9 +351,6 @@ def drift_report(params: dict[str, Any]) -> dict[str, Any]:
     except (ValueError, TypeError) as exc:
         return _error_response(f"Comparison error: {exc}", constants.EXIT_ERROR)
 
-    overall = report.get("overall", {})
-    has_drift = overall.get("status") == "drift_detected"
-
     return _ok_response(
         {
             "report": report,
@@ -366,8 +358,17 @@ def drift_report(params: dict[str, Any]) -> dict[str, Any]:
             "baseline_snapshot_id": snapshots[0].get("snapshot_id"),
             "current_snapshot_id": snapshots[-1].get("snapshot_id"),
         },
-        constants.EXIT_DOWNGRADED if has_drift else constants.EXIT_OK,
+        _drift_exit_code(report),
     )
+
+
+def _drift_exit_code(report: dict[str, Any]) -> int:
+    status = report.get("overall", {}).get("status")
+    if status in constants.DRIFT_INCOMPLETE_STATES:
+        return constants.EXIT_INCOMPLETE
+    if status == "drift_detected":
+        return constants.EXIT_DOWNGRADED
+    return constants.EXIT_OK
 
 
 # ---------------------------------------------------------------------------

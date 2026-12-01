@@ -251,6 +251,9 @@ for analysis history, comparisons, and report downloads.
 textforensics report --file essay.txt --output report.json
 ```
 
+Use `report --compact` or `scan --compact` for compact JSON with all
+result fields, suitable for sending to a model or another tool.
+
 Save a standalone HTML report suitable for opening in a browser.
 
 ```bash
@@ -338,6 +341,9 @@ The MCP surface uses the same core semantics as the CLI/API and includes tools f
 - diagnostic localization;
 - version comparison;
 - naturalness auditing.
+
+Tool results use compact JSON text, including structured evidence and
+limitations.
 
 MCP is an integration surface, not the project's scientific novelty.
 

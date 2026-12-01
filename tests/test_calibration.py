@@ -18,13 +18,13 @@ import json
 import math
 import os
 import tempfile
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from textforensics.benchmark import DatasetFormatError, dataset_sha256
+from textforensics.benchmark import DatasetFormatError, dataset_sha256, prove_disjointness
 from textforensics.calibration import (
     MIN_CALIBRATION_SAMPLES,
     THRESHOLD_SELECTION_SCHEMA,
@@ -51,6 +51,7 @@ from textforensics.calibration import (
     validate_calibration_artifact,
     validate_no_contamination,
 )
+from textforensics.evidence import DisjointnessProof
 
 
 def hex64(seed: int) -> str:
@@ -592,6 +593,80 @@ class TestCalibrationArtifactEligibility:
             **kwargs,
         )
         assert artifact.eligible_for_probability is True
+
+    @pytest.mark.parametrize("nested", [False, True])
+    def test_structured_disjointness_checks_real_split_proof(self, tmp_path, nested):
+        fit = tmp_path / "fit.jsonl"
+        evaluation = tmp_path / "evaluation.jsonl"
+        rows = [
+            {"label": "human" if index % 2 == 0 else "ai", "text": f"Garden journal {index}."}
+            for index in range(MIN_CALIBRATION_SAMPLES)
+        ]
+        _write_jsonl_rows(fit, rows)
+
+        for overlaps in (True, False):
+            evaluation_rows = (
+                list(reversed(rows))
+                if overlaps
+                else [{**row, "text": f"Gallery note {index}."} for index, row in enumerate(rows)]
+            )
+            _write_jsonl_rows(evaluation, evaluation_rows)
+            proof = prove_disjointness(fit, evaluation)
+            assert proof.status == ("contaminated" if overlaps else "verified")
+            declaration = {"strategy": "sample_and_group", "evidence": "Synthetic split check"}
+            if nested:
+                declaration["proof"] = proof.to_dict()
+            else:
+                declaration.update(proof.to_dict())
+            artifact = replace(
+                eligible_artifact(),
+                fit_dataset=DatasetReference("fit", dataset_sha256(fit), "train", len(rows)),
+                evaluation_dataset=DatasetReference(
+                    "evaluation", dataset_sha256(evaluation), "test", len(rows)
+                ),
+                disjointness=declaration,
+                content_hash="",
+            )
+
+            restored = CalibrationArtifact.from_dict(artifact.to_dict())
+            assert restored.content_hash == artifact.content_hash
+            assert restored.eligible_for_probability is (not overlaps)
+            if overlaps:
+                assert any(
+                    "status must be 'verified'" in issue for issue in restored.validation_issues()
+                )
+
+    @pytest.mark.parametrize(
+        ("field", "value", "expected_issue"),
+        [
+            ("group_overlap_count", -1, "zero sample and group overlap"),
+            ("group_overlap_count", None, "must record group_overlap_count"),
+            ("training_hash", hex64(99), "fit_dataset.fingerprint_sha256"),
+            ("evaluation_hash", hex64(99), "evaluation_dataset.fingerprint_sha256"),
+            ("training_count", 201, "fit_dataset.sample_count"),
+            ("evaluation_count", 201, "evaluation_dataset.sample_count"),
+        ],
+    )
+    def test_structured_disjointness_checks_group_overlap_and_dataset_binding(
+        self, field, value, expected_issue
+    ):
+        proof = DisjointnessProof(
+            status="verified",
+            overlap_count=0,
+            training_count=200,
+            evaluation_count=200,
+            training_hash=hex64(2),
+            evaluation_hash=hex64(3),
+            group_overlap_count=0,
+        ).to_dict()
+        if value is None:
+            del proof[field]
+        else:
+            proof[field] = value
+        artifact = replace(eligible_artifact(), disjointness=proof, content_hash="")
+
+        assert not artifact.eligible_for_probability
+        assert any(expected_issue in issue for issue in artifact.validation_issues())
 
     def test_missing_metrics(self):
         kwargs = eligible_artifact_kwargs()
@@ -3604,7 +3679,16 @@ class TestHeldOutDisjointnessAuditW2:
         )
         proof = prove_disjointness(cal_path, eval_path)
         assert proof.status == "verified"
-        result = evaluate_threshold(eval_path, 0.5, disjointness_proof=proof)
+        with pytest.raises(ValueError, match="requires the threshold's fit fingerprint"):
+            evaluate_threshold(eval_path, 0.5, disjointness_proof=proof)
+        unbound = evaluate_threshold(eval_path, 0.5, disjointness_proof=proof, diagnostic=True)
+        assert unbound.evaluation_mode == "diagnostic"
+        result = evaluate_threshold(
+            eval_path,
+            0.5,
+            calibration_dataset_hash=dataset_sha256(cal_path),
+            disjointness_proof=proof,
+        )
         assert result.evaluation_mode == "held_out"
         assert result.disjointness_status == "verified"
         assert result.overlap_count == 0

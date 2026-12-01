@@ -206,6 +206,7 @@ textarea::placeholder { color: var(--muted); }
     line-height: 1.12;
     letter-spacing: -0.04em;
 }
+.result-identity { margin-bottom: 6px; color: var(--muted); font-size: 0.87rem; overflow-wrap: anywhere; }
 .evidence-meta strong { color: var(--text); }
 .evidence-meta > span + span { padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }
 .calibration-note { margin-top: 7px; color: var(--muted); font-size: 0.88rem; overflow-wrap: anywhere; }

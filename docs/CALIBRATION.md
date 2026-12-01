@@ -75,7 +75,8 @@ uses the middle and right columns of this diagram.
 `prove_disjointness` checks for shared text and shared source-document
 groups. Give excerpts and revisions of one source the same
 `source_document_id` and keep that group within one split. The accepted
-identifiers also include `document_id`, `source_id` and `group_id`.
+identifiers also include `document_id`, `source_id` and `group_id`. Use the
+same identifier field in both splits. The field name is part of the group key.
 Group matching compares whitespace- and case-normalized text across all
 rows, including rows with different or missing IDs. When the same group
 matches that text in both splits, the proof counts the overlap once.
@@ -150,8 +151,10 @@ Report held-out human FPR and TPR together for the operating point.
 `evaluate_threshold(test_path, threshold, calibration_dataset_hash=...)`
 computes threshold metrics. It labels the result `held_out` only with a
 verified sample-and-group proof for the exact calibration and evaluation
-bytes. Without a proof, the result is `diagnostic`.
-An unknown or contaminated proof raises unless `diagnostic=True`.
+bytes and the fingerprint recorded when fitting the threshold. Without
+a proof, the result is `diagnostic`. A proof with unknown group overlap,
+contamination, or an unspecified fit fingerprint requires
+`diagnostic=True` to produce metrics.
 
 | Metric | Formula | Description |
 |---|---|---|

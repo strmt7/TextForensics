@@ -567,6 +567,8 @@ def build_mixed_origin_report(
     language: str | None = None,
     domain: str | None = None,
     covered_regimes: Any | None = None,
+    validation_registry: Any | None = None,
+    segment_slice_ids: tuple[str, ...] | None = None,
     adversarial_findings: list[Any] | None = None,
     document_analysis: Any | None = None,
 ) -> dict[str, Any]:
@@ -580,8 +582,11 @@ def build_mixed_origin_report(
             shown to cover the regime (condition (iv)).
         domain: Input domain/genre (e.g. ``"news"``) or ``None``.
         covered_regimes: Iterable of ``(language, domain)`` pairs a
-            mixed-origin validation slice covers, or ``None`` when no
-            coverage information is available (condition (iv) fires).
+            caller has already checked for coverage.
+        validation_registry: Segment validation registry used to check
+            coverage of the scored segments. Supply either this registry
+            or prechecked ``covered_regimes``.
+        segment_slice_ids: Optional slice IDs for registry coverage matching.
         adversarial_findings: Findings from
             ``AdversarialDetector().analyze(text)`` (family F3), or
             ``None`` to skip that evidence family.
@@ -593,6 +598,8 @@ def build_mixed_origin_report(
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")
+    if covered_regimes is not None and validation_registry is not None:
+        raise ValueError("Supply either covered_regimes or validation_registry.")
     scored = [
         {**_score_segment(sentence), "span": (start, end)}
         for sentence, start, end in split_sentences_with_offsets(text)
@@ -614,12 +621,22 @@ def build_mixed_origin_report(
     tier, tier_method = _degree_of_change(ai_words, human_words)
     operation = _hypothesise_operation(scored, adversarial_findings=adversarial_findings)
     collaboration_type, collaboration_confidence = _hart_type(scored, operation)
-    regime_covered = bool(
-        covered_regimes is not None
-        and language is not None
-        and domain is not None
-        and (language, domain) in set(covered_regimes)
-    )
+    regime_covered = False
+    if language is not None and domain is not None:
+        regime = (language, domain)
+        if validation_registry is not None:
+            verdict_lengths = {s["n_words"] for s in scored if s["evidence"] != "insufficient"}
+            # With no directional evidence, describe coverage of all measured segments.
+            lengths = verdict_lengths or {s["n_words"] for s in scored}
+            regime_covered = bool(lengths) and all(
+                regime
+                in segment_covered_regimes(
+                    validation_registry, slice_ids=segment_slice_ids, word_count=word_count
+                )
+                for word_count in lengths
+            )
+        elif covered_regimes is not None:
+            regime_covered = regime in set(covered_regimes)
     verdict, withheld_reasons = _decide_verdict(
         scored, operation, tier, regime_covered=regime_covered
     )
@@ -640,9 +657,8 @@ def build_mixed_origin_report(
         )
     if not regime_covered:
         limitations.append(
-            "No mixed-origin validation slice covers this input regime "
-            f"(language={language!r}, domain={domain!r}); the verdict is "
-            "withheld for that reason alone."
+            "Mixed-origin validation coverage is insufficient for this input regime "
+            f"(language={language!r}, domain={domain!r}) and its relevant segment lengths."
         )
     if document_analysis is not None:
         limitations.append(

@@ -141,8 +141,9 @@ def render_html_report(data: dict[str, Any]) -> str:
 
     inp = data.get("input", {})
 
+    observations = data.get("detector_results", [])
     detector_rows = []
-    for d in data.get("detector_results", []):
+    for d in observations:
         probability, calibration_id = _calibrated_value(d, "calibration_id") or (
             "Not calibrated",
             "",
@@ -177,6 +178,15 @@ def render_html_report(data: dict[str, Any]) -> str:
         </tr>"""
         for dim in dims
     )
+
+    warnings: list[str] = []
+    for row in (consensus, *observations):
+        values = row.get("warnings")
+        if isinstance(values, list):
+            warnings.extend(value for value in values if isinstance(value, str) and value)
+    warnings.extend(data.get("limitations") or [])
+    escaped_warnings = dict.fromkeys(_escape(warning) for warning in warnings)
+    warning_items = "".join(f"<li>{warning}</li>" for warning in escaped_warnings)
 
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
@@ -245,7 +255,7 @@ td small {{ display: block; color: #555; }}
 </div>
 
 <h2>Warnings &amp; Limitations</h2>
-<ul>{"".join(f"<li>{_escape(w)}</li>" for w in (data.get("limitations") or []))}</ul>
+<ul>{warning_items}</ul>
 </main>
 
 </body></html>"""

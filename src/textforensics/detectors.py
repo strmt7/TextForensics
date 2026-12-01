@@ -1018,8 +1018,9 @@ def apply_calibration(
       instead of emitting a probability for the wrong inference;
     * the artifact is not eligible for probability emission (unless
       the caller explicitly opts into diagnostics with
-      ``allow_unvalidated=True``, which yields an ``"unvalidated"``
-      result, never ``"validated"``).
+      ``allow_unvalidated=True``). In that case the returned prediction
+      carries a ``calibration_diagnostic`` evidence item and no calibrated
+      probability.
     """
     from .calibration import CalibrationArtifact
     from .evidence import InferenceIdentity
@@ -1105,6 +1106,16 @@ def apply_calibration(
         identity=binding,
         allow_unvalidated=allow_unvalidated,
     )
+    if not result.probability_eligible:
+        diagnostic = replace(
+            prediction,
+            calibrated_ai_probability=None,
+            calibration_id=None,
+            calibration=None,
+            evidence=[*prediction.evidence, {"calibration_diagnostic": result.to_dict()}],
+        )
+        validate_prediction(diagnostic, detector=detector)
+        return diagnostic
     calibration: dict[str, Any] = {
         "calibration_id": result.calibration_id,
         "method": artifact.curve.method,

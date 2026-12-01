@@ -649,7 +649,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
             )
         # Sort by stored_at descending (newest first)
         filtered.sort(key=lambda e: e["stored_at"], reverse=True)
-        return filtered[offset : offset + limit], len(entries)
+        return filtered[offset : offset + limit], len(filtered)
 
     def secure_response(response):
         response.headers["Cache-Control"] = "no-store"
@@ -1284,12 +1284,15 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
-app = None
-# Lets `uvicorn textforensics.web_ui.main:app` work when extras are installed.
-with suppress(RuntimeError, ValueError):
-    from ..config import Settings
-
+def __getattr__(name: str) -> FastAPI | None:
+    # Resolve the ASGI app when the server requests it, so configuration
+    # errors surface during app loading.
+    if name != "app":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    if FastAPI is None or BaseModel is None:
+        return None
     app = create_web_app()
+    return globals().setdefault("app", app)
 
 
 def serve_web(
@@ -1297,16 +1300,15 @@ def serve_web(
     port: int | None = None,
     *,
     allow_remote: bool = False,
-    access_log: bool = True,
-    log_level: str = "info",
+    access_log: bool | None = None,
+    log_level: str | None = None,
     max_input_bytes: int | None = None,
     open_browser: bool = False,
 ) -> None:
     """Serve the web UI application.
 
-    ``host``/``port`` default to the environment (``TEXTFORENSICS_HOST`` /
-    ``TEXTFORENSICS_PORT`` via :meth:`Settings.from_env`, falling back to
-    127.0.0.1:8765); an explicit argument overrides the environment.
+    Host, port, input size, and logging default to :meth:`Settings.from_env`.
+    An explicit argument overrides the environment.
     """
     env_settings = Settings.from_env()
     settings = Settings(
@@ -1316,8 +1318,8 @@ def serve_web(
         if max_input_bytes is not None
         else env_settings.max_input_bytes,
         allow_remote=allow_remote,
-        access_log=access_log,
-        log_level=log_level,
+        access_log=access_log if access_log is not None else env_settings.access_log,
+        log_level=log_level if log_level is not None else env_settings.log_level,
     )
     ensure_bind_allowed(settings.host, allow_remote=settings.allow_remote)
 

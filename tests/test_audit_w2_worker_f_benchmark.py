@@ -736,7 +736,7 @@ EXPECTED_PROBE_BM_POST_INIT = [
 
 
 EXPECTED_PROBE_BM_PROOF_DICT = [
-    ("fromdict-no-group", ("ok", 0, ())),
+    ("fromdict-no-group", ("ok", -1, ())),
     ("fromdict-group-0", ("ok", 0, ())),
     (
         "fromdict-group-3",
@@ -747,8 +747,8 @@ EXPECTED_PROBE_BM_PROOF_DICT = [
         ),
     ),
     ("fromdict-group-neg1", ("ok", -1, ())),
-    ("fromdict-no-errors", ("ok", 0, ())),
-    ("fromdict-errors", ("ok", 0, ("e1", "e2"))),
+    ("fromdict-no-errors", ("ok", -1, ())),
+    ("fromdict-errors", ("ok", -1, ("e1", "e2"))),
     ("fromdict-non-dict", ("raise", "EvidenceError", "disjointness proof must be an object.")),
     ("proof-frozen", ("raise", "FrozenInstanceError", "cannot assign to field 'status'")),
     ("proof-slots", ("ok", False)),

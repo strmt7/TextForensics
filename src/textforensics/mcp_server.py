@@ -72,7 +72,7 @@ def _server():
     def dumped(payload: Any) -> str:
         return json.dumps(
             payload,
-            indent=2,
+            separators=(",", ":"),
             ensure_ascii=False,
             allow_nan=False,
         )

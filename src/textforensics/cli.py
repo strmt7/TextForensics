@@ -31,6 +31,7 @@ from .bundle_consistency import check_bundle_consistency
 from .casefile import write_case_file
 from .config import Settings, ensure_bind_allowed, read_text_file, validate_text_input
 from .constants import (
+    DRIFT_INCOMPLETE_STATES,
     EXIT_DOWNGRADED,
     EXIT_ERROR,
     EXIT_INCOMPLETE,
@@ -122,8 +123,15 @@ def _write_rendered(path: str | None, rendered: str) -> None:
         print(rendered)
 
 
-def _write_json(path: str | None, payload: Any) -> None:
-    _write_rendered(path, json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False))
+def _write_json(path: str | None, payload: Any, *, compact: bool = False) -> None:
+    encoded = json.dumps(
+        payload,
+        indent=None if compact else 2,
+        separators=(",", ":") if compact else None,
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    _write_rendered(path, encoded)
 
 
 def _write_rich_or_json(
@@ -482,6 +490,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--file", "-f")
     scan.add_argument("--text", "-t", help="Provide text directly instead of --file or stdin.")
     scan.add_argument("--json", action="store_true")
+    scan.add_argument("--compact", action="store_true", help="Write compact JSON.")
     scan.add_argument("--rich", action="store_true", help="Use Rich-formatted terminal output")
     scan.add_argument(
         "--deterministic",
@@ -726,6 +735,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     report.add_argument("--fixed-timestamp", help="ISO-8601 timestamp used with --deterministic.")
     report_format = report.add_mutually_exclusive_group()
+    report_format.add_argument("--compact", action="store_true", help="Write compact JSON.")
     report_format.add_argument(
         "--html", action="store_true", help="Render a standalone HTML report."
     )
@@ -1341,14 +1351,14 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
     3 on input or configuration errors (raised ValueError/OSError
     are converted by ``main``).
     """
-    from .mixed_origin import build_mixed_origin_report, segment_covered_regimes
+    from .mixed_origin import build_mixed_origin_report
 
     text = _read_text(args.file, settings, text=args.text)
 
     repo_root = Path(__file__).resolve().parent.parent.parent
     registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")
     slice_ids = tuple(args.segment_slice) if args.segment_slice else None
-    covered: set[tuple[str, str]] = set()
+    registry = None
     from .validation import load_validation_registry
 
     if args.registry:
@@ -1356,7 +1366,6 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
         # invalid file is a configuration error, not silent
         # no-coverage.
         registry = load_validation_registry(registry_path)
-        covered = segment_covered_regimes(registry, slice_ids=slice_ids)
     elif Path(registry_path).exists():
         try:
             registry = load_validation_registry(registry_path)
@@ -1366,8 +1375,6 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
                 "treating the regime as uncovered, verdict withheld.",
                 file=sys.stderr,
             )
-        else:
-            covered = segment_covered_regimes(registry, slice_ids=slice_ids)
     else:
         print(
             "warning: no validation registry found at "
@@ -1388,7 +1395,8 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
         text,
         language=args.language,
         domain=args.domain,
-        covered_regimes=covered,
+        validation_registry=registry,
+        segment_slice_ids=slice_ids,
         adversarial_findings=findings,
         document_analysis=document_analysis,
     )
@@ -1411,7 +1419,12 @@ def _render_saved_report(args: argparse.Namespace) -> int:
         args.fixed_timestamp,
         args.remote_detector,
     )
-    if args.rich or args.deterministic or any(option is not None for option in analysis_options):
+    if (
+        args.rich
+        or args.compact
+        or args.deterministic
+        or any(option is not None for option in analysis_options)
+    ):
         raise ValueError("For a saved bundle, use --from-bundle PATH [--html] [-o PATH].")
     source = Path(args.from_bundle)
     if args.output is not None and Path(args.output).resolve() == source.resolve():
@@ -1659,11 +1672,11 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
     if args.command == "scan":
         result = analyze_text(_read_text(args.file, settings, text=args.text))
-        if args.json:
+        if args.json or args.compact:
             data = result.to_dict()
             if hasattr(args, "deterministic") and args.deterministic:
                 data = _strip_runtime_ms(data)
-            _write_json(None, data)
+            _write_json(None, data, compact=args.compact)
         elif getattr(args, "rich", False):
             from .rich_output import HAS_RICH as _has_rich
             from .rich_output import print_scan_results
@@ -1933,7 +1946,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
             _write_rich_or_json(args.output, data, lambda: print_report_summary(bundle))
         else:
-            _write_json(args.output, data)
+            _write_json(args.output, data, compact=args.compact)
 
     elif args.command == "case":
         if args.case_command == "export":
@@ -2030,6 +2043,8 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             active.host,
             active.port,
             allow_remote=active.allow_remote,
+            access_log=active.access_log,
+            log_level=active.log_level,
             max_input_bytes=active.max_input_bytes,
             open_browser=not args.no_browser,
         )
@@ -2094,6 +2109,8 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 _write_rich_or_json(args.output, report, lambda: print_drift_report(report))
             else:
                 _write_json(args.output, report)
+            if report["overall"]["status"] in DRIFT_INCOMPLETE_STATES:
+                return EXIT_INCOMPLETE
 
     elif args.command == "capability":
         # Load ledger from specified path or default location

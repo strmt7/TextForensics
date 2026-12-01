@@ -89,7 +89,9 @@ class TestPageRendering:
         assert resp.headers.get("Cache-Control") == "no-store"
 
 
-@pytest.mark.parametrize("case", ["history-cancellation", "comparison-selection"])
+@pytest.mark.parametrize(
+    "case", ["history-cancellation", "comparison-selection", "submitted-text-identity"]
+)
 def test_browser_interactions(case):
     node = shutil.which("node")
     if node is None:
@@ -671,17 +673,39 @@ class TestHistoryEndpoint:
         for entry in data["entries"]:
             assert entry["verdict"] == "ai_like"
 
-    def test_history_family_filter_matches_consensus_votes(self, client):
+    def test_history_family_filter_matches_consensus_votes(self, client, monkeypatch):
+        from textforensics.web_ui import main as web_main
+
         response = client.post(
             "/api/analyze", json={"text": "The first train left ten minutes before the next one."}
         )
         assert response.status_code == 200
         data = response.json()["data"]
         family = data["consensus"]["family_votes"][0]["family"]
-        filtered = client.get("/api/history", params={"family": family}).json()
+        later = client.post(
+            "/api/analyze", json={"text": "The next train left on time and arrived soon after."}
+        )
+        assert later.status_code == 200
+
+        build_bundle = web_main.build_forensic_bundle
+
+        def build_without_family_votes(*args, **kwargs):
+            bundle = build_bundle(*args, **kwargs)
+            bundle.consensus["family_votes"] = []
+            return bundle
+
+        monkeypatch.setattr(web_main, "build_forensic_bundle", build_without_family_votes)
+        unmatched = client.post("/api/analyze", json={"text": "A report with no family votes."})
+        assert unmatched.status_code == 200
+
+        filtered = client.get(
+            "/api/history", params={"family": family, "limit": 1, "offset": 1}
+        ).json()
+        assert filtered["total"] == 2
         assert filtered["returned"] == 1
         assert filtered["entries"][0]["content_sha256"] == data["content_sha256"][:16] + "…"
-        assert client.get("/api/history", params={"family": "absent"}).json()["returned"] == 0
+        empty = client.get("/api/history", params={"family": "absent", "offset": 1}).json()
+        assert empty == {"entries": [], "total": 0, "returned": 0}
 
     def test_history_serializes_only_the_new_entry_on_each_save(self, client, monkeypatch):
         from textforensics.web_ui import main as web_main
