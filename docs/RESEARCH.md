@@ -92,6 +92,22 @@ offsets, measure boundary errors and report performance by span length
 and language. The corpus requires a permissions check before use.
 [LLMTrace, EMNLP Findings, October 2026](https://aclanthology.org/2026.findings-emnlp.1951/)
 
+Python's JSON decoder returns separate types for strings, arrays, objects and
+null. JSON Schema validates array items after checking the container type.
+The runtime evidence reader now preserves those distinctions. A string such
+as `"*en"` previously split into three entries, one of which matched every
+declared language. An actual `["en"]` covers English and an explicit `["*"]`
+retains its documented wildcard behavior.
+[Python 3.15 JSON decoder](https://docs.python.org/3.15/library/json.html#json.JSONDecoder) · [JSON Schema array validation](https://json-schema.org/understanding-json-schema/reference/array)
+
+For zero observed flags in independent human samples, the two-sided 95%
+Wilson upper bound simplifies to `z² / (n + z²)`. At 72 samples it is
+about 5.065%, at 73 about 4.999%, and at 100 about 3.699%. The repository
+uses a policy floor of 100 human and 100 AI samples per qualifying slice.
+A reader assessing dependent documents must also account for their common
+source when interpreting uncertainty.
+[NIST handbook on Wilson intervals](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
+
 The W3C Web Annotation model defines text positions in Unicode code
 points. Unicode's sentence-boundary specification separately defines
 how to select boundaries and tailor them for a language. TextForensics

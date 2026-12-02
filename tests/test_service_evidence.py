@@ -11,7 +11,12 @@ import pytest
 from tests.test_evidence_assessment import CONDITIONS, TEXT, _fpr
 from tests.test_evidence_assessment import evidence as evidence
 from textforensics.casefile import replay_case_file
-from textforensics.evidence import EvidenceArtifactError, EvidenceRegistry, split_proof_digest
+from textforensics.evidence import (
+    EvidenceArtifactError,
+    EvidenceError,
+    EvidenceRegistry,
+    split_proof_digest,
+)
 from textforensics.evidence_context import load_evidence_context, service_evidence_options
 
 
@@ -87,6 +92,39 @@ def test_http_and_cli_replay_use_the_same_config(configured, monkeypatch, tmp_pa
         assert json.loads(capsys.readouterr().out)["replay"]["replay_outcome"] == "failed"
         with pytest.raises(EvidenceArtifactError):
             create_app(Settings(evidence_config=str(config)))
+
+
+def test_invalid_registry_scope_is_rejected_by_service_and_cli(
+    configured, monkeypatch, tmp_path, capsys
+):
+    from textforensics.cli import main
+    from textforensics.constants import EXIT_ERROR
+
+    config, registry, _ = configured
+    data = registry.to_dict()
+    data.pop("registry_id")
+    data["records"][0]["slices"][0]["conditions"]["languages"] = "*en"
+    (tmp_path / "registry.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(EvidenceError, match="languages must be an array"):
+        service_evidence_options(config)
+    result = tmp_path / "report.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "textforensics",
+            "report",
+            "--text",
+            TEXT,
+            "--evidence-config",
+            str(config),
+            "--output",
+            str(result),
+        ],
+    )
+    assert main() == EXIT_ERROR
+    assert "languages must be an array" in capsys.readouterr().err
+    assert not result.exists()
 
 
 def test_browser_and_mcp_use_operator_context(configured, monkeypatch, tmp_path):

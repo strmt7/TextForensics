@@ -992,7 +992,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "b040d05c45329628cd875300ac60de10775c8bef22131d81eeca5f891e31c363",
+            "4dd585fe5415019b9148cd1076f69266394bcfd3305127c32e9514530458eb49",
         ),
         "textforensics.execution_policy": (
             24,

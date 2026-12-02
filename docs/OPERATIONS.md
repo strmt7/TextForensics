@@ -116,6 +116,14 @@ input must match the language, length, domain, editing regime and any declared
 generator and population. Compare the entries individually. Archived v1
 assessments replay the threshold-coverage policy under which they were made.
 
+In a runtime evidence record, write scope and provenance lists as JSON
+arrays. For example, `"languages": ["en"]` declares English and
+`"languages": ["*"]` explicitly declares all languages. Put each verified
+contamination control in its own array entry. Give the run command, dataset
+license, detector ID and version as strings. A malformed record stops
+configuration loading before analysis. Python callers can edit a
+`registry.to_dict()` copy and construct a new registry to derive its new ID.
+
 ### Declaring input conditions through a service
 
 Send known conditions alongside the submitted text to `/v1/report` or

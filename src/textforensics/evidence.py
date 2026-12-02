@@ -49,8 +49,9 @@ of these hold:
   ``n_ai >= 100``. The floor is 100/100: the Wilson 95% upper bound for
   zero observed false positives is ``z^2 / (n + z^2)`` — 0.0714 at n=50
   (above the 0.05 FPR ceiling, so even perfect performance could not
-  support) and 0.0370 at n=100 (below the ceiling). The floor is the
-  smallest n at which a perfect human-FPR observation can support;
+  support) and 0.0370 at n=100 (below the ceiling). The project
+  requires 100 per class. For zero flags, the mathematical minimum
+  that clears the 0.05 ceiling is 73 independent human observations;
 * resolved artifact integrity — the caller supplies an artifact
   verification (see :meth:`EvidenceRegistry.verify_artifacts`) whose row
   for the record is ``ok``. Unverified artifacts are never promoted.
@@ -95,6 +96,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType
 from typing import Any
 
 from .conditions import InputConditions
@@ -160,6 +162,18 @@ class EvidenceArtifactError(EvidenceError):
 # ---------------------------------------------------------------------------
 # Primitive helpers
 # ---------------------------------------------------------------------------
+
+
+def _require_object(value: Any, field_name: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise EvidenceError(f"{field_name} must be an object.")
+    return value
+
+
+def _require_array(value: Any, field_name: str) -> tuple[Any, ...]:
+    if not isinstance(value, (list, tuple)):
+        raise EvidenceError(f"{field_name} must be an array.")
+    return tuple(value)
 
 
 def _require_nonempty_string(value: Any, field_name: str) -> str:
@@ -305,11 +319,10 @@ class MetricEstimate:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> MetricEstimate:
-        if not isinstance(payload, Mapping):
-            raise EvidenceError("metric must be an object.")
+        _require_object(payload, "metric")
         return cls(
-            value=payload["value"],
-            n=payload["n"],
+            value=payload.get("value"),
+            n=payload.get("n"),
             ci_lower=payload.get("ci_lower"),
             ci_upper=payload.get("ci_upper"),
             method=payload.get("method"),
@@ -353,6 +366,8 @@ class SliceConditions:
     notes: str | None = None
 
     def __post_init__(self) -> None:
+        for name in ("languages", "domains", "editing_regimes", "generators", "human_populations"):
+            object.__setattr__(self, name, _require_array(getattr(self, name), f"slice {name}"))
         if not self.languages:
             raise EvidenceError("slice conditions require at least one language.")
         if not self.domains:
@@ -364,7 +379,7 @@ class SliceConditions:
         for domain in self.domains:
             _require_nonempty_string(domain, "slice domain")
         for regime in self.editing_regimes:
-            if regime not in ALLOWED_EDITING_REGIMES:
+            if not isinstance(regime, str) or regime not in ALLOWED_EDITING_REGIMES:
                 raise EvidenceError(f"Unsupported editing regime: {regime!r}.")
         if self.min_words is not None:
             _require_int(self.min_words, "slice min_words")
@@ -378,7 +393,10 @@ class SliceConditions:
             raise EvidenceError("slice min_words must not exceed max_words.")
         for generator in self.generators:
             _require_nonempty_string(generator, "slice generator")
-        if self.generator_scope not in ALLOWED_GENERATOR_SCOPES:
+        if (
+            not isinstance(self.generator_scope, str)
+            or self.generator_scope not in ALLOWED_GENERATOR_SCOPES
+        ):
             raise EvidenceError(f"Unsupported generator_scope: {self.generator_scope!r}.")
         for population in self.human_populations:
             _require_nonempty_string(population, "slice human population")
@@ -451,15 +469,16 @@ class SliceConditions:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> SliceConditions:
+        _require_object(payload, "slice conditions")
         return cls(
-            languages=tuple(payload["languages"]),
-            domains=tuple(payload["domains"]),
-            editing_regimes=tuple(payload["editing_regimes"]),
+            languages=payload.get("languages"),
+            domains=payload.get("domains"),
+            editing_regimes=payload.get("editing_regimes"),
             min_words=payload.get("min_words"),
             max_words=payload.get("max_words"),
-            generators=tuple(payload.get("generators", [])),
-            generator_scope=str(payload.get("generator_scope", "unknown")),
-            human_populations=tuple(payload.get("human_populations", [])),
+            generators=payload.get("generators", ()),
+            generator_scope=payload.get("generator_scope", "unknown"),
+            human_populations=payload.get("human_populations", ()),
             notes=payload.get("notes"),
         )
 
@@ -472,13 +491,15 @@ class ValidationSlice:
     conditions: SliceConditions
     n_human: int
     n_ai: int
-    metrics: dict[str, MetricEstimate]
+    metrics: Mapping[str, MetricEstimate]
     threshold: float | None = None
     calibration_id: str | None = None
     limitations: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require_nonempty_string(self.slice_id, "slice_id")
+        if not isinstance(self.conditions, SliceConditions):
+            raise EvidenceError("slice conditions must be a SliceConditions.")
         _require_int(self.n_human, "n_human")
         _require_int(self.n_ai, "n_ai")
         if self.n_human + self.n_ai <= 0:
@@ -487,8 +508,11 @@ class ValidationSlice:
             _require_number(self.threshold, "threshold")
         if self.calibration_id is not None:
             _require_nonempty_string(self.calibration_id, "calibration_id")
-        if not isinstance(self.metrics, Mapping):
-            raise EvidenceError("metrics must be an object.")
+        metrics = _require_object(self.metrics, "metrics")
+        object.__setattr__(self, "metrics", MappingProxyType(dict(metrics)))
+        object.__setattr__(
+            self, "limitations", _require_array(self.limitations, "slice limitations")
+        )
         for name, metric in self.metrics.items():
             if name not in ALLOWED_METRICS:
                 raise EvidenceError(f"Unsupported metric: {name!r}.")
@@ -530,18 +554,19 @@ class ValidationSlice:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> ValidationSlice:
+        _require_object(payload, "slice")
         return cls(
-            slice_id=str(payload["slice_id"]),
-            conditions=SliceConditions.from_dict(payload["conditions"]),
-            n_human=payload["n_human"],
-            n_ai=payload["n_ai"],
+            slice_id=payload.get("slice_id"),
+            conditions=SliceConditions.from_dict(payload.get("conditions")),
+            n_human=payload.get("n_human"),
+            n_ai=payload.get("n_ai"),
             metrics={
-                str(name): MetricEstimate.from_dict(metric)
-                for name, metric in payload.get("metrics", {}).items()
+                name: MetricEstimate.from_dict(metric)
+                for name, metric in _require_object(payload.get("metrics", {}), "metrics").items()
             },
             threshold=payload.get("threshold"),
             calibration_id=payload.get("calibration_id"),
-            limitations=tuple(payload.get("limitations", [])),
+            limitations=payload.get("limitations", ()),
         )
 
 
@@ -575,6 +600,11 @@ class BenchmarkProvenance:
         _require_hex(self.artifact_sha256, "benchmark.artifact_sha256")
         if not isinstance(self.citation, str):
             raise EvidenceError("benchmark.citation must be a string.")
+        object.__setattr__(
+            self,
+            "contamination_controls",
+            _require_array(self.contamination_controls, "benchmark.contamination_controls"),
+        )
         if not self.contamination_controls:
             raise EvidenceError("benchmark.contamination_controls must not be empty.")
         for control in self.contamination_controls:
@@ -598,16 +628,17 @@ class BenchmarkProvenance:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> BenchmarkProvenance:
+        _require_object(payload, "benchmark")
         return cls(
-            name=str(payload["name"]),
-            version=str(payload["version"]),
-            fingerprint_sha256=str(payload["fingerprint_sha256"]),
-            split=str(payload["split"]),
-            license=str(payload["license"]),
-            citation=str(payload.get("citation", "")),
-            artifact_path=str(payload["artifact_path"]),
-            artifact_sha256=str(payload["artifact_sha256"]),
-            contamination_controls=tuple(payload.get("contamination_controls", [])),
+            name=payload.get("name"),
+            version=payload.get("version"),
+            fingerprint_sha256=payload.get("fingerprint_sha256"),
+            split=payload.get("split"),
+            license=payload.get("license"),
+            citation=payload.get("citation", ""),
+            artifact_path=payload.get("artifact_path"),
+            artifact_sha256=payload.get("artifact_sha256"),
+            contamination_controls=payload.get("contamination_controls", ()),
             notes=payload.get("notes"),
         )
 
@@ -651,13 +682,14 @@ class RunProvenance:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> RunProvenance:
+        _require_object(payload, "provenance")
         return cls(
-            git_sha=str(payload["git_sha"]),
-            command=str(payload["command"]),
-            environment_sha256=str(payload["environment_sha256"]),
-            executed_at_utc=str(payload["executed_at_utc"]),
-            run_artifact_path=str(payload["run_artifact_path"]),
-            run_artifact_sha256=str(payload["run_artifact_sha256"]),
+            git_sha=payload.get("git_sha"),
+            command=payload.get("command"),
+            environment_sha256=payload.get("environment_sha256"),
+            executed_at_utc=payload.get("executed_at_utc"),
+            run_artifact_path=payload.get("run_artifact_path"),
+            run_artifact_sha256=payload.get("run_artifact_sha256"),
             hardware=payload.get("hardware"),
             runtime_seconds=payload.get("runtime_seconds"),
         )
@@ -691,6 +723,17 @@ class EvidenceRecord:
         _require_nonempty_string(self.detector_version, "detector_version")
         _require_nonempty_string(self.detector_family, "detector_family")
         _parse_iso8601(self.evaluated_at_utc, "evaluated_at_utc")
+        if not isinstance(self.benchmark, BenchmarkProvenance) or not isinstance(
+            self.provenance, RunProvenance
+        ):
+            raise EvidenceError("record requires benchmark and run provenance.")
+        object.__setattr__(self, "slices", _require_array(self.slices, "slices"))
+        object.__setattr__(
+            self, "calibration_ids", _require_array(self.calibration_ids, "calibration_ids")
+        )
+        object.__setattr__(self, "limitations", _require_array(self.limitations, "limitations"))
+        if not all(isinstance(item, ValidationSlice) for item in self.slices):
+            raise EvidenceError("slices must contain validation slices.")
         if not self.slices:
             raise EvidenceError("evidence record requires at least one slice.")
         slice_ids = [item.slice_id for item in self.slices]
@@ -700,7 +743,7 @@ class EvidenceRecord:
             _require_nonempty_string(calibration_id, "calibration_id")
         for limitation in self.limitations:
             _require_nonempty_string(limitation, "limitation")
-        if self.status not in {"active", "retracted"}:
+        if self.status not in ("active", "retracted"):
             raise EvidenceError("status must be 'active' or 'retracted'.")
         if self.supersedes is not None:
             _require_nonempty_string(self.supersedes, "supersedes")
@@ -742,20 +785,24 @@ class EvidenceRecord:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> EvidenceRecord:
+        _require_object(payload, "record")
         if payload.get("schema") != EVIDENCE_SCHEMA:
             raise EvidenceError("Unsupported validation-evidence schema.")
         return cls(
-            evidence_id=str(payload["evidence_id"]),
-            detector_id=str(payload["detector_id"]),
-            detector_version=str(payload["detector_version"]),
-            detector_family=str(payload["detector_family"]),
-            evaluated_at_utc=str(payload["evaluated_at_utc"]),
-            benchmark=BenchmarkProvenance.from_dict(payload["benchmark"]),
-            slices=tuple(ValidationSlice.from_dict(item) for item in payload["slices"]),
-            calibration_ids=tuple(payload.get("calibration_ids", [])),
-            provenance=RunProvenance.from_dict(payload["provenance"]),
-            limitations=tuple(payload.get("limitations", [])),
-            status=str(payload.get("status", "active")),
+            evidence_id=payload.get("evidence_id"),
+            detector_id=payload.get("detector_id"),
+            detector_version=payload.get("detector_version"),
+            detector_family=payload.get("detector_family"),
+            evaluated_at_utc=payload.get("evaluated_at_utc"),
+            benchmark=BenchmarkProvenance.from_dict(payload.get("benchmark")),
+            slices=tuple(
+                ValidationSlice.from_dict(item)
+                for item in _require_array(payload.get("slices"), "slices")
+            ),
+            calibration_ids=payload.get("calibration_ids", ()),
+            provenance=RunProvenance.from_dict(payload.get("provenance")),
+            limitations=payload.get("limitations", ()),
+            status=payload.get("status", "active"),
             supersedes=payload.get("supersedes"),
         )
 
@@ -962,8 +1009,8 @@ class InferenceIdentity:
         if not isinstance(payload, Mapping):
             raise EvidenceError("inference identity must be an object.")
         return cls(
-            detector_id=str(payload["detector_id"]),
-            detector_version=str(payload["detector_version"]),
+            detector_id=payload.get("detector_id"),
+            detector_version=payload.get("detector_version"),
             provider=payload.get("provider"),
             model=payload.get("model"),
             config_hash=payload.get("config_hash"),
@@ -1015,9 +1062,8 @@ class DisjointnessProof:
     ``training_hash`` / ``evaluation_hash`` are ``None`` when unbound
     (this module's pre-fix shape) or ``""`` when the file could not be
     hashed at all (benchmark.py's ``prove_disjointness`` sentinel for
-    an unreadable file). Neither is validated here: the constructor
-    cannot tell an unreadable file from a missing binding, and the
-    eligibility predicate treats a missing or empty training hash as
+    an unreadable file). The constructor accepts string or null bindings.
+    The eligibility predicate treats a missing or empty training hash as
     unbound. Version 1 uses the primary group and normalized text.
     Version 2 counts source components linked by any declared identifier
     or normalized text across the two input files.
@@ -1034,6 +1080,14 @@ class DisjointnessProof:
     schema: str = field(default=DISJOINTNESS_PROOF_V1, repr=False)
 
     def __post_init__(self) -> None:
+        for name in ("training_hash", "evaluation_hash"):
+            value = getattr(self, name)
+            if value is not None and not isinstance(value, str):
+                raise EvidenceError(f"DisjointnessProof {name} must be a string or null.")
+        errors = _require_array(self.errors, "disjointness proof errors")
+        for error in errors:
+            _require_nonempty_string(error, "disjointness proof error")
+        object.__setattr__(self, "errors", errors)
         if self.schema not in (DISJOINTNESS_PROOF_V1, DISJOINTNESS_PROOF_V2):
             raise EvidenceError("Unsupported disjointness proof schema.")
         if self.status not in ("verified", "unknown", "contaminated"):
@@ -1069,7 +1123,6 @@ class DisjointnessProof:
             and self.group_overlap_count == 0
         ):
             raise EvidenceError("A contaminated DisjointnessProof must record overlap.")
-        object.__setattr__(self, "errors", tuple(str(item) for item in self.errors))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1098,7 +1151,7 @@ class DisjointnessProof:
             training_hash=payload.get("training_hash"),
             evaluation_hash=payload.get("evaluation_hash"),
             group_overlap_count=payload.get("group_overlap_count", -1),
-            errors=tuple(payload.get("errors", ())),
+            errors=payload.get("errors", ()),
             schema=payload.get("schema", DISJOINTNESS_PROOF_V1),
         )
 
@@ -2209,7 +2262,7 @@ class EvidenceRegistry:
         ids = [record.evidence_id for record in self._records]
         if len(set(ids)) != len(ids):
             raise EvidenceError("evidence_id values must be unique within a registry.")
-        self._created_at_utc = created_at_utc or _now_utc().isoformat()
+        self._created_at_utc = _now_utc().isoformat() if created_at_utc is None else created_at_utc
         _parse_iso8601(self._created_at_utc, "created_at_utc")
         self._registry_id = self._compute_registry_id()
 
@@ -2292,11 +2345,12 @@ class EvidenceRegistry:
         *,
         verify_id: bool = True,
     ) -> EvidenceRegistry:
+        _require_object(payload, "Evidence registry")
         if payload.get("schema") != REGISTRY_SCHEMA:
             raise EvidenceError("Unsupported evidence-registry schema.")
         records = [
             EvidenceRecord.from_dict(item)
-            for item in payload.get("records", [])  # type: ignore[union-attr]
+            for item in _require_array(payload.get("records"), "records")
         ]
         registry = cls(records, created_at_utc=payload.get("created_at_utc"))
         supplied_id = payload.get("registry_id")

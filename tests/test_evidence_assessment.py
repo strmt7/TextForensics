@@ -18,7 +18,10 @@ from textforensics.evidence import (
     ASSESSMENT_V1,
     ASSESSMENT_V2,
     DISJOINTNESS_PROOF_V1,
+    DisjointnessProof,
+    EvidenceError,
     EvidenceRegistry,
+    InferenceIdentity,
     split_proof_digest,
 )
 from textforensics.report import build_forensic_bundle
@@ -39,6 +42,106 @@ def _fpr(bundle):
     return dimension, dimension["observed"]["detector_observed"][
         BuiltinHeuristicDetector.detector_id
     ]
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("evidence_id",), None),
+        (("detector_id",), []),
+        (("detector_version",), 1),
+        (("detector_family",), False),
+        (("benchmark", "name"), None),
+        (("benchmark", "version"), 2),
+        (("benchmark", "split"), {}),
+        (("benchmark", "license"), None),
+        (("benchmark", "citation"), []),
+        (("benchmark", "artifact_path"), False),
+        (("provenance", "command"), None),
+        (("provenance", "run_artifact_path"), 9),
+        (("benchmark", "contamination_controls"), "none"),
+        (("slices", 0, "slice_id"), None),
+        (("slices", 0, "conditions", "languages"), "*en"),
+        (("slices", 0, "conditions", "domains"), {"*": True}),
+        (("slices", 0, "conditions", "editing_regimes"), "*"),
+        (("slices", 0, "conditions", "editing_regimes"), [{}]),
+        (("slices", 0, "conditions", "generator_scope"), []),
+        (("slices", 0, "conditions", "generators"), "g1"),
+        (("slices", 0, "conditions", "human_populations"), "authors"),
+        (("slices", 0, "metrics"), []),
+        (("slices", 0, "metrics", "fpr"), None),
+        (("slices", 0, "limitations"), "English only"),
+        (("slices", 0, "conditions"), []),
+        (("slices",), {"s1": True}),
+        (("benchmark",), 1),
+        (("provenance",), []),
+        (("limitations",), "observational"),
+        (("calibration_ids",), {"id": 1}),
+        (("status",), []),
+    ],
+)
+def test_malformed_record_cannot_establish_coverage_or_provenance(path, value):
+    registry = EvidenceRegistry([_v2_record()]).to_dict()
+    registry.pop("registry_id")
+    parent = registry["records"][0]
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = value
+    with pytest.raises(EvidenceError):
+        EvidenceRegistry.from_dict(registry)
+
+
+def test_registry_snapshot_owns_slice_metrics_and_declared_sequences():
+    from textforensics.conditions import extract_conditions
+
+    record = _v2_record()
+    languages = ["*"]
+    conditions = replace(record.slices[0].conditions, languages=languages)
+    metrics = dict(record.slices[0].metrics)
+    slices = [replace(record.slices[0], conditions=conditions, metrics=metrics)]
+    controls = ["checked sample identifiers"]
+    benchmark = replace(record.benchmark, contamination_controls=controls)
+    registry = EvidenceRegistry([replace(record, slices=slices, benchmark=benchmark)])
+    original = registry.to_dict()
+    languages.clear()
+    controls.clear()
+    slices.clear()
+    metrics.clear()
+
+    stored = registry.records[0].slices[0]
+    assert (
+        stored.conditions.matches(extract_conditions("文", declared={"language": "ja"})).language
+        == "match"
+    )
+    with pytest.raises(TypeError):
+        stored.metrics["fpr"] = stored.metrics["auroc"]
+    assert registry.to_dict() == original
+    assert EvidenceRegistry.from_dict(original).to_dict() == original
+    with pytest.raises(EvidenceError, match="array"):
+        replace(conditions, languages="*en")
+    with pytest.raises(EvidenceError, match="detector_version"):
+        InferenceIdentity.from_dict({"detector_id": "example", "detector_version": None})
+
+
+@pytest.mark.parametrize("records", [None, "", {}, [None]])
+def test_registry_requires_an_explicit_record_array(records):
+    registry = EvidenceRegistry().to_dict()
+    with pytest.raises(EvidenceError):
+        EvidenceRegistry.from_dict({**registry, "records": records})
+    del registry["records"]
+    with pytest.raises(EvidenceError):
+        EvidenceRegistry.from_dict(registry)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("training_hash", True), ("evaluation_hash", []), ("errors", ""), ("errors", [False])],
+)
+def test_split_proof_preserves_binding_and_error_types(field, value):
+    original = DisjointnessProof("unknown", -1, 0, 0, None, "", -1, ("file unavailable",))
+    assert DisjointnessProof.from_dict(original.to_dict()) == original
+    with pytest.raises(EvidenceError):
+        DisjointnessProof.from_dict({**original.to_dict(), field: value})
 
 
 @pytest.fixture

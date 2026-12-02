@@ -263,6 +263,13 @@ eight concurrently registered claims. The earlier browser revision also
 completed hosted CI, mutation, container and reproducibility workflows.
 [Ledger checkpoint](https://github.com/strmt7/TextForensics/commit/4bc9438) · [Browser CI](https://github.com/strmt7/TextForensics/actions/runs/46925751362) · [Browser mutation run](https://github.com/strmt7/TextForensics/actions/runs/46925751387)
 
+The source-span checkpoint `f5b8cdf` passed 7,445 tests and 8,666
+subtests with five skips. Wheels on CPython 3.11–3.15 and a 3.12
+source install each reproduced the original and canonical-LF reports
+byte for byte across file, argument and standard input. Each install
+also preserved 8,322 source spans across 1,600 saved inputs.
+[Source-span checkpoint](https://github.com/strmt7/TextForensics/commit/f5b8cdf6caa9835a070aba46f03eb24217d79816) · [Sentence boundary comparison](RESEARCH.md#findings-from-the-december-2026-review)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -444,6 +451,16 @@ ID. Historic cases retain their existing reader. HTTP, browser and MCP
 services can load the same owner-configured registry and per-record
 split proofs. A case holder can use that configuration in the CLI.
 [Service configuration](OPERATIONS.md#configuring-evidence-for-a-service)
+
+The runtime registry validates JSON container and scalar types before
+matching a slice. A language string containing an asterisk previously
+matched an unrelated declared language, and null fields could become
+apparently populated run or license strings. Snapshot construction now
+copies the declared sequences and exposes read-only slice metrics. A
+caller's later edits to its input objects cannot change the measured
+values under a previously computed registry ID. Repeat this check through
+both the report command and the service configuration when changing the
+evidence reader. [Operator examples](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
 1. The services verify the original artifacts at startup and for each
    report. Each unique file is hashed once per check. Measure request
