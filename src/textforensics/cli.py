@@ -395,6 +395,17 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
         )
 
     evidence = _local_evidence_options(args, replay=True)
+    if args.validation_registry:
+        from .validation import load_validation_registry
+
+        evidence["validation_registry"] = load_validation_registry(args.validation_registry)
+    if args.longitudinal_evidence:
+        if not args.validation_registry:
+            raise ValueError("--longitudinal-evidence requires --validation-registry.")
+        summary = bounded_json_loads(Path(args.longitudinal_evidence).read_bytes())
+        if not isinstance(summary, dict):
+            raise ValueError("--longitudinal-evidence requires a JSON object.")
+        evidence["longitudinal"] = summary
     if data[:4] == b"PK\x03\x04":
         if args.timestamp_token is not None:
             raise ValueError(
@@ -934,6 +945,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     case_verify = case_sub.add_parser("verify", help="Verify case-file integrity.")
     case_verify.add_argument("case_file")
+    case_verify.add_argument(
+        "--validation-registry",
+        metavar="FILE",
+        help="Original U1 validation registry for a v3 Trust Map.",
+    )
+    case_verify.add_argument(
+        "--longitudinal-evidence",
+        metavar="FILE",
+        help="Original probe summary for a v3 Trust Map with longitudinal evidence.",
+    )
     case_verify.add_argument(
         "--expect-digest",
         help="Expected SHA-256 digest: the bundle archive for a sealed "

@@ -1313,6 +1313,14 @@ def _verify_case_sections(
     return errors
 
 
+def _v3_registry_matches(trust_map: Any, validation_registry: Any) -> bool:
+    if not isinstance(trust_map, Mapping) or trust_map.get("schema") != TRUST_SCHEMA_V3:
+        return True
+    summary = trust_map.get("evidence_registry")
+    registry_id = summary.get("registry_id") if isinstance(summary, Mapping) else None
+    return registry_id is None or registry_id == validation_registry.registry_id
+
+
 def seal_case_file(
     forensic_bundle: Mapping[str, Any],
     deterministic: bool = False,
@@ -1373,6 +1381,10 @@ def seal_case_file(
         raise ValueError(f"Unsupported case-file version: {version!r}.")
     bundle = deepcopy(dict(forensic_bundle))
     _validate_portable_bundle(bundle)
+    if validation_registry is not None and not _v3_registry_matches(
+        bundle.get("trust_map"), validation_registry
+    ):
+        raise ValueError("The supplied validation registry does not match the v3 Trust Map.")
 
     if deterministic:
         timestamp = fixed_timestamp or "1970-01-01T00:00:00+00:00"
@@ -1384,7 +1396,7 @@ def seal_case_file(
             if (
                 trust_map.get("schema") == TRUST_SCHEMA_V3
                 and isinstance(summary, dict)
-                and summary.get("record_count")
+                and (summary.get("record_count") or "derivation" in summary)
                 and isinstance(original_time, str)
                 and original_time != timestamp
             ):
@@ -1996,6 +2008,27 @@ def _replay_detectors(
     return errors, warnings, checks
 
 
+def _legacy_v3_target(
+    sealed_trust: Mapping[str, Any], validation_registry: Any
+) -> tuple[str | None, str | None, bool]:
+    """Infer the historic detector binding from the records cited by its dimensions."""
+    record_ids: set[str] = set()
+    for item in sealed_trust.get("dimensions", []):
+        if isinstance(item, Mapping):
+            for ref in item.get("evidence_refs", []) or []:
+                if isinstance(ref, str):
+                    record_ids.add(ref)
+    targets: set[tuple[str, str]] = set()
+    for record_id in record_ids:
+        record = validation_registry.record(record_id)
+        if record is not None:
+            targets.add((record.detector_id, record.detector_version))
+    if len(targets) == 1:
+        detector_id, version = targets.pop()
+        return detector_id, version, True
+    return None, None, bool(record_ids)
+
+
 def _replay_trust_map_v3(
     sealed_bundle: Mapping[str, Any],
     sealed_trust: Mapping[str, Any],
@@ -2004,49 +2037,62 @@ def _replay_trust_map_v3(
     predictions: list[DetectorPrediction],
     robustness_rows: list[Any],
     failure_count: int,
+    longitudinal: Mapping[str, Any] | None = None,
 ) -> tuple[list[str], list[str], dict[str, Any]]:
     """Re-derive a Trust Map v3 from a U1 validation registry.
 
-    The sealed map was derived for exactly one detector: the detector
-    is identified from the record ids cited in the dimensions'
-    ``evidence_refs``.  An ambiguous or unidentifiable derivation
-    detector is reported as not re-derived, never guessed.
+    Use the original detector, ceiling and any bound probe summary. Older
+    maps identify their detector through the records cited in their dimensions.
     """
-    from .validation import derive_trust_map
+    from .validation import ValidationDerivation, derive_trust_map
 
     errors: list[str] = []
     warnings: list[str] = []
     checks: dict[str, Any] = {}
-    record_ids: set[str] = set()
-    for item in sealed_trust.get("dimensions", []):
-        if isinstance(item, Mapping):
-            for ref in item.get("evidence_refs", []) or []:
-                if isinstance(ref, str):
-                    record_ids.add(ref)
-    detector_ids: set[str] = set()
-    detector_versions: set[str] = set()
-    for record_id in record_ids:
-        record = validation_registry.record(record_id)
-        if record is None:
-            continue
-        detector_ids.add(record.detector_id)
-        detector_versions.add(record.detector_version)
-    if len(detector_ids) != 1 or len(detector_versions) != 1:
-        warnings.append(
-            "validation_registry_not_supplied:trust_map_not_rederived"
-            if not record_ids
-            else "trust_map_v3_derivation_detector_ambiguous"
-        )
-        checks["trust_map"] = {
-            "status": "not_rederived",
-            "reason": "derivation_detector_ambiguous",
-        }
-        return errors, warnings, checks
-    detector_id = next(iter(detector_ids))
-    detector_version = next(iter(detector_versions))
+
+    def not_rederived(reason: str, *, warning: str | None = None, detail: str | None = None):
+        result = {"trust_map": {"status": "not_rederived", "reason": detail or reason}}
+        return ([], [warning], result) if warning else ([reason], [], result)
+
     summary = sealed_trust.get("evidence_registry")
+    summary = summary if isinstance(summary, Mapping) else {}
+    if not _v3_registry_matches(sealed_trust, validation_registry):
+        return not_rederived("registry_id_mismatch")
+
+    options: dict[str, Any] = {}
+    if "derivation" in summary:
+        if not summary.get("registry_id"):
+            return not_rederived("validation_registry_id_missing")
+        try:
+            context = ValidationDerivation.from_dict(summary["derivation"])
+        except ValueError as exc:
+            return not_rederived("invalid_validation_derivation", detail=str(exc))
+        detector_id, detector_version = context.detector_id, context.detector_version
+        options["fpr_ceiling"] = context.fpr_ceiling
+        if context.longitudinal_sha256 is not None:
+            if longitudinal is None:
+                return not_rederived(
+                    "validation_longitudinal_not_supplied",
+                    warning="validation_longitudinal_not_supplied:trust_map_not_rederived",
+                )
+            options["longitudinal"] = longitudinal
+    else:
+        detector_id, detector_version, had_refs = _legacy_v3_target(
+            sealed_trust, validation_registry
+        )
+        if detector_id is None or detector_version is None:
+            warnings.append(
+                "trust_map_v3_derivation_detector_ambiguous"
+                if had_refs
+                else "validation_registry_not_supplied:trust_map_not_rederived"
+            )
+            checks["trust_map"] = {
+                "status": "not_rederived",
+                "reason": "derivation_detector_ambiguous",
+            }
+            return errors, warnings, checks
     as_of = sealed_trust.get("generated_at_utc", "")
-    if isinstance(summary, Mapping) and "assessed_at_utc" in summary:
+    if "assessed_at_utc" in summary:
         as_of = summary["assessed_at_utc"]
         try:
             datetime.fromisoformat(as_of)
@@ -2054,16 +2100,25 @@ def _replay_trust_map_v3(
             errors.append("invalid_validation_assessment_time")
             checks["trust_map"] = {"status": "not_rederived", "reason": "invalid_assessment_time"}
             return errors, warnings, checks
-    rederived = derive_trust_map(
-        conditions,
-        validation_registry,
-        detector_id=detector_id,
-        detector_version=detector_version,
-        now=str(as_of),
-        predictions=predictions,
-        robustness=robustness_rows,
-        failure_count=failure_count,
-    ).to_dict()
+    try:
+        rederived = derive_trust_map(
+            conditions,
+            validation_registry,
+            detector_id=detector_id,
+            detector_version=detector_version,
+            now=str(as_of),
+            predictions=predictions,
+            robustness=robustness_rows,
+            failure_count=failure_count,
+            **options,
+        ).to_dict()
+    except (TypeError, ValueError, KeyError) as exc:
+        return not_rederived("invalid_validation_derivation", detail=str(exc))
+    if (
+        "derivation" in summary
+        and rederived["evidence_registry"]["derivation"] != summary["derivation"]
+    ):
+        return not_rederived("validation_derivation_mismatch")
     sealed_states = {
         item.get("dimension"): item.get("state")
         for item in sealed_trust.get("dimensions", [])
@@ -2094,6 +2149,7 @@ def _replay_trust_map(
     registry: EvidenceRegistry | None,
     *,
     validation_registry: Any | None = None,
+    longitudinal: Mapping[str, Any] | None = None,
     evidence_root: str | Path | None = None,
     disjointness: EvidenceProofs | None = None,
 ) -> tuple[list[str], list[str], dict[str, Any]]:
@@ -2117,6 +2173,7 @@ def _replay_trust_map(
         sealed_bundle,
         registry,
         validation_registry=validation_registry,
+        longitudinal=longitudinal,
         evidence_root=evidence_root,
         disjointness=disjointness,
     )
@@ -2182,6 +2239,7 @@ def _replay_trust_map_inner(
     registry: EvidenceRegistry | None,
     *,
     validation_registry: Any | None = None,
+    longitudinal: Mapping[str, Any] | None = None,
     evidence_root: str | Path | None = None,
     disjointness: EvidenceProofs | None = None,
 ) -> tuple[list[str], list[str], dict[str, Any]]:
@@ -2255,6 +2313,7 @@ def _replay_trust_map_inner(
             predictions,
             robustness_rows,
             len(failures) if isinstance(failures, list) else 0,
+            longitudinal=longitudinal,
         )
 
     sealed_registry = sealed_bundle.get("evidence_registry")
@@ -2430,6 +2489,7 @@ def replay_case_file(
     detectors: Iterable[Detector] | None = None,
     registry: EvidenceRegistry | None = None,
     validation_registry: Any | None = None,
+    longitudinal: Mapping[str, Any] | None = None,
     evidence_root: str | Path | None = None,
     disjointness: EvidenceProofs | None = None,
     atol: float = 1e-9,
@@ -2576,6 +2636,7 @@ def replay_case_file(
         bundle,
         registry,
         validation_registry=validation_registry,
+        longitudinal=longitudinal,
         evidence_root=evidence_root,
         disjointness=disjointness,
     )
@@ -2632,6 +2693,7 @@ def replay_case_file_path(
     detectors: Iterable[Detector] | None = None,
     registry: EvidenceRegistry | None = None,
     validation_registry: Any | None = None,
+    longitudinal: Mapping[str, Any] | None = None,
     evidence_root: str | Path | None = None,
     disjointness: EvidenceProofs | None = None,
     atol: float = 1e-9,
@@ -2653,6 +2715,7 @@ def replay_case_file_path(
         detectors=detectors,
         registry=registry,
         validation_registry=validation_registry,
+        longitudinal=longitudinal,
         evidence_root=evidence_root,
         disjointness=disjointness,
         atol=atol,

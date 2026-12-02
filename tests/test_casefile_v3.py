@@ -78,7 +78,7 @@ def matching_bundle() -> dict:
     return bundle
 
 
-def v3_trust_map(bundle: dict, registry: ValidationRegistry) -> dict:
+def v3_trust_map(bundle: dict, registry: ValidationRegistry, **options) -> dict:
     from textforensics.casefile import _prediction_from_dict
 
     conditions = conditions_from_dict(bundle["input_conditions"])
@@ -96,7 +96,145 @@ def v3_trust_map(bundle: dict, registry: ValidationRegistry) -> dict:
         # failure count, so the seal-time derivation must use the same.
         robustness=(bundle.get("robustness") or {}).get("detectors", []),
         failure_count=len(bundle.get("detector_failures", [])),
+        **options,
     ).to_dict()
+
+
+def test_v3_replay_requires_the_original_registry_even_when_states_agree():
+    import pytest
+
+    registry = load_real_registry()
+    subset = ValidationRegistry(registry.records_for("textforensics/builtin-heuristic"))
+    assert subset.registry_id != registry.registry_id
+    for legacy in (False, True):
+        bundle = matching_bundle()
+        trust = v3_trust_map(bundle, registry)
+        if legacy:
+            del trust["evidence_registry"]["derivation"]
+        bundle["trust_map"] = trust
+        with pytest.raises(ValueError, match="validation registry does not match"):
+            seal_case_file(bundle, validation_registry=subset)
+        case = seal_case_file(bundle, validation_registry=registry, deterministic=True)
+        assert (
+            replay_case_file(case, validation_registry=registry)["scope"]["trust_map_states"]
+            == "rederived"
+        )
+        wrong = replay_case_file(case, validation_registry=subset)
+        assert wrong["replay_outcome"] == "failed"
+        assert "registry_id_mismatch" in wrong["errors"]
+
+
+def test_v3_replay_binds_ceiling_and_original_probe_summary_across_case_formats(
+    tmp_path, monkeypatch, capsys
+):
+    import sys
+
+    from tests.test_validation_trustmap import make_conditions, make_record_dict, registry_of
+    from textforensics.cli import main
+    from textforensics.sealed_bundle import pack_sealed_bundle
+
+    registry = registry_of(make_record_dict(domain=("news",), fpr_ci=(0.0, 0.05)))
+    registry_path = tmp_path / "validation.json"
+    registry.save(registry_path)
+    bundle = matching_bundle()
+    bundle["input_conditions"] = make_conditions(
+        domain_genre="news",
+        word_count=bundle["input_conditions"]["word_count"],
+        char_count=bundle["input_conditions"]["char_count"],
+    ).to_dict()
+    probe = {
+        "detector_id": "textforensics/builtin-heuristic",
+        "detector_version": "0.1.0",
+        "corpus_fingerprint": "4" * 64,
+        "clean_full_run_ids": ["first", "second"],
+        "consecutive_clean_full_runs": 2,
+    }
+    for ceiling, state in ((0.01, "partial"), (0.10, "supported")):
+        trust = v3_trust_map(bundle, registry, fpr_ceiling=ceiling, longitudinal=probe)
+        bundle["trust_map"] = trust
+        states = {d["dimension"]: d["state"] for d in trust["dimensions"]}
+        assert states["human_false_positive_evidence"] == state
+        assert trust["evidence_registry"]["derivation"]["fpr_ceiling"] == ceiling
+        case = seal_case_file(bundle, validation_registry=registry, deterministic=True)
+        assert (
+            replay_case_file(case, validation_registry=registry, longitudinal=probe)["scope"][
+                "trust_map_states"
+            ]
+            == "rederived"
+        )
+        missing = replay_case_file(case, validation_registry=registry)
+        assert missing["scope"]["trust_map_states"] == "not_rederived"
+        assert "validation_longitudinal_not_supplied:trust_map_not_rederived" in missing["warnings"]
+        different = {**probe, "corpus_fingerprint": "5" * 64}
+        result = replay_case_file(case, validation_registry=registry, longitudinal=different)
+        assert "validation_derivation_mismatch" in result["errors"]
+
+    probe_path = tmp_path / "probes.json"
+    probe_path.write_text(json.dumps({**probe, "total_runs": 20}), encoding="utf-8")
+    for filename, payload in (
+        ("case.json", json.dumps(case).encode()),
+        ("case.zip", pack_sealed_bundle(case)[0]),
+    ):
+        path = tmp_path / filename
+        path.write_bytes(payload)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "textforensics",
+                "case",
+                "verify",
+                str(path),
+                "--validation-registry",
+                str(registry_path),
+                "--longitudinal-evidence",
+                str(probe_path),
+            ],
+        )
+        assert main() == 0
+        assert (
+            json.loads(capsys.readouterr().out)["replay"]["scope"]["trust_map_states"]
+            == "rederived"
+        )
+
+
+def test_v3_malformed_derivation_is_rejected_by_schema_and_reader():
+    import pytest
+
+    from textforensics.schema import validate
+    from textforensics.validation import ValidationDerivation, ValidationError
+
+    registry = load_real_registry()
+    trust = v3_trust_map(matching_bundle(), registry)
+    summary = trust["evidence_registry"]
+    original = summary["derivation"]
+    assert ValidationDerivation.from_dict(original).to_dict() == original
+    assert validate(trust, "trust-map") == []
+    for field, value in (
+        ("schema", "unknown"),
+        ("detector_id", ""),
+        ("detector_version", None),
+        ("fpr_ceiling", True),
+        ("fpr_ceiling", 1.1),
+        ("longitudinal_sha256", "bad"),
+    ):
+        summary["derivation"] = {**original, field: value}
+        assert validate(trust, "trust-map")
+        with pytest.raises(ValidationError):
+            ValidationDerivation.from_dict(summary["derivation"])
+
+
+def test_v3_empty_registry_can_rederive_the_named_detector_after_deterministic_sealing():
+    registry = ValidationRegistry([])
+    bundle = matching_bundle()
+    bundle["trust_map"] = v3_trust_map(bundle, registry)
+    case = seal_case_file(bundle, validation_registry=registry, deterministic=True)
+    summary = case["forensic_bundle"]["trust_map"]["evidence_registry"]
+    assert summary["assessed_at_utc"].startswith("2026-11-07")
+    assert (
+        replay_case_file(case, validation_registry=registry)["scope"]["trust_map_states"]
+        == "rederived"
+    )
 
 
 class CaseFileV3SealTests(unittest.TestCase):

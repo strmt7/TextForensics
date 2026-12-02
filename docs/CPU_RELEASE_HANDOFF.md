@@ -287,6 +287,13 @@ That one-item run verifies the harness. A full-budget diff is a separate
 check. An unavailable Git reference now produces a failed summary.
 [Hosted failure](https://github.com/strmt7/TextForensics/actions/runs/46930222830) · [Running mutation tests](https://github.com/strmt7/TextForensics/blob/2e701585ea87b9aea149dfb2e027e6ee42826612/CONTRIBUTING.md#23-mutation-testing)
 
+The observatory checkpoint `7056805` passed 7,492 tests and 8,674
+subtests with five skips. A wheel and source archive from two independent
+builds matched byte for byte. All six installations repeated the probe
+chronology comparisons and replayed the older case exports. The full-budget
+hosted mutation comparison against the earlier failing base was requested
+separately. [Observatory checkpoint](https://github.com/strmt7/TextForensics/commit/7056805770e9244f90cbf65f75fa2b503c3c52c6) · [Hosted comparison](https://github.com/strmt7/TextForensics/actions/runs/46935398869)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -501,8 +508,15 @@ evidence reader. [Operator examples](OPERATIONS.md#replay-with-a-local-evidence-
    an earlier assessment. Boundary tests exercise microseconds, UTC date
    changes, expiry and a later evaluation that would veto an earlier FPR
    result. A deterministic case export also preserves the assessment
-   instant of a registry-backed v3 Trust Map. Extend v3 replay to identify
-   custom ceilings and externally supplied longitudinal summaries.
+   instant of a registry-backed v3 Trust Map. New v3 maps record the detector,
+   version, FPR ceiling and digest of any normalized longitudinal summary. The JSON and ZIP CLI can
+   rederive the states from the original U1 registry and probe summary.
+   An empty registry retains enough context to identify the assessed
+   detector. Older cases use their original record references. In a local
+   reproduction, a nine-record subset used to pass replay for a case
+   derived from the 15-record registry because the states agreed. The
+   reader now checks the registry identifier, and sealing rejects the
+   same mismatch. [V3 replay instructions](OPERATIONS.md#replaying-a-v3-trust-map)
 5. HTTP, both browser report routes, streaming and MCP now exercise a
    matching record and a missing split proof. HTTP case creation and CLI
    replay rederive the same states. Complete end-to-end qualification

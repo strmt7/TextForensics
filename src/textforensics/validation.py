@@ -78,6 +78,7 @@ from .trust import (
 
 EVIDENCE_RECORD_SCHEMA = "textforensics.evidence-record/v1"
 VALIDATION_REGISTRY_SCHEMA = "textforensics.validation-registry/v1"
+VALIDATION_DERIVATION_SCHEMA = "textforensics.validation-derivation/v1"
 
 VALIDATION_STATUSES = ("supported", "partial", "unknown", "stale", "contested")
 CONTAMINATION_FLAGS = ("yes", "no", "unknown")
@@ -2160,6 +2161,49 @@ def _validate_longitudinal(
     }
 
 
+@dataclass(frozen=True, slots=True)
+class ValidationDerivation:
+    """Inputs that determine how a v3 Trust Map uses its validation registry."""
+
+    detector_id: str
+    detector_version: str
+    fpr_ceiling: float
+    longitudinal_sha256: str | None
+
+    def __post_init__(self) -> None:
+        _require_nonempty_string(self.detector_id, "detector_id")
+        _require_nonempty_string(self.detector_version, "detector_version")
+        if _require_number(self.fpr_ceiling, "fpr_ceiling", minimum=0) > 1:
+            raise ValidationError("fpr_ceiling must be between 0 and 1.")
+        if self.longitudinal_sha256 is not None:
+            _require_hex(self.longitudinal_sha256, "longitudinal_sha256")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema": VALIDATION_DERIVATION_SCHEMA,
+            "detector_id": self.detector_id,
+            "detector_version": self.detector_version,
+            "fpr_ceiling": self.fpr_ceiling,
+            "longitudinal_sha256": self.longitudinal_sha256,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Any) -> ValidationDerivation:
+        if (
+            not isinstance(data, Mapping)
+            or data.get("schema") != VALIDATION_DERIVATION_SCHEMA
+            or set(data)
+            != {"schema", "detector_id", "detector_version", "fpr_ceiling", "longitudinal_sha256"}
+        ):
+            raise ValidationError("Unsupported validation derivation.")
+        return cls(
+            data["detector_id"],
+            data["detector_version"],
+            data["fpr_ceiling"],
+            data["longitudinal_sha256"],
+        )
+
+
 def _derive_evidence_dimension(
     name: str,
     *,
@@ -2811,6 +2855,12 @@ def derive_trust_map(
         evidence_registry={
             "registry_id": registry.registry_id,
             "record_count": len(registry.records),
+            "derivation": ValidationDerivation(
+                detector_id,
+                detector_version,
+                float(fpr_ceiling),
+                _sha256_payload(longitudinal) if longitudinal is not None else None,
+            ).to_dict(),
             "verified": False,
             "verification_status": "not_checked",
         },

@@ -42,6 +42,18 @@
         "verification_status": {
           "enum": ["verified", "failed", "not_checked", "not_supplied"]
         },
+        "derivation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schema", "detector_id", "detector_version", "fpr_ceiling", "longitudinal_sha256"],
+          "properties": {
+            "schema": {"const": "textforensics.validation-derivation/v1"},
+            "detector_id": {"type": "string", "minLength": 1},
+            "detector_version": {"type": "string", "minLength": 1},
+            "fpr_ceiling": {"type": "number", "minimum": 0, "maximum": 1},
+            "longitudinal_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
         "summary": {"type": ["object", "null"]}
       },
       "additionalProperties": true

@@ -124,6 +124,30 @@ license, detector ID and version as strings. A malformed record stops
 configuration loading before analysis. Python callers can edit a
 `registry.to_dict()` copy and construct a new registry to derive its new ID.
 
+### Replaying a v3 Trust Map
+
+For a case whose Trust Map uses `textforensics.trust-map/v3`, supply its
+original U1 registry (`textforensics.validation-registry/v1`). The
+`evidence_registry.derivation` in a newly produced v3 map identifies
+the assessed detector, version, false-positive ceiling and optional
+longitudinal evidence digest. A map with a bound digest also needs the
+original probe summary from `summarize_longitudinal`.
+
+```bash
+textforensics case verify case.json --validation-registry validation.json
+textforensics case verify case.zip --validation-registry validation.json --longitudinal-evidence probe-summary.json
+```
+
+Replay compares the registry identifier even if another snapshot would
+give all the same dimension states. For an older v3 map it infers the
+detector from the cited records when they identify one detector and
+version. For a newer map it can also rederive states for a detector
+with no registered records. A missing required probe summary leaves
+`scope.trust_map_states` at `not_rederived`. A changed bound summary
+fails replay even when its clean-run count would give the same states.
+The digest covers the fields consumed by the assessment, including any
+watch. Rechecking upstream probe measurements requires their manifests.
+
 ### Declaring input conditions through a service
 
 Send known conditions alongside the submitted text to `/v1/report` or

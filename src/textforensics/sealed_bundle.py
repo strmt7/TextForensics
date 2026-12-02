@@ -46,7 +46,7 @@ import hashlib
 import io
 import json
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from importlib.resources import files as _resource_files
 from pathlib import Path
 from typing import Any
@@ -366,6 +366,7 @@ def verify_sealed_bundle(
     text: str | None = None,
     detectors: Iterable[Any] | None = None,
     validation_registry: Any | None = None,
+    longitudinal: Mapping[str, Any] | None = None,
     replay_local: bool = False,
     registry: EvidenceRegistry | None = None,
     evidence_root: str | Path | None = None,
@@ -534,6 +535,7 @@ def verify_sealed_bundle(
         or detectors is not None
         or replay_local
         or validation_registry is not None
+        or longitudinal is not None
         or registry is not None
     ):
         if seal_failed or (replay_local and report["exit_code"] != 0):
@@ -562,6 +564,7 @@ def verify_sealed_bundle(
                 detectors=detectors,
                 registry=registry,
                 validation_registry=validation_registry,
+                longitudinal=longitudinal,
                 evidence_root=evidence_root,
                 disjointness=disjointness,
                 replay_local=replay_local,

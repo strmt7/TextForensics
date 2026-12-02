@@ -352,6 +352,19 @@ EXPECTED_PROBE_VAL_DERIVE_DIMENSION = [
 ]
 
 
+def _expected_fpr_derivation(ceiling):
+    return (
+        "derivation",
+        {
+            "schema": "textforensics.validation-derivation/v1",
+            "detector_id": "textforensics/builtin-heuristic",
+            "detector_version": "0.1.0",
+            "fpr_ceiling": ceiling,
+            "longitudinal_sha256": None,
+        },
+    )
+
+
 EXPECTED_PROBE_VAL_DERIVE_TRUST_MAP = [
     (
         (0, ()),
@@ -692,6 +705,7 @@ EXPECTED_PROBE_VAL_DERIVE_TRUST_MAP = [
             ("benign_stability", "unknown", {}),
         ],
         [
+            _expected_fpr_derivation(0.0),
             ("record_count", 1),
             ("registry_id", "0c9f8da1dd195045b0c2b82621c9fec4fbfaf2aa17dc869c11f06a4d952091b3"),
             ("verification_status", "not_checked"),
@@ -759,6 +773,7 @@ EXPECTED_PROBE_VAL_DERIVE_TRUST_MAP = [
             ("benign_stability", "unknown", {}),
         ],
         [
+            _expected_fpr_derivation(0.5),
             ("record_count", 1),
             ("registry_id", "0c9f8da1dd195045b0c2b82621c9fec4fbfaf2aa17dc869c11f06a4d952091b3"),
             ("verification_status", "not_checked"),
@@ -826,6 +841,7 @@ EXPECTED_PROBE_VAL_DERIVE_TRUST_MAP = [
             ("benign_stability", "unknown", {}),
         ],
         [
+            _expected_fpr_derivation(1.0),
             ("record_count", 1),
             ("registry_id", "0c9f8da1dd195045b0c2b82621c9fec4fbfaf2aa17dc869c11f06a4d952091b3"),
             ("verification_status", "not_checked"),
