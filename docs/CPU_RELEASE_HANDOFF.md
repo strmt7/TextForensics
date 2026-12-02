@@ -453,6 +453,20 @@ See [evidence eligibility](../src/textforensics/evidence.py) and
 
 ### 4. Qualify detector behavior and applicability
 
+The public semantic consistency checker records the effective segment
+word target and declared language, including on an abstention. An input
+consisting of whitespace keeps its original digest and character count.
+The checker recognizes regional English tags, requires a positive integer
+target, and describes its word, sentence and vocabulary measurements in
+the findings. The five checks retain their original numerical rules.
+Across five supported Python versions, 480 historical comparisons per
+interpreter preserved the numerical findings, risk and support decisions
+on the original language inputs. Regional English declarations have
+separate regression cases. Two independently applied changes to the
+public Python signatures now fail when the caller passes `text` by
+keyword, leaving 7,017 mutation exclusions.
+[Semantic checker](../src/textforensics/semantic.py) · [Regressions](../tests/test_semantic.py) · [Research](RESEARCH.md#within-document-localization)
+
 1. Record the current built-in adapter baseline and declared language and
    length bounds. Use CPU fixtures at either side of the minimum length and
    for declared and undeclared languages. Record the native verdict, score,

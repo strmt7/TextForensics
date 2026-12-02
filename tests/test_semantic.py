@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from textforensics.semantic import (
@@ -11,6 +13,7 @@ from textforensics.semantic import (
     _analyze_segment,
     _detect_excessive_coherence,
     _detect_lack_of_digression,
+    _detect_repetitive_structures,
     _detect_semantic_overcoherence,
     _detect_structural_rigidity,
     _sha256,
@@ -55,6 +58,16 @@ class TestSegmentAnalysis:
         assert segment.word_count == 0
         assert segment.sentence_count == 0
 
+    def test_features_use_the_supplied_index_and_observed_tokens(self):
+        segment = _analyze_segment("Echo echo quiet. Echo!", 7)
+        assert segment.index == 7
+        assert (segment.word_count, segment.sentence_count) == (4, 2)
+        assert segment.type_token_ratio == 3 / 4
+        assert segment.hapax_ratio == 2 / 3
+        assert segment.avg_word_length == 4.75
+        assert segment.entropy == segment.semantic_density == 1.5
+        assert segment.pos_distribution == {}
+
 
 class TestSplitIntoSegments:
     def test_split_short_text(self):
@@ -81,199 +94,129 @@ class TestSplitIntoSegments:
         assert len(segments) == 1
 
 
-class TestExcessiveCoherenceDetection:
-    def test_excessive_ttr_consistency_detected(self):
-        # Create segments with very similar TTR
-        segments = [
-            SemanticSegment(
-                index=i,
-                text="test",
-                word_count=100,
-                sentence_count=5,
-                avg_word_length=5.0,
-                type_token_ratio=0.75,  # Same TTR for all
-                hapax_ratio=0.3,
-                pos_distribution={},
-                semantic_density=10.0,
-                entropy=4.0,
-            )
-            for i in range(5)
-        ]
-        findings = _detect_excessive_coherence(segments)
-        assert len(findings) >= 1
-        assert any("ttr" in f["finding_id"].lower() for f in findings)
+@pytest.fixture
+def repeated_segments():
+    return [
+        SemanticSegment(
+            index=i,
+            text="test",
+            word_count=100,
+            sentence_count=5,
+            avg_word_length=5.0,
+            type_token_ratio=0.7,
+            hapax_ratio=0.3,
+            pos_distribution={},
+            semantic_density=10.0,
+            entropy=4.0,
+        )
+        for i in range(5)
+    ]
 
-    def test_varied_ttr_not_flagged(self):
-        # Varied TTR should not trigger
-        segments = [
-            SemanticSegment(
-                index=i,
-                text="test",
-                word_count=100,
-                sentence_count=5,
-                avg_word_length=5.0,
-                type_token_ratio=0.5 + i * 0.1,  # Varied
-                hapax_ratio=0.3,
-                pos_distribution={},
-                semantic_density=10.0,
-                entropy=4.0,
-            )
-            for i in range(5)
-        ]
+
+class TestExcessiveCoherenceDetection:
+    def test_excessive_ttr_consistency_detected(self, repeated_segments):
+        findings = _detect_excessive_coherence(repeated_segments)
+        assert any("ttr" in finding["finding_id"] for finding in findings)
+
+    def test_varied_ttr_not_flagged(self, repeated_segments):
+        segments = [replace(s, type_token_ratio=0.5 + s.index * 0.1) for s in repeated_segments]
         findings = _detect_excessive_coherence(segments)
-        ttr_findings = [f for f in findings if "ttr" in f["finding_id"].lower()]
-        assert len(ttr_findings) == 0
+        assert all("ttr" not in finding["finding_id"] for finding in findings)
 
 
 class TestStructuralRigidity:
-    def test_word_count_rigidity_detected(self):
-        segments = [
-            SemanticSegment(
-                index=i,
-                text="test",
-                word_count=100,  # Identical word counts
-                sentence_count=5,
-                avg_word_length=5.0,
-                type_token_ratio=0.7,
-                hapax_ratio=0.3,
-                pos_distribution={},
-                semantic_density=10.0,
-                entropy=4.0,
-            )
-            for i in range(5)
-        ]
-        findings = _detect_structural_rigidity(segments)
-        assert len(findings) >= 1
-        assert any("word_count" in f["finding_id"].lower() for f in findings)
+    def test_word_count_rigidity_detected(self, repeated_segments):
+        findings = _detect_structural_rigidity(repeated_segments)
+        assert any("word_count" in finding["finding_id"] for finding in findings)
 
-    def test_sentence_count_rigidity(self):
-        segments = [
-            SemanticSegment(
-                index=i,
-                text="test",
-                word_count=100,
-                sentence_count=5,  # Identical sentence counts
-                avg_word_length=5.0,
-                type_token_ratio=0.7,
-                hapax_ratio=0.3,
-                pos_distribution={},
-                semantic_density=10.0,
-                entropy=4.0,
-            )
-            for i in range(5)
-        ]
-        findings = _detect_structural_rigidity(segments)
-        assert len(findings) >= 1
-        assert any("sentence" in f["finding_id"].lower() for f in findings)
+    def test_sentence_count_rigidity(self, repeated_segments):
+        findings = _detect_structural_rigidity(repeated_segments)
+        assert any("sentence" in finding["finding_id"] for finding in findings)
 
 
 class TestSemanticOvercoherence:
-    def test_hapax_consistency_detected(self):
-        segments = [
-            SemanticSegment(
-                index=i,
-                text="test",
-                word_count=100,
-                sentence_count=5,
-                avg_word_length=5.0,
-                type_token_ratio=0.7,
-                hapax_ratio=0.3,  # Same for all
-                pos_distribution={},
-                semantic_density=10.0,
-                entropy=4.0,
-            )
-            for i in range(5)
-        ]
-        findings = _detect_semantic_overcoherence([])
-        # Wait, passing empty list by mistake - let me fix the test
-        # Actually let's test with the overcoherence detector
-        segments = [
-            SemanticSegment(
-                index=i,
-                text="test",
-                word_count=100,
-                sentence_count=5,
-                avg_word_length=5.0,
-                type_token_ratio=0.7,
-                hapax_ratio=0.3,  # Identical
-                pos_distribution={},
-                semantic_density=10.0,
-                entropy=4.0,
-            )
-            for i in range(5)
-        ]
-        findings = _detect_semantic_overcoherence(segments)
-        hapax_findings = [f for f in findings if "hapax" in f["finding_id"].lower()]
-        assert len(hapax_findings) >= 1
+    def test_hapax_consistency_detected(self, repeated_segments):
+        findings = _detect_semantic_overcoherence(repeated_segments)
+        assert any("hapax" in finding["finding_id"] for finding in findings)
 
 
 class TestLackOfDigression:
-    def test_consistent_awl_flagged(self):
-        [
-            SemanticSegment(
-                index=i,
-                text="test",
-                word_count=100,
-                sentence_count=5,
-                avg_word_length=5.0,  # Same for all
-                type_token_ratio=0.7,
-                hapax_ratio=0.3,
-                pos_distribution={},
-                semantic_density=10.0,
-                entropy=4.0,
-            )
-            for i in range(6)
-        ]
-        _detect_lack_of_digression([])
-        # Wait, need to pass the actual segments
-        _detect_lack_of_digression(
-            [
-                type(
-                    "Segment",
-                    (),
-                    {
-                        "avg_word_length": 5.0,
-                        "word_count": 100,
-                        "sentence_count": 5,
-                        "type_token_ratio": 0.7,
-                        "hapax_ratio": 0.3,
-                        "pos_distribution": {},
-                        "semantic_density": 10.0,
-                        "entropy": 4.0,
-                        "index": i,
-                    },
-                )()
-                for i in range(6)
-            ]
-        )
-        # This is getting complex - let's just test the actual function
+    def test_consistent_awl_flagged(self, repeated_segments):
+        (finding,) = _detect_lack_of_digression(repeated_segments)
+        assert finding["description"] == "Average word length varies little across segments"
+        assert finding["details"] == {"awl_stdev": 0.0}
+        assert finding["segment_indices"] == (0, 4)
+        assert _detect_lack_of_digression(repeated_segments[:4]) == []
+        varied = [replace(s, avg_word_length=float(s.index + 2)) for s in repeated_segments]
+        assert _detect_lack_of_digression(varied) == []
 
 
 class TestRepetitiveStructures:
-    def test_identical_word_counts_flagged(self):
-        # Create segments with identical word counts
-        [
-            type(
-                "Seg",
-                (),
-                {
-                    "word_count": 50,
-                    "sentence_count": 3,
-                    "type_token_ratio": 0.7,
-                    "hapax_ratio": 0.3,
-                    "pos_distribution": {},
-                    "semantic_density": 10.0,
-                    "entropy": 4.0,
-                    "index": i,
-                    "avg_word_length": 5.0,
-                },
-            )()
-            for i in range(5)
-        ]
-        # Need to make proper objects... this is getting complex
+    def test_identical_word_counts_flagged(self, repeated_segments):
+        (finding,) = _detect_repetitive_structures(repeated_segments)
+        assert finding["description"] == "All segments have the same word count"
+        assert finding["details"] == {"word_count": 100, "count": 5}
+        assert finding["segment_indices"] == (0, 4)
+        assert _detect_repetitive_structures(repeated_segments[:2]) == []
+        varied = [*repeated_segments[:-1], replace(repeated_segments[-1], word_count=99)]
+        assert _detect_repetitive_structures(varied) == []
 
 
 class TestFullChecker:
+    @pytest.mark.parametrize("size", [0, -1, True, 1.5, "2", None])
+    def test_requires_a_positive_integer_segment_target(self, size):
+        with pytest.raises(ValueError, match="segment_word_target must be a positive integer"):
+            SemanticConsistencyChecker(segment_word_target=size)
+
+    @pytest.mark.parametrize(
+        "text", ["", " \r\n\t", "The river rose. Lamps went out. Boats returned."]
+    )
+    def test_reports_the_actual_input_and_configuration(self, text):
+        annotations = {"source": "notebook", "segment_word_target": 500, "declared_language": "fr"}
+        checker = SemanticConsistencyChecker(segment_word_target=3)
+        report = checker.analyze(text=text, metadata=annotations, language=" en-GB ")
+        assert report.text_sha256 == _sha256(text)
+        assert report.text_length == len(text)
+        assert report.to_dict()["metadata"] == {
+            "source": "notebook",
+            "segment_word_target": 3,
+            "declared_language": "en-gb",
+        }
+        assert annotations == {
+            "source": "notebook",
+            "segment_word_target": 500,
+            "declared_language": "fr",
+        }
+        assert report.n_segments == (3 if text.strip() else 0)
+        assert report.support_status == ("sufficient" if text.strip() else "insufficient")
+        undeclared = analyze_semantic_consistency(text=text, metadata=annotations)
+        assert undeclared.metadata == {"source": "notebook", "segment_word_target": 100}
+
+    @pytest.mark.parametrize(
+        ("language", "supported"),
+        [
+            ("EN", True),
+            ("eng", True),
+            ("English", True),
+            ("en-US", True),
+            ("en-Latn-GB", True),
+            ("fr-CA", False),
+            ("engagement", False),
+            ("en-", False),
+            ("en_US", False),
+            ("fr-en", False),
+        ],
+    )
+    def test_english_tags_and_legacy_aliases(self, language, supported):
+        report = analyze_semantic_consistency(
+            "The river rose. Lamps went out. Boats returned.",
+            segment_word_target=3,
+            language=language,
+        )
+        assert report.n_segments == 3
+        assert report.support_status == ("sufficient" if supported else "insufficient")
+        assert (report.overall_consistency_score is not None) == supported
+
     def test_empty_text(self):
         checker = SemanticConsistencyChecker()
         report = checker.analyze("")

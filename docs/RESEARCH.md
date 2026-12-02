@@ -92,6 +92,17 @@ offsets, measure boundary errors and report performance by span length
 and language. The corpus requires a permissions check before use.
 [LLMTrace, EMNLP Findings, October 2026](https://aclanthology.org/2026.findings-emnlp.1951/)
 
+Kim and colleagues measured lexical diversity by word class in
+second-language writing using a moving-average type-token ratio. Their
+evaluation treats text length and word class as measurement choices.
+The TextForensics consistency checker uses a simple type-token ratio
+within sentence-based segments. It records the actual target segment
+size, describes the lexical quantities it observed and leaves the
+unmeasured part-of-speech distribution empty. A declared regional
+English tag selects the English text checks. A population-specific
+false-positive claim still requires its own observations.
+[TESOL Quarterly, May 2026](https://doi.org/10.1002/tesq.70154) · [W3C language tag guidance](https://www.w3.org/International/articles/language-tags/index.en)
+
 ### Reproducible installed artifacts
 
 The Python packaging specification defines the source archive's root by

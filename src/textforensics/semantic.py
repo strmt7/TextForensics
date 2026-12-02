@@ -1,23 +1,9 @@
-"""Semantic Consistency Checker for TextForensics.
+"""Compare lexical and structural variation across sentence-based text segments.
 
-Analyzes semantic coherence and consistency across text to detect AI-generated
-content. AI-generated text often exhibits unnatural semantic patterns:
-- Overly consistent style/tone across diverse topics
-- Unnaturally smooth semantic transitions
-- Lack of genuine digressions or associative thinking
-- Excessive semantic coherence (too coherent to be human)
-- Repetitive semantic structures
-- Lack of genuine contradictions or self-corrections
-
-This module provides statistical and embedding-based analysis of semantic
-consistency to detect AI-generated text.
-
-Finding-level ``confidence`` values in this module are uncalibrated
-heuristic weights, not empirically calibrated probabilities. The
-report itself carries no calibrated confidence: ``confidence`` is
-always ``None``, and the overall consistency score is ``None``
-(undefined) whenever fewer than three segments are available, because
-a consistency aggregate over one or two segments has no meaning.
+The checker measures word and sentence counts, type-token and hapax ratios,
+average word length, distinct words per sentence and lexical entropy.
+Finding-level confidence values are heuristic weights. Overall confidence
+is undefined and the consistency score requires at least three segments.
 """
 
 from __future__ import annotations
@@ -31,6 +17,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+
+from .conditions import LANGUAGE_TAG_PATTERN
 
 __all__ = [
     "SemanticSegment",
@@ -52,8 +40,8 @@ class SemanticSegment:
     avg_word_length: float
     type_token_ratio: float
     hapax_ratio: float
-    pos_distribution: dict[str, float]  # Simplified: we'll approximate
-    semantic_density: float  # Words per sentence / unique concepts
+    pos_distribution: dict[str, float]  # Empty when word classes were not measured.
+    semantic_density: float  # Distinct lowercased tokens per sentence.
     entropy: float  # Lexical entropy
 
 
@@ -160,7 +148,6 @@ class SemanticConsistencyReport:
 # Helper Functions
 # ============================================================
 
-_WORD_RE = re.compile(r"\b\w+\b")
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -172,15 +159,16 @@ def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
 def _split_into_segments(text: str, target_segment_words: int = 100) -> list[str]:
     """Split text into roughly equal semantic segments."""
     if not text or not text.strip():
         return []
 
-    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
-    if not sentences:
-        return []
-
+    sentences = _SENTENCE_RE.split(text.strip())
     segments = []
     current_segment = []
     current_words = 0
@@ -205,16 +193,15 @@ def _analyze_segment(text: str, index: int) -> SemanticSegment:
     """Analyze a single text segment for semantic features."""
     words = text.split()
     word_count = len(words)
-    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
-    sentence_count = len([s for s in sentences if s.strip()])
+    sentences = _SENTENCE_RE.split(text.strip())
+    sentence_count = sum(1 for sentence in sentences if sentence)
 
     # Type-token ratio
-    words_lower = [w.lower() for w in text.split()]
-    unique_words = len(set(words_lower))
+    word_counts = Counter(word.lower() for word in words)
+    unique_words = len(word_counts)
     type_token_ratio = unique_words / word_count if word_count > 0 else 0.0
 
     # Hapax ratio (words appearing exactly once)
-    word_counts = Counter(w.lower() for w in text.split())
     hapax_count = sum(1 for c in word_counts.values() if c == 1)
     hapax_ratio = hapax_count / unique_words if unique_words > 0 else 0.0
 
@@ -228,21 +215,17 @@ def _analyze_segment(text: str, index: int) -> SemanticSegment:
     else:
         entropy = 0.0
 
-    # Semantic density: concepts per sentence (approximated by unique words / sentence count)
     semantic_density = unique_words / sentence_count if sentence_count > 0 else 0.0
 
-    # POS distribution approximation (simplified)
-    pos_dist = {"noun": 0.25, "verb": 0.2, "adj": 0.15, "adv": 0.1, "other": 0.3}
-
     return SemanticSegment(
-        index=0,  # Will be set by caller
+        index=index,
         text=text[:200],  # Truncate for storage
         word_count=word_count,
         sentence_count=sentence_count,
         avg_word_length=avg_word_length,
         type_token_ratio=type_token_ratio,
         hapax_ratio=hapax_ratio,
-        pos_distribution=pos_dist,
+        pos_distribution={},
         semantic_density=semantic_density,
         entropy=entropy,
     )
@@ -271,7 +254,7 @@ def _detect_excessive_coherence(segments: list[SemanticSegment]) -> list[dict]:
             {
                 "finding_id": f"excessive_ttr_consistency_{_sha256('ttr')[:8]}",
                 "category": "lexical",
-                "description": "Unnaturally consistent type-token ratio across segments",
+                "description": "Type-token ratios vary little across segments",
                 "evidence": round(ttr_stdev, 4),
                 "severity": "medium",
                 "confidence": 0.7,
@@ -294,7 +277,7 @@ def _detect_excessive_coherence(segments: list[SemanticSegment]) -> list[dict]:
             {
                 "finding_id": f"excessive_entropy_consistency_{_sha256('entropy')[:8]}",
                 "category": "lexical",
-                "description": "Unnaturally consistent lexical entropy across segments",
+                "description": "Lexical entropy varies little across segments",
                 "evidence": round(entropy_stdev, 4),
                 "severity": "medium",
                 "confidence": 0.65,
@@ -326,7 +309,7 @@ def _detect_structural_rigidity(segments: list[SemanticSegment]) -> list[dict]:
             {
                 "finding_id": f"structural_word_count_rigidity_{_sha256('wc')[:8]}",
                 "category": "structure",
-                "description": "Unnaturally consistent segment word counts",
+                "description": "Word counts vary little across segments",
                 "evidence": round(wc_stdev, 2),
                 "severity": "medium",
                 "confidence": 0.65,
@@ -345,7 +328,7 @@ def _detect_structural_rigidity(segments: list[SemanticSegment]) -> list[dict]:
             {
                 "finding_id": f"structural_sentence_rigidity_{_sha256('sc')[:8]}",
                 "category": "structure",
-                "description": "Unnaturally consistent sentence counts per segment",
+                "description": "Sentence counts vary little across segments",
                 "evidence": round(sc_stdev, 2),
                 "severity": "medium",
                 "confidence": 0.6,
@@ -374,7 +357,7 @@ def _detect_semantic_overcoherence(segments: list[SemanticSegment]) -> list[dict
             {
                 "finding_id": f"semantic_hapax_overcoherence_{_sha256('hapax')[:8]}",
                 "category": "semantic",
-                "description": "Suspiciously consistent hapax legomena ratio (overcoherent vocabulary)",
+                "description": "The proportion of distinct words occurring once varies little across segments",
                 "evidence": round(hapax_stdev, 4),
                 "severity": "medium",
                 "confidence": 0.65,
@@ -393,7 +376,7 @@ def _detect_semantic_overcoherence(segments: list[SemanticSegment]) -> list[dict
             {
                 "finding_id": f"semantic_density_overcoherence_{_sha256('density')[:8]}",
                 "category": "semantic",
-                "description": "Suspiciously consistent semantic density (concepts per sentence)",
+                "description": "Distinct words per sentence vary little across segments",
                 "evidence": round(density_stdev, 4),
                 "severity": "medium",
                 "confidence": 0.6,
@@ -421,7 +404,7 @@ def _detect_lack_of_digression(segments: list[SemanticSegment]) -> list[dict]:
             {
                 "finding_id": f"no_digression_awl_{_sha256('awl')[:8]}",
                 "category": "style",
-                "description": "Lack of natural digression: suspiciously consistent word lengths",
+                "description": "Average word length varies little across segments",
                 "evidence": round(awl_stdev, 4),
                 "severity": "low",
                 "confidence": 0.55,
@@ -449,7 +432,7 @@ def _detect_repetitive_structures(segments: list[SemanticSegment]) -> list[dict]
             {
                 "finding_id": f"repetitive_word_counts_{_sha256('wc')[:8]}",
                 "category": "structure",
-                "description": "Identical word counts across multiple segments (template-like)",
+                "description": "All segments have the same word count",
                 "evidence": 1.0,
                 "severity": "high",
                 "confidence": 0.85,
@@ -473,9 +456,6 @@ MIN_SEGMENTS_FOR_ASSESSMENT = 3
 
 _LATIN_RE = re.compile(r"[A-Za-z]")
 
-# Language codes accepted as the supported (English) language.
-_SUPPORTED_LANGUAGE_CODES = {"en", "eng", "english"}
-
 
 def _language_support(text: str, language: str | None) -> tuple[bool, str | None]:
     """Check whether the text is in this checker's supported language.
@@ -485,11 +465,15 @@ def _language_support(text: str, language: str | None) -> tuple[bool, str | None
     Latin-script letters at all is treated as unsupported. Returns
     ``(supported, reason)`` with ``reason`` set only when unsupported.
     """
-    if language is not None and language.strip().lower() not in _SUPPORTED_LANGUAGE_CODES:
-        return False, (
-            f"Unsupported language: declared language {language!r} is not English; "
-            "checks are English-specific."
-        )
+    if language is not None:
+        tag = language.strip().lower()
+        if tag != "english" and not (
+            re.fullmatch(LANGUAGE_TAG_PATTERN, tag) and tag.partition("-")[0] in {"en", "eng"}
+        ):
+            return False, (
+                f"Unsupported language: declared language {language!r} is not English; "
+                "checks are English-specific."
+            )
     if not _LATIN_RE.search(text):
         return False, (
             "Unsupported language: no Latin-script text detected; checks are English-specific."
@@ -498,9 +482,11 @@ def _language_support(text: str, language: str | None) -> tuple[bool, str | None
 
 
 class SemanticConsistencyChecker:
-    """Analyzes semantic consistency to detect AI-generated text."""
+    """Measure variation across segments of English text."""
 
     def __init__(self, segment_word_target: int = 100):
+        if type(segment_word_target) is not int or segment_word_target < 1:
+            raise ValueError("segment_word_target must be a positive integer.")
         self.segment_word_target = segment_word_target
 
     def analyze(
@@ -510,7 +496,8 @@ class SemanticConsistencyChecker:
 
         Args:
             text: Text to analyze.
-            metadata: Additional metadata for the report.
+            metadata: Additional report metadata. The checker records its own
+                segment_word_target and declared_language from the call.
             language: Optional caller-declared language code (e.g.
                 ``"en"``). A declared non-English language abstains;
                 without a declaration, text with no Latin-script
@@ -522,14 +509,22 @@ class SemanticConsistencyChecker:
         consistency check failed. Observed findings stay visible;
         they are observations, not a calibrated confidence.
         """
+        report_metadata = dict(metadata or {})
+        report_metadata["segment_word_target"] = self.segment_word_target
+        if language is None:
+            report_metadata.pop("declared_language", None)
+        else:
+            report_metadata["declared_language"] = language.strip().lower()
+
         if not text or not text.strip():
             return SemanticConsistencyReport(
-                text_sha256=_sha256(""),
-                text_length=0,
+                text_sha256=_sha256(text or ""),
+                text_length=len(text or ""),
                 n_segments=0,
                 risk_level="unknown",
                 confidence=None,
                 support_status="insufficient",
+                metadata=report_metadata,
                 limitations=[
                     "Empty input text",
                     "Insufficient support: empty input -- no consistency assessment.",
@@ -540,22 +535,7 @@ class SemanticConsistencyChecker:
 
         # Split into segments
         raw_segments = _split_into_segments(text, self.segment_word_target)
-        segments = []
-        for i, seg_text in enumerate(raw_segments):
-            seg = _analyze_segment(seg_text, i)
-            seg = SemanticSegment(
-                index=i,
-                text=seg.text,
-                word_count=seg.word_count,
-                sentence_count=seg.sentence_count,
-                avg_word_length=seg.avg_word_length,
-                type_token_ratio=seg.type_token_ratio,
-                hapax_ratio=seg.hapax_ratio,
-                pos_distribution=seg.pos_distribution,
-                semantic_density=seg.semantic_density,
-                entropy=seg.entropy,
-            )
-            segments.append(seg)
+        segments = [_analyze_segment(segment, i) for i, segment in enumerate(raw_segments)]
 
         support_reasons: list[str] = []
         if len(segments) < MIN_SEGMENTS_FOR_ASSESSMENT:
@@ -617,11 +597,11 @@ class SemanticConsistencyChecker:
                 "under the stated checks; this is not a probability of absence."
             )
 
-        report = SemanticConsistencyReport(
+        return SemanticConsistencyReport(
             text_sha256=_sha256(text),
             text_length=len(text),
             n_segments=len(segments),
-            findings=[f for f in all_findings],
+            findings=all_findings,
             overall_consistency_score=consistency_score,
             risk_level=risk_level,
             confidence=confidence,
@@ -629,12 +609,10 @@ class SemanticConsistencyChecker:
             checks_failed=sorted(checks_failed),
             support_status=support_status,
             limitations=limitations,
-            metadata={"segment_word_target": 100},
-            report_id=_sha256(str(uuid.uuid4()))[:16],
+            metadata=report_metadata,
+            report_id=_sha256(_uuid())[:16],
             created_at=_now_iso(),
         )
-
-        return report
 
     def _compute_consistency_score(self, segments: list[SemanticSegment]) -> float | None:
         """Compute overall consistency score (0 = human-like, 1 = AI-like).
@@ -721,14 +699,6 @@ class SemanticConsistencyChecker:
             return "low", None
 
 
-def _sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def _uuid() -> str:
-    return str(uuid.uuid4())
-
-
 def analyze_semantic_consistency(
     text: str,
     *,
@@ -748,11 +718,3 @@ def analyze_semantic_consistency(
     """
     checker = SemanticConsistencyChecker(segment_word_target=segment_word_target)
     return checker.analyze(text, metadata=metadata, language=language)
-
-
-def _sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def _uuid() -> str:
-    return str(uuid.uuid4())
