@@ -79,6 +79,7 @@ __all__ = [
     "DIAGNOSTIC_METHODS",
     "MIN_CALIBRATION_SAMPLES",
     "THRESHOLD_SELECTION_SCHEMA",
+    "THRESHOLD_SELECTION_V2_SCHEMA",
     "THRESHOLD_CALIBRATION_SCHEMA",
     "EVALUATION_RESULT_SCHEMA",
     "EVALUATION_RESULT_V2_SCHEMA",
@@ -112,6 +113,7 @@ CALIBRATION_SCHEMA = "textforensics.calibration-artifact/v2"
 #: artifact type from this module's v2 calibration maps: a threshold is
 #: not a score-to-probability map, and the two must never be confused.
 THRESHOLD_SELECTION_SCHEMA = "textforensics.threshold-selection/v1"
+THRESHOLD_SELECTION_V2_SCHEMA = "textforensics.threshold-selection/v2"
 #: Schema of benchmark.py-style v1 calibration artifacts
 #: (``benchmark.CALIBRATION_SCHEMA``), accepted by
 #: ``load_threshold_artifact`` alongside threshold-selection artifacts.
@@ -1653,9 +1655,14 @@ class ThresholdSelectionResult:
     calibration_dataset_hash: str
     selection_method: str = "threshold_at_target_fpr"
     warning: str | None = None
+    false_positives: int | None = field(default=None, repr=False, compare=False, kw_only=True)
+    true_positives: int | None = field(default=None, repr=False, compare=False, kw_only=True)
+    skipped: int = field(default=0, repr=False, compare=False, kw_only=True)
 
-    def to_dict(self) -> dict[str, Any]:
-        """Serialize to dictionary for artifact storage."""
+    def to_dict(self, *, result_version: int = 1) -> dict[str, Any]:
+        """Serialize the legacy fit or its counted operating point and tie policy."""
+        if type(result_version) is not int or result_version not in (1, 2):
+            raise ValueError("Threshold selection result version must be 1 or 2.")
         record = {
             "schema": THRESHOLD_SELECTION_SCHEMA,
             "created_at_utc": datetime.now(UTC).isoformat(),
@@ -1678,17 +1685,41 @@ class ThresholdSelectionResult:
         if self.warning:
             record["warning"] = self.warning
 
-        # Compute record hash for provenance
-        canonical = json.dumps(
-            {k: v for k, v in record.items() if k != "calibration_record_hash"},
-            sort_keys=True,
-            separators=(",", ":"),
-            ensure_ascii=False,
-            allow_nan=False,
-        )
-        record["calibration_record_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-
+        if result_version == 2:
+            if self.false_positives is None or self.true_positives is None:
+                raise ValueError("Threshold selection v2 requires measured fit counts.")
+            if self.selection_method != "threshold_at_target_fpr":
+                raise ValueError("Threshold selection v2 requires the target FPR selection policy.")
+            if (self.detector_id, self.detector_version) != (
+                BuiltinHeuristicDetector.detector_id,
+                BuiltinHeuristicDetector.detector_version,
+            ):
+                raise ValueError(
+                    "Threshold selection v2 requires the fitted built-in scorer identity."
+                )
+            record.update(
+                schema=THRESHOLD_SELECTION_V2_SCHEMA,
+                skipped=self.skipped,
+                false_positives=self.false_positives,
+                true_positives=self.true_positives,
+                operating_point=_builtin_operating_point(self.detector_id, self.detector_version),
+                selection_policy={
+                    "objective": "maximize_tpr_at_or_below_target_fpr",
+                    "tie_break": "lowest_threshold",
+                    "candidates": "observed_scores_and_next_float_above_max",
+                },
+            )
+        record["calibration_record_hash"] = _compute_content_hash(record)
         return record
+
+
+def _builtin_operating_point(detector_id: str, detector_version: str) -> dict[str, str]:
+    return {
+        "detector_id": detector_id,
+        "detector_version": detector_version,
+        "score_direction": "higher_means_ai",
+        "positive_rule": "score_gte_threshold",
+    }
 
 
 @dataclass
@@ -1780,12 +1811,7 @@ class EvaluationResult:
             record.update(
                 schema=EVALUATION_RESULT_V2_SCHEMA,
                 skipped=self.skipped,
-                operating_point={
-                    "detector_id": self.detector_id,
-                    "detector_version": self.detector_version,
-                    "score_direction": "higher_means_ai",
-                    "positive_rule": "score_gte_threshold",
-                },
+                operating_point=_builtin_operating_point(self.detector_id, self.detector_version),
                 **_explicit_rate_fields(record),
             )
         return record
@@ -1817,7 +1843,11 @@ def select_threshold(
     Raises:
         ValueError: If target_fpr is invalid or the scorer identity differs
     """
-    if not 0 <= target_fpr <= 1:
+    if (
+        isinstance(target_fpr, bool)
+        or not isinstance(target_fpr, (int, float))
+        or not 0 <= target_fpr <= 1
+    ):
         raise ValueError("target_fpr must be between 0 and 1")
     if (detector_id, detector_version) != (
         BuiltinHeuristicDetector.detector_id,
@@ -1870,6 +1900,10 @@ def select_threshold(
             f"Best achievable FPR with this data: {max(sum(score >= t for score in humans) / len(humans) for t in candidates):.4f}"
         )
 
+    # The sweep sorted both classes. Count the inclusive tails at the selected point.
+    best.false_positives = len(humans) - bisect.bisect_left(humans, best.threshold)
+    best.true_positives = len(ais) - bisect.bisect_left(ais, best.threshold)
+    best.skipped = skipped
     return best
 
 
@@ -2128,18 +2162,34 @@ def load_threshold_artifact(path: str | Path) -> dict[str, Any]:
 
     validation_errors = []
 
-    if data.get("schema") not in (THRESHOLD_SELECTION_SCHEMA, THRESHOLD_CALIBRATION_SCHEMA):
+    schema = data.get("schema")
+    if schema == THRESHOLD_SELECTION_V2_SCHEMA:
+        from .verify import verify_calibration
+
+        validation = verify_calibration(data)
+        if not validation["valid"]:
+            raise ValueError("; ".join(validation["errors"]))
+        return data
+    if schema not in (THRESHOLD_SELECTION_SCHEMA, THRESHOLD_CALIBRATION_SCHEMA):
         validation_errors.append(f"Unsupported schema: {data.get('schema')}")
 
-    if "threshold" not in data:
-        validation_errors.append("Missing required field: threshold")
-    elif not isinstance(data["threshold"], (int, float)):
-        validation_errors.append("threshold must be numeric")
-    elif not math.isfinite(data["threshold"]):
-        validation_errors.append("threshold must be finite")
-
-    if "calibration_dataset_hash" not in data:
-        validation_errors.append("Missing required field: calibration_dataset_hash")
+    threshold_key, dataset_key = "threshold", "calibration_dataset_hash"
+    if schema == THRESHOLD_CALIBRATION_SCHEMA and (
+        "recommended_threshold" in data or "calibration_dataset_sha256" in data
+    ):
+        threshold_key, dataset_key = "recommended_threshold", "calibration_dataset_sha256"
+        for alias, key in (("threshold", threshold_key), ("calibration_dataset_hash", dataset_key)):
+            if alias in data and data[alias] != data.get(key):
+                validation_errors.append(f"{alias} disagrees with {key}")
+    threshold = data.get(threshold_key)
+    if threshold_key not in data:
+        validation_errors.append(f"Missing required field: {threshold_key}")
+    elif isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+        validation_errors.append(f"{threshold_key} must be numeric")
+    elif isinstance(threshold, float) and not math.isfinite(threshold):
+        validation_errors.append(f"{threshold_key} must be finite")
+    if dataset_key not in data:
+        validation_errors.append(f"Missing required field: {dataset_key}")
 
     if validation_errors:
         raise ValueError("; ".join(validation_errors))
@@ -2150,13 +2200,15 @@ def load_threshold_artifact(path: str | Path) -> dict[str, Any]:
 def create_threshold_selection_artifact(
     calibration_result: ThresholdSelectionResult,
     output_path: str | Path,
+    *,
+    result_version: int = 1,
 ) -> Path:
     """Create a threshold-selection artifact file from a threshold selection result.
 
     This creates a JSON file that can be used with evaluate_threshold().
     """
     output_path = Path(output_path)
-    artifact = calibration_result.to_dict()
+    artifact = calibration_result.to_dict(result_version=result_version)
     write_text_output(
         output_path,
         json.dumps(artifact, indent=2, sort_keys=True, ensure_ascii=False),
@@ -2173,6 +2225,7 @@ def run_calibration_evaluation(
     strict: bool = True,
     diagnostic: bool = False,
     result_version: int = 1,
+    selection_version: int = 1,
 ) -> dict[str, Any]:
     """Run the full calibration + evaluation pipeline.
 
@@ -2242,7 +2295,7 @@ def run_calibration_evaluation(
     evaluation_result.contamination_detected = validation["contamination_detected"]
 
     return {
-        "calibration_result": calibration_result.to_dict(),
+        "calibration_result": calibration_result.to_dict(result_version=selection_version),
         "evaluation_result": evaluation_result.to_dict(result_version=result_version),
         "validation": validation,
     }

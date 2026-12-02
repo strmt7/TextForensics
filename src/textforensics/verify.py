@@ -17,6 +17,7 @@ import json
 import math
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -585,6 +586,80 @@ def _decode_case_file_bytes(raw: bytes, path: Path) -> tuple[Any | None, str | N
 # ---------------------------------------------------------------------------
 
 _CALIBRATION_SCHEMA = "textforensics.calibration/v1"
+_SELECTION_SCHEMAS = (
+    "textforensics.threshold-selection/v1",
+    "textforensics.threshold-selection/v2",
+)
+
+
+def _selection_checks(artifact: dict[str, Any]) -> dict[str, bool]:
+    """Verify the fit request and, for v2, its recorded positive counts and cutoff policy."""
+    digest = artifact.get("calibration_record_hash")
+    try:
+        canonical = json.dumps(
+            {key: value for key, value in artifact.items() if key != "calibration_record_hash"},
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        hash_matches = digest == hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    except (TypeError, ValueError):
+        hash_matches = False
+    try:
+        created_at = datetime.fromisoformat(artifact.get("created_at_utc"))
+        dated = created_at.utcoffset() == timedelta(0)
+    except (TypeError, ValueError):
+        dated = False
+    target = artifact.get("target_false_positive_rate")
+    fpr = artifact.get("observed_false_positive_rate")
+    tpr = artifact.get("observed_true_positive_rate")
+    checks = {
+        "calibration_record_hash": hash_matches,
+        "created_at_utc": dated,
+        "selection_method": artifact.get("selection_method") == "threshold_at_target_fpr",
+        "calibration_mode": artifact.get("mode") == "calibration_only",
+        "target_met": type(target) in (int, float)
+        and type(fpr) in (int, float)
+        and 0 <= fpr <= target <= 1,
+        "observed_recall": type(tpr) in (int, float) and 0 <= tpr <= 1,
+    }
+    if artifact["schema"] == "textforensics.threshold-selection/v1":
+        return checks
+
+    threshold = artifact.get("threshold")
+    checks["builtin_fit"] = (
+        artifact.get("detector_id") == "textforensics/builtin-heuristic"
+        and type(threshold) in (int, float)
+        and 0 <= threshold <= math.nextafter(1.0, math.inf)
+    )
+    checks["operating_point"] = artifact.get("operating_point") == {
+        "detector_id": artifact.get("detector_id"),
+        "detector_version": artifact.get("detector_version"),
+        "score_direction": "higher_means_ai",
+        "positive_rule": "score_gte_threshold",
+    }
+    checks["selection_policy"] = artifact.get("selection_policy") == {
+        "objective": "maximize_tpr_at_or_below_target_fpr",
+        "tie_break": "lowest_threshold",
+        "candidates": "observed_scores_and_next_float_above_max",
+    }
+    skipped = artifact.get("skipped")
+    checks["skipped"] = type(skipped) is int and skipped >= 0
+    for positive_key, total_key, rate in (
+        ("false_positives", "human_samples", fpr),
+        ("true_positives", "ai_samples", tpr),
+    ):
+        positive = artifact.get(positive_key)
+        total = artifact.get(total_key)
+        checks[positive_key] = (
+            type(total) is int
+            and total > 0
+            and type(positive) is int
+            and 0 <= positive <= total
+            and positive / total == rate
+        )
+    return checks
 
 
 def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
@@ -606,9 +681,17 @@ def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
     """
     errors: list[str] = []
     checks: dict[str, bool] = {}
+    if not isinstance(artifact, dict):
+        return {
+            "valid": False,
+            "errors": ["calibration artifact must be a JSON object"],
+            "checks": {},
+        }
 
     # Schema
-    checks["schema"] = artifact.get("schema") == _CALIBRATION_SCHEMA
+    schema = artifact.get("schema")
+    selection = schema in _SELECTION_SCHEMAS
+    checks["schema"] = selection or schema == _CALIBRATION_SCHEMA
     if not checks["schema"]:
         errors.append("invalid calibration schema")
 
@@ -624,25 +707,27 @@ def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
         errors.append("missing or empty detector_version")
 
     # Threshold
-    threshold = artifact.get("recommended_threshold")
+    threshold_key = "threshold" if selection else "recommended_threshold"
+    threshold = artifact.get(threshold_key)
     checks["threshold_finite"] = False
     if (
         threshold is not None
         and not isinstance(threshold, bool)
         and isinstance(threshold, (int, float))
-        and math.isfinite(float(threshold))
+        and (isinstance(threshold, int) or math.isfinite(threshold))
     ):
         checks["threshold_finite"] = True
     else:
-        errors.append("recommended_threshold is not a finite number")
+        errors.append(f"{threshold_key} is not a finite number")
 
     # Dataset fingerprint
-    fp = artifact.get("calibration_dataset_sha256")
+    dataset_key = "calibration_dataset_hash" if selection else "calibration_dataset_sha256"
+    fp = artifact.get(dataset_key)
     checks["dataset_fingerprint"] = False
     if isinstance(fp, str) and len(fp) == 64 and all(c in "0123456789abcdef" for c in fp):
         checks["dataset_fingerprint"] = True
     else:
-        errors.append("invalid calibration_dataset_sha256")
+        errors.append(f"invalid {dataset_key}")
 
     # Operating-point metrics sanity
     for metric_name in (
@@ -651,7 +736,7 @@ def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
     ):
         val = artifact.get(metric_name)
         if isinstance(val, (int, float)) and not isinstance(val, bool):
-            if not 0.0 <= float(val) <= 1.0:
+            if not 0.0 <= val <= 1.0:
                 errors.append(f"{metric_name} is outside [0, 1]")
                 checks[metric_name] = False
             else:
@@ -663,12 +748,16 @@ def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
     # Samples
     for field_name in ("human_samples", "ai_samples"):
         val = artifact.get(field_name)
-        if not isinstance(val, int) or val < 1:
+        if type(val) is not int or val < 1:
             errors.append(f"{field_name} must be a positive integer")
             checks[field_name] = False
         else:
             checks[field_name] = True
 
+    if selection:
+        fit_checks = _selection_checks(artifact)
+        checks.update(fit_checks)
+        errors.extend(f"invalid {name}" for name, valid in fit_checks.items() if not valid)
     return {
         "valid": not errors,
         "errors": errors,

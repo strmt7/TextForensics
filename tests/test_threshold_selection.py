@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import tempfile
@@ -25,7 +26,7 @@ from textforensics.calibration import (
 from textforensics.cli import main
 from textforensics.detectors import BuiltinHeuristicDetector
 from textforensics.probe_metrics import tpr_at_fpr
-from textforensics.verify import verify_benchmark
+from textforensics.verify import verify_benchmark, verify_calibration
 
 # Standard test samples
 HUMAN_SAMPLE = (
@@ -798,6 +799,129 @@ class RunCalibrationEvaluationEdgeCases(unittest.TestCase):
 
             self.assertIn("calibration_result", result)
             self.assertIn("evaluation_result", result)
+
+
+def test_threshold_selection_fit_counts_policy_and_skipped_row(monkeypatch, tmp_path):
+    rows = [("human", 0.6), ("ai", 0.8), ("human", 0.2), ("ai", 0.6)]
+    monkeypatch.setattr(
+        "textforensics.calibration._load_scores", lambda *a, **kw: (rows, 3, "a" * 64)
+    )
+    fit = select_threshold("train.jsonl", target_fpr=0.5)
+    v1 = fit.to_dict()
+    assert v1["schema"] == "textforensics.threshold-selection/v1"
+    assert "selection_policy" not in v1
+    assert verify_calibration(v1)["valid"]
+    v2 = fit.to_dict(result_version=2)
+    assert (v2["threshold"], v2["false_positives"], v2["true_positives"], v2["skipped"]) == (
+        0.6,
+        1,
+        2,
+        3,
+    )
+    assert v2["operating_point"] == {
+        "detector_id": BuiltinHeuristicDetector.detector_id,
+        "detector_version": BuiltinHeuristicDetector.detector_version,
+        "score_direction": "higher_means_ai",
+        "positive_rule": "score_gte_threshold",
+    }
+    assert v2["selection_policy"]["tie_break"] == "lowest_threshold"
+    assert verify_calibration(v2)["valid"]
+    assert not verify_calibration({**v2, "calibration_dataset_hash": "f" * 64})["valid"]
+
+    for fields, invalid_check in (
+        ({"false_positives": 0}, "false_positives"),
+        ({"true_positives": True}, "true_positives"),
+        ({"target_false_positive_rate": 0.49}, "target_met"),
+        ({"created_at_utc": "an unspecified time"}, "created_at_utc"),
+        ({"threshold": 10}, "builtin_fit"),
+        ({"skipped": -1}, "skipped"),
+        (
+            {"operating_point": {**v2["operating_point"], "detector_version": "other"}},
+            "operating_point",
+        ),
+        (
+            {"selection_policy": {**v2["selection_policy"], "tie_break": "highest_threshold"}},
+            "selection_policy",
+        ),
+    ):
+        changed = {**v2, **fields}
+        del changed["calibration_record_hash"]
+        encoded = json.dumps(
+            changed, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode()
+        changed["calibration_record_hash"] = hashlib.sha256(encoded).hexdigest()
+        verified = verify_calibration(changed)
+        assert verified["checks"]["calibration_record_hash"]
+        assert not verified["valid"] and not verified["checks"][invalid_check]
+        path = tmp_path / "altered.json"
+        path.write_text(json.dumps(changed), encoding="utf-8")
+        with pytest.raises(ValueError, match=invalid_check):
+            load_threshold_artifact(path)
+    with pytest.raises(ValueError, match="measured fit counts"):
+        replace(fit, false_positives=None).to_dict(result_version=2)
+    with pytest.raises(ValueError, match="scorer identity"):
+        replace(fit, detector_id="different").to_dict(result_version=2)
+
+
+def test_both_cli_threshold_artifacts_load_and_verify(tmp_path, monkeypatch, capsys):
+    data = tmp_path / "fit.jsonl"
+    write_calibration_dataset(data)
+    out = tmp_path / "fit.json"
+    for command in (
+        ["calibrate"],
+        ["select-threshold"],
+        ["select-threshold", "--result-version", "2"],
+    ):
+        argv = ["textforensics", *command, str(data), "--output", str(out)]
+        monkeypatch.setattr("sys.argv", argv)
+        assert main() == 0
+        capsys.readouterr()
+        emitted = json.loads(out.read_text(encoding="utf-8"))
+        assert load_threshold_artifact(out) == emitted
+        assert verify_calibration(emitted)["valid"]
+        monkeypatch.setattr("sys.argv", ["textforensics", "verify", "--calibration", str(out)])
+        assert main() == 0
+        assert json.loads(capsys.readouterr().out)["overall_valid"]
+
+    evaluation = tmp_path / "eval.jsonl"
+    write_evaluation_dataset(evaluation)
+    assert run_calibration_evaluation(data, evaluation, result_version=2)["calibration_result"][
+        "schema"
+    ].endswith("/v1")
+    run = run_calibration_evaluation(data, evaluation, result_version=2, selection_version=2)
+    assert run["calibration_result"]["schema"] == "textforensics.threshold-selection/v2"
+    assert (
+        run["calibration_result"]["operating_point"] == run["evaluation_result"]["operating_point"]
+    )
+    assert (
+        run["calibration_result"]["calibration_dataset_hash"]
+        == hashlib.sha256(data.read_bytes()).hexdigest()
+    )
+    assert (
+        run["evaluation_result"]["test_dataset_hash"]
+        == hashlib.sha256(evaluation.read_bytes()).hexdigest()
+    )
+
+
+def test_benchmark_threshold_field_aliases_preserve_archives_and_reject_conflicts(tmp_path):
+    path = tmp_path / "legacy.json"
+    old = {
+        "schema": "textforensics.calibration/v1",
+        "threshold": 0.25,
+        "calibration_dataset_hash": "a" * 64,
+    }
+    path.write_text(json.dumps(old), encoding="utf-8")
+    assert load_threshold_artifact(path) == old
+    compatible = {**old, "recommended_threshold": 0.25, "calibration_dataset_sha256": "a" * 64}
+    path.write_text(json.dumps(compatible), encoding="utf-8")
+    assert load_threshold_artifact(path) == compatible
+    for changed_key, changed_value in (
+        ("recommended_threshold", 0.5),
+        ("calibration_dataset_sha256", "b" * 64),
+    ):
+        path.write_text(json.dumps({**compatible, changed_key: changed_value}), encoding="utf-8")
+        with pytest.raises(ValueError, match="disagrees"):
+            load_threshold_artifact(path)
 
 
 def test_evaluation_result_v2_reports_unknown_fpr_and_replays_both_versions(tmp_path):

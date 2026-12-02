@@ -19,6 +19,25 @@ performance claims require its own versioned runs.
 
 ### Operating-point evidence
 
+The scikit-learn threshold guide describes how post-training cutoff
+selection changes decisions on a fixed score scale and why it requires its
+own validation data. TextForensics records the fitted rule and tie policy,
+the identity of the fit split, and separate held-out evaluation counts.
+[Threshold tuning guide](https://scikit-learn.org/stable/modules/classification_threshold.html)
+
+In their paired study of non-native English academic manuscripts, Park,
+Jeong and Kim found detector responses varied with professional editing
+of the same material. Preserve the source ID across editorial variants and
+record the human population and editing context before qualifying a human
+false-positive ceiling. [EMNLP Industry Track, October 2026](https://aclanthology.org/2026.emnlp-industry.109/)
+
+Abubakar and colleagues found that generalization in their Hausa news
+experiment depended on the generator family. Stowe and Patil compared
+detectors across English test sets and creative human writing. These
+studies support separate language, generator and genre holdouts. A
+matched score or a green replay provides software evidence only.
+[Widening NLP Workshop, October 2026](https://aclanthology.org/2026.winlp-main.5/) · [LREC, May 2026](https://aclanthology.org/2026.lrec-1.329/)
+
 1. Freeze the scoring implementation, input representation, decision rule,
    fit split, held-out split, and labels before interpreting a rate. Keep a
    source-group identifier with related texts and editorial variants.

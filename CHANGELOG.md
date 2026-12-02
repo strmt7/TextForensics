@@ -15,6 +15,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   Undefined rates are reported as JSON `null`.
 - Threshold evaluation can emit a v2 result with explicit denominators
   and the detector's operating point. The verifier accepts both versions.
+- `select-threshold --result-version 2` records the fitted cutoff rule,
+  tie policy and positive counts. The threshold loader accepts artifacts
+  written by both `calibrate` and `select-threshold`.
 - `report` and `case export` accept `--analysis-profile canonical-lf/v1`
   for consistent analysis across LF, CRLF and bare CR input. Python,
   HTTP, WebSocket and MCP report requests accept the same profile.

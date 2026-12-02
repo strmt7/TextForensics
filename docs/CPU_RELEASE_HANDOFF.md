@@ -214,9 +214,13 @@ passes artifact verification with an unknown human false-positive rate.
 
 1. Extend the benchmark fixtures to cover all-abstention cases and both
    native directions before exposing them as versioned inputs.
-2. Record the tie policy and native direction in new artifacts. Each stored
-   artifact should identify the scorer and the exact fit and evaluation
-   inputs used.
+2. Threshold-selection v2 records the scorer, inclusive direction, candidate
+   cutoffs, tie policy, fit counts, skipped rows and fit dataset identity.
+   The loader reads files from both threshold CLI commands. The independent
+   verifier checks the fit arithmetic and record digest. To repeat the
+   measured selection, retain the original file and rerun the documented
+   search. Retain the distinct held-out input for the evaluation.
+   [Selection artifact](CALIBRATION.md#41-calibration-artifact)
 3. Use held-out observations and a declared interval method before a run
    can supply human false-positive evidence. Report decided and abstained
    observations by reference class when evaluating detector-native verdicts.

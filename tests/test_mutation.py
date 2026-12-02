@@ -925,7 +925,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "00bf3f04931f22812b4def8b6a4a59ecb37373922de797374c4a54acb7300f89",
+            "e1abc39c2361bcc51f3ae019c7ba871d3553efda2949b507bacade3f419a1e1a",
         ),
         "textforensics.casefile": (
             98,
@@ -933,7 +933,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "7d6582e5a0c0ec7fdddeaf1c5421feffb38ecea86a1e56bba9ef2f2342c6b61e",
+            "2b0f0a2ac1d785d67ee4bf6a05ec493e6c8f66c109bc8b52b5474b3ebb13c898",
         ),
         "textforensics.consensus": (
             28,
@@ -1061,7 +1061,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.verify": (
             32,
-            "3a0e95d4a3dc657454291ec1f7e5081c6bb77de22881caf82885e2a522bee7b9",
+            "21fa49a012583867d0cf1e03a8924037b5de6c432cdd34b0e9a13a9eade18045",
         ),
         "textforensics.watermarking": (
             17,
@@ -1913,7 +1913,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         isotonic = [
             e
             for e in unobservable
-            if e["module"] == "textforensics.calibration" and tuple(e["start_pos"]) == (455, 47)
+            if e["module"] == "textforensics.calibration" and tuple(e["start_pos"]) == (457, 47)
         ]
         self.assertEqual(len(isotonic), 2)
         self.assertEqual({e["occurrence"] for e in isotonic}, {36, 37})
@@ -1928,7 +1928,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(coerce_false), 1)
         self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1522, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1524, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False
@@ -2311,14 +2311,14 @@ class EquivalentBaselineTests(unittest.TestCase):
                 24,
                 25,
                 29,
-                33,
                 34,
                 35,
-                38,
+                36,
                 39,
                 40,
                 41,
-                43,
+                42,
+                44,
             },
             "occurrences must match the calibration full-session dump (1937/1539/397/335/62) "
             "plus the W2 proof and F2 re-proof appends, as re-derived by the W2 defect fix: "

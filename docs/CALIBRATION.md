@@ -231,6 +231,23 @@ Selection uses the current built-in scorer. Use `--detector-id` and
 `--detector-version` to require a particular built-in identity. An
 identity mismatch stops selection before the file is read.
 
+Use `select-threshold --result-version 2` to preserve the measured
+false positives, true positives, and skipped rows as well. This version
+records the inclusive higher-is-AI rule and the cutoff search. Among
+cutoffs meeting the target human FPR, the solver maximizes recall and
+selects the lowest cutoff at equal recall. It considers every observed
+score and the next representable float above the largest score.
+
+```bash
+textforensics select-threshold fit.jsonl --result-version 2 -o fit.json
+textforensics verify --calibration fit.json
+```
+
+Verification checks the record digest, fit policy, scorer identity,
+operating point and rate arithmetic. Testing that this cutoff actually
+won the search requires rerunning selection on the identified fit data.
+Held-out performance uses a separate evaluation dataset.
+
 The `calibrate` CLI command emits the threshold artifact used by
 `benchmark --calibration`, with schema `textforensics.calibration/v1`.
 Detector-local probability artifacts follow the separate
@@ -271,10 +288,14 @@ datasets and split proof to rerun the measurements or qualify a claim.
 
 ### 4.3 Artifact Loading and Validation
 
-`load_threshold_artifact(path)` checks for a JSON object, a supported
-threshold schema, a finite `threshold` and a
-`calibration_dataset_hash`. Supply the dataset when evaluating to bind
-the artifact to the observed file bytes.
+`load_threshold_artifact(path)` returns the original dictionary for both
+threshold-selection versions and the benchmark calibration format.
+Benchmark artifacts use `recommended_threshold` and
+`calibration_dataset_sha256`. Archived aliases remain readable. A record
+containing conflicting aliases raises an error. For selection v2, the
+loader also checks the record digest, counts, policy and operating point.
+In Python, pass `selection_version=2` to `run_calibration_evaluation` to
+retain this fit record and `result_version=2` for the evaluation record.
 
 ---
 

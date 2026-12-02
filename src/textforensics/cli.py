@@ -700,6 +700,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Require this built-in scorer version.",
     )
     select_cmd.add_argument(
+        "--result-version",
+        type=int,
+        choices=(1, 2),
+        default=1,
+        help="Threshold artifact version. Version 2 records the fit counts and tie policy.",
+    )
+    select_cmd.add_argument(
         "--output",
         "-o",
         help="Path to write threshold artifact JSON (default: stdout).",
@@ -1905,10 +1912,10 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         )
 
         if args.output:
-            _create_artifact(result, args.output)
+            _create_artifact(result, args.output, result_version=args.result_version)
             print(args.output)
         else:
-            _write_json(None, result.to_dict())
+            _write_json(None, result.to_dict(result_version=args.result_version))
 
     elif args.command == "detectors":
         payload = {
