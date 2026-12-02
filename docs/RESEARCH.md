@@ -92,6 +92,15 @@ offsets, measure boundary errors and report performance by span length
 and language. The corpus requires a permissions check before use.
 [LLMTrace, EMNLP Findings, October 2026](https://aclanthology.org/2026.findings-emnlp.1951/)
 
+RFC 3339 permits chronological string sorting only under conditions
+that include a common zone spelling and fractional precision. A UTC
+probe timestamp ending in `00Z` sorts after `00.750Z` lexically even
+though the latter event occurred 750 milliseconds later. Stability
+assessment now orders UTC instants and checks that every clean run has
+a distinct identifier. Runs tied with an alert cannot establish how
+many clean observations followed it.
+[IETF RFC 3339, section 5.1](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.1)
+
 Python's JSON decoder returns separate types for strings, arrays, objects and
 null. JSON Schema validates array items after checking the container type.
 The runtime evidence reader now preserves those distinctions. A string such

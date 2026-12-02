@@ -1038,6 +1038,78 @@ def test_resolve_baseline_rebaseline_replaces_but_keeps_history():
     )
 
 
+def _temporal_summary(*runs):
+    return summarize_longitudinal(
+        runs,
+        detector_id="textforensics/builtin-heuristic",
+        detector_version="0.1.0",
+        corpus_fingerprint=HEX64,
+    )
+
+
+def test_stability_orders_fractional_utc_instants_before_counting_runs():
+    from itertools import permutations
+
+    first = _history_run("first", "2026-11-07T08:30:00Z")
+    breach = _history_run("breach", "2026-11-07T08:30:00.250+00:00", alerts=[{"tier": 2}])
+    last = _history_run("last", "2026-11-07T08:30:00.750Z")
+    for runs in permutations((first, breach, last)):
+        summary = _temporal_summary(*runs)
+        assert summary["clean_full_run_ids"] == ["last"]
+        assert summary["last_run_at_utc"] == last["run_at_utc"]
+        assert summary["watch"]["run_id"] == "breach"
+        assert not summary["temporal_support"]
+
+
+def test_stability_requires_distinct_identified_and_dated_runs():
+    from textforensics.conditions import extract_conditions
+    from textforensics.validation import ValidationError, ValidationRegistry, derive_trust_map
+
+    run = _history_run("once", "2026-11-07T08:30:00Z")
+    for duplicate in (dict(run), {**run, "run_at_utc": "2026-11-08T08:30:00Z"}):
+        with pytest.raises(ProbeRunError, match="duplicate run_id"):
+            _temporal_summary(run, duplicate)
+    for field in ("run_id", "run_at_utc"):
+        with pytest.raises(ProbeRunError):
+            _temporal_summary({key: value for key, value in run.items() if key != field})
+    summary = _temporal_summary(run)
+    for ids in (["once", "once"], ["once", " "], ["once", "once "]):
+        with pytest.raises(ValidationError, match="clean_full_run_ids"):
+            derive_trust_map(
+                extract_conditions("We measured each sample twice."),
+                ValidationRegistry([]),
+                detector_id=run["detector_id"],
+                detector_version=run["detector_version"],
+                longitudinal={
+                    **summary,
+                    "consecutive_clean_full_runs": 2,
+                    "clean_full_run_ids": ids,
+                },
+            )
+
+
+def test_simultaneous_breach_and_epoch_boundary_cannot_extend_a_streak():
+    at = "2026-11-07T08:30:00Z"
+    same_time = "2026-11-07T08:30:00.000+00:00"
+    clean = _history_run("z-clean", at)
+    later = _history_run("later", "2026-11-07T08:30:01Z")
+    breach = _history_run("a-breach", same_time, alerts=[{"tier": 2}])
+    summary = _temporal_summary(clean, later, breach)
+    assert summary["clean_full_run_ids"] == ["later"]
+    assert summary["watch"]["run_id"] == "a-breach"
+    assert not summary["temporal_support"]
+    for change, reason in (
+        ({"detector_version": "other"}, "detector_version_change"),
+        ({"corpus_fingerprint": HEX64_B}, "corpus_change"),
+        ({"provider_metadata": {"provider": "other"}}, "provider_change"),
+    ):
+        boundary = {**_history_run("a-boundary", same_time), **change}
+        summary = _temporal_summary(later, clean, boundary)
+        assert summary["total_runs"] == 1
+        assert summary["clean_full_run_ids"] == ["later"]
+        assert summary["streak_break"]["reason"] == reason
+
+
 def test_longitudinal_counts_consecutive_clean_full_runs():
     history = [
         _history_run("r1", "2026-11-01T00:00:00+00:00", baseline=True),

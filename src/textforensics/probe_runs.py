@@ -1969,11 +1969,24 @@ def summarize_longitudinal(
       streak that re-establishes temporal support is rebuilt. A Tier-1
       breach supersedes any older watch.
     """
-    detector_runs = sorted(
-        (run for run in history if run.get("detector_id") == detector_id),
-        key=lambda r: (str(r.get("run_at_utc", "")), str(r.get("run_id", ""))),
-        reverse=True,
-    )
+    detector_runs = [run for run in history if run.get("detector_id") == detector_id]
+    _check_unique_run_ids(detector_runs)
+    times = {run["run_id"]: _parse_run_at_utc(run.get("run_at_utc")) for run in detector_runs}
+
+    def newest_first(run: Mapping[str, Any]) -> tuple[datetime, int, str]:
+        # A simultaneous clean run cannot follow an alert or an incomplete run.
+        tiers = {alert.get("tier") for alert in run.get("alerts", [])}
+        if 1 in tiers:
+            priority = 3
+        elif 2 in tiers:
+            priority = 2
+        else:
+            priority = int(
+                run.get("scope") == "full" and not _completeness_is_support_eligible(run)
+            )
+        return times[run["run_id"]], priority, run["run_id"]
+
+    detector_runs.sort(key=newest_first, reverse=True)
     # Epoch membership is fixed BEFORE the streak walk: the current
     # epoch is every run back to (but excluding) the first detector
     # version / corpus fingerprint / provider identity change. A
@@ -1983,48 +1996,42 @@ def summarize_longitudinal(
     epoch_provider: dict[str, Any] | None = None
     streak_break: dict[str, Any] | None = None
     for run in detector_runs:
-        run_id = str(run.get("run_id"))
-        if run.get("detector_version") != detector_version:
-            streak_break = {"run_id": run_id, "reason": "detector_version_change"}
-            break
-        if run.get("corpus_fingerprint") != corpus_fingerprint:
-            streak_break = {"run_id": run_id, "reason": "corpus_change"}
-            break
+        run_id = run["run_id"]
         provider = _provider_identity(run)
-        if epoch_provider is None:
+        if run.get("detector_version") != detector_version:
+            reason = "detector_version_change"
+        elif run.get("corpus_fingerprint") != corpus_fingerprint:
+            reason = "corpus_change"
+        elif epoch_provider is not None and provider != epoch_provider:
+            reason = "provider_change"
+        else:
             epoch_provider = provider
-        elif provider != epoch_provider:
-            streak_break = {"run_id": run_id, "reason": "provider_change"}
-            break
-        epoch_runs.append(run)
+            epoch_runs.append(run)
+            continue
+        streak_break = {"run_id": run_id, "reason": reason}
+        # Only runs strictly later than this boundary are provably in the new epoch.
+        while epoch_runs and times[epoch_runs[-1]["run_id"]] == times[run_id]:
+            epoch_runs.pop()
+        if not epoch_runs:
+            epoch_provider = None
+        break
     clean_run_ids: list[str] = []
     watch: dict[str, Any] | None = None
     for run in epoch_runs:
-        run_id = str(run.get("run_id"))
-        tiers = {a.get("tier") for a in run.get("alerts", [])}
-        has_breach = bool(tiers & {1, 2})
-        if run.get("scope") != "full":
-            if has_breach:
-                streak_break = {"run_id": run_id, "reason": "partial_run_breach"}
-                tier2 = [a for a in run.get("alerts", []) if a.get("tier") == 2]
-                if tier2 and len(clean_run_ids) < MIN_CLEAN_FULL_RUNS_FOR_TEMPORAL_SUPPORT:
-                    watch = {
-                        "run_id": run_id,
-                        "run_at_utc": str(run.get("run_at_utc")),
-                        "alerts": tier2,
-                    }
-                break
-            continue
-        if has_breach:
-            streak_break = {"run_id": run_id, "reason": "tier_alert"}
-            tier2 = [a for a in run.get("alerts", []) if a.get("tier") == 2]
-            if tier2 and len(clean_run_ids) < MIN_CLEAN_FULL_RUNS_FOR_TEMPORAL_SUPPORT:
+        run_id = run["run_id"]
+        tiers = {alert.get("tier") for alert in run.get("alerts", [])}
+        if tiers & {1, 2}:
+            reason = "tier_alert" if run.get("scope") == "full" else "partial_run_breach"
+            streak_break = {"run_id": run_id, "reason": reason}
+            if 2 in tiers and len(clean_run_ids) < MIN_CLEAN_FULL_RUNS_FOR_TEMPORAL_SUPPORT:
                 watch = {
                     "run_id": run_id,
-                    "run_at_utc": str(run.get("run_at_utc")),
-                    "alerts": tier2,
+                    "run_at_utc": run["run_at_utc"],
+                    "alerts": [alert for alert in run["alerts"] if alert.get("tier") == 2],
                 }
             break
+        if run.get("scope") != "full":
+            continue
         if not _completeness_is_support_eligible(run):
             streak_break = {"run_id": run_id, "reason": "incomplete_run"}
             break
@@ -2622,6 +2629,17 @@ def load_run(path: str | Path) -> dict[str, Any]:
     return dict(data)
 
 
+def _check_unique_run_ids(runs: Sequence[Mapping[str, Any]]) -> None:
+    seen: set[str] = set()
+    for run in runs:
+        run_id = _require_nonempty_string(run.get("run_id"), "run history run_id")
+        if not _RUN_ID_PATTERN.fullmatch(run_id):
+            raise ProbeRunError(f"invalid run_id {run_id!r} in run history.")
+        if run_id in seen:
+            raise ProbeRunError(f"duplicate run_id {run_id!r} in run history.")
+        seen.add(run_id)
+
+
 def load_run_history(directory: str | Path) -> list[dict[str, Any]]:
     """Load all run manifests in a directory, oldest first.
 
@@ -2633,12 +2651,7 @@ def load_run_history(directory: str | Path) -> list[dict[str, Any]]:
     if not target_dir.is_dir():
         return []
     runs = [load_run(path) for path in sorted(target_dir.glob("run-*.json"))]
-    seen: set[str] = set()
-    for run in runs:
-        run_id = run.get("run_id")
-        if run_id in seen:
-            raise ProbeRunError(f"duplicate run_id {run_id!r} in run history {target_dir}.")
-        seen.add(run_id)
+    _check_unique_run_ids(runs)
     runs.sort(key=_run_at_sort_key)
     return runs
 

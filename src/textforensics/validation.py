@@ -2138,13 +2138,15 @@ def _validate_longitudinal(
     if run_ids is None:
         run_ids = []
     if not isinstance(run_ids, (list, tuple)) or not all(
-        isinstance(item, str) and item for item in run_ids
+        isinstance(item, str) and item and item == item.strip() for item in run_ids
     ):
         raise ValidationError("longitudinal clean_full_run_ids must be a list of strings.")
     if len(run_ids) != clean_runs:
         raise ValidationError(
             "longitudinal clean_full_run_ids must list exactly consecutive_clean_full_runs run ids."
         )
+    if len(set(run_ids)) != len(run_ids):
+        raise ValidationError("longitudinal clean_full_run_ids must identify distinct probe runs.")
     watch = longitudinal.get("watch")
     if watch is not None and not isinstance(watch, Mapping):
         raise ValidationError("longitudinal watch must be a mapping or None.")

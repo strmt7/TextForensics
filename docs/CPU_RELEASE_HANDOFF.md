@@ -285,7 +285,7 @@ same comparison with the measured limit completed the unmodified tests in
 34.9 seconds, saved a 70-second limit and killed the one sampled mutant.
 That one-item run verifies the harness. A full-budget diff is a separate
 check. An unavailable Git reference now produces a failed summary.
-[Hosted failure](https://github.com/strmt7/TextForensics/actions/runs/46930222830) · [Running mutation tests](../CONTRIBUTING.md#23-mutation-testing)
+[Hosted failure](https://github.com/strmt7/TextForensics/actions/runs/46930222830) · [Running mutation tests](https://github.com/strmt7/TextForensics/blob/2e701585ea87b9aea149dfb2e027e6ee42826612/CONTRIBUTING.md#23-mutation-testing)
 
 ## Completed implementation
 
@@ -510,6 +510,18 @@ evidence reader. [Operator examples](OPERATIONS.md#replay-with-a-local-evidence-
 
 See [evidence eligibility](../src/textforensics/evidence.py) and
 [validation context](../src/textforensics/validation.py).
+
+The longitudinal evidence producer and the Trust Map consumer now both
+require distinct run IDs. Before this change, two copies of one clean
+observation satisfied the two-run stability floor. Fractional UTC
+timestamps could also put an alert on the wrong side of a clean run.
+Using the known integer event times as a reference, 88 of 1,600 synthetic
+histories produced different streaks, watches or latest timestamps with
+the old sorter. The corrected sorter matched all 1,600 on each of Python
+3.11–3.15 and preserved all 800 historical full summaries with one run
+per date. For a registered detector, retain its original probe manifests,
+corpus fingerprint, version and provider identity for replay.
+[Observatory evidence](OBSERVATORY.md#trust-map-threading)
 
 ### 4. Qualify detector behavior and applicability
 

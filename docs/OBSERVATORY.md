@@ -131,6 +131,15 @@ even with longitudinal support. Longitudinal evidence for another
 detector/version, a malformed corpus fingerprint, or a run-ID count
 mismatch raises instead of silently applying (fail-closed).
 
+Histories are ordered by parsed UTC instant. A whole-second timestamp
+and a timestamp with fractional seconds may use different spellings.
+Each run ID can appear once. When simultaneous runs include an alert or
+an incomplete full run, a clean run at that instant cannot count toward
+recovery. When a detector version, corpus or provider changes at that
+instant, only strictly later runs can establish the new epoch. These
+rules also apply to histories supplied directly through Python. A Trust
+Map rejects a longitudinal summary that cites the same clean run twice.
+
 ## Cadence
 
 | Cadence | Scope | Where |
