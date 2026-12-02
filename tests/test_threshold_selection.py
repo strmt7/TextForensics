@@ -789,16 +789,20 @@ class RunCalibrationEvaluationEdgeCases(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            # Should work with strict=False
+            with self.assertRaisesRegex(ValueError, "Disjointness could not be verified"):
+                run_calibration_evaluation(cal_path, eval_path, target_fpr=0.5, strict=False)
             result = run_calibration_evaluation(
                 cal_path,
                 eval_path,
                 target_fpr=0.5,  # High target to ensure threshold found
                 strict=False,
+                diagnostic=True,
             )
 
-            self.assertIn("calibration_result", result)
-            self.assertIn("evaluation_result", result)
+            self.assertEqual(result["calibration_result"]["human_samples"], 1)
+            self.assertEqual(result["evaluation_result"]["evaluated"], 2)
+            self.assertEqual(result["evaluation_result"]["evaluation_mode"], "diagnostic")
+            self.assertEqual(result["validation"]["disjointness_status"], "unknown")
 
 
 def test_threshold_selection_fit_counts_policy_and_skipped_row(monkeypatch, tmp_path):
