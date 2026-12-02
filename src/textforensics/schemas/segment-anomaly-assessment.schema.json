@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "textforensics.segment-anomaly-assessment/v1",
+  "title": "Within-document segment anomaly assessment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "threshold", "reference", "flagged_segments"],
+  "properties": {
+    "schema": {"const": "textforensics.segment-anomaly-assessment/v1"},
+    "threshold": {"type": "number", "minimum": 0},
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "status", "sentence_count", "segment_count", "sentences_per_segment", "max_possible_abs_z", "features"],
+      "properties": {
+        "scope": {"const": "within_document"},
+        "status": {"enum": ["insufficient_segments", "constant_features", "threshold_unreachable", "assessed"]},
+        "sentence_count": {"type": "integer", "minimum": 1},
+        "segment_count": {"type": "integer", "minimum": 1},
+        "sentences_per_segment": {"type": "integer", "minimum": 1},
+        "max_possible_abs_z": {"type": "number", "minimum": 0},
+        "features": {
+          "$ref": "#/$defs/features",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mean", "population_stddev"],
+            "properties": {
+              "mean": {"type": "number", "minimum": 0},
+              "population_stddev": {"type": "number", "minimum": 0}
+            }
+          }
+        }
+      }
+    },
+    "flagged_segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["segment_index", "text", "word_count", "features", "z_scores", "max_z_score", "is_anomalous"],
+        "properties": {
+          "segment_index": {"type": "integer", "minimum": 0},
+          "text": {"type": "string", "minLength": 1},
+          "word_count": {"type": "integer", "minimum": 0},
+          "features": {"$ref": "#/$defs/values"},
+          "z_scores": {"$ref": "#/$defs/values"},
+          "max_z_score": {"type": "number", "minimum": 0},
+          "is_anomalous": {"const": true}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "features": {
+      "type": "object",
+      "required": ["word_entropy", "burstiness", "type_token_ratio"],
+      "maxProperties": 3
+    },
+    "values": {
+      "$ref": "#/$defs/features",
+      "additionalProperties": {"type": "number", "minimum": 0}
+    }
+  }
+}

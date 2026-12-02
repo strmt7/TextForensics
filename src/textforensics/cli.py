@@ -56,7 +56,7 @@ from .ledger import (
     verify_ledger,
 )
 from .localize import (
-    detect_anomalous_segments,
+    assess_segment_anomalies,
     localize_text,
     segment_to_dict,
     visual_diff,
@@ -630,27 +630,34 @@ def build_parser() -> argparse.ArgumentParser:
     )
     # Add old-style arguments for backward compatibility
     localize.add_argument("--file", "-f")
-    localize.add_argument("--sentences", type=int, default=4)
+    localize.add_argument(
+        "--sentences", type=int, help="Sentences per segment (segments: 4, anomalies: automatic)."
+    )
     # Add new subcommand as optional positional
     localize.add_argument(
         "subcommand",
         nargs="?",
         choices=["diff", "anomalies", "segments"],
-        help=argparse.SUPPRESS,  # Hide from help, handled manually
+        help="Operation to perform (default: segments).",
     )
     # Diff arguments
-    localize.add_argument("file1", nargs="?", help=argparse.SUPPRESS)
-    localize.add_argument("file2", nargs="?", help=argparse.SUPPRESS)
+    localize.add_argument("file1", nargs="?", help="Input text file.")
+    localize.add_argument("file2", nargs="?", help="Second text file for a diff.")
     localize.add_argument(
         "--style",
         choices=["side_by_side", "unified", "inline"],
         default="side_by_side",
         help="Diff rendering style (default: side_by_side).",
     )
-    localize.add_argument("--output", "-o", help="Path to write the diff output.")
+    localize.add_argument("--output", "-o", help="Write the result to this path.")
     # Anomalies arguments
     localize.add_argument(
         "--threshold", type=float, default=2.0, help="Z-score threshold (default: 2.0)."
+    )
+    localize.add_argument(
+        "--include-reference",
+        action="store_true",
+        help="Include the within-document reference and attainable z-score bound for anomalies.",
     )
     localize.add_argument("--rich", action="store_true", help="Use Rich-formatted terminal output")
 
@@ -1867,6 +1874,8 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         elif subcommand is None:
             subcommand = "segments"
 
+        if args.include_reference and subcommand != "anomalies":
+            raise ValueError("--include-reference requires localize anomalies.")
         if subcommand == "diff":
             if not args.file1 or not args.file2:
                 raise ValueError("diff requires file1 and file2 arguments")
@@ -1894,19 +1903,24 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             if not file_arg:
                 raise ValueError("anomalies requires --file or positional file argument")
             text = _read_text(file_arg, settings)
-            result = detect_anomalous_segments(text, threshold=args.threshold)
-            _write_json(args.output, result)
+            assessment = assess_segment_anomalies(
+                text, threshold=args.threshold, sentences_per_segment=args.sentences
+            )
+            _write_json(
+                args.output,
+                assessment if args.include_reference else assessment["flagged_segments"],
+            )
         elif subcommand == "segments":
-            if args.sentences < 1:
+            sentences = 4 if args.sentences is None else args.sentences
+            if sentences < 1:
                 raise ValueError("--sentences must be at least 1.")
             result = [
                 segment_to_dict(row)
                 for row in localize_text(
-                    _read_text(args.file, settings),
-                    sentences_per_segment=args.sentences,
+                    _read_text(args.file or args.file1, settings), sentences_per_segment=sentences
                 )
             ]
-            _write_json(None, result)
+            _write_json(args.output, result)
         else:
             raise ValueError(f"Unknown localize command: {subcommand}")
 

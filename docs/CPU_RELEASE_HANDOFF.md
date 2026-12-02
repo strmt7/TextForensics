@@ -206,6 +206,20 @@ error branch unreachable. Each applied mutation now fails the stream
 regression, leaving 7,019 entries in the baseline.
 [Interface contract](OPERATIONS.md#declaring-input-conditions-through-a-service) · [Stream regression](../tests/test_report_conditions.py)
 
+The service evidence checkpoint `2b4bdc9` passed 7,402 tests and 8,653
+subtests with seven skips on CPython 3.12. All 19 GitHub CI jobs passed.
+Two isolated builds reproduced both distributions. Installed wheels
+on CPython 3.11 through 3.15 and a 3.12 source install replayed sealed
+JSON and ZIP cases with the configured dataset pair. Each also
+independently verified a native benchmark. The service rechecks the
+measurement bytes on every report.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/46915277797) · [Configuration](OPERATIONS.md#configuring-evidence-for-a-service)
+
+The mutation run on that commit missed two changes to the HTTP status
+for an unreadable or changed measurement. The scoped test at `8efa78e`
+rejects both substitutions (499 and 501) and accepts the intended 500.
+[Mutation run](https://github.com/strmt7/TextForensics/actions/runs/46915277777) · [Regression](../tests/test_execution_policy.py)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -426,9 +440,13 @@ See [evidence eligibility](../src/textforensics/evidence.py) and
    from embedded `api` and `function`. Both now leave the effective domain
    unknown. Tests cover genuine cues, caller declarations and archived
    version 1 conditions. Extend the fixtures to Unicode sentence
-   boundaries. For localized anomalies, record the chunk count and
-   reference distribution. The current population z-score cannot reach
-   the default cutoff of 2.0 with four chunks.
+   boundaries. Localized anomaly assessment now reports the chunk count,
+   feature distributions and attainable z-score bound. A five-chunk
+   fixture reaches the inclusive cutoff of two despite rounding in the
+   entropy mean. The historical flagged-list results matched on 186 saved
+   combinations of text and cutoff. For a future span-level evaluation,
+   retain exact offsets and compare them against independently annotated
+   intervals by language and span length. [Localization research](RESEARCH.md#within-document-localization)
 4. For any later remote calibration, record the observed provider revision
    in the inference identity alongside detector, model, configuration and
    native score direction. Test a provider revision change against a pinned
@@ -500,7 +518,7 @@ See [installation profiles](INSTALLATION.md) and
    source and passing the live proof checks. The digest covers the sorted
    unique `[line, column]` pairs as compact ASCII JSON.
 3. Run the full suite with temporary outputs outside the repository.
-   Check all fourteen schemas and build the docs with warnings treated as
+   Check every packaged schema and build the docs with warnings treated as
    errors. Retain test counts and explain skips. If the CI workflow changes,
    revalidate the compatibility claim and update its recorded digest.
 4. Build local distributions with pinned tools. Test clean installs and the

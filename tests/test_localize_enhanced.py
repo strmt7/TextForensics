@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +11,7 @@ from unittest.mock import patch
 
 from textforensics.localize import (
     SegmentResult,
+    assess_segment_anomalies,
     detect_anomalous_segments,
     segment_to_dict,
     visual_diff,
@@ -149,6 +151,66 @@ class AnomalyDetectionTests(unittest.TestCase):
         result = detect_anomalous_segments(text, threshold=0.5)
         # With one segment, std dev is 0, so no anomalies should be detected
         self.assertEqual(len(result), 0)
+
+    def test_population_bound_and_inclusive_cutoff(self):
+        # The mean of these real entropy values can round away from the outlier.
+        for count in (4, 5):
+            text = "A bright amber light. " * (count - 1) + "One two three four five."
+            assessment = assess_segment_anomalies(text, sentences_per_segment=1)
+            ref = assessment["reference"]
+            self.assertEqual(ref["scope"], "within_document")
+            self.assertEqual(ref["segment_count"], count)
+            self.assertEqual(ref["max_possible_abs_z"], math.sqrt(count - 1))
+            self.assertEqual(ref["status"], "threshold_unreachable" if count == 4 else "assessed")
+            self.assertEqual(
+                [s["segment_index"] for s in assessment["flagged_segments"]],
+                [] if count == 4 else [4],
+            )
+            above_bound = math.nextafter(ref["max_possible_abs_z"], math.inf)
+            self.assertEqual(
+                detect_anomalous_segments(text, sentences_per_segment=1, threshold=above_bound), []
+            )
+
+    def test_mean_population_deviation_and_unrounded_comparison(self):
+        text = "Same. Bright star. Each new idea matters."
+        assessment = assess_segment_anomalies(text, threshold=1.22473, sentences_per_segment=1)
+        stats = assessment["reference"]["features"]
+        self.assertEqual(stats["word_entropy"]["mean"], 1.0)
+        self.assertAlmostEqual(stats["word_entropy"]["population_stddev"], math.sqrt(2 / 3))
+        self.assertEqual(stats["burstiness"], {"mean": 0.0, "population_stddev": 0.0})
+        self.assertEqual(stats["type_token_ratio"], {"mean": 1.0, "population_stddev": 0.0})
+        self.assertEqual(
+            [(s["segment_index"], s["max_z_score"]) for s in assessment["flagged_segments"]],
+            [(0, 1.2247), (2, 1.2247)],
+        )
+        self.assertEqual(
+            detect_anomalous_segments(text, threshold=1.22475, sentences_per_segment=1), []
+        )
+
+    def test_single_and_constant_references_preserve_zero_threshold(self):
+        for total, chunk, size, state in (
+            (7, None, 7, "insufficient_segments"),
+            (8, None, 2, "constant_features"),
+        ):
+            text = "Same. " * total
+            assessment = assess_segment_anomalies(text, threshold=0, sentences_per_segment=chunk)
+            ref = assessment["reference"]
+            self.assertEqual(
+                (ref["sentence_count"], ref["sentences_per_segment"], ref["status"]),
+                (total, size, state),
+            )
+            self.assertEqual(len(assessment["flagged_segments"]), ref["segment_count"])
+            self.assertEqual(ref["segment_count"], math.ceil(total / size))
+            self.assertTrue(all(s["max_z_score"] == 0 for s in assessment["flagged_segments"]))
+            self.assertEqual(detect_anomalous_segments(text), [])
+
+    def test_invalid_cutoff_and_chunk_size(self):
+        for threshold in (math.inf, -math.inf, math.nan):
+            with self.subTest(threshold=threshold), self.assertRaisesRegex(ValueError, "finite"):
+                assess_segment_anomalies("One sentence.", threshold=threshold)
+        for size in (True, 0, -1, 1.5):
+            with self.subTest(size=size), self.assertRaisesRegex(ValueError, "positive integer"):
+                assess_segment_anomalies("One sentence.", sentences_per_segment=size)
 
 
 class SegmentToDictTests(unittest.TestCase):
@@ -396,6 +458,37 @@ class LocalizeIntegrationTests(unittest.TestCase):
             finally:
                 sys.argv = old_argv
                 sys.stdout = old_stdout
+
+
+def test_cli_reference_and_positional_segments(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from textforensics.cli import main
+    from textforensics.schema import validate
+
+    path = tmp_path / "input.txt"
+    output = tmp_path / "localization.json"
+    path.write_text("A bright amber light. " * 4 + "One two three four five.", encoding="utf-8")
+    args = ["textforensics", "localize", "anomalies", str(path), "--sentences", "1"]
+    monkeypatch.setattr(sys, "argv", args + ["--include-reference", "-o", str(output)])
+    assert main() == 0
+    assert capsys.readouterr().out.strip() == str(output)
+    assessment = json.loads(output.read_text(encoding="utf-8"))
+    assert assessment["reference"]["segment_count"] == 5
+    assert validate(assessment, "segment-anomaly-assessment") == []
+    monkeypatch.setattr(sys, "argv", args)
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out) == assessment["flagged_segments"]
+    assessment["reference"]["features"]["word_entropy"]["population_stddev"] = -1
+    assert validate(assessment, "segment-anomaly-assessment")
+
+    monkeypatch.setattr(
+        sys, "argv", ["textforensics", "localize", "segments", str(path), "-o", str(output)]
+    )
+    assert main() == 0
+    assert capsys.readouterr().out.strip() == str(output)
+    segments = json.loads(output.read_text(encoding="utf-8"))
+    assert [row["word_count"] for row in segments] == [16, 5]
 
 
 if __name__ == "__main__":

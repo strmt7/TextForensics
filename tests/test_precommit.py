@@ -98,6 +98,7 @@ class TestValidateSchemas:
             "probe-run.schema.json",
             "run-artifact.schema.json",
             "sealed-bundle-manifest.schema.json",
+            "segment-anomaly-assessment.schema.json",
             "trust-map.schema.json",
             "validation-registry.schema.json",
         ]

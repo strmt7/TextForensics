@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import difflib
 import html
+import math
 import statistics
+from collections import Counter
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -171,101 +173,115 @@ def _truncate(s: str, maxlen: int) -> str:
 # ---------------------------------------------------------------------------
 
 
+_ANOMALY_FEATURES = {
+    "word_entropy": "word_entropy",
+    "burstiness": "sentence_length_cv",
+    "type_token_ratio": "type_token_ratio",
+}
+
+
+def assess_segment_anomalies(
+    text: str,
+    *,
+    threshold: float = 2.0,
+    sentences_per_segment: int | None = None,
+) -> dict[str, Any]:
+    """Describe feature deviations relative to the segments of this document.
+
+    The threshold applies to unrounded absolute population z-scores.
+    A constant feature contributes zero. The automatic partition preserves
+    the original localizer's chunk boundaries.
+    """
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Text must not be empty.")
+    if not math.isfinite(threshold) or threshold < 0:
+        raise ValueError("threshold must be non-negative and finite.")
+    sentences = [s.strip() for s in SENTENCE_RE.split(text.strip()) if s.strip()]
+    if sentences_per_segment is None:
+        sentences_per_segment = len(sentences) // 4 if len(sentences) >= 8 else len(sentences)
+    elif type(sentences_per_segment) is not int or sentences_per_segment < 1:
+        raise ValueError("sentences_per_segment must be a positive integer.")
+
+    segments = []
+    for start in range(0, len(sentences), sentences_per_segment):
+        chunk = " ".join(sentences[start : start + sentences_per_segment])
+        features = extract_features(chunk)
+        values = {name: features[key] for name, key in _ANOMALY_FEATURES.items()}
+        segments.append((chunk, features["word_count"], values))
+
+    # For k observations standardized against themselves, |z| <= sqrt(k - 1).
+    bound = math.sqrt(len(segments) - 1)
+    reference = {}
+    deviations = {}
+    for name in _ANOMALY_FEATURES:
+        samples = [values[name] for _, _, values in segments]
+        counts = Counter(samples)
+        mean = statistics.mean(samples)
+        sd = statistics.pstdev(samples)
+        reference[name] = {"mean": mean, "population_stddev": sd}
+        if len(counts) == 2:
+            # With two distinct values, |z| depends only on their frequencies.
+            # This also preserves equality at the inclusive cutoff for a single outlier.
+            deviations[name] = {
+                value: math.sqrt((len(samples) - count) / count) for value, count in counts.items()
+            }
+        else:
+            deviations[name] = {
+                value: min(bound, abs(value - mean) / sd) if sd else 0.0 for value in counts
+            }
+
+    if len(segments) == 1:
+        status = "insufficient_segments"
+    elif all(stats["population_stddev"] == 0 for stats in reference.values()):
+        status = "constant_features"
+    elif threshold > bound:
+        status = "threshold_unreachable"
+    else:
+        status = "assessed"
+
+    flagged = []
+    for index, (chunk, word_count, values) in enumerate(segments):
+        scores = {name: deviations[name][value] for name, value in values.items()}
+        maximum = max(scores.values())
+        if maximum >= threshold:
+            flagged.append(
+                {
+                    "segment_index": index,
+                    "text": chunk,
+                    "word_count": word_count,
+                    "features": {name: round(value, 4) for name, value in values.items()},
+                    "z_scores": {name: round(value, 4) for name, value in scores.items()},
+                    "max_z_score": round(maximum, 4),
+                    "is_anomalous": True,
+                }
+            )
+
+    return {
+        "schema": "textforensics.segment-anomaly-assessment/v1",
+        "threshold": threshold,
+        "reference": {
+            "scope": "within_document",
+            "status": status,
+            "sentence_count": len(sentences),
+            "segment_count": len(segments),
+            "sentences_per_segment": sentences_per_segment,
+            "max_possible_abs_z": bound,
+            "features": reference,
+        },
+        "flagged_segments": flagged,
+    }
+
+
 def detect_anomalous_segments(
     text: str,
     *,
     threshold: float = 2.0,
+    sentences_per_segment: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Find text segments whose feature z-scores exceed *threshold*.
-
-    Features analysed:
-    - **word_entropy**: Shannon entropy of word types per segment.
-    - **burstiness**: coefficient of variation of sentence length within each
-      segment (computed over sub-sentences).
-    - **type_token_ratio**: vocabulary richness per segment.
-
-    Returns a list of dicts describing anomalous segments.
-    """
-    if not isinstance(text, str) or not text.strip():
-        raise ValueError("Text must not be empty.")
-    if threshold < 0:
-        raise ValueError("threshold must be non-negative.")
-
-    sentences = [s.strip() for s in SENTENCE_RE.split(text.strip()) if s.strip()]
-    if not sentences:
-        return []
-
-    # Use a minimum of 2 sentences per segment so we can compute intra-segment
-    # burstiness; but never fewer than 1.
-    n = max(1, len(sentences) // 4)
-    if n < 2:
-        n = max(1, len(sentences))
-
-    segment_features: list[dict[str, float]] = []
-    segment_texts: list[str] = []
-
-    for start in range(0, max(1, len(sentences)), n):
-        chunk_sents = sentences[start : start + n]
-        chunk = " ".join(chunk_sents)
-        feats = extract_features(chunk)
-        segment_features.append(feats)
-        segment_texts.append(chunk)
-
-    num_segments = len(segment_features)
-    if num_segments < 1:
-        return []
-
-    anomalous: list[dict[str, Any]] = []
-    feature_names = ["word_entropy", "burstiness", "type_token_ratio"]
-
-    # Build per-feature z-scores
-    feature_values: dict[str, list[float]] = {fn: [] for fn in feature_names}
-    for feats in segment_features:
-        ent = feats.get("word_entropy", 0.0)
-        burst = feats.get("sentence_length_cv", 0.0)
-        ttr = feats.get("type_token_ratio", 0.0)
-        feature_values["word_entropy"].append(ent)
-        feature_values["burstiness"].append(burst)
-        feature_values["type_token_ratio"].append(ttr)
-
-    means: dict[str, float] = {}
-    stds: dict[str, float] = {}
-    for fn in feature_names:
-        vals = feature_values[fn]
-        means[fn] = statistics.mean(vals)
-        stds[fn] = statistics.pstdev(vals) if len(vals) >= 2 else 0.0
-
-    for idx, feats in enumerate(segment_features):
-        ent = feature_values["word_entropy"][idx]
-        burst = feature_values["burstiness"][idx]
-        ttr = feature_values["type_token_ratio"][idx]
-
-        z_scores: dict[str, float] = {}
-        for fn in feature_names:
-            sd = stds[fn]
-            z_scores[fn] = 0.0 if sd == 0 else abs(feature_values[fn][idx] - means[fn]) / sd
-
-        max_z = max(z_scores.values())
-        flag = max_z >= threshold
-
-        anomalous.append(
-            {
-                "segment_index": idx,
-                "text": segment_texts[idx],
-                "word_count": feats.get("word_count", 0),
-                "features": {
-                    "word_entropy": round(ent, 4),
-                    "burstiness": round(burst, 4),
-                    "type_token_ratio": round(ttr, 4),
-                },
-                "z_scores": {fn: round(z, 4) for fn, z in z_scores.items()},
-                "max_z_score": round(max_z, 4),
-                "is_anomalous": flag,
-            }
-        )
-
-    # Return only flagged segments
-    return [seg for seg in anomalous if seg["is_anomalous"]]
+    """Return only the flagged segments of a within-document assessment."""
+    return assess_segment_anomalies(
+        text, threshold=threshold, sentences_per_segment=sentences_per_segment
+    )["flagged_segments"]
 
 
 # ---------------------------------------------------------------------------

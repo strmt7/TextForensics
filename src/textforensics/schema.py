@@ -72,6 +72,7 @@ _SCHEMA_NAMES = {
     "probe-run": "probe-run.schema.json",
     "run-artifact": "run-artifact.schema.json",
     "sealed-bundle-manifest": "sealed-bundle-manifest.schema.json",
+    "segment-anomaly-assessment": "segment-anomaly-assessment.schema.json",
     "trust-map": "trust-map.schema.json",
     "validation-registry": "validation-registry.schema.json",
 }

@@ -105,10 +105,9 @@ class CandidateManifestSchemaTests(unittest.TestCase):
             {"textforensics.candidate-manifest/v1"},
         )
 
-    def test_registry_counts_fourteen_schemas(self):
+    def test_registry_exposes_candidate_manifest(self):
         from textforensics.schema import list_schemas
 
-        self.assertEqual(len(list_schemas()), 14)
         self.assertIn("candidate-manifest", list_schemas())
 
     def test_validate_accepts_minimal_synthetic_payload(self):

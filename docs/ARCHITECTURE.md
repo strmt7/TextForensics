@@ -34,14 +34,13 @@ schemas, executable checks and generated evidence inventories have their
 own validation paths. The detailed findings below focus on execution
 paths and cross-interface contracts.
 
-A CPU coverage run on `057f364` measured 20,303 of 23,089 Python
-statements and 7,645 of 9,334 branches across 63 package modules.
-The CLI accounted for 208 uncovered statements in that run. The report
-builder module covered 284 of its 291 statements, and the independent
-verification module covered 396 of 398. Standalone verifier tests also
-execute in separate processes, so check their exercised paths with a
-dedicated measurement.
-[Runtime checkpoint](https://github.com/strmt7/TextForensics/commit/057f364)
+A clean CPython 3.12 coverage run on `2b4bdc9` exercised 20,903 of
+23,637 Python statements (88.43%) and 7,903 of 9,574 branches (82.55%)
+across 64 package modules. The CLI had 201 uncovered statements. The
+report builder covered 293 of 298, the service evidence configuration
+64 of 66, and the in-process verifier 499 of 508. The standalone
+verifier runs in subprocesses and needs a separate coverage measurement.
+[Runtime checkpoint](https://github.com/strmt7/TextForensics/commit/2b4bdc9)
 
 | Area | Finding and next implementation check |
 |---|---|

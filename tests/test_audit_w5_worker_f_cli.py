@@ -234,8 +234,10 @@ def test_drift_status_detector_id_is_required():
 def test_localize_sentences_default_is_four():
     """(529,30) NumberReplacer#18/#19: ``localize`` --sentences defaults
     to 4."""
-    args = _args(["localize", "segments", "--file", "x.txt"])
-    assert args.sentences == 4
+    args = _args(["localize", "segments"])
+    code, out, _err = _run_captured(args, "A. B. C. D. E. F. G. H. I.")
+    assert code == EXIT_OK
+    assert [row["text"] for row in json.loads(out)] == ["A. B. C. D.", "E. F. G. H.", "I."]
 
 
 def test_localize_threshold_default_is_two():

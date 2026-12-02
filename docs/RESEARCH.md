@@ -65,6 +65,24 @@ categorical decision. [Findings of EMNLP, October 2026](https://aclanthology.org
    its uncertainty and withhold the supported verdict.
    [Calibration artifacts](CALIBRATION.md#42-evaluation-result)
 
+### Within-document localization
+
+The NIST handbook gives an upper bound of `(k - 1) / sqrt(k)` for a
+z-score using the sample standard deviation from the same observations.
+TextForensics uses the population standard deviation. For `k >= 2` and
+positive variance this rescales the bound to `sqrt(k - 1)`. The reference
+therefore reports its chunk count and bound alongside the feature
+distributions. A flag identifies a feature contrast for inspection.
+[NIST handbook on outliers](https://www.itl.nist.gov/div898/handbook/eda/section3/eda35h.htm)
+
+Tolstykh and colleagues provide character-level labels for generated
+intervals in mixed English and Russian texts. They describe interval
+detection and whole-document classification as distinct evaluation
+tasks. A future localization evaluation should preserve original
+offsets, measure boundary errors and report performance by span length
+and language. The corpus requires a permissions check before use.
+[LLMTrace, EMNLP Findings, October 2026](https://aclanthology.org/2026.findings-emnlp.1951/)
+
 ### Reproducible installed artifacts
 
 The Python packaging specification defines the source archive's root by

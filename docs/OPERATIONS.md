@@ -181,6 +181,36 @@ Individual evidence paths and a configuration file are mutually exclusive.
 On creation, explicit CLI assessment time or policy options take precedence.
 Replay uses the policy recorded by the case.
 
+## Interpreting localized anomalies
+
+`localize anomalies` compares word entropy, sentence-length variation
+and type-token ratio across chunks of the submitted document. The
+default JSON list contains only flagged chunks, including their text.
+Use `--include-reference` to see why the list is empty or to inspect the
+means, population standard deviations and number of chunks. In Python,
+`textforensics.localize.assess_segment_anomalies` returns the same object.
+
+```bash
+textforensics localize anomalies draft.txt --include-reference -o deviations.json
+textforensics schema validate deviations.json --type segment-anomaly-assessment
+```
+
+| Reference status | Interpretation |
+|---|---|
+| `insufficient_segments` | All sentences fall in one chunk. There is no second chunk for comparison. |
+| `constant_features` | All three measured features have zero variation across chunks. |
+| `threshold_unreachable` | There is variation, but the segment count places the cutoff above the largest possible absolute z-score. |
+| `assessed` | The reference varies and the cutoff is attainable. An empty list means no chunk met it. |
+
+With four chunks the upper bound is about 1.732. Five chunks can reach
+the default cutoff of 2.0. Use `--sentences N` to specify the chunk size.
+At one sentence per chunk the within-chunk sentence-length variation is
+always zero. The comparison uses unrounded values and includes equality.
+A threshold of zero returns every chunk, even in a constant reference.
+These measurements describe stylistic variation within this document.
+Authorship localization requires evaluation against independently labeled
+spans. [Statistical basis](RESEARCH.md#within-document-localization)
+
 ## 1. Monitoring
 
 ### 1.1 Detector Health
