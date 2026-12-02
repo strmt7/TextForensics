@@ -19,6 +19,7 @@ from ._build_info import (
 from .analysis_input import CANONICAL_LF, prepare_analysis_text
 from .atomic_io import atomic_write_bytes, file_lock, write_text_output
 from .benchmark import (
+    SOURCE_GROUP_FIELDS,
     DatasetFormatError,
     _sample_overlap_result,
     benchmark_jsonl,
@@ -728,6 +729,11 @@ def build_parser() -> argparse.ArgumentParser:
     native.add_argument(
         "--development-dataset",
         help="Check this development JSONL for sample and source-group overlap before scoring the evaluation file.",
+    )
+    native.add_argument(
+        "--pair-by",
+        choices=SOURCE_GROUP_FIELDS,
+        help="Compare one human and one AI endpoint for each value of this source field.",
     )
     native.add_argument("--analysis-profile", choices=(CANONICAL_LF,))
     native.add_argument("--output", "-o")
@@ -2110,9 +2116,10 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             args.dataset,
             analysis_profile=args.analysis_profile,
             development_path=args.development_dataset,
+            pair_by=args.pair_by,
         )
         _write_json(args.output, result)
-        if any(row["failed"] for row in result["counts"].values()):
+        if any(row["failed"] for row in result.get("benchmark", result)["counts"].values()):
             return EXIT_INCOMPLETE
 
     elif args.command == "benchmark":

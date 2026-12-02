@@ -817,6 +817,8 @@ def verify_benchmark(
         }
 
     schema = result.get("schema", "textforensics.benchmark-result/v1")
+    if schema == "textforensics.paired-native-verdict-benchmark/v1":
+        return _verify_paired_native_benchmark(result, native_split)
     if native_split is not None and schema != "textforensics.native-verdict-benchmark/v2":
         return {
             "valid": False,
@@ -1125,6 +1127,80 @@ def _native_split_errors(proof: Any, evaluation_hash: str, attempts: int) -> lis
             "split proof must record complete checks with zero sample and source-group overlap"
         )
     return errors
+
+
+def _verify_paired_native_benchmark(
+    result: dict[str, Any], native_split: tuple[str | Path, str | Path] | None
+) -> dict[str, Any]:
+    from .benchmark import SOURCE_GROUP_FIELDS, _native_pair_layout
+
+    base = result.get("benchmark")
+    if not isinstance(base, dict) or base.get("schema") not in (
+        "textforensics.native-verdict-benchmark/v1",
+        "textforensics.native-verdict-benchmark/v2",
+    ):
+        return {
+            "valid": False,
+            "errors": ["pairing requires a native verdict benchmark"],
+            "recomputed_metrics": {},
+        }
+    report = verify_benchmark(base, native_split=native_split)
+    report["pair_files"] = "not_supplied" if native_split is None else "not_checked"
+    if not report["valid"]:
+        return report
+    errors = report["errors"]
+    field, count, digest = (
+        result.get("pair_by"),
+        result.get("pair_count"),
+        result.get("assignment_sha256"),
+    )
+    if field not in SOURCE_GROUP_FIELDS or type(count) is not int or count <= 0:
+        errors.append("pair_by and pair_count must identify a nonempty paired design")
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or any(char not in "0123456789abcdef" for char in digest)
+    ):
+        errors.append("assignment_sha256 must identify the row pairing")
+    if base["skipped"]:
+        errors.append("paired measurement requires every evaluation row")
+    check_files = native_split is not None and not errors
+    matrix = result.get("transitions")
+    human, ai = base["counts"]["human"], base["counts"]["ai"]
+    if (
+        not isinstance(matrix, dict)
+        or matrix.keys() != human.keys()
+        or any(
+            not isinstance(row, dict)
+            or row.keys() != ai.keys()
+            or any(type(v) is not int or v < 0 for v in row.values())
+            for row in matrix.values()
+        )
+    ):
+        errors.append("transitions require nonnegative integer counts for every pair of outcomes")
+    elif (
+        sum(human.values()) != count
+        or any(sum(matrix[key].values()) != value for key, value in human.items())
+        or any(sum(row[key] for row in matrix.values()) != value for key, value in ai.items())
+    ):
+        errors.append("transition totals disagree with the pair count or human and AI outcomes")
+    if check_files and native_split is not None:
+        report["pair_files"] = "mismatch"
+        try:
+            positions, actual_assignment, actual_file = _native_pair_layout(native_split[1], field)
+        except (ValueError, OSError):
+            errors.append("original evaluation file does not contain the declared pairs")
+        else:
+            if (
+                len(positions) == count
+                and actual_assignment == digest
+                and actual_file == base["dataset_sha256"]
+            ):
+                report["pair_files"] = "verified"
+            else:
+                errors.append("original evaluation file does not reproduce the recorded pairing")
+    report["valid"] = not errors
+    return report
 
 
 def _verify_native_verdict_benchmark(

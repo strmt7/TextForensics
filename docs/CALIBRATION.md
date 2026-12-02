@@ -1,6 +1,6 @@
 # Calibration Guide — TextForensics
 
-> Updated 2026-12-01.
+> Updated 2026-12-02.
 > See [AGENTS.md](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md) for the non-negotiable development contract.
 
 ---
@@ -311,6 +311,34 @@ and provenance beyond the supplied development file. The per-document
 Wilson intervals assume independent observations. Repeated excerpts
 from one source require a source-aware uncertainty analysis.
 
+#### Comparing matched source documents
+
+When one human reference and one AI reference share a source, pass its
+field to `--pair-by`. The output contains the ordinary native benchmark
+and a table of the two verdicts for each pair. The row is the human
+endpoint's outcome and the column is the AI endpoint's outcome. Both
+axes include AI-like, human-like, abstained and failed.
+
+```bash
+textforensics benchmark-native edits.jsonl --pair-by source_document_id \
+  --development-dataset development.jsonl -o pairs.json
+textforensics verify --benchmark pairs.json --native-split development.jsonl edits.jsonl
+```
+
+Supported fields are `source_document_id`, `document_id`, `source_id`
+and `group_id`. Choose one that identifies the shared original. The
+command requires one nonempty identifier and exactly one row per class
+for each pair. Rows can appear in any order. It retains source identifiers and row positions
+while assigning pairs, then records each detector outcome during scoring. The portable result contains
+aggregate counts and digests. The scoring pass must match the input bytes
+read when assigning the pairs.
+
+Offline verification checks all 16 cells against the class totals. With
+the two original files, it also checks the split and the assignment of
+evaluation rows to each other. Reproducing the individual verdicts requires
+running the recorded detector. Pairing describes the supplied source
+field. Population-level uncertainty also depends on the sampling design.
+
 #### OpAI-Bench endpoint pilot
 
 The CPU pilot paired each human seed (`v0`) with its fully AI-edited
@@ -340,13 +368,28 @@ false-positive rate remains unknown. Each domain supplies 32 human
 sources, and the two endpoints of each pair share an original document.
 [Aggregate artifact](validation/opai-native-pilot.json) · [Measured code](https://github.com/strmt7/TextForensics/commit/e246cf56260a65eb2545a4cdec78d94702c41ddb)
 
-Run the reproduction with the CPU package installed. It checks the
-viewer revision on every page, reconstructs the groups in temporary
-files and compares the complete result with the aggregate artifact.
-The second command checks the recorded arithmetic offline.
+The paired result shows 34 of 128 sources changed between human-like
+and abstained after editing. Overall decision coverage changed by just
+two documents. All AI-like and failed transition counts were zero.
+
+| Upstream domain | Pairs | Human-like both times | Human-like to abstain | Abstain to human-like | Abstained both times |
+|---|---:|---:|---:|---:|---:|
+| Abstracts | 32 | 13 | 4 | 8 | 7 |
+| Essays | 32 | 14 | 3 | 5 | 10 |
+| News | 32 | 23 | 3 | 2 | 4 |
+| Reports | 32 | 3 | 6 | 3 | 20 |
+| **All** | **128** | **53** | **16** | **18** | **41** |
+
+Each domain measurement uses the same development file and detector.
+The reproduction reads the upstream domain field for each endpoint,
+checks the split and assignments, and compares every cell and digest
+with the recorded result. The optional output is a portable full-cohort
+paired benchmark. The verifier can check its arithmetic offline.
+[All five transition matrices and file digests](validation/opai-native-pairs.json)
 
 ```bash
-python scripts/reproduce_native_opai.py
+python scripts/reproduce_native_opai.py --paired-output pairs.json
+textforensics verify --benchmark pairs.json
 textforensics verify --benchmark docs/validation/opai-native-pilot.json
 ```
 

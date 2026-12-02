@@ -6,22 +6,34 @@ only in a temporary directory. The checked-in result contains aggregate counts.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
+from typing import Any, TextIO
 
 from textforensics.analysis_input import CANONICAL_LF
+from textforensics.atomic_io import write_text_output
 from textforensics.benchmark import benchmark_native_jsonl
 from textforensics.datasets import DatasetFetchError, DatasetsServerClient, get_spec, map_row
 from textforensics.verify import verify_benchmark
 
 REVISION = "072c03c7051409346aaba05168d183cf6d863ee9"
 SPLIT_ROWS = {"dev": 42363, "test": 42786}
+DOMAINS = ("abstracts", "essays", "news", "reports")
+OUTCOMES = ("ai_like", "human_like", "abstain", "failed")
 REFERENCE = Path(__file__).resolve().parents[1] / "docs" / "validation" / "opai-native-pilot.json"
 
 
-def write_split(client: DatasetsServerClient, split: str, target: Path) -> None:
+def write_split(
+    client: DatasetsServerClient,
+    split: str,
+    target: Path,
+    *,
+    domains: dict[str, TextIO] | None = None,
+) -> None:
     """Select eight consecutive nine-version trajectories at each of 16 fixed offsets."""
     spec = get_spec("opai_bench")
     trajectories = SPLIT_ROWS[split] // 9
@@ -56,31 +68,88 @@ def write_split(client: DatasetsServerClient, split: str, target: Path) -> None:
                             f"Unexpected endpoint at {split} row {offset + start + index}."
                         )
                     seen.add(normalized.source_id)
-                    handle.write(
+                    line = (
                         json.dumps(
                             sample, sort_keys=True, ensure_ascii=False, separators=(",", ":")
                         )
                         + "\n"
                     )
+                    handle.write(line)
+                    if domains is not None:
+                        domain = normalized.meta.get("domain")
+                        if not isinstance(domain, str) or domain not in domains:
+                            raise DatasetFetchError(
+                                f"Unknown domain at {split} row {offset + start + index}."
+                            )
+                        domains[domain].write(line)
+
+
+def measure_pairs(
+    client: DatasetsServerClient, directory: Path
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Measure the complete cohort and its four upstream domains with the same rule."""
+    dev, test = directory / "dev.jsonl", directory / "test.jsonl"
+    write_split(client, "dev", dev)
+    slices = {domain: directory / f"{domain}.jsonl" for domain in DOMAINS}
+    with ExitStack() as stack:
+        handles = {
+            domain: stack.enter_context(path.open("x", encoding="utf-8", newline="\n"))
+            for domain, path in slices.items()
+        }
+        write_split(client, "test", test, domains=handles)
+    results = {}
+    for name, path in {"all": test, **slices}.items():
+        result = benchmark_native_jsonl(
+            path, development_path=dev, analysis_profile=CANONICAL_LF, pair_by="source_document_id"
+        )
+        checked = verify_benchmark(result, native_split=(dev, path))
+        if not checked["valid"] or checked["pair_files"] != "verified":
+            raise ValueError(f"Could not reproduce the {name} split and source assignments.")
+        results[name] = result
+    summary = {
+        "dataset_revision": REVISION,
+        "pair_by": "source_document_id",
+        "outcomes": list(OUTCOMES),
+        "slices": {
+            name: {
+                "pairs": result["pair_count"],
+                "evaluation_sha256": result["benchmark"]["dataset_sha256"],
+                "assignment_sha256": result["assignment_sha256"],
+                "transitions": [
+                    [result["transitions"][human][ai] for ai in OUTCOMES] for human in OUTCOMES
+                ],
+            }
+            for name, result in results.items()
+        },
+    }
+    return results["all"], summary
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--paired-output",
+        type=Path,
+        help="Write the verified full-cohort paired benchmark JSON to this file.",
+    )
+    args = parser.parse_args()
     client = DatasetsServerClient(expected_revision=REVISION)
     expected = json.loads(REFERENCE.read_text(encoding="utf-8"))
+    expected_pairs = json.loads(
+        REFERENCE.with_name("opai-native-pairs.json").read_text(encoding="utf-8")
+    )
     with tempfile.TemporaryDirectory(prefix="textforensics-opai-") as directory:
-        dev, test = (Path(directory) / f"{name}.jsonl" for name in ("dev", "test"))
-        write_split(client, "dev", dev)
-        write_split(client, "test", test)
-        actual = benchmark_native_jsonl(test, development_path=dev, analysis_profile=CANONICAL_LF)
-        verification = verify_benchmark(actual, native_split=(dev, test))
-    if actual != expected or not verification["valid"] or verification["split_files"] != "verified":
+        paired, summary = measure_pairs(client, Path(directory))
+    if paired["benchmark"] != expected or summary != expected_pairs:
         print(
-            "OpAI-Bench pilot differs from the recorded split or native verdict counts.",
+            "OpAI-Bench differs from the recorded splits, pair assignments or native verdict counts.",
             file=sys.stderr,
         )
         return 1
+    if args.paired_output is not None:
+        write_text_output(args.paired_output, json.dumps(paired, indent=2) + "\n")
     print(
-        "Reproduced both split fingerprints and all native verdict counts for 128 paired evaluation sources."
+        "Reproduced the native verdicts and all four domain transition tables for 128 paired evaluation sources."
     )
     return 0
 

@@ -49,6 +49,14 @@ of the same material. Preserve the source ID across editorial variants and
 record the human population and editing context before qualifying a human
 false-positive ceiling. [EMNLP Industry Track, October 2026](https://aclanthology.org/2026.emnlp-industry.109/)
 
+Saha and Feizi tested 12 detectors against 15,000 examples with varying
+amounts of AI polishing. Their observed detector responses motivate
+preserving the original and edited outcomes for the same source.
+TextForensics records the joint verdicts, including abstentions and
+failures. In the OpAI-Bench endpoint pilot, the two marginal decision
+counts differed by two while 34 of 128 paired sources changed verdict.
+[Findings of ACL, July 2025](https://aclanthology.org/2025.findings-acl.1303/) · [Paired measurements](CALIBRATION.md#opai-bench-endpoint-pilot)
+
 Abubakar and colleagues found that generalization in their Hausa news
 experiment depended on the generator family. Stowe and Patil compared
 detectors across English test sets and creative human writing. These

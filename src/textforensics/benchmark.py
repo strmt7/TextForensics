@@ -52,8 +52,8 @@ def _load_scores(
 ) -> tuple[list[tuple[str, float]], int, str]:
     rows: list[tuple[str, float]] = []
 
-    def score_row(label: str, text: str) -> None:
-        score = analyze_text(text, include_robustness=False).score
+    def score_row(label: str, row: dict[str, Any], _line_number: int) -> None:
+        score = analyze_text(row["text"], include_robustness=False).score
         rows.append((label, float(score)))
 
     skipped, digest = _visit_labelled_text(path, score_row, strict=strict)
@@ -61,7 +61,7 @@ def _load_scores(
 
 
 def _visit_labelled_text(
-    path: str | Path, visit: Callable[[str, str], None], *, strict: bool
+    path: str | Path, visit: Callable[[str, dict[str, Any], int], None], *, strict: bool
 ) -> tuple[int, str]:
     """Visit validated rows once and fingerprint the same bytes, including skipped lines."""
     skipped = 0
@@ -95,7 +95,7 @@ def _visit_labelled_text(
                 skipped += 1
                 continue
 
-            visit(label, text)
+            visit(label, row, line_number)
     return skipped, digest.hexdigest()
 
 
@@ -397,7 +397,7 @@ def load_calibration_artifact(path: str | Path) -> dict[str, Any]:
 # "verified" still allows group_overlap_count in (0, -1) — a sample-only
 # proof is a legitimate object — but no consumer may treat it as full
 # verification for a held-out label.
-_GROUP_ID_FIELDS = ("source_document_id", "document_id", "source_id", "group_id")
+SOURCE_GROUP_FIELDS = ("source_document_id", "document_id", "source_id", "group_id")
 
 
 def _normalize_text_for_group(text: str) -> str:
@@ -411,6 +411,12 @@ def _normalize_text_for_group(text: str) -> str:
     return " ".join(str(text).lower().split())
 
 
+def _source_identifier(value: Any) -> str | None:
+    if type(value) is int:
+        return str(value)
+    return value.strip() if isinstance(value, str) else None
+
+
 def _split_text_and_groups(row: Any, line_number: int) -> tuple[str, list[str]]:
     if not isinstance(row, dict):
         raise ValueError(f"Line {line_number} must be a JSON object")
@@ -418,15 +424,14 @@ def _split_text_and_groups(row: Any, line_number: int) -> tuple[str, list[str]]:
     if not isinstance(text, str) or not text.strip():
         raise ValueError(f"Line {line_number} requires non-empty text")
     groups = []
-    for field_name in _GROUP_ID_FIELDS:
+    for field_name in SOURCE_GROUP_FIELDS:
         value = row.get(field_name)
         if value is None:
             continue
-        if type(value) is int:
-            value = str(value)
-        if not isinstance(value, str):
+        key = _source_identifier(value)
+        if key is None:
             raise ValueError(f"Line {line_number} requires a string or integer for {field_name}")
-        if key := value.strip():
+        if key:
             groups.append(f"id:{field_name}:{key}")
     return text, groups
 
@@ -1214,6 +1219,38 @@ def benchmark_result_v2(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _native_pair_layout(path: str | Path, field: str) -> tuple[list[tuple[int, int]], str, str]:
+    """Return human/AI row positions per source, their assignment digest and the file digest."""
+    if field not in SOURCE_GROUP_FIELDS:
+        raise DatasetFormatError(f"Unknown pairing field {field!r}.")
+    sources: dict[str, dict[str, int]] = {}
+    index = 0
+
+    def collect(label: str, row: dict[str, Any], line_number: int) -> None:
+        nonlocal index
+        key = _source_identifier(row.get(field))
+        if not key:
+            raise DatasetFormatError(f"Line {line_number} requires a source identifier in {field}.")
+        endpoints = sources.setdefault(key, {})
+        if label in endpoints:
+            raise DatasetFormatError(
+                f"Line {line_number} repeats the {label} endpoint for a source."
+            )
+        endpoints[label] = index
+        index += 1
+
+    _, file_digest = _visit_labelled_text(path, collect, strict=True)
+    if not sources or any(len(endpoints) != 2 for endpoints in sources.values()):
+        raise DatasetFormatError(
+            "Pairing requires exactly one human and one AI endpoint per source."
+        )
+    positions = sorted((pair["human"], pair["ai"]) for pair in sources.values())
+    digest = hashlib.sha256((field + "\n").encode("ascii"))
+    for human, ai in positions:
+        digest.update(f"{human},{ai}\n".encode("ascii"))
+    return positions, digest.hexdigest(), file_digest
+
+
 def _native_rate(numerator: int, denominator: int) -> dict[str, Any]:
     return {
         "numerator": numerator,
@@ -1232,6 +1269,7 @@ def benchmark_native_jsonl(
     analysis_profile: AnalysisProfile | None = None,
     development_path: str | Path | None = None,
     strict: bool = True,
+    pair_by: str | None = None,
 ) -> dict[str, Any]:
     """Measure native decisions and optionally check the supplied development/evaluation split."""
     adapter = BuiltinHeuristicDetector() if detector is None else detector
@@ -1249,19 +1287,24 @@ def benchmark_native_jsonl(
             raise DatasetFormatError(
                 "Could not verify the development/evaluation split: " + "; ".join(proof.errors)
             )
+    layout = _native_pair_layout(path, pair_by) if pair_by is not None else None
+    outcomes_by_row: list[str] = []
     counts = {
         label: {"ai_like": 0, "human_like": 0, "abstain": 0, "failed": 0}
         for label in ("human", "ai")
     }
     directions: set[str] = set()
 
-    def observe(label: str, text: str) -> None:
-        prediction, _ = execute_detector(adapter, prepare_analysis_text(text, analysis_profile))
-        if prediction is None:
-            counts[label]["failed"] += 1
-        else:
-            counts[label][prediction.verdict] += 1
+    def observe(label: str, row: dict[str, Any], _line_number: int) -> None:
+        prediction, _ = execute_detector(
+            adapter, prepare_analysis_text(row["text"], analysis_profile)
+        )
+        verdict = "failed" if prediction is None else prediction.verdict
+        counts[label][verdict] += 1
+        if prediction is not None:
             directions.add(prediction.native_score_direction)
+        if layout is not None:
+            outcomes_by_row.append(verdict)
 
     skipped, digest = _visit_labelled_text(path, observe, strict=strict)
     rates = {}
@@ -1298,6 +1341,21 @@ def benchmark_native_jsonl(
             mode="held_out_native_verdict",
             disjointness_proof=proof.to_dict(),
         )
+    if layout is not None:
+        positions, assignment_digest, file_digest = layout
+        if digest != file_digest or skipped or len(outcomes_by_row) != 2 * len(positions):
+            raise DatasetFormatError("Scored evaluation rows differ from the paired source layout.")
+        transitions = {human: dict.fromkeys(counts["ai"], 0) for human in counts["human"]}
+        for human, ai in positions:
+            transitions[outcomes_by_row[human]][outcomes_by_row[ai]] += 1
+        return {
+            "schema": "textforensics.paired-native-verdict-benchmark/v1",
+            "benchmark": result,
+            "pair_by": pair_by,
+            "pair_count": len(positions),
+            "assignment_sha256": assignment_digest,
+            "transitions": transitions,
+        }
     return result
 
 

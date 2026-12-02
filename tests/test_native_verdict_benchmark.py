@@ -275,3 +275,163 @@ def test_native_split_refuses_overlap_malformed_inputs_and_changes_before_scorin
     monkeypatch.setattr(benchmark, "prove_disjointness", change_after_split)
     with pytest.raises(DatasetFormatError, match="Scored evaluation bytes"):
         benchmark_native_jsonl(path, development_path=development)
+
+
+def test_paired_native_benchmark_tracks_joint_outcomes_and_rechecks_assignments(tmp_path):
+    outcomes = ("ai_like", "human_like", "abstain", "failed")
+    rows = []
+    expected = {human: dict.fromkeys(outcomes, 0) for human in outcomes}
+    for i, human in enumerate(outcomes):
+        for j, ai in enumerate(outcomes):
+            for copy in range(1 + (i + 2 * j) % 3):
+                key = 100 * i + 10 * j + copy
+                rows.append(
+                    {
+                        "label": "human",
+                        "text": f"{human} seed {key}",
+                        "group_id": key,
+                        "document_id": f"h{key}",
+                    }
+                )
+                rows.append(
+                    {
+                        "label": "ai",
+                        "text": f"{ai} edited {key}",
+                        "group_id": f" {key} ",
+                        "document_id": f"a{key}",
+                    }
+                )
+                expected[human][ai] += 1
+    # Each pair's edited endpoint occurs before its human endpoint, with other sources between them.
+    path = tmp_path / "pairs.jsonl"
+    path.write_text(
+        "\r\n\r\n".join(map(json.dumps, rows[1::2] + rows[::2])), encoding="utf-8", newline=""
+    )
+    dev = tmp_path / "dev.jsonl"
+    dev.write_text('{"text":"Reserved development source.","group_id":"dev"}')
+    detector = CategoricalFixture()
+    result = benchmark_native_jsonl(
+        path, detector=detector, development_path=dev, pair_by="group_id"
+    )
+    assert len(detector.inputs) == len(rows)
+    assert result["transitions"] == expected
+    assert result["pair_count"] == len(rows) // 2
+    assert result["benchmark"] == benchmark_native_jsonl(
+        path, detector=CategoricalFixture(), development_path=dev
+    )
+    assert verify_benchmark(result)["pair_files"] == "not_supplied"
+    replay = verify_benchmark(result, native_split=(dev, path))
+    assert replay["valid"] and replay["pair_files"] == replay["split_files"] == "verified"
+    assert "edited" not in json.dumps(result) and '"h0"' not in json.dumps(result)
+
+    for field, value in (
+        ("pair_count", True),
+        ("pair_count", result["pair_count"] - 1),
+        ("assignment_sha256", "bad"),
+        ("transitions", []),
+        ("pair_by", []),
+        ("benchmark", {"schema": result["schema"]}),
+    ):
+        assert not verify_benchmark({**result, field: value})["valid"]
+    for bad in (-1, True, 1.0, 2000):
+        changed = deepcopy(result)
+        changed["transitions"]["abstain"]["failed"] = bad
+        checked = verify_benchmark(changed, native_split=(dev, path))
+        assert not checked["valid"] and checked["pair_files"] == "verified"
+    changed = deepcopy(result)
+    changed["transitions"]["failed"]["ai_like"] += 1
+    changed["transitions"]["failed"]["abstain"] -= 1
+    assert not verify_benchmark(changed)["valid"]
+    for field, value in (("assignment_sha256", "0" * 64), ("pair_by", "document_id")):
+        checked = verify_benchmark({**result, field: value}, native_split=(dev, path))
+        assert not checked["valid"] and checked["pair_files"] == "mismatch"
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [],
+        [("human", "a")],
+        [("human", "a"), ("human", "a")],
+        [("human", None), ("ai", None)],
+        [("human", True), ("ai", "1")],
+        [("human", " "), ("ai", " ")],
+    ],
+)
+def test_paired_design_refuses_ambiguous_or_missing_endpoints_before_scoring(tmp_path, rows):
+    path = tmp_path / "pairs.jsonl"
+    path.write_text(
+        "\n".join(
+            json.dumps({"label": label, "text": f"abstain {i}", "group_id": key})
+            for i, (label, key) in enumerate(rows)
+        )
+    )
+    detector = CategoricalFixture()
+    with pytest.raises(DatasetFormatError):
+        benchmark_native_jsonl(path, detector=detector, pair_by="group_id", strict=False)
+    assert detector.inputs == []
+
+
+def test_pair_measurement_refuses_file_changed_between_layout_and_scoring(tmp_path, monkeypatch):
+    from textforensics import benchmark
+
+    path = tmp_path / "pairs.jsonl"
+    rows = [
+        {"label": label, "text": f"abstain {label}", "group_id": 0} for label in ("human", "ai")
+    ]
+    path.write_text("\n".join(map(json.dumps, rows)))
+    layout = benchmark._native_pair_layout
+
+    def change_file(*args):
+        original = layout(*args)
+        path.write_text("\n".join(map(json.dumps, reversed(rows))))
+        return original
+
+    monkeypatch.setattr(benchmark, "_native_pair_layout", change_file)
+    with pytest.raises(DatasetFormatError, match="differ"):
+        benchmark_native_jsonl(path, detector=CategoricalFixture(), pair_by="group_id")
+
+
+def test_paired_cli_writes_replayable_artifact_and_retains_it_on_invalid_input(tmp_path):
+    evaluation, development, output = (
+        tmp_path / name for name in ("pairs.jsonl", "dev.jsonl", "out.json")
+    )
+    rows = [
+        {"text": f"Short {label} endpoint", "label": label, "source_document_id": "document"}
+        for label in ("human", "ai")
+    ]
+    evaluation.write_text("\n".join(map(json.dumps, rows)))
+    development.write_text('{"text":"Independent."}\n')
+    cli = [sys.executable, "-m", "textforensics.cli"]
+    measure = [
+        *cli,
+        "benchmark-native",
+        str(evaluation),
+        "--development-dataset",
+        str(development),
+        "--pair-by",
+        "source_document_id",
+        "-o",
+        str(output),
+    ]
+    subprocess.run(measure, check=True, capture_output=True)
+    archived = output.read_bytes()
+    assert json.loads(archived)["transitions"]["abstain"]["abstain"] == 1
+    verified = subprocess.run(
+        [
+            *cli,
+            "verify",
+            "--benchmark",
+            str(output),
+            "--native-split",
+            str(development),
+            str(evaluation),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    assert json.loads(verified.stdout)["benchmark"]["pair_files"] == "verified"
+    evaluation.write_text("\n".join(map(json.dumps, [*rows, rows[0]])))
+    error = subprocess.run(measure, capture_output=True)
+    assert error.returncode != 0 and b"repeats" in error.stderr
+    assert output.read_bytes() == archived

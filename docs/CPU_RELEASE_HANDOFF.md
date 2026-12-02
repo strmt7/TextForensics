@@ -39,11 +39,20 @@ CPython 3.12 run passed 7,500 tests and 8,672 subtests with five skips.
 The pilot reproduction checkpoint `77cd3c4` passed 7,502 CPU tests and
 8,679 subtests with five skips. All six installs of the dataset verifier
 accepted 180 manifests from each of the two historical fingerprint writers
-and detected changed sample entries. Operator registries now have a
+and detected changed sample entries. The clean run at `a91ffc5` passed
+7,507 tests and 8,679 subtests with five skips. Operator registries now have a
 published structural schema. The runtime reader independently checks their
 content ID and measurement semantics. Registry summaries order active
 evaluations by UTC instant and preserve the original timestamp spelling.
 [Architecture review and coverage](ARCHITECTURE.md#december-2026-architecture-review) · [Registry commands](OPERATIONS.md#replay-with-a-local-evidence-registry)
+
+Pairing by source identified 34 verdict changes among 128 evaluation
+sources. The per-domain results include 23 of 32 news pairs classified
+human-like at both endpoints and 20 of 32 report pairs abstained at both.
+The full paired benchmark records the class outcomes, transitions,
+source assignment digest and evaluated bytes. Each domain has only 32
+pairs. Use these observations to design a new independent evaluation.
+[Matched-source command and measured tables](CALIBRATION.md#comparing-matched-source-documents)
 
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
