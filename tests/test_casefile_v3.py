@@ -413,6 +413,33 @@ class SignatureTests(unittest.TestCase):
 
 
 class V3ReplayTests(unittest.TestCase):
+    def test_scoped_replay_distinguishes_missing_evidence_and_native_observations(self):
+        from textforensics.sealed_bundle import pack_sealed_bundle, verify_sealed_bundle
+
+        registry = load_real_registry()
+        bundle = matching_bundle()
+        bundle["trust_map"] = v3_trust_map(bundle, registry)
+        case = seal_case_file(bundle, validation_registry=registry)
+        archive, _ = pack_sealed_bundle(case)
+        for inputs, outcome, compared, trust, code in (
+            ({"text": TEXT, "replay_local": True}, "inconclusive", 1, "not_rederived", 2),
+            ({"validation_registry": registry}, "reproduced", 0, "rederived", 0),
+            (
+                {"validation_registry": registry, "text": TEXT, "replay_local": True},
+                "reproduced",
+                1,
+                "rederived",
+                0,
+            ),
+        ):
+            bare = replay_case_file(case, **inputs)
+            packed = verify_sealed_bundle(archive, **inputs)
+            self.assertEqual(packed["exit_code"], code, packed)
+            self.assertEqual(packed["replay"]["scope"], bare["scope"])
+            self.assertEqual(bare["scope"]["compared_observations"], compared)
+            self.assertEqual(bare["scope"]["trust_map_states"], trust)
+            self.assertEqual(bare["replay_outcome"], outcome)
+
     def test_v3_trust_map_rederives_with_registry(self):
         registry = load_real_registry()
         bundle = matching_bundle()

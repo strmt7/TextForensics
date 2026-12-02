@@ -241,16 +241,21 @@ CLI files and stdin, HTTP, browser batch and streaming, and MCP.
    automatically. Keep the compatibility tests for consumers and stored
    artifacts. Qualify any changed detector observations before applying a
    matching validation record to that workflow.
-2. Compare version-matched detector observations using their own native
-   semantics. Define inputs and outcomes for requests to replay a detector
-   whose version or provider observation was unavailable.
-3. Report separate outcomes for artifact readability, input hash equality,
-   detector checks performed, and Trust Map checks performed. Some current
-   replay summaries say reproduced when detectors were omitted. Use
-   inconclusive when a requested replay cannot run. Validate public status
-   compatibility before updating CLI or MCP consumers.
-4. Extend replay fixtures with adverse controls involving multiple source
-   records and missing replay inputs.
+2. The CLI and Python APIs accept opt-in local replay. A matching built-in
+   version compares its native observation. Missing adapters, versions,
+   configurations or holder text make the request inconclusive. Tests
+   exercise mixed detector sets, unavailable versions, absent observations,
+   native-contract differences and a matching digest with zero comparisons.
+   [Replay contract](OPERATIONS.md#case-replay)
+3. JSON and ZIP replay share the result scope. Read the recorded and
+   compared counts, original failure count, input hash result and Trust Map
+   state check. The legacy outcome remains readable. A mismatched digest
+   stops execution, and the CLI uses one snapshot of a JSON case for all
+   checks. Missing v3 evidence can leave Trust Map states unavailable even
+   after every native observation was compared. Check a registry-only
+   replay and then the original text with the same registry.
+4. Extend the evidence-context checks below to multiple source records,
+   changed applicability policies and historical assessment times.
 
 Check [input hashing](../src/textforensics/ledger.py),
 [report construction](../src/textforensics/report.py), and

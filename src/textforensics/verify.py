@@ -506,6 +506,13 @@ def verify_case_file_path_combined(
     depth is a structured invalid result, never an unbounded read or
     an escaping ``RecursionError`` (C12).
     """
+    payload, error = _load_case_file_payload(path)
+    return _verify_loaded_case(payload, error, public_key=public_key)
+
+
+def _verify_loaded_case(
+    payload: Any, error: str | None, *, public_key: bytes | None
+) -> dict[str, Any]:
     _invalid = {
         "valid": False,
         "seal_verified": False,
@@ -517,7 +524,6 @@ def verify_case_file_path_combined(
         "nversion": None,
         "primary": None,
     }
-    payload, error = _load_case_file_payload(path)
     if error is not None:
         return {**_invalid, "errors": [error]}
     if not isinstance(payload, dict):
@@ -550,6 +556,12 @@ def _load_case_file_payload(path: str | Path) -> tuple[Any | None, str | None]:
         raw = target.read_bytes()
     except OSError as exc:
         return None, f"cannot read case file: {exc}"
+    return _decode_case_file_bytes(raw, target)
+
+
+def _decode_case_file_bytes(raw: bytes, path: Path) -> tuple[Any | None, str | None]:
+    if len(raw) > MAX_CASE_FILE_BYTES:
+        return None, f"case file exceeds the {MAX_CASE_FILE_BYTES}-byte cap: {path}"
     try:
         payload = json.loads(raw.decode("utf-8"))
     except RecursionError as exc:

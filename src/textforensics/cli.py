@@ -73,7 +73,7 @@ from .policy import (
 )
 from .probe_metrics import strict_json_loads
 from .report import build_forensic_bundle
-from .verify import verify_all, verify_case_file_path_combined
+from .verify import _decode_case_file_bytes, _verify_loaded_case, verify_all
 
 
 # Lazy imports for enterprise features (dependency optional)
@@ -303,7 +303,7 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
     """
     import hashlib
 
-    from .casefile import replay_case_file_path
+    from .casefile import replay_case_file
     from .sealed_bundle import canonical_json_bytes, verify_sealed_bundle
     from .timestamp import verify_timestamp_token
 
@@ -316,7 +316,11 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
     if args.text is not None:
         replay_text = validate_text_input(args.text, max_input_bytes=settings.max_input_bytes)
     elif args.text_file is not None:
-        replay_text = _read_file_text(args.text_file, settings)
+        replay_text = read_text_file(
+            args.text_file,
+            max_input_bytes=settings.max_input_bytes,
+            preserve_newlines=args.replay_local,
+        )
 
     if data[:4] == b"PK\x03\x04":
         if args.timestamp_token is not None:
@@ -329,28 +333,25 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
             expected_digest=args.expect_digest,
             public_key=public_key,
             text=replay_text,
+            replay_local=args.replay_local,
         )
         _write_json(None, report)
         return report["exit_code"]
 
     # Bare case file (JSON).
+    case, error = _decode_case_file_bytes(data, path)
+    result = _verify_loaded_case(case, error, public_key=public_key)
     if args.expect_digest is not None:
         digest = args.expect_digest.strip().lower()
         if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
             raise ValueError("--expect-digest must be a 64-character hex digest")
         if hashlib.sha256(data).hexdigest() != digest:
-            result = verify_case_file_path_combined(path, public_key=public_key)
             result["errors"] = [
                 "expected digest mismatch: the case file bytes do not match --expect-digest"
             ] + list(result.get("errors") or [])
             result["valid"] = False
             _write_json(None, result)
             return EXIT_DOWNGRADED
-    result = verify_case_file_path_combined(path, public_key=public_key)
-    try:
-        case = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        case = {}
     if not isinstance(case, dict):
         case = {}
     gaps = case.get("gaps") if isinstance(case.get("gaps"), list) else []
@@ -371,14 +372,28 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
 
     replay_status = "not requested"
     replay_outcome: str | None = None
-    if replay_text is not None:
-        replay = replay_case_file_path(path, text=replay_text)
+    replay_requested = replay_text is not None or args.replay_local
+    warnings = (result.get("primary") or {}).get("warnings") or []
+    incomplete = any(
+        str(w).startswith("signature_present_public_key_not_supplied") for w in warnings
+    )
+    if replay_requested and result["valid"] and not (args.replay_local and incomplete):
+        replay = replay_case_file(case, text=replay_text, replay_local=args.replay_local)
         result["replay"] = replay
         replay_outcome = replay.get("replay_outcome")
-        replay_status = "verified" if replay.get("valid") else "failed"
+        scope = replay["scope"]
+        replay_status = (
+            f"input hash {scope['input_hash']}, compared {scope['compared_observations']}"
+            f"/{scope['recorded_observations']} detector observations, "
+            f"Trust Map states {scope['trust_map_states']}"
+        )
         if not replay.get("valid"):
             result["valid"] = False
             result["errors"] = list(result.get("errors") or []) + list(replay.get("errors") or [])
+    elif replay_requested:
+        reason = "case_verification_incomplete" if result["valid"] else "case_verification_failed"
+        result["replay"] = {"status": "unavailable", "reason": reason}
+        replay_status = "unavailable"
     result["gaps"] = gaps
     result["scope"] = _case_scope_statement(
         case,
@@ -390,14 +405,8 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
     _write_json(None, result)
     if not result.get("valid"):
         return EXIT_DOWNGRADED
-    primary = result.get("primary") or {}
-    warnings = primary.get("warnings") or []
-    if any(str(w).startswith("signature_present_public_key_not_supplied") for w in warnings):
+    if incomplete or replay_outcome == "inconclusive":
         return EXIT_INCOMPLETE
-    if replay_text is not None and replay_outcome == "inconclusive":
-        return EXIT_INCOMPLETE
-    if replay_text is not None and replay_status == "failed":
-        return EXIT_DOWNGRADED
     return EXIT_OK
 
 
@@ -829,6 +838,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     case_verify.add_argument("--text", "-t", help="Holder-supplied text for replay.")
     case_verify.add_argument("--text-file", help="File holding holder-supplied text for replay.")
+    case_verify.add_argument(
+        "--replay-local",
+        action="store_true",
+        help="Compare recorded observations using the installed built-in CPU detector. "
+        "Supply the original text with --text or --text-file.",
+    )
     case_verify.add_argument(
         "--public-key",
         help="Path to a sealing-key file, a public-key file, or a hex "

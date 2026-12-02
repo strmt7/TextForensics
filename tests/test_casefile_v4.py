@@ -21,6 +21,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
+from textforensics.analysis_input import CANONICAL_LF
 from textforensics.casefile import (
     CASE_SCHEMA_V3,
     CASE_SCHEMA_V4,
@@ -32,6 +35,7 @@ from textforensics.casefile import (
     verify_case_file,
     verify_case_file_path,
 )
+from textforensics.cli import main
 from textforensics.constants import EXIT_OK
 from textforensics.detectors import (
     DETECTOR_SCHEMA_V2,
@@ -57,6 +61,192 @@ TEXT = (
     "to reconvene in four weeks to review progress on each item."
 )
 BUILTIN_ID = "textforensics/builtin-heuristic"
+
+
+@pytest.mark.parametrize("version", ["v1", "v2", "v3", "v4"])
+def test_replay_scope_distinguishes_hash_and_observation_checks(version):
+    bundle = build_forensic_bundle(TEXT).to_dict()
+    if version == "v1":
+        bundle["schema"] = "textforensics.forensic-bundle/v1"
+    case = seal_case_file(bundle, version=version)
+    structure = replay_case_file(case)
+    assert structure["scope"] == {
+        "artifact": "valid",
+        "input_hash": "not_supplied",
+        "recorded_observations": 1,
+        "compared_observations": 0,
+        "recorded_failures": 0,
+        "trust_map_states": "rederived",
+    }
+    hash_only = replay_case_file(case, text=TEXT)
+    assert hash_only["replay_outcome"] == "reproduced"
+    assert hash_only["scope"] == {**structure["scope"], "input_hash": "matched"}
+    local = replay_case_file(case, text=TEXT, replay_local=True)
+    assert local["replay_outcome"] == "reproduced", local
+    assert local["scope"] == {**hash_only["scope"], "compared_observations": 1}
+
+
+def test_wrong_text_and_unrecorded_adapter_never_run(monkeypatch):
+    case = seal_case_file(build_forensic_bundle(TEXT).to_dict())
+    monkeypatch.setattr(
+        "textforensics.casefile.execute_detector", lambda *a: pytest.fail("ran detector")
+    )
+    for mode in ({"detectors": [BuiltinHeuristicDetector()]}, {"replay_local": True}):
+        wrong = replay_case_file(case, text="Another submission.", **mode)
+        assert wrong["replay_outcome"] == "failed"
+        assert wrong["checks"]["detectors"]["reason"] == "text_hash_mismatch"
+        assert wrong["scope"]["compared_observations"] == 0
+    extra = replay_case_file(case, text=TEXT, detectors=[TogglingDetector()])
+    assert (
+        extra["checks"]["detectors"]["detectors"]["test/toggling-detector"]["status"]
+        == "not_in_case"
+    )
+    assert extra["scope"]["compared_observations"] == 0
+    missing = replay_case_file(case, replay_local=True)
+    assert missing["valid"] and missing["replay_outcome"] == "inconclusive"
+    assert missing["scope"]["input_hash"] == "not_supplied"
+    with pytest.raises(ValueError, match="supply detectors"):
+        replay_case_file(case, text=TEXT, replay_local=True, detectors=[])
+    for value in (float("inf"), float("nan")):
+        with pytest.raises(ValueError, match="finite"):
+            replay_case_file(case, text=TEXT, atol=value)
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"detector_version": "archived"}, "version_unavailable"),
+        ({"execution": "remote"}, "adapter_unavailable"),
+        ({"config_hash": "custom"}, "configuration_unavailable"),
+        ({"calibration_id": "archived-fit"}, "configuration_unavailable"),
+    ],
+)
+def test_unavailable_local_observation_never_executes(change, reason, monkeypatch):
+    bundle = build_forensic_bundle(TEXT).to_dict()
+    bundle["detector_results"][0].update(change)
+    case = seal_case_file(bundle)
+    monkeypatch.setattr(
+        "textforensics.casefile.execute_detector", lambda *a: pytest.fail("ran detector")
+    )
+    result = replay_case_file(case, text=TEXT, replay_local=True)
+    assert result["valid"] and result["replay_outcome"] == "inconclusive", result
+    assert result["scope"]["compared_observations"] == 0
+    assert result["checks"]["detectors"]["detectors"][BUILTIN_ID] == {
+        "status": "unavailable",
+        "reason": reason,
+    }
+
+
+def test_partial_local_replay_preserves_all_observations(monkeypatch):
+    detectors = [BuiltinHeuristicDetector(), TogglingDetector()]
+    case = seal_case_file(build_forensic_bundle(TEXT, detectors=detectors).to_dict())
+    monkeypatch.setattr(
+        "textforensics.detectors._entry_points", lambda: pytest.fail("loaded plugins")
+    )
+    result = replay_case_file(case, text=TEXT, replay_local=True)
+    assert result["replay_outcome"] == "inconclusive"
+    assert result["scope"]["compared_observations"] == 1
+    assert result["scope"]["recorded_observations"] == 2
+    rows = result["checks"]["detectors"]["detectors"]
+    assert rows[BUILTIN_ID]["status"] == "observed"
+    assert rows[detectors[1].detector_id]["reason"] == "adapter_unavailable"
+    bundle = build_forensic_bundle(TEXT, detectors=[BuiltinHeuristicDetector()]).to_dict()
+    bundle["detector_results"] *= 2
+    duplicate = replay_case_file(seal_case_file(bundle), text=TEXT, replay_local=True)
+    assert duplicate["replay_outcome"] == "inconclusive"
+    assert duplicate["scope"]["compared_observations"] == 0
+    assert (
+        duplicate["checks"]["detectors"]["detectors"][BUILTIN_ID]["reason"]
+        == "ambiguous_observation"
+    )
+
+    class FailedDetector(TogglingDetector):
+        def detect(self, text):
+            raise RuntimeError("offline")
+
+    empty = replay_case_file(
+        seal_case_file(build_forensic_bundle(TEXT, detectors=[FailedDetector()]).to_dict()),
+        text=TEXT,
+        replay_local=True,
+    )
+    assert empty["scope"]["recorded_observations"] == empty["scope"]["compared_observations"] == 0
+    assert empty["scope"]["recorded_failures"] == 1
+    assert empty["replay_outcome"] == "inconclusive"
+
+
+@pytest.mark.parametrize(
+    ("path", "replacement", "field"),
+    [
+        (("score_semantics",), "different scale", "score_semantics"),
+        (("native_score_direction",), "lower_means_ai", "native_score_direction"),
+        (("score_range",), [0, 100], "score_range"),
+        (("threshold",), 0.9, "threshold"),
+        (("runtime", "model_id"), "another model", "runtime_model_id"),
+    ],
+)
+def test_local_replay_checks_native_contract_even_when_score_matches(path, replacement, field):
+    bundle = build_forensic_bundle(TEXT).to_dict()
+    target = bundle["detector_results"][0]
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = replacement
+    case = seal_case_file(bundle, determinism={BUILTIN_ID: "non_deterministic"})
+    replay = replay_case_file(case, text=TEXT, replay_local=True)
+    assert replay["scope"]["compared_observations"] == 1
+    assert f"{field}_mismatch:{BUILTIN_ID}" in replay["errors"]
+    assert replay["replay_outcome"] == "failed"
+
+
+@pytest.mark.parametrize("profile", [None, CANONICAL_LF])
+def test_cli_native_replay_reads_original_newlines_and_matches_archive(
+    profile, tmp_path, monkeypatch, capsys
+):
+    text = (TEXT + "\r\r") * 2
+    path = tmp_path / "input.txt"
+    path.write_bytes(text.encode())
+    case = seal_case_file(build_forensic_bundle(text, analysis_profile=profile).to_dict())
+    archive, _ = pack_sealed_bundle(case)
+    for name, data in (("case.json", json.dumps(case).encode()), ("case.zip", archive)):
+        target = tmp_path / name
+        target.write_bytes(data)
+        argv = ["textforensics", "case", "verify", str(target), "--replay-local"]
+        monkeypatch.setattr(sys, "argv", argv)
+        assert main() == 2
+        assert json.loads(capsys.readouterr().out)["replay"]["replay_outcome"] == "inconclusive"
+        monkeypatch.setattr(sys, "argv", [*argv, "--text-file", str(path)])
+        assert main() == 0
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["replay"]["scope"]["compared_observations"] == 1
+        assert payload["replay"]["replay_outcome"] == "reproduced"
+        monkeypatch.setattr(sys, "argv", [*argv, "--text", "different"])
+        assert main() == 1
+        assert json.loads(capsys.readouterr().out)["replay"]["scope"]["compared_observations"] == 0
+
+
+def test_case_cli_uses_one_snapshot_for_checks_and_replay(monkeypatch, tmp_path, capsys):
+    original = seal_case_file(build_forensic_bundle(TEXT).to_dict())
+    next_case = seal_case_file(build_forensic_bundle("The next revision.").to_dict())
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps(original), encoding="utf-8")
+    read_bytes = Path.read_bytes
+
+    def replace_after_read(target):
+        data = read_bytes(target)
+        if target == path:
+            path.write_text(json.dumps(next_case), encoding="utf-8")
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", replace_after_read)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["textforensics", "case", "verify", str(path), "--text", TEXT, "--replay-local"],
+    )
+    assert main() == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["case_sha256"] == original["case_sha256"]
+    assert payload["replay"]["scope"]["compared_observations"] == 1
+    assert json.loads(path.read_text(encoding="utf-8"))["case_sha256"] == next_case["case_sha256"]
 
 
 def _prediction(detector_id, score, verdict):

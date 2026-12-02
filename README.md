@@ -139,7 +139,8 @@ signature (`--signing-key`, keys made by `case keygen` — see
 textforensics case keygen --output sealing-key.json --public-out sealing-key.pub.json
 textforensics case export --file essay.txt --output case.json --seal --signing-key sealing-key.json
 textforensics case verify case.sealed.zip --public-key sealing-key.pub.json --expect-digest <sha256>
-textforensics case verify case.json --text-file essay.txt   # holder-supplied replay text
+textforensics case verify case.json --text-file essay.txt   # compare the input hash
+textforensics case verify case.sealed.zip --replay-local --text-file essay.txt
 ```
 
 `case verify` exits 0 (verified), 1 (seal failed), or 2 (checks
@@ -151,6 +152,12 @@ default. Verification checks artifact structure and integrity; it does
 integrity since sealing only — never that the analysis was run. Every
 verification output carries a one-line scope statement saying exactly
 that.
+
+The optional `--replay-local` flag compares the recorded observations with
+the installed built-in CPU detector. Read `replay.scope` for the number
+compared, the input hash check and the Trust Map state check. An unavailable
+adapter or version gives an inconclusive result and exit code 2.
+[Case replay](docs/OPERATIONS.md#case-replay)
 
 ### Local provenance
 

@@ -31,6 +31,44 @@ reproducing the detector output may require the original line endings even
 when the canonical hash matches. Inspect the text and detector checks
 individually when evaluating replay.
 
+## Case replay
+
+`case verify` accepts a JSON case or its sealed ZIP. Adding `--text` or
+`--text-file` checks the canonical input hash. Add `--replay-local` to
+compare the recorded successful observations with the installed built-in
+CPU adapter using the recorded input profile.
+
+```bash
+textforensics case verify case.json --replay-local --text-file essay.txt
+textforensics case verify case.sealed.zip --replay-local --text-file essay.txt
+```
+
+In Python, pass `replay_local=True` to `replay_case_file`,
+`replay_case_file_path` or `verify_sealed_bundle`. A caller with its own
+adapters can pass `detectors` for the original score, verdict, version and
+calibration-ID comparison. Local replay also checks the recorded native
+scale, direction, threshold and runtime identity where present. It uses
+the package's built-in adapter directly. Cases with other adapters,
+unavailable versions or custom configurations report the reason by ID.
+Legacy cases made with bare CR text can require the literal analyzed
+line endings. Local replay reads the holder's file with those endings intact.
+
+| Field under `replay.scope` | What it establishes |
+|---|---|
+| `artifact` | Result of the case structure and integrity check |
+| `input_hash` | Whether the supplied text matched the stored content digest |
+| `compared_observations`, `recorded_observations` | How many recorded successful observations actually reached comparison, including differing results |
+| `recorded_failures` | How many original detector failures the bundle contains |
+| `trust_map_states` | Whether the dimension states and overall state could be re-derived from the recorded observations and available evidence |
+
+With just a matching text hash, the legacy `replay_outcome` can read
+`reproduced` with zero detector comparisons. With `--replay-local`, a
+missing input, missing adapter, empty observation set or unavailable
+Trust Map registry yields `inconclusive` and exit code 2. A mismatched
+input stops detector execution and exits 1. Partial runs report the
+compared count and each unavailable observation. Reproducing a detector
+reading establishes how that instrument behaved on the supplied input.
+
 ## 1. Monitoring
 
 ### 1.1 Detector Health

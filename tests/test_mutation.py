@@ -929,11 +929,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             98,
-            "a2ab8401d073a053088d1148c78b88281c7a3ba7dd2439576c34bb1561827aa3",
+            "c91f0f8864135c7f4418d908b1812435fc0ba42ee60c54539ce404d22c71ec56",
         ),
         "textforensics.cli": (
             10,
-            "191ee6a3aff7beda266767dbe6ee57a903a864fbea85c835719b1004db0c1ec5",
+            "7d6582e5a0c0ec7fdddeaf1c5421feffb38ecea86a1e56bba9ef2f2342c6b61e",
         ),
         "textforensics.consensus": (
             28,
@@ -1037,7 +1037,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.sealed_bundle": (
             34,
-            "6609d40c72f3b3d235e20ebc8e2da39ca464e96e4e030efbf908e478cb8c8291",
+            "09c3477a5ee988f3b4a0311d706d301c3910a726440db163736a4f60f7645a63",
         ),
         "textforensics.sealing": (
             30,
@@ -1061,7 +1061,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.verify": (
             32,
-            "af11312ecd784a6c936cbda5e4803d27b6554b1b882d8f96334ff236df7e8bd9",
+            "3a0e95d4a3dc657454291ec1f7e5081c6bb77de22881caf82885e2a522bee7b9",
         ),
         "textforensics.watermarking": (
             17,
@@ -1649,8 +1649,9 @@ class EquivalentBaselineTests(unittest.TestCase):
                 55,
                 56,
                 57,
+                58,
+                59,
                 60,
-                61,
                 62,
                 63,
                 64,
@@ -1658,8 +1659,8 @@ class EquivalentBaselineTests(unittest.TestCase):
                 73,
                 80,
                 81,
+                88,
                 89,
-                90,
                 94,
                 95,
                 100,
@@ -1967,14 +1968,14 @@ class EquivalentBaselineTests(unittest.TestCase):
         # re-appended as the same unobservable-value entry.)
         casefile_unobs = [e for e in unobservable if e["module"] == "textforensics.casefile"]
         self.assertEqual(len(casefile_unobs), 6)
-        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 27, 28, 29, 54, 89})
+        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 28, 30, 31, 56, 89})
         self.assertEqual(
             {e["function"] for e in casefile_unobs},
             {"_compare_scores", "_replay_trust_map_v3", "replay_case_file", "write_case_file"},
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in casefile_unobs},
-            {(1812, 73), (1873, 24), (2002, 25), (2002, 56), (2377, 16), (2379, 63)},
+            {(1815, 73), (1876, 24), (2024, 25), (2024, 56), (2499, 16), (2501, 63)},
         )
         self.assertEqual(
             {e["source_text"] for e in casefile_unobs},

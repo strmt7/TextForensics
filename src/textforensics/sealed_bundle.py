@@ -59,6 +59,7 @@ from .casefile import (
     replay_case_file,
 )
 from .dsse import sign_envelope
+from .evidence import EvidenceRegistry
 from .sealing import fingerprint as _key_fingerprint
 from .sealing import public_key_from_seed
 from .timestamp import verify_timestamp_token
@@ -365,6 +366,8 @@ def verify_sealed_bundle(
     text: str | None = None,
     detectors: Iterable[Any] | None = None,
     validation_registry: Any | None = None,
+    replay_local: bool = False,
+    registry: EvidenceRegistry | None = None,
 ) -> dict[str, Any]:
     """Verify a sealed bundle, with optional seal-record cross-check and replay.
 
@@ -382,13 +385,9 @@ def verify_sealed_bundle(
       ``"reproduced"``) and no warning was raised;
     - ``1`` — the replay failed (``replay_outcome`` is ``"failed"``,
       i.e. ``replay["valid"]`` is ``False``);
-    - ``2`` — the replay is valid but inconclusive
-      (``replay_outcome`` is ``"inconclusive"``: a detector declared
-      ``non_deterministic`` at seal time could not be reproduced, so
-      the replay carries a ``"not_reproducible:<detector_id>"``
-      warning).  An inconclusive replay is valid-but-inconclusive,
-      never silently passed as a clean verification and never
-      reported as a seal failure.
+    - ``2`` — a warning reports a differing non-deterministic observation
+      or checks that could not be completed. The nested replay scope
+      records the checks performed and observation counts.
     """
     import importlib.util
 
@@ -528,8 +527,14 @@ def verify_sealed_bundle(
             if record_errors:
                 report["exit_code"] = 1
 
-    if text is not None or detectors is not None:
-        if seal_failed:
+    if (
+        text is not None
+        or detectors is not None
+        or replay_local
+        or validation_registry is not None
+        or registry is not None
+    ):
+        if seal_failed or (replay_local and report["exit_code"] != 0):
             report["replay"] = {
                 "status": "unavailable",
                 "reason": "seal_failed",
@@ -553,7 +558,9 @@ def verify_sealed_bundle(
                 case,
                 text=text,
                 detectors=detectors,
+                registry=registry,
                 validation_registry=validation_registry,
+                replay_local=replay_local,
             )
             report["replay"] = replay
             if not replay["valid"]:

@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `case verify --replay-local` compares recorded observations with the
+  installed built-in CPU detector. JSON and ZIP replay results report the
+  input hash check, observation counts and Trust Map state check.
 - `benchmark --result-version 2` includes class and decision counts.
   Undefined rates are reported as JSON `null`.
 - Threshold evaluation can emit a v2 result with explicit denominators

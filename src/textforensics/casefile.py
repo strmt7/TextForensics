@@ -50,6 +50,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from datetime import UTC, datetime
@@ -62,6 +64,7 @@ from .atomic_io import atomic_write_bytes
 from .conditions import conditions_from_dict
 from .detectors import (
     DETERMINISM_VALUES,
+    BuiltinHeuristicDetector,
     Detector,
     DetectorPrediction,
     execute_detector,
@@ -1886,6 +1889,7 @@ def _replay_detectors(
     *,
     atol: float,
     determinism_by_detector: Mapping[str, Mapping[str, Any]] | None = None,
+    compare_native: bool = False,
 ) -> tuple[list[str], list[str], dict[str, Any]]:
     """Re-run detectors and compare against the sealed results.
 
@@ -1910,6 +1914,11 @@ def _replay_detectors(
     observed: dict[str, Any] = {}
     for detector in detectors:
         detector_id = str(getattr(detector, "detector_id", "unknown"))
+        baseline = expected.get(detector_id)
+        if baseline is None:
+            errors.append(f"unexpected_detector:{detector_id}")
+            observed[detector_id] = {"status": "not_in_case"}
+            continue
         prediction, failure = execute_detector(detector, text)
         if prediction is None:
             errors.append(f"detector_failed:{detector_id}")
@@ -1925,38 +1934,51 @@ def _replay_detectors(
             "score": prediction.score,
             "calibration_id": prediction.calibration_id,
         }
-        baseline = expected.get(detector_id)
-        if baseline is None:
-            row["status"] = "not_in_case"
-            errors.append(f"unexpected_detector:{detector_id}")
-        else:
-            mismatches: list[str] = []
-            if prediction.detector_version != baseline.get("detector_version"):
-                mismatches.append(f"detector_version_mismatch:{detector_id}")
-                row["version_match"] = False
-            if prediction.verdict != baseline.get("verdict"):
-                mismatches.append(f"verdict_mismatch:{detector_id}")
-                row["verdict_match"] = False
-            if not _compare_scores(baseline.get("score"), prediction.score, atol=atol):
-                mismatches.append(f"score_mismatch:{detector_id}")
-                row["score_match"] = False
-            if prediction.calibration_id != baseline.get("calibration_id"):
-                mismatches.append(f"calibration_id_mismatch:{detector_id}")
-                row["calibration_match"] = False
-            if mismatches:
-                declaration = (determinism_by_detector or {}).get(detector_id) or {}
-                determinism = declaration.get("determinism") or "unknown"
-                if determinism == "non_deterministic":
-                    row["status"] = "not_reproducible"
-                    row["determinism"] = "non_deterministic"
-                    reason = declaration.get("determinism_reason")
-                    if isinstance(reason, str) and reason:
-                        row["determinism_reason"] = reason
-                        warnings.append(f"not_reproducible:{detector_id}:{reason}")
-                    else:
-                        warnings.append(f"not_reproducible:{detector_id}")
+        mismatches: list[str] = []
+        if prediction.detector_version != baseline.get("detector_version"):
+            mismatches.append(f"detector_version_mismatch:{detector_id}")
+            row["version_match"] = False
+        if prediction.verdict != baseline.get("verdict"):
+            mismatches.append(f"verdict_mismatch:{detector_id}")
+            row["verdict_match"] = False
+        if not _compare_scores(baseline.get("score"), prediction.score, atol=atol):
+            mismatches.append(f"score_mismatch:{detector_id}")
+            row["score_match"] = False
+        if prediction.calibration_id != baseline.get("calibration_id"):
+            mismatches.append(f"calibration_id_mismatch:{detector_id}")
+            row["calibration_match"] = False
+        if compare_native:
+            for field in (
+                "detector_family",
+                "score_semantics",
+                "native_score_direction",
+                "score_range",
+                "threshold",
+                "calibrated_ai_probability",
+            ):
+                if field in baseline and baseline[field] != getattr(prediction, field):
+                    errors.append(f"{field}_mismatch:{detector_id}")
+                    row[f"{field}_match"] = False
+            recorded_runtime = baseline.get("runtime") or {}
+            runtime = prediction.runtime or {}
+            for field in ("mode", "provider", "provider_version", "model_id"):
+                if field in recorded_runtime and recorded_runtime[field] != runtime.get(field):
+                    errors.append(f"runtime_{field}_mismatch:{detector_id}")
+                    row[f"runtime_{field}_match"] = False
+        if mismatches:
+            declaration = (determinism_by_detector or {}).get(detector_id) or {}
+            determinism = declaration.get("determinism") or "unknown"
+            if determinism == "non_deterministic":
+                row["status"] = "not_reproducible"
+                row["determinism"] = "non_deterministic"
+                reason = declaration.get("determinism_reason")
+                if isinstance(reason, str) and reason:
+                    row["determinism_reason"] = reason
+                    warnings.append(f"not_reproducible:{detector_id}:{reason}")
                 else:
-                    errors.extend(mismatches)
+                    warnings.append(f"not_reproducible:{detector_id}")
+            else:
+                errors.extend(mismatches)
         observed[detector_id] = row
     for detector_id in sorted(set(expected) - set(observed)):
         errors.append(f"detector_not_replayed:{detector_id}")
@@ -2235,6 +2257,85 @@ def _replay_trust_map_inner(
     return errors, warnings, checks
 
 
+def _replay_local_observations(
+    results: list[Mapping[str, Any]],
+    text: str,
+    *,
+    atol: float,
+    determinism_by_detector: Mapping[str, Mapping[str, Any]],
+) -> tuple[list[str], list[str], dict[str, Any]]:
+    """Resolve the installed CPU adapter against recorded successful observations."""
+    if not isinstance(results, list) or any(
+        not isinstance(row, Mapping)
+        or not isinstance(row.get("detector_id"), str)
+        or not row["detector_id"]
+        or (row.get("runtime") is not None and not isinstance(row["runtime"], Mapping))
+        for row in results
+    ):
+        return ["invalid_detector_results_for_replay"], [], {"status": "not_performed"}
+    detector = BuiltinHeuristicDetector()
+    id_counts = Counter(row.get("detector_id") for row in results)
+    selected = []
+    unavailable = {}
+    for row in results:
+        detector_id = row.get("detector_id")
+        if id_counts[detector_id] != 1:
+            reason = "ambiguous_observation"
+        elif detector_id != detector.detector_id or row.get("execution") != "local":
+            reason = "adapter_unavailable"
+        elif row.get("detector_version") != detector.detector_version:
+            reason = "version_unavailable"
+        elif any(
+            row.get(field) is not None
+            for field in (
+                "calibration_id",
+                "calibration",
+                "config_hash",
+                "checkpoint_version",
+                "model_version",
+                "provider_version",
+            )
+        ):
+            reason = "configuration_unavailable"
+        else:
+            selected.append(row)
+            continue
+        unavailable[detector_id] = {"status": "unavailable", "reason": reason}
+    errors, warnings, checks = _replay_detectors(
+        selected,
+        [detector] if selected else [],
+        text,
+        atol=atol,
+        determinism_by_detector=determinism_by_detector,
+        compare_native=True,
+    )
+    checks["detectors"].update(unavailable)
+    warnings.extend(
+        f"detector_replay_unavailable:{key}:{row['reason']}" for key, row in unavailable.items()
+    )
+    if not results:
+        warnings.append("no_recorded_detector_observations")
+    return errors, warnings, checks
+
+
+def _replay_scope(checks: Mapping[str, Any], bundle: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Summarize performed checks without interpreting a passed hash as a detector comparison."""
+    observations = bundle.get("detector_results") if bundle is not None else None
+    failures = bundle.get("detector_failures", []) if bundle is not None else None
+    rows = checks.get("detectors", {}).get("detectors", {})
+    trust_map = checks.get("trust_map", {}).get("trust_map", {})
+    return {
+        "artifact": checks.get("seal", {}).get("status", "unreadable"),
+        "input_hash": checks.get("text", {}).get("status", "not_checked"),
+        "recorded_observations": len(observations) if isinstance(observations, list) else None,
+        "compared_observations": sum(
+            row["status"] in {"observed", "not_reproducible"} for row in rows.values()
+        ),
+        "recorded_failures": len(failures) if isinstance(failures, list) else None,
+        "trust_map_states": trust_map.get("status", "not_checked"),
+    }
+
+
 def replay_case_file(
     case: Mapping[str, Any],
     *,
@@ -2243,37 +2344,36 @@ def replay_case_file(
     registry: EvidenceRegistry | None = None,
     validation_registry: Any | None = None,
     atol: float = 1e-9,
+    replay_local: bool = False,
 ) -> dict[str, Any]:
-    """Replay a sealed case file.
+    """Replay a sealed case using the holder's text and available evidence.
 
-    ``text`` is optional.  Without it, replay verifies structural integrity but
-    cannot re-run detection.  ``registry`` is required to re-derive an
-    evidence-conditioned Trust Map; without it, that check is reported as not
-    performed rather than silently passing.  ``validation_registry`` is the
-    U1 registry used to re-derive a Trust Map v3; a v3 map without it is
-    reported as not re-derived.
+    ``scope`` reports artifact validity, the input hash check, recorded and
+    compared observation counts, recorded failures, and Trust Map state
+    re-derivation. A registry-backed map needs its original ``registry``
+    (v2) or ``validation_registry`` (v3).
 
-    The return gains ``"replay_outcome"``:
+    With ``replay_local=True``, compare recorded successful observations using
+    the matching built-in CPU adapter. Missing text, unavailable observations,
+    an empty observation set or unavailable Trust Map evidence makes this
+    request inconclusive. Explicit ``detectors`` retain the caller-supplied
+    adapter comparison contract.
 
-    - ``"reproduced"`` — no errors and no detector reported
-      ``not_reproducible``;
-    - ``"inconclusive"`` — no errors, but at least one detector was
-      declared ``non_deterministic`` at seal time and its replayed
-      output differed (its check status is ``"not_reproducible"`` and
-      a ``"not_reproducible:<detector_id>"`` warning carries the
-      sealed reason);
-    - ``"failed"`` — any error.
-
-    ``"valid"`` keeps its current meaning (``True`` when there are no
-    errors), so an inconclusive replay is valid-but-inconclusive,
-    made explicit by ``replay_outcome`` and the warning, never
-    silently passed.  Note the caveat: when no detectors are supplied,
-    no detector re-execution was attempted — ``checks["detectors"]``
-    says ``"not_supplied"`` — and ``"reproduced"`` then means only
-    that the seal, text hash and Trust Map checks passed.
+    ``valid`` means there were no errors. Errors produce the outcome
+    ``failed``. A differing output from a declared non-deterministic detector
+    produces ``inconclusive`` and a warning carrying the recorded reason.
+    With neither detector option the legacy outcome can be ``reproduced``
+    with zero comparisons. Consult ``scope`` for the checks performed.
     """
-    if isinstance(atol, bool) or not isinstance(atol, (int, float)) or atol < 0:
-        raise ValueError("atol must be a non-negative number.")
+    if (
+        isinstance(atol, bool)
+        or not isinstance(atol, (int, float))
+        or (isinstance(atol, float) and not math.isfinite(atol))
+        or atol < 0
+    ):
+        raise ValueError("atol must be a finite non-negative number.")
+    if replay_local and detectors is not None:
+        raise ValueError("Choose replay_local or supply detectors explicitly.")
 
     verification = verify_case_file(case)
     errors = list(verification["errors"])
@@ -2285,7 +2385,7 @@ def replay_case_file(
         }
     }
 
-    bundle = case.get("forensic_bundle")
+    bundle = case.get("forensic_bundle") if isinstance(case, Mapping) else None
     if not isinstance(bundle, Mapping):
         return {
             "valid": False,
@@ -2293,6 +2393,7 @@ def replay_case_file(
             "warnings": warnings,
             "checks": checks,
             "replay_outcome": "failed",
+            "scope": _replay_scope(checks, None),
         }
 
     if text is not None:
@@ -2309,10 +2410,17 @@ def replay_case_file(
     profile = (
         input_metadata.get("analysis_profile") if isinstance(input_metadata, Mapping) else None
     )
-    if detectors is not None:
+    local_incomplete = False
+    if detectors is not None or replay_local:
         if text is None:
-            errors.append("text_required_for_detector_replay")
+            if replay_local:
+                warnings.append("text_required_for_detector_replay")
+                local_incomplete = True
+            else:
+                errors.append("text_required_for_detector_replay")
             checks["detectors"] = {"status": "not_performed", "reason": "text_not_supplied"}
+        elif checks["text"]["status"] == "mismatch":
+            checks["detectors"] = {"status": "not_performed", "reason": "text_hash_mismatch"}
         elif (
             isinstance(input_metadata, Mapping)
             and "analysis_profile" in input_metadata
@@ -2322,6 +2430,8 @@ def replay_case_file(
                 "status": "not_performed",
                 "reason": "unsupported_analysis_profile",
             }
+        elif replay_local and not verification["valid"]:
+            checks["detectors"] = {"status": "not_performed", "reason": "invalid_case"}
         else:
             # The sealed observation is the authoritative determinism
             # declaration; fall back to the bundle-recorded value for
@@ -2348,13 +2458,25 @@ def replay_case_file(
                         "determinism": row.get("determinism"),
                         "determinism_reason": row.get("determinism_reason"),
                     }
-            detector_errors, detector_warnings, detector_checks = _replay_detectors(
-                bundle.get("detector_results", []),
-                detectors,
-                prepare_analysis_text(text, profile),
-                atol=float(atol),
-                determinism_by_detector=determinism_by_detector,
-            )
+            replay_text = prepare_analysis_text(text, profile)
+            results = bundle.get("detector_results", [])
+            if replay_local:
+                detector_errors, detector_warnings, detector_checks = _replay_local_observations(
+                    results,
+                    replay_text,
+                    atol=atol,
+                    determinism_by_detector=determinism_by_detector,
+                )
+                local_incomplete = bool(detector_warnings)
+            else:
+                assert detectors is not None
+                detector_errors, detector_warnings, detector_checks = _replay_detectors(
+                    results,
+                    detectors,
+                    replay_text,
+                    atol=atol,
+                    determinism_by_detector=determinism_by_detector,
+                )
             errors.extend(detector_errors)
             warnings.extend(detector_warnings)
             checks["detectors"] = detector_checks
@@ -2380,7 +2502,7 @@ def replay_case_file(
             )
     if errors:
         replay_outcome = "failed"
-    elif not_reproducible:
+    elif not_reproducible or local_incomplete or (replay_local and trust_warnings):
         replay_outcome = "inconclusive"
     else:
         replay_outcome = "reproduced"
@@ -2391,6 +2513,7 @@ def replay_case_file(
         "warnings": warnings,
         "checks": checks,
         "replay_outcome": replay_outcome,
+        "scope": _replay_scope(checks, bundle),
         "note": (
             "Replay establishes reproducibility of the recorded process; it "
             "does not prove authorship."
@@ -2406,6 +2529,7 @@ def replay_case_file_path(
     registry: EvidenceRegistry | None = None,
     validation_registry: Any | None = None,
     atol: float = 1e-9,
+    replay_local: bool = False,
 ) -> dict[str, Any]:
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
@@ -2415,6 +2539,7 @@ def replay_case_file_path(
             "warnings": [],
             "checks": {},
             "replay_outcome": "failed",
+            "scope": _replay_scope({}, None),
         }
     return replay_case_file(
         payload,
@@ -2423,4 +2548,5 @@ def replay_case_file_path(
         registry=registry,
         validation_registry=validation_registry,
         atol=atol,
+        replay_local=replay_local,
     )
