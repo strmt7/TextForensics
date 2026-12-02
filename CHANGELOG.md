@@ -10,6 +10,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 - `benchmark --result-version 2` includes class and decision counts.
   Undefined rates are reported as JSON `null`.
+- Threshold evaluation can emit a v2 result with explicit denominators
+  and the detector's operating point. The verifier accepts both versions.
 - `report` and `case export` accept `--analysis-profile canonical-lf/v1`
   for consistent analysis across LF, CRLF and bare CR input. Python,
   HTTP, WebSocket and MCP report requests accept the same profile.

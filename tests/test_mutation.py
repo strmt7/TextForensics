@@ -925,7 +925,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "318641e64505d97e99670e7a5bffc92281a8d74434c5644538b59fd1285578cd",
+            "00bf3f04931f22812b4def8b6a4a59ecb37373922de797374c4a54acb7300f89",
         ),
         "textforensics.casefile": (
             98,
@@ -1061,7 +1061,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.verify": (
             32,
-            "c5ffe729d553ad331609ca0a88cd846f4aa9c74326f3124d56f213acb22a64a7",
+            "af11312ecd784a6c936cbda5e4803d27b6554b1b882d8f96334ff236df7e8bd9",
         ),
         "textforensics.watermarking": (
             17,
@@ -1912,7 +1912,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         isotonic = [
             e
             for e in unobservable
-            if e["module"] == "textforensics.calibration" and tuple(e["start_pos"]) == (452, 47)
+            if e["module"] == "textforensics.calibration" and tuple(e["start_pos"]) == (455, 47)
         ]
         self.assertEqual(len(isotonic), 2)
         self.assertEqual({e["occurrence"] for e in isotonic}, {36, 37})
@@ -1927,7 +1927,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(coerce_false), 1)
         self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1519, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1522, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False
@@ -2310,14 +2310,14 @@ class EquivalentBaselineTests(unittest.TestCase):
                 24,
                 25,
                 29,
-                32,
                 33,
                 34,
-                37,
+                35,
                 38,
                 39,
                 40,
-                42,
+                41,
+                43,
             },
             "occurrences must match the calibration full-session dump (1937/1539/397/335/62) "
             "plus the W2 proof and F2 re-proof appends, as re-derived by the W2 defect fix: "

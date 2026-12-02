@@ -897,7 +897,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_cmd.add_argument(
         "--benchmark",
-        help="Path to a benchmark result JSON to verify.",
+        help="Path to a benchmark or threshold evaluation result JSON to verify.",
     )
     verify_cmd.add_argument(
         "--all",

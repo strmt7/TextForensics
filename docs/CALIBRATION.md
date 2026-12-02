@@ -245,6 +245,30 @@ hashes, the threshold, the confusion counts and the measured rates.
 Use `evaluation_mode` to distinguish a verified held-out result from a
 diagnostic run.
 
+Select `result_version=2` when serializing an `EvaluationResult` or calling
+`run_calibration_evaluation`. The v2 result includes the same denominators
+as benchmark v2. It records skipped rows and names the scored detector,
+its version, native score direction, and inclusive threshold rule. A zero human
+denominator yields a `null` false-positive rate.
+
+```python
+import json
+from pathlib import Path
+
+from textforensics.calibration import run_calibration_evaluation
+
+run = run_calibration_evaluation("fit.jsonl", "held-out.jsonl", result_version=2)
+Path("evaluation.json").write_text(
+    json.dumps(run["evaluation_result"], allow_nan=False),
+    encoding="utf-8",
+)
+```
+
+`textforensics verify --benchmark evaluation.json` recalculates the rates
+for either version. For v2 it also checks the stated operating point and
+the recorded split metadata for held-out results. Keep the referenced
+datasets and split proof to rerun the measurements or qualify a claim.
+
 ### 4.3 Artifact Loading and Validation
 
 `load_threshold_artifact(path)` checks for a JSON object, a supported

@@ -670,7 +670,7 @@ def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
 
 
 def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
-    """Re-derive benchmark metrics from stored raw counts for consistency.
+    """Re-derive benchmark and threshold evaluation rates from stored counts.
 
     This is an independent implementation of the metrics check in
     ``benchmark._metrics``. It re-computes rates from tp/fp/tn/fn and
@@ -689,8 +689,7 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
     Parameters
     ----------
     result:
-        A benchmark result dict (output of ``benchmark_jsonl`` or
-        ``benchmark_with_calibration_jsonl``).
+        A benchmark result dict or serialized ``EvaluationResult``.
 
     Returns
     -------
@@ -711,9 +710,9 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
         }
 
     schema = result.get("schema", "textforensics.benchmark-result/v1")
-    if schema == "textforensics.benchmark-result/v2":
+    if schema in ("textforensics.benchmark-result/v2", "textforensics.evaluation-result/v2"):
         return _verify_benchmark_v2(result)
-    if schema != "textforensics.benchmark-result/v1":
+    if schema not in ("textforensics.benchmark-result/v1", "textforensics.evaluation-result/v1"):
         return {
             "valid": False,
             "errors": ["unsupported benchmark result schema"],
@@ -804,13 +803,16 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
                     errors.append(f"{metric}: stored={result.get(metric)} recomputed={derived}")
 
     # Dataset fingerprint: exactly 64 lowercase hex characters.
-    fp_str = result.get("dataset_sha256")
+    digest_field = (
+        "test_dataset_hash" if schema == "textforensics.evaluation-result/v1" else "dataset_sha256"
+    )
+    fp_str = result.get(digest_field)
     if (
         not isinstance(fp_str, str)
         or len(fp_str) != 64
         or any(c not in "0123456789abcdef" for c in fp_str)
     ):
-        errors.append("missing or invalid dataset_sha256")
+        errors.append(f"missing or invalid {digest_field}")
 
     # Threshold sanity
     threshold = result.get("threshold")
@@ -869,20 +871,70 @@ def _verify_benchmark_v2(result: dict[str, Any]) -> dict[str, Any]:
         if metric not in result or isinstance(actual, bool) or actual != expected:
             errors.append(f"{metric}: expected {expected!r} from the confusion counts")
 
-    fingerprint = result.get("dataset_sha256")
+    is_threshold_evaluation = result.get("schema") == "textforensics.evaluation-result/v2"
+    digest_field = "test_dataset_hash" if is_threshold_evaluation else "dataset_sha256"
+    fingerprint = result.get(digest_field)
     if (
         not isinstance(fingerprint, str)
         or len(fingerprint) != 64
         or any(c not in "0123456789abcdef" for c in fingerprint)
     ):
-        errors.append("missing or invalid dataset_sha256")
+        errors.append(f"missing or invalid {digest_field}")
     threshold = result.get("threshold")
     if type(threshold) not in (int, float) or (
         isinstance(threshold, float) and not math.isfinite(threshold)
     ):
         errors.append("threshold is not a finite number")
 
+    if is_threshold_evaluation:
+        errors.extend(_threshold_evaluation_errors(result))
+
     return {"valid": not errors, "errors": errors, "recomputed_metrics": recomputed}
+
+
+def _threshold_evaluation_errors(result: dict[str, Any]) -> list[str]:
+    errors = []
+    skipped = result.get("skipped")
+    if type(skipped) is not int or skipped < 0:
+        errors.append("skipped must be a non-negative integer")
+
+    point = result.get("operating_point")
+    if (
+        not isinstance(point, dict)
+        or point.get("score_direction") != "higher_means_ai"
+        or point.get("positive_rule") != "score_gte_threshold"
+    ):
+        errors.append("operating_point must declare the inclusive high-score decision rule")
+    elif any(
+        not isinstance(point.get(field), str) or not point[field].strip()
+        for field in ("detector_id", "detector_version")
+    ):
+        errors.append("operating_point must identify the scored detector and version")
+
+    mode = result.get("evaluation_mode")
+    if mode not in ("diagnostic", "held_out"):
+        errors.append("evaluation_mode must be diagnostic or held_out")
+    elif mode == "held_out":
+        fit_hash = result.get("calibration_dataset_hash")
+        test_hash = result.get("test_dataset_hash")
+        if (
+            not isinstance(fit_hash, str)
+            or len(fit_hash) != 64
+            or any(c not in "0123456789abcdef" for c in fit_hash)
+            or fit_hash == test_hash
+            or result.get("training_hash") != fit_hash
+            or result.get("evaluation_hash") != test_hash
+        ):
+            errors.append("held-out evaluation requires distinct matching dataset fingerprints")
+        overlap = result.get("overlap_count")
+        if (
+            result.get("disjointness_status") != "verified"
+            or type(overlap) is not int
+            or overlap != 0
+            or result.get("contamination_detected") is not False
+        ):
+            errors.append("held-out evaluation requires recorded verified disjointness")
+    return errors
 
 
 # ---------------------------------------------------------------------------

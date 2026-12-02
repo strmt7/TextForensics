@@ -60,6 +60,7 @@ from .benchmark import (
     DatasetFormatError,
     _compute_sample_hashes,
     _describe_overlap,
+    _explicit_rate_fields,
     _load_scores,
     _metrics,
     _threshold_candidates,
@@ -80,6 +81,7 @@ __all__ = [
     "THRESHOLD_SELECTION_SCHEMA",
     "THRESHOLD_CALIBRATION_SCHEMA",
     "EVALUATION_RESULT_SCHEMA",
+    "EVALUATION_RESULT_V2_SCHEMA",
     "CalibrationCurve",
     "CalibrationArtifact",
     "CalibrationResult",
@@ -116,6 +118,7 @@ THRESHOLD_SELECTION_SCHEMA = "textforensics.threshold-selection/v1"
 THRESHOLD_CALIBRATION_SCHEMA = "textforensics.calibration/v1"
 #: Schema of the evaluation results produced by ``evaluate_threshold``.
 EVALUATION_RESULT_SCHEMA = "textforensics.evaluation-result/v1"
+EVALUATION_RESULT_V2_SCHEMA = "textforensics.evaluation-result/v2"
 _DISJOINTNESS_PROOF_SCHEMA = "textforensics.disjointness-proof/v1"
 #: Current calibration-curve contract (v3): temperature input semantics
 #: are explicit (``"probability"`` or ``"logit"``).  See module docstring.
@@ -1736,10 +1739,15 @@ class EvaluationResult:
     overlap_count: int = -1
     training_hash: str = ""
     evaluation_hash: str = ""
+    detector_id: str | None = field(default=None, repr=False, compare=False, kw_only=True)
+    detector_version: str | None = field(default=None, repr=False, compare=False, kw_only=True)
+    skipped: int = field(default=0, repr=False, compare=False, kw_only=True)
 
-    def to_dict(self) -> dict[str, Any]:
-        """Serialize to dictionary."""
-        return {
+    def to_dict(self, *, result_version: int = 1) -> dict[str, Any]:
+        """Serialize v1 or opt in to explicit rates and scorer metadata in v2."""
+        if type(result_version) is not int or result_version not in (1, 2):
+            raise ValueError("Evaluation result version must be 1 or 2.")
+        record: dict[str, Any] = {
             "schema": EVALUATION_RESULT_SCHEMA,
             "created_at_utc": datetime.now(UTC).isoformat(),
             "threshold": self.threshold,
@@ -1763,6 +1771,24 @@ class EvaluationResult:
             "training_hash": self.training_hash,
             "evaluation_hash": self.evaluation_hash,
         }
+        if result_version == 2:
+            if any(
+                not isinstance(value, str) or not value.strip()
+                for value in (self.detector_id, self.detector_version)
+            ):
+                raise ValueError("Evaluation result v2 requires the observed detector identity.")
+            record.update(
+                schema=EVALUATION_RESULT_V2_SCHEMA,
+                skipped=self.skipped,
+                operating_point={
+                    "detector_id": self.detector_id,
+                    "detector_version": self.detector_version,
+                    "score_direction": "higher_means_ai",
+                    "positive_rule": "score_gte_threshold",
+                },
+                **_explicit_rate_fields(record),
+            )
+        return record
 
 
 def select_threshold(
@@ -2013,6 +2039,9 @@ def evaluate_threshold(
         evaluation_hash=(
             disjointness_proof.evaluation_hash if disjointness_proof is not None else test_hash
         ),
+        detector_id=BuiltinHeuristicDetector.detector_id,
+        detector_version=BuiltinHeuristicDetector.detector_version,
+        skipped=skipped,
     )
 
 
@@ -2143,6 +2172,7 @@ def run_calibration_evaluation(
     target_fpr: float = 0.01,
     strict: bool = True,
     diagnostic: bool = False,
+    result_version: int = 1,
 ) -> dict[str, Any]:
     """Run the full calibration + evaluation pipeline.
 
@@ -2165,6 +2195,7 @@ def run_calibration_evaluation(
         strict: Whether to fail on invalid JSON
         diagnostic: Allow a contaminated/unknown proof to produce a
             diagnostic result instead of raising
+        result_version: Version of the serialized evaluation result
 
     Returns:
         Dict with calibration_result, evaluation_result, and validation
@@ -2212,6 +2243,6 @@ def run_calibration_evaluation(
 
     return {
         "calibration_result": calibration_result.to_dict(),
-        "evaluation_result": evaluation_result.to_dict(),
+        "evaluation_result": evaluation_result.to_dict(result_version=result_version),
         "validation": validation,
     }

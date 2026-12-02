@@ -1079,7 +1079,15 @@ def benchmark_result_v2(result: dict[str, Any]) -> dict[str, Any]:
     """Export a result from either benchmark function with explicit denominators."""
     if result.get("schema") != "textforensics.benchmark-result/v1":
         raise ValueError("Benchmark v2 export requires a benchmark-result/v1 result.")
+    return {
+        **result,
+        "schema": "textforensics.benchmark-result/v2",
+        **_explicit_rate_fields(result),
+    }
 
+
+def _explicit_rate_fields(result: dict[str, Any]) -> dict[str, Any]:
+    """Return recorded rates with their denominators and undefined values."""
     human = result["tn"] + result["fp"]
     ai = result["tp"] + result["fn"]
     predicted_ai = result["tp"] + result["fp"]
@@ -1092,8 +1100,6 @@ def benchmark_result_v2(result: dict[str, Any]) -> dict[str, Any]:
         "false_positive_rate": human,
     }
     return {
-        **result,
-        "schema": "textforensics.benchmark-result/v2",
         "denominators": {
             "decisions": result["evaluated"],
             "human": human,

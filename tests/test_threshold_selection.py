@@ -6,6 +6,7 @@ import json
 import math
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -21,7 +22,10 @@ from textforensics.calibration import (
     select_threshold,
     validate_no_contamination,
 )
+from textforensics.cli import main
+from textforensics.detectors import BuiltinHeuristicDetector
 from textforensics.probe_metrics import tpr_at_fpr
+from textforensics.verify import verify_benchmark
 
 # Standard test samples
 HUMAN_SAMPLE = (
@@ -794,6 +798,79 @@ class RunCalibrationEvaluationEdgeCases(unittest.TestCase):
 
             self.assertIn("calibration_result", result)
             self.assertIn("evaluation_result", result)
+
+
+def test_evaluation_result_v2_reports_unknown_fpr_and_replays_both_versions(tmp_path):
+    dataset = tmp_path / "ai-only.jsonl"
+    write_evaluation_dataset(dataset, n_human=0, n_ai=3)
+    with dataset.open("a", encoding="utf-8") as handle:
+        handle.write("omitted invalid row\n")
+    result = evaluate_threshold(dataset, threshold=0.5, strict=False)
+
+    legacy = result.to_dict()
+    assert legacy["schema"] == "textforensics.evaluation-result/v1"
+    assert legacy["false_positive_rate"] == 0.0
+    assert "operating_point" not in legacy
+    assert verify_benchmark(legacy)["valid"]
+
+    v2 = json.loads(json.dumps(result.to_dict(result_version=2), allow_nan=False))
+    assert v2["schema"] == "textforensics.evaluation-result/v2"
+    assert v2["evaluation_mode"] == "diagnostic"
+    assert v2["skipped"] == 1
+    assert v2["denominators"]["decisions"] == 3
+    assert v2["denominators"]["ai"] == 3
+    assert v2["denominators"]["human"] == 0
+    assert v2["false_positive_rate"] is None
+    assert v2["specificity"] is None
+    assert v2["operating_point"] == {
+        "detector_id": BuiltinHeuristicDetector.detector_id,
+        "detector_version": BuiltinHeuristicDetector.detector_version,
+        "score_direction": "higher_means_ai",
+        "positive_rule": "score_gte_threshold",
+    }
+    assert verify_benchmark(v2)["recomputed_metrics"]["false_positive_rate"] is None
+    assert verify_benchmark(v2)["valid"]
+    assert not verify_benchmark({**v2, "false_positive_rate": 0.0})["valid"]
+    assert not verify_benchmark({**v2, "skipped": -1})["valid"]
+
+    with pytest.raises(ValueError, match="version must be 1 or 2"):
+        result.to_dict(result_version=True)
+    invalid = replace(result, detector_id=" ", skipped=0)
+    assert invalid == result
+    assert repr(invalid) == repr(result)
+    with pytest.raises(ValueError, match="requires the observed detector identity"):
+        invalid.to_dict(result_version=2)
+
+
+def test_v2_held_out_result_is_verified_through_the_cli(tmp_path, monkeypatch, capsys):
+    train = tmp_path / "fit.jsonl"
+    evaluation = tmp_path / "eval.jsonl"
+    write_calibration_dataset(train)
+    write_evaluation_dataset(evaluation, n_human=0, n_ai=3)
+    run = run_calibration_evaluation(train, evaluation, result_version=2)
+    result = run["evaluation_result"]
+    assert result["evaluation_mode"] == "held_out"
+    assert result["training_hash"] == result["calibration_dataset_hash"]
+    assert result["evaluation_hash"] == result["test_dataset_hash"]
+    assert result["false_positive_rate"] is None
+
+    artifact = tmp_path / "evaluation.json"
+    artifact.write_text(json.dumps(result, allow_nan=False), encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["textforensics", "verify", "--benchmark", str(artifact)])
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out)["overall_valid"]
+
+    for changed in (
+        {"evaluation_hash": result["training_hash"]},
+        {"overlap_count": False},
+        {"disjointness_status": "unknown"},
+        {"evaluation_mode": "unrecognized"},
+        {"operating_point": {**result["operating_point"], "score_direction": "lower_means_ai"}},
+        {"operating_point": {**result["operating_point"], "detector_version": None}},
+    ):
+        verified = verify_benchmark({**result, **changed})
+        assert not verified["valid"], changed
+        assert verified["errors"], changed
 
 
 if __name__ == "__main__":
