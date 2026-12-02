@@ -115,6 +115,17 @@ https://github.com/NLP2CT/DetectRL
 Designed around realistic conditions such as prompt variation, human revision, writing errors, varying length and robustness scenarios.
 [NeurIPS 2024 paper](https://proceedings.neurips.cc/paper_files/paper/2024/hash/b61bdf7e9f64c04ec75a26e781e2ad51-Abstract-Datasets_and_Benchmarks_Track.html)
 
+### DetectRL-X
+
+Wu et al. evaluate eight languages across six domains and distinguish
+direct generation from polishing, expansion and condensation. The
+authors' open dataset card says the strategy files reuse training pairs
+and align held-out samples across strategies. Preserve source grouping
+across files when comparing strategies and report paired outcomes. Adding
+another strategy does not increase the count of independent source texts.
+Keep the original split, language and editing operation in the run manifest.
+[ACL 2026 paper](https://aclanthology.org/2026.acl-long.1773/) · [Authors' dataset card](https://huggingface.co/datasets/WUJUNCHAO/DetectRL-X)
+
 ### M4
 https://github.com/mbzuai-nlp/M4
 

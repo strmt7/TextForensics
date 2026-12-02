@@ -175,6 +175,19 @@ agreed on 51,476 binomial records, including a zero denominator. These
 are software checks. The qualified worst-slice human FPR remains unknown.
 [Native benchmark](CALIBRATION.md#35-measuring-detector-native-decisions) · [Evidence report card](evidence/report-card.md)
 
+### DetectRL-X ingestion
+
+The streaming reader now stops its structural scan at the end of each
+row, including when a quoted escape crosses the read boundary. The object
+limit uses the original UTF-8 bytes, including CRLF within a row. On one
+Linux CPython 3.12.3 host the same 3,000 synthetic rows (1,621,891 bytes)
+took 47.531 seconds before the change and 0.090 seconds after it. Both
+reads returned all input rows in order. Across CPython 3.11–3.15, each
+interpreter also passed 2,100 multilingual row serializations at the
+exact byte limit and rejected the same rows one byte below it. The
+original 879 MB corpus was outside this timing measurement.
+[Reader regressions](../tests/test_datasets.py) · [Benchmark design](RESEARCH.md#detectrl-x)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |

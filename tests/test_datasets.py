@@ -2010,6 +2010,26 @@ class DetectRLXFileTests(unittest.TestCase):
         )
         self.assertEqual(len(list(iter_detectrl_x_rows(path))), 2)
 
+    def test_iter_measures_the_original_utf8_row_bytes(self) -> None:
+        path = self.dir / "multilingual.json"
+        for row in ['{"text":"été 水 🌿"}', '{\r\n"text":"CRLF"\r\n}']:
+            with self.subTest(row=row):
+                raw = row.encode("utf-8")
+                path.write_bytes(b" [ " + raw + b" ]\n")
+                self.assertEqual(
+                    list(iter_detectrl_x_rows(path, max_object_bytes=len(raw))),
+                    [(0, json.loads(row))],
+                )
+                with self.assertRaisesRegex(DatasetFetchError, "byte object budget"):
+                    list(iter_detectrl_x_rows(path, max_object_bytes=len(raw) - 1))
+
+    def test_iter_accepts_a_quoted_escape_split_across_reads(self) -> None:
+        path = self.dir / "quoted.json"
+        prefix = '[{"text":"'
+        text = ("[" * 120).ljust((1 << 20) - len(prefix) - 1, "x")
+        path.write_bytes((prefix + text + '\\"end"}]').encode("utf-8"))
+        self.assertEqual(list(iter_detectrl_x_rows(path)), [(0, {"text": text + '"end'})])
+
     def test_iter_rejects_jsonl_and_bare_object(self) -> None:
         jsonl = self.dir / "rows.jsonl"
         jsonl.write_text(json.dumps(self._row("train")) + "\n", encoding="utf-8")

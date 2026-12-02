@@ -61239,26 +61239,26 @@ reason = "Domain-equivalent mutant (_verify_timestamp_token): `if not point_der 
 id = "textforensics.datasets:core/NumberReplacer:200"
 module = "textforensics.datasets"
 operator = "core/NumberReplacer"
-occurrence = 200
-start_pos = [2480, 73]
-end_pos = [2480, 74]
+occurrence = 202
+start_pos = [2476, 73]
+end_pos = [2476, 74]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "1"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the literal `1` in `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing the literal `1` with `2` changes no observable behaviour."
 
 [[equivalent]]
 id = "textforensics.datasets:core/NumberReplacer:201"
 module = "textforensics.datasets"
 operator = "core/NumberReplacer"
-occurrence = 201
-start_pos = [2480, 73]
-end_pos = [2480, 74]
+occurrence = 203
+start_pos = [2476, 73]
+end_pos = [2476, 74]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "1"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the literal `1` in `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing the literal `1` with `0` changes no observable behaviour."
 
 [[equivalent]]
@@ -61266,12 +61266,12 @@ id = "textforensics.datasets:core/ReplaceAndWithOr:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceAndWithOr"
 occurrence = 24
-start_pos = [2526, 19]
-end_pos = [2526, 22]
+start_pos = [2522, 19]
+end_pos = [2522, 22]
 function = "iter_detectrl_x_rows"
 kind = "domain-equivalent"
 source_text = "and"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `if eof and not buf` guard at datasets.py:2396 (post-row separator check). The mutant differs from the original only on the state (eof=True, buf non-empty). That state is unreachable here: eof becomes True only when a _fill returns '' — the JSONDecodeError handler's such fill is followed by a deterministic-failing retry that raises 'not parseable JSON' before any row completes, and _skip_ws's leaves buf empty; once eof is True _fill is a no-op, so buf can only shrink. Hence at this guard eof=True implies buf is empty, where both the original and the mutant fire identically. (The loop-top twin at datasets.py:2335 IS reachable in that state — the handler's final fill + continue lands there — and is killable; this post-row guard is not.)"
 
 [[equivalent]]
@@ -61279,8 +61279,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_Add:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_Add"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61291,8 +61291,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_BitAnd:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_BitAnd"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61303,8 +61303,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_BitXor:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_BitXor"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61315,8 +61315,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_Div:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_Div"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61327,8 +61327,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_FloorDiv:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_FloorDiv"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61339,8 +61339,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_LShift:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_LShift"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61351,8 +61351,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_Mod:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_Mod"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61363,8 +61363,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_Mul:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_Mul"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61375,8 +61375,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_Pow:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_Pow"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61387,8 +61387,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_RShift:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_RShift"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61399,8 +61399,8 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_BitOr_Sub:24"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_BitOr_Sub"
 occurrence = 24
-start_pos = [2366, 35]
-end_pos = [2366, 36]
+start_pos = [2362, 35]
+end_pos = [2362, 36]
 function = "iter_detectrl_x_rows"
 kind = "arg"
 annotation = "str | Path"
@@ -61411,12 +61411,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Mul_Div:18"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Mul_Div"
 occurrence = 18
-start_pos = [2314, 45]
-end_pos = [2314, 46]
+start_pos = [2310, 45]
+end_pos = [2310, 46]
 function = "_check_raw_json_nesting_depth"
 kind = "domain-equivalent"
 source_text = "*"
-source_fingerprint = "b9c39c743c6792bc3c562e07a35629b153b0b63ddcd51a28fc2627b6a3c82482"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "137839f15332ab6759bd5ed957c55d21e4fdae73c1e9f42121fe568ba0bd2ac5"
 reason = "_check_raw_json_nesting_depth: the `*,` keyword-only marker at datasets.py:2184. Every caller passes its keyword-only arguments by keyword (call-site survey: the sole production caller iter_detectrl_x_rows at datasets.py:2363 passes max_depth= and row_index= by keyword, and all tests pass them by keyword); no caller passes them positionally, so replacing the marker with `/` (positional-only) is unobservable in the reachable call graph."
 
 [[equivalent]]
@@ -61424,12 +61424,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Mul_Div:19"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Mul_Div"
 occurrence = 19
-start_pos = [2366, 43]
-end_pos = [2366, 44]
+start_pos = [2362, 43]
+end_pos = [2362, 44]
 function = "iter_detectrl_x_rows"
 kind = "domain-equivalent"
 source_text = "*"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `*,` keyword-only marker at datasets.py:2236. Every caller passes max_object_bytes by keyword or omits it (call-site survey: the sole production caller sample_detectrl_x_rows at datasets.py:2436 omits it; all tests omit it or pass max_object_bytes= by keyword); no caller passes it positionally, so replacing the marker with `/` (positional-only) is unobservable in the reachable call graph."
 
 [[equivalent]]
@@ -61437,12 +61437,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_Add:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_Add"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `+` changes no observable behaviour."
 
 [[equivalent]]
@@ -61450,12 +61450,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_BitAnd:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_BitAnd"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `&` changes no observable behaviour."
 
 [[equivalent]]
@@ -61463,12 +61463,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_BitOr:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_BitOr"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `|` changes no observable behaviour."
 
 [[equivalent]]
@@ -61476,12 +61476,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_BitXor:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_BitXor"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `^` changes no observable behaviour."
 
 [[equivalent]]
@@ -61489,12 +61489,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_Div:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_Div"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `/` changes no observable behaviour."
 
 [[equivalent]]
@@ -61502,12 +61502,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_FloorDiv:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_FloorDiv"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `//` changes no observable behaviour."
 
 [[equivalent]]
@@ -61515,12 +61515,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_LShift:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_LShift"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `<<` changes no observable behaviour."
 
 [[equivalent]]
@@ -61528,12 +61528,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_Mod:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_Mod"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `%` changes no observable behaviour."
 
 [[equivalent]]
@@ -61541,12 +61541,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_Mul:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_Mul"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `*` changes no observable behaviour."
 
 [[equivalent]]
@@ -61554,12 +61554,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_Pow:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_Pow"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `**` changes no observable behaviour."
 
 [[equivalent]]
@@ -61567,12 +61567,12 @@ id = "textforensics.datasets:core/ReplaceBinaryOperator_Sub_RShift:7"
 module = "textforensics.datasets"
 operator = "core/ReplaceBinaryOperator_Sub_RShift"
 occurrence = 7
-start_pos = [2480, 71]
-end_pos = [2480, 72]
+start_pos = [2476, 71]
+end_pos = [2476, 72]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "-"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index - 1` in the \"expected ',' or ']'\" error message at datasets.py:2350. The message sits in the `if not expect_element` branch at datasets.py:2348, which is unreachable: expect_element is read only there (grep over datasets.py), the only assignment to False is at datasets.py:2393, and the post-yield separator handling (datasets.py:2395-2411) resolves it on every path (True / return / raise) before the next loop top, while _peek/_fill/_skip_ws never touch it — so the loop top is only ever reached with expect_element True. The f-string is never evaluated, so replacing `-` with `>>` changes no observable behaviour."
 
 [[equivalent]]
@@ -61580,12 +61580,12 @@ id = "textforensics.datasets:core/ReplaceComparisonOperator_Eq_LtE:18"
 module = "textforensics.datasets"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
 occurrence = 18
-start_pos = [2339, 21]
-end_pos = [2339, 23]
+start_pos = [2335, 21]
+end_pos = [2335, 23]
 function = "_check_raw_json_nesting_depth"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "b9c39c743c6792bc3c562e07a35629b153b0b63ddcd51a28fc2627b6a3c82482"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "137839f15332ab6759bd5ed957c55d21e4fdae73c1e9f42121fe568ba0bd2ac5"
 reason = "_check_raw_json_nesting_depth: the `depth == 0` return at datasets.py:2209. The scanned text always begins with the current object's opening bracket — the sole production caller iter_detectrl_x_rows passes buf whose first non-whitespace character is `{` (verified at datasets.py:2353, which raises unless char == '{', and _peek strips leading whitespace) — so depth starts at 0, rises to 1 on the opening bracket, and can only reach <= 0 by passing through 0, where both the original and the mutant return. The mutant's extra return condition (depth < 0) needs a leading closer, which no caller can produce."
 
 [[equivalent]]
@@ -61593,8 +61593,8 @@ id = "textforensics.datasets:core/ReplaceComparisonOperator_Gt_GtE:3"
 module = "textforensics.datasets"
 operator = "core/ReplaceComparisonOperator_Gt_GtE"
 occurrence = 3
-start_pos = [2358, 21]
-end_pos = [2358, 22]
+start_pos = [2354, 21]
+end_pos = [2354, 22]
 function = "_json_value_depth"
 kind = "domain-equivalent"
 source_text = ">"
@@ -61606,12 +61606,12 @@ id = "textforensics.datasets:core/ReplaceComparisonOperator_Gt_NotEq:5"
 module = "textforensics.datasets"
 operator = "core/ReplaceComparisonOperator_Gt_NotEq"
 occurrence = 5
-start_pos = [2470, 25]
-end_pos = [2470, 26]
+start_pos = [2466, 25]
+end_pos = [2466, 26]
 function = "iter_detectrl_x_rows"
 kind = "domain-equivalent"
 source_text = ">"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: the `index > 0` guard at datasets.py:2340 (trailing-comma check inside the `]` branch). index starts at 0 and is only ever incremented (datasets.py:2331, 2391), so it is never negative and `index != 0` coincides with `index > 0` on every reachable state."
 
 [[equivalent]]
@@ -61619,12 +61619,12 @@ id = "textforensics.datasets:core/ReplaceFalseWithTrue:8"
 module = "textforensics.datasets"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 8
-start_pos = [2523, 29]
-end_pos = [2523, 34]
+start_pos = [2519, 29]
+end_pos = [2519, 34]
 function = "iter_detectrl_x_rows"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "9eee6b79f21bd3158ee86175619fb6a3bc99c0cf3afed6b1c8ba487a2d410796"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4ca9c7652322ded61a14102ffbf014833a73193a688dd0e294279702c9af0b54"
 reason = "iter_detectrl_x_rows: `expect_element = False` at datasets.py:2393. The flag is read only at datasets.py:2348, inside the `if not expect_element` branch, which is unreachable: the post-yield separator handling (datasets.py:2395-2411) resolves expect_element on every path (True / return / raise) before the next loop top, and _peek/_fill/_skip_ws never touch it. The separator handling itself does not consult the flag, so setting it True after a row changes no observable behaviour."
 
 # --- F2 re-proof entries (audit W4, 2026-11-15) ------------------

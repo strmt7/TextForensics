@@ -958,7 +958,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.datasets": (
             18,
-            "49cace400abcab06b99c8eeed61c54b9f2d22c22c34df616c0bc3b8334904f61",
+            "2da7ca523cc71e0de23d1d9981359cba65fc60f050265f87b2bd6f84000d9863",
         ),
         "textforensics.detection_cache": (
             21,
@@ -1686,8 +1686,8 @@ class EquivalentBaselineTests(unittest.TestCase):
                 131,
                 192,
                 193,
-                200,
-                201,
+                202,
+                203,
                 234,
                 235,
                 236,
@@ -2011,11 +2011,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         # 2466 -> 2480, 2509 -> 2523.)
         datasets_unobs = [e for e in unobservable if e["module"] == "textforensics.datasets"]
         self.assertEqual(len(datasets_unobs), 14)
-        self.assertEqual({e["occurrence"] for e in datasets_unobs}, {7, 8, 200, 201})
+        self.assertEqual({e["occurrence"] for e in datasets_unobs}, {7, 8, 202, 203})
         self.assertEqual({e["function"] for e in datasets_unobs}, {"iter_detectrl_x_rows"})
         self.assertEqual(
             {tuple(e["start_pos"]) for e in datasets_unobs},
-            {(2480, 71), (2480, 73), (2523, 29)},
+            {(2476, 71), (2476, 73), (2519, 29)},
         )
         self.assertEqual({e["source_text"] for e in datasets_unobs}, {"-", "1", "False"})
         self.assertEqual(len({e["source_fingerprint"] for e in datasets_unobs}), 1)
@@ -2158,12 +2158,12 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (1559, 41),
                 (1561, 37),
                 (1566, 20),
-                (2314, 45),
-                (2339, 21),
-                (2358, 21),
-                (2366, 43),
-                (2470, 25),
-                (2526, 19),
+                (2310, 45),
+                (2335, 21),
+                (2354, 21),
+                (2362, 43),
+                (2466, 25),
+                (2522, 19),
             },
         )
         self.assertEqual(

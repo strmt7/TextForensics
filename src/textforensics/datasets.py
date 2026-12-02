@@ -2302,13 +2302,9 @@ below every Python's recursion budget, so the same input is rejected
 on every supported version.
 """
 
-# A JSON string literal, or an unterminated string running to the end of
-# the (possibly partial) buffer. Used to strip string contents before
-# counting bracket depth, so brackets inside strings are not mistaken
-# for structure. The second alternative matches a trailing unterminated
-# string so a partial buffer does not mis-count brackets inside it.
-_JSON_STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"|"(?:\\.|[^"\\])*$')
-_JSON_BRACKET_RE = re.compile(r"[{\[\]}]")
+# Skip each quoted string, including a partial string ending in a lone
+# backslash at a read boundary. Only structural brackets populate the group.
+_JSON_TOKEN_RE = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*(?:"|\\?\Z)|([{}\[\]])', re.DOTALL)
 
 
 def _check_raw_json_nesting_depth(text: str, *, max_depth: int, row_index: int) -> None:
@@ -2316,17 +2312,17 @@ def _check_raw_json_nesting_depth(text: str, *, max_depth: int, row_index: int) 
 
     Runs before ``json`` decodes the text, so a hostile deeply nested
     row is rejected without the decoder first building the nested
-    structure in memory. Strings are stripped first (brackets inside
-    them are data, not structure). The scan stops when the current
+    structure in memory. The scan skips quoted strings and stops when the current
     object's closing bracket brings the depth back to zero, so it never
     looks past the object being decoded; if the text runs out with the
     object still open the input is partial and no conclusion is drawn —
     the decoder will ask for more data and the scan runs again.
     """
-    stripped = _JSON_STRING_RE.sub("", text)
     depth = 0
-    for match in _JSON_BRACKET_RE.finditer(stripped):
-        char = match.group()
+    for match in _JSON_TOKEN_RE.finditer(text):
+        char = match[1]
+        if char is None:
+            continue
         if char in "[{":
             depth += 1
             if depth > max_depth:
@@ -2403,7 +2399,7 @@ def iter_detectrl_x_rows(path: str | Path, *, max_object_bytes: int = 16 * 1024 
     buf = ""
     eof = False
     chunk_size = 1 << 20
-    with path.open("r", encoding="utf-8") as handle:
+    with path.open("r", encoding="utf-8", newline="") as handle:
 
         def _fill() -> bool:
             nonlocal buf, eof
@@ -2509,7 +2505,7 @@ def iter_detectrl_x_rows(path: str | Path, *, max_object_bytes: int = 16 * 1024 
                 # Backstop: the decoder accepted a structure the raw-text
                 # scan missed (e.g. a future json behaviour change).
                 raise DatasetFetchError(f"detectrl_x: row {index} exceeds the nesting-depth budget")
-            if end > max_object_bytes:
+            if len(buf[:end].encode("utf-8")) > max_object_bytes:
                 raise DatasetFetchError(
                     f"detectrl_x: row {index} exceeds the {max_object_bytes}-byte object budget"
                 )
