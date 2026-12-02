@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any
@@ -311,6 +312,15 @@ def _local_evidence_options(args: argparse.Namespace, *, replay: bool = False) -
             if value is not None
         }
     )
+    if args.evidence_config:
+        from .evidence_context import load_evidence_context
+
+        if args.evidence_registry or args.evidence_root or args.evidence_split:
+            raise ValueError("Choose --evidence-config or individual evidence paths.")
+        context = load_evidence_context(args.evidence_config)
+        if replay:
+            return context.replay_options()
+        return {**context.report_options(), **creation}
     if not args.evidence_registry:
         if args.evidence_root or args.evidence_split or creation:
             raise ValueError("Evidence options require --evidence-registry.")
@@ -1333,6 +1343,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     for command in (report, case_export, case_verify):
         command.add_argument(
+            "--evidence-config",
+            metavar="TOML",
+            help="Use a local registry, artifact directory and per-record splits from this file.",
+        )
+        command.add_argument(
             "--evidence-registry", metavar="FILE", help="Local validation evidence registry."
         )
         command.add_argument(
@@ -1378,13 +1393,12 @@ def _settings_with_overrides(
     allow_remote: bool | None = None,
     access_log: bool | None = None,
 ) -> Settings:
-    return Settings(
+    return replace(
+        base,
         host=host or base.host,
         port=port if port is not None else base.port,
-        max_input_bytes=base.max_input_bytes,
         allow_remote=(allow_remote if allow_remote is not None else base.allow_remote),
         access_log=access_log if access_log is not None else base.access_log,
-        log_level=base.log_level,
     )
 
 

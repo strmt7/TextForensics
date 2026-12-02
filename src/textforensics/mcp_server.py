@@ -55,11 +55,13 @@ def _server():
         raise SystemExit("Install MCP support with: pip install 'textforensics[mcp]'") from exc
 
     from .engine import analyze_text, compare_texts
+    from .evidence_context import service_evidence_options
     from .features import audit_naturalness
     from .localize import localize_text
     from .report import build_forensic_bundle
 
     settings = Settings.from_env()
+    evidence = service_evidence_options(settings.evidence_config)
     from ._build_info import get_version
 
     mcp = MCPServer("TextForensics", version=get_version())
@@ -107,6 +109,7 @@ def _server():
             execution_policy=policy,
             analysis_profile=analysis_profile,
             declared_conditions=declared_conditions,
+            **evidence,
         ).to_dict()
         return dumped(bundle)
 
@@ -130,6 +133,7 @@ def _server():
             execution_policy=policy,
             analysis_profile=analysis_profile,
             declared_conditions=declared_conditions,
+            **evidence,
         ).to_dict()
         return dumped(seal_case_file(bundle))
 

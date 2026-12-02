@@ -136,6 +136,51 @@ The other supported fields are `domain_genre`, `generator` and
 with observed cues under `input_conditions.cues`. A declaration describes
 the input and can select an evidence slice. It cannot establish authorship.
 
+### Configuring evidence for a service
+
+Set `TEXTFORENSICS_EVIDENCE_CONFIG` to a local TOML file before starting
+the API, browser service or MCP server. Paths resolve from that file's
+directory. Use the detector validation registry accepted by
+`--evidence-registry`. The claim-to-evidence catalog in
+`docs/evidence/registry.json` serves the documentation gate.
+
+```toml
+version = 1
+registry = "validation-evidence.json"
+artifact_root = "artifacts"
+max_age_days = 90
+fpr_ceiling = 0.05
+
+[splits."example-record-id"]
+fit = "datasets/fit.jsonl"
+evaluation = "datasets/evaluation.jsonl"
+```
+
+Replace `example-record-id` with the record's actual `evidence_id`. Each
+split table binds a fit and evaluation pair to that record. Records without
+a supplied proof remain ineligible for held-out support. An overlapping
+pair yields a contaminated proof. The service refuses an unreadable split,
+an unknown record ID or an invalid policy.
+
+At startup the service loads the registry, computes each distinct split
+proof once and verifies the referenced artifact bytes. Restart after
+changing the configuration, registry or split inputs. Each report checks
+the referenced artifacts again and hashes shared files once per check.
+An unavailable or changed measurement prevents a report from using it.
+This verification reads the local files, so budget for their size when
+serving concurrent reports. Case files carry the policy and split-proof
+digest. Holders retain the input files locally for independent replay.
+
+```bash
+textforensics report --file input.txt --evidence-config evidence.toml
+textforensics case verify case.json --evidence-config evidence.toml
+```
+
+The CLI also accepts this file for `case export` and ZIP verification.
+Individual evidence paths and a configuration file are mutually exclusive.
+On creation, explicit CLI assessment time or policy options take precedence.
+Replay uses the policy recorded by the case.
+
 ## 1. Monitoring
 
 ### 1.1 Detector Health

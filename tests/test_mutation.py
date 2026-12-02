@@ -952,7 +952,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "deb172ecd5d8347ea23fdbeb694d6a2838cf1a45553f1d5bf89c4db5319d71b8",
+            "ed2990987de06105066b6535c59b994aeda37b86716e5233d31eace04d4de3d4",
         ),
         "textforensics.consensus": (
             28,
@@ -992,11 +992,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "a28665b9c3477bbfae729a31c18c567dcae18762d5f6b93110dd980c32d00601",
+            "3fe55e8432bded2dc3327296f98e3e74c050a7250ca7a1a8402de03419cd42c9",
         ),
         "textforensics.execution_policy": (
             24,
-            "a014ba38200b31d37b0b08d6e8e4222f7864713b87505292ac1bc608ea76ce62",
+            "07be0954cce0ff0715aa9b02759a7e903b93f074a43f2a7a4c063d96b1de6425",
         ),
         "textforensics.explain": (
             12,
@@ -1036,7 +1036,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "a7b44865a19ec7a437288a33fcac42f6b844d5dc4029a91f9a414163647c8e8d",
+            "1cc383fcc70b7203ec93ff10a0bb3d4044b2b042471c555ce8d819cfd8f17171",
         ),
         "textforensics.result_codec": (
             25,
@@ -1088,7 +1088,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.web_ui.main": (
             14,
-            "4a3b5328e5223f2732ef252b3e7e6e96a5c5e06d267356c418381eceb6bb8439",
+            "7243fdebd4c8074cdba449e76083a1bb44282e435922032e8a05cabc2df7c1d7",
         ),
         "textforensics.workspace_integrity": (
             9,
@@ -1682,7 +1682,6 @@ class EquivalentBaselineTests(unittest.TestCase):
                 89,
                 94,
                 95,
-                97,
                 100,
                 105,
                 130,
@@ -2662,7 +2661,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (398, 4),
                 (429, 4),
                 (483, 4),
-                (526, 42),
+                (530, 42),
             },
         )
         self.assertEqual({e["source_text"] for e in exec_domain}, {"*", "=="})

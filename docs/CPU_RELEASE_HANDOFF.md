@@ -373,14 +373,17 @@ New registry-backed cases record the clock, age limit, FPR ceiling, split
 proof digest and requirement to recheck the original artifact bytes. JSON
 and ZIP replay accept the holder's inputs. The CLI recomputes split checks
 from two local files. Python callers can provide distinct proofs by record
-ID. Historic cases retain their existing reader. The HTTP service, browser
-and MCP still need a configured evidence source.
-[Local evidence replay](OPERATIONS.md#replay-with-a-local-evidence-registry)
+ID. Historic cases retain their existing reader. HTTP, browser and MCP
+services can load the same owner-configured registry and per-record
+split proofs. A case holder can use that configuration in the CLI.
+[Service configuration](OPERATIONS.md#configuring-evidence-for-a-service)
 
-1. Connect the server transports to a locally configured registry and
-   artifact store. Resolve the service owner's dataset inputs at startup.
-   Pass the resulting proofs and policy to the common report builder.
-   Keep local paths out of request parameters and portable reports.
+1. The services verify the original artifacts at startup and for each
+   report. Each unique file is hashed once per check. Measure request
+   latency with the intended production registry and expected concurrency
+   before sizing an instance. Repeat with multiple records sharing a large
+   benchmark file. Record registry size, unique bytes, concurrency and
+   p50/p95 latency with the tested build and storage configuration.
 2. Require both dataset roles, hashes, row counts and a full group check for
    current evidence. Make incomplete legacy records readable and retain their
    recorded historical status for inspection.
@@ -399,9 +402,10 @@ and MCP still need a configured evidence source.
    result. A deterministic case export also preserves the assessment
    instant of a registry-backed v3 Trust Map. Extend v3 replay to identify
    custom ceilings and externally supplied longitudinal summaries.
-5. Wire CLI, HTTP and MCP options through the common builder. Run a case
-   containing matching evidence, a mismatched threshold, an inapplicable
-   editing regime, and a missing proof through every supported transport.
+5. HTTP, both browser report routes, streaming and MCP now exercise a
+   matching record and a missing split proof. HTTP case creation and CLI
+   replay rederive the same states. Complete end-to-end qualification
+   against licensed records for multiple thresholds and editing regimes.
 
 See [evidence eligibility](../src/textforensics/evidence.py) and
 [validation context](../src/textforensics/validation.py).

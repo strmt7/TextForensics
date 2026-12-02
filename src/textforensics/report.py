@@ -40,6 +40,7 @@ from .evidence import (
     EvidenceProofs,
     EvidenceRegistry,
     load_registry,
+    require_verified_artifacts,
     split_proof_digest,
 )
 from .execution_policy import (
@@ -489,13 +490,9 @@ def build_forensic_bundle(
     if verify_evidence:
         if registry is None:
             raise ValueError("verify_evidence requires a registry.")
-        verification = registry.verify_artifacts(root=evidence_root or ".")
+        verification = require_verified_artifacts(registry, evidence_root or ".")
         registry_verified = verification.verified
         artifact_verification = verification
-        if not verification.verified:
-            raise ValueError(
-                "Evidence artifact verification failed: " + "; ".join(verification.errors[:5])
-            )
 
     if detectors is None:
         # Resolved at call time (not bound at import) so the canonical

@@ -153,6 +153,10 @@ class EvidenceError(ValueError):
     """Raised when evidence or registry data violates the public contract."""
 
 
+class EvidenceArtifactError(EvidenceError):
+    """A referenced local measurement could not be verified against its registry."""
+
+
 # ---------------------------------------------------------------------------
 # Primitive helpers
 # ---------------------------------------------------------------------------
@@ -1101,6 +1105,13 @@ def split_proof_digest(proofs: EvidenceProofs | None) -> str | None:
     return _sha256_payload({key: proof.to_dict() for key, proof in proofs.items()})
 
 
+def validate_assessment_policy(max_age_days: int, fpr_ceiling: float) -> None:
+    """Validate the freshness window and human false-positive ceiling for an assessment."""
+    _require_int(max_age_days, "max_age_days", minimum=1)
+    if not 0 < _require_number(fpr_ceiling, "fpr_ceiling") <= 1:
+        raise EvidenceError("fpr_ceiling must be in (0, 1].")
+
+
 @dataclass(frozen=True, slots=True)
 class EvidenceAssessment:
     """Portable inputs to an assessment of an EvidenceRegistry snapshot."""
@@ -1117,9 +1128,7 @@ class EvidenceAssessment:
             raise EvidenceError("Unsupported evidence assessment.")
         instant = _parse_iso8601(self.assessed_at_utc, "assessed_at_utc")
         object.__setattr__(self, "assessed_at_utc", instant.isoformat())
-        _require_int(self.max_age_days, "max_age_days", minimum=1)
-        if not 0 < _require_number(self.fpr_ceiling, "fpr_ceiling") <= 1:
-            raise EvidenceError("fpr_ceiling must be in (0, 1].")
+        validate_assessment_policy(self.max_age_days, self.fpr_ceiling)
         if not isinstance(self.requires_artifact_verification, bool):
             raise EvidenceError("requires_artifact_verification must be a boolean.")
         if self.split_proof_sha256 is not None:
@@ -2327,6 +2336,7 @@ class EvidenceRegistry:
         current = _coerce_now(now).isoformat()
         errors: list[str] = []
         rows: dict[str, dict[str, Any]] = {}
+        digests: dict[Path, str] = {}
 
         for record in self._records:
             record_errors: list[str] = []
@@ -2354,7 +2364,14 @@ class EvidenceRegistry:
                     record_errors.append(f"{label} is missing: {path_value}")
                     checks[label] = {"path": path_value, "ok": False, "reason": "missing"}
                     continue
-                actual = sha256_file(candidate)
+                try:
+                    if candidate not in digests:
+                        digests[candidate] = sha256_file(candidate)
+                except OSError:
+                    record_errors.append(f"{label} could not be read: {path_value}")
+                    checks[label] = {"path": path_value, "ok": False, "reason": "unreadable"}
+                    continue
+                actual = digests[candidate]
                 ok = actual == hash_value
                 checks[label] = {
                     "path": path_value,
@@ -2386,6 +2403,17 @@ class EvidenceRegistry:
 
 def load_registry(path: str | Path, *, verify_id: bool = True) -> EvidenceRegistry:
     return EvidenceRegistry.load(path, verify_id=verify_id)
+
+
+def require_verified_artifacts(
+    registry: EvidenceRegistry, root: str | Path
+) -> RegistryVerification:
+    verification = registry.verify_artifacts(root=root)
+    if not verification.verified:
+        raise EvidenceArtifactError(
+            "Evidence artifact verification failed: " + "; ".join(verification.errors[:5])
+        )
+    return verification
 
 
 def empty_registry() -> EvidenceRegistry:

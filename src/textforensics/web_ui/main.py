@@ -11,6 +11,7 @@ import uuid
 import webbrowser
 from collections import OrderedDict
 from contextlib import suppress
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -49,6 +50,7 @@ from ..config import (
 )
 from ..detectors import list_detector_health, list_detector_metadata
 from ..emergency_stop import EmergencyStopError
+from ..evidence import EvidenceArtifactError
 from ..execution_policy import (
     ExecutionCancelled,
     ExecutionPolicy,
@@ -520,7 +522,10 @@ def _require_web() -> None:
 def create_web_app(settings: Settings | None = None) -> FastAPI:
     """Create the FastAPI web application with WebSocket support."""
     _require_web()
+    from ..evidence_context import service_evidence_options
+
     active_settings = settings or Settings.from_env()
+    evidence = service_evidence_options(active_settings.evidence_config)
 
     app = FastAPI(
         title="TextForensics Web UI",
@@ -819,6 +824,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                 execution_policy=policy,
                 analysis_profile=req.analysis_profile,
                 declared_conditions=req.declared_conditions,
+                **evidence,
             )
             result = bundle.to_dict()
             analysis_id = store_analysis(result)
@@ -878,6 +884,11 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                 execution_policy=policy,
                 analysis_profile=payload.get("analysis_profile"),
                 declared_conditions=declared,
+                **evidence,
+            )
+        except EvidenceArtifactError:
+            return JSONResponse(
+                status_code=500, content={"error": "Configured evidence unavailable."}
             )
         except ValueError:
             return JSONResponse(status_code=400, content={"error": "invalid request"})
@@ -1258,6 +1269,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                         observations=detector_results,
                         analysis_profile=analysis_profile,
                         declared_conditions=declared,
+                        **evidence,
                     )
                     result_data = bundle.to_dict()
                     analysis_id = await asyncio.to_thread(store_analysis, result_data)
@@ -1333,7 +1345,8 @@ def serve_web(
     An explicit argument overrides the environment.
     """
     env_settings = Settings.from_env()
-    settings = Settings(
+    settings = replace(
+        env_settings,
         host=host if host is not None else env_settings.host,
         port=port if port is not None else env_settings.port,
         max_input_bytes=max_input_bytes

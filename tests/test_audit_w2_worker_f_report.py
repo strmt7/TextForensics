@@ -772,13 +772,13 @@ EXPECTED_PROBE_REPORT_BUNDLE = [
     ),
     (
         "verify-fail-1",
-        ("raise", "ValueError", "Evidence artifact verification failed: bad artifact"),
+        ("raise", "EvidenceArtifactError", "Evidence artifact verification failed: bad artifact"),
     ),
     (
         "verify-fail-6",
         (
             "raise",
-            "ValueError",
+            "EvidenceArtifactError",
             "Evidence artifact verification failed: err0; err1; err2; err3; err4",
         ),
     ),

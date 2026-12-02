@@ -57,10 +57,12 @@ if BaseModel is not None:
 def create_app(settings: Settings | None = None):
     _require_api()
     from .engine import analyze_text, compare_texts
+    from .evidence_context import service_evidence_options
     from .features import audit_naturalness
     from .report import build_forensic_bundle
 
     active_settings = settings or Settings.from_env()
+    evidence = service_evidence_options(active_settings.evidence_config)
     app = FastAPI(
         title="TextForensics",
         version=get_version(),
@@ -235,6 +237,7 @@ def create_app(settings: Settings | None = None):
             execution_policy=policy,
             analysis_profile=req.analysis_profile,
             declared_conditions=req.declared_conditions,
+            **evidence,
         ).to_dict()
 
     @app.post("/v1/report")

@@ -16,6 +16,15 @@ records. The report presents the resulting Trust Map, disagreement and
 limitations. Case export carries the evidence and replay metadata across
 installations. [Research findings](RESEARCH.md#findings-from-the-december-2026-review) · [Current handoff](CPU_RELEASE_HANDOFF.md)
 
+Service deployments share a local evidence configuration with case replay.
+The operator supplies the registry, artifact directory, policy and any
+fit/evaluation pairs. HTTP, browser and MCP clients supply the text and
+its known conditions. The service computes split proofs when it loads
+the configuration and rechecks the measurement bytes for each report.
+The case records the policy, assessment instant and proof digest. A holder
+with the same inputs can reproduce its Trust Map on another installation.
+[Configuration and replay](OPERATIONS.md#configuring-evidence-for-a-service)
+
 The source census at `b7010d6` parsed and tokenized 63 package Python
 files (57,620 lines), 51 engineering scripts (36,941 lines), and 266 Python
 test files (169,931 lines). It also parsed the tracked JSON and TOML

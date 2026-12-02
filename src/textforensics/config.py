@@ -79,6 +79,7 @@ class Settings:
     allow_remote: bool = False
     access_log: bool = False
     log_level: str = "INFO"
+    evidence_config: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -124,6 +125,7 @@ class Settings:
             allow_remote=allow_remote,
             access_log=access_log,
             log_level=log_level,
+            evidence_config=os.getenv(_ENV_PREFIX + "EVIDENCE_CONFIG") or None,
         )
 
 

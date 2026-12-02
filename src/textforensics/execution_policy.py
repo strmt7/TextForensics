@@ -518,6 +518,10 @@ def error_status_for_exception(exc: BaseException) -> int:
         return 503
     if isinstance(exc, (RemoteConsentError, ExecutionPolicyError)):
         return 422
+    from .evidence import EvidenceArtifactError
+
+    if isinstance(exc, EvidenceArtifactError):
+        return 500
     if isinstance(exc, ValueError):
         return 413 if "exceeds" in str(exc) else 422
     return 500
