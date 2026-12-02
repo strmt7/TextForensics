@@ -270,6 +270,23 @@ byte for byte across file, argument and standard input. Each install
 also preserved 8,322 source spans across 1,600 saved inputs.
 [Source-span checkpoint](https://github.com/strmt7/TextForensics/commit/f5b8cdf6caa9835a070aba46f03eb24217d79816) · [Sentence boundary comparison](RESEARCH.md#findings-from-the-december-2026-review)
 
+The typed-registry checkpoint `3b215f9` passed 7,486 CPU tests and
+8,666 subtests with five skips. On each supported Python version, 600
+saved registries retained their original identifiers, serialized contents
+and slice matches. Five wheel installations and a 3.12 source
+installation replayed pre-change JSON and ZIP cases with the original
+evidence. The independent clean builds reproduced both distributions.
+[Typed registry](https://github.com/strmt7/TextForensics/commit/3b215f999473ecfce771798ccc4f059ab99054d5)
+
+The hosted mutation run for `c27b35e` stopped before running any
+mutants. The unchanged benchmark, calibration and case-file tests took
+34.1 seconds locally against the previous 30-second limit. Repeating the
+same comparison with the measured limit completed the unmodified tests in
+34.9 seconds, saved a 70-second limit and killed the one sampled mutant.
+That one-item run verifies the harness. A full-budget diff is a separate
+check. An unavailable Git reference now produces a failed summary.
+[Hosted failure](https://github.com/strmt7/TextForensics/actions/runs/46930222830) · [Running mutation tests](../CONTRIBUTING.md#23-mutation-testing)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |

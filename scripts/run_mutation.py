@@ -205,9 +205,11 @@ import argparse
 import ast
 import hashlib
 import json
+import math
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -1992,30 +1994,13 @@ def build_toml_config(
 
 
 def get_changed_modules(base_sha: str, target_modules: list[str]) -> list[str]:
-    """Get list of changed modules from git diff."""
-    try:
-        result = run_command(["git", "diff", "--name-only", f"{base_sha}...HEAD"])
-        if result.returncode != 0:
-            print(f"Git diff failed: {result.stderr}", file=sys.stderr)
-            return []
-
-        changed_files = result.stdout.strip().split("\n")
-        changed_modules = []
-
-        for file in changed_files:
-            file = file.strip()
-            if not file:
-                continue
-            # Convert file path to module name
-            if file.startswith("src/textforensics/") and file.endswith(".py"):
-                module = file.replace("src/", "").replace(".py", "").replace("/", ".")
-                if module in target_modules:
-                    changed_modules.append(module)
-
-        return changed_modules
-    except Exception as e:
-        print(f"Error getting changed modules: {e}", file=sys.stderr)
-        return []
+    """List changed targets, propagating an unreadable Git comparison."""
+    result = run_command(["git", "diff", "--name-only", "-z", f"{base_sha}...HEAD", "--"])
+    result.check_returncode()
+    changed = set(result.stdout.split("\0"))
+    return sorted(
+        module for module in target_modules if f"src/{module.replace('.', '/')}.py" in changed
+    )
 
 
 def _trim_session_to_budget(session_path: Path, budget: int) -> tuple[int, int]:
@@ -2051,7 +2036,7 @@ def run_cosmic_ray(
     modules: list[str],
     config_path: Path,
     session_name: str,
-    timeout: int = DEFAULT_TIMEOUT,
+    timeout: int | None = None,
     budget: int = DEFAULT_BUDGET,
     project_root: Path | None = None,
     exec_timeout: int | None = None,
@@ -2073,42 +2058,49 @@ def run_cosmic_ray(
     """
     root = project_root or Path.cwd()
     base = load_base_config(config_path)
-    effective_timeout = float(
-        timeout if timeout is not None else base.get("timeout", DEFAULT_TIMEOUT)
-    )
+    timeout_floor = float(base.get("timeout", DEFAULT_TIMEOUT) if timeout is None else timeout)
+    if not math.isfinite(timeout_floor) or timeout_floor <= 0:
+        raise ValueError("The per-test timeout must be a positive finite number.")
+    # Allow the original suite to finish before setting the automatic mutant limit.
+    baseline_timeout = max(600.0, timeout_floor) if timeout is None else timeout_floor
     excluded = base.get("excluded-modules", [])
 
     with tempfile.TemporaryDirectory(prefix="cosmic-ray-") as tmpdir:
         tmp = Path(tmpdir)
         run_config = tmp / "cosmic-ray.toml"
-        toml_text = build_toml_config(modules, root, effective_timeout, excluded)
-        run_config.write_text(toml_text)
+        baseline_config = build_toml_config(modules, root, baseline_timeout, excluded)
+        run_config.write_text(baseline_config, encoding="utf-8")
         session_path = (root / f"{session_name}.sqlite").resolve()
         baseline_session = tmp / "baseline.sqlite"
         dump_path = root / f"{session_name}.json"
-        # Persist the exact per-run config before exec starts: the
-        # tempdir config is deleted on exit, and a resume needs the
-        # same test-command / timeout the session was started with.
-        resume_toml = root / "mutation-results" / f"{session_name}.toml"
-        resume_toml.parent.mkdir(parents=True, exist_ok=True)
-        resume_toml.write_text(toml_text)
-        print(f"Resume config written to {resume_toml}")
-
         # 1. Baseline: the unmutated test command must pass.
         print(f"Running baseline tests for {len(modules)} module(s)...")
-        result = run_command(
-            [
-                "cosmic-ray",
-                "baseline",
-                str(run_config),
-                "--session-file",
-                str(baseline_session),
-            ],
-            timeout=600,
-        )
+        started = time.monotonic()
+        try:
+            result = run_command(
+                [
+                    "cosmic-ray",
+                    "baseline",
+                    str(run_config),
+                    "--session-file",
+                    str(baseline_session),
+                ],
+                timeout=math.ceil(baseline_timeout) + 60,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"Could not run baseline tests: {exc}", file=sys.stderr)
+            return 1, [{"error": "baseline_failed", "stderr": str(exc)}]
         if result.returncode != 0:
             print(f"Baseline tests failed: {result.stderr or result.stdout}", file=sys.stderr)
             return 1, [{"error": "baseline_failed", "stderr": result.stderr}]
+
+        elapsed = time.monotonic() - started
+        effective_timeout = (
+            max(timeout_floor, math.ceil(2 * elapsed)) if timeout is None else timeout_floor
+        )
+        print(f"Baseline passed in {elapsed:.1f}s. Per-mutant timeout: {effective_timeout:g}s.")
+        toml_text = build_toml_config(modules, root, effective_timeout, excluded)
+        run_config.write_text(toml_text, encoding="utf-8")
 
         # 2. Init: build the session (all core operators, all occurrences).
         print(f"Initialising mutation session for {len(modules)} module(s)...")
@@ -2119,6 +2111,11 @@ def run_cosmic_ray(
         if result.returncode != 0:
             print(f"Session init failed: {result.stderr or result.stdout}", file=sys.stderr)
             return 1, [{"error": "init_failed", "stderr": result.stderr}]
+
+        resume_toml = root / "mutation-results" / f"{session_name}.toml"
+        resume_toml.parent.mkdir(parents=True, exist_ok=True)
+        resume_toml.write_text(toml_text, encoding="utf-8")
+        print(f"Resume config written to {resume_toml}")
 
         # 3. Enforce the budget (8.x has no --max-mutations).
         if budget > 0:
@@ -2276,6 +2273,23 @@ def check_results(summary_path: Path) -> int:
     # Legitimate no-op: nothing relevant changed. This is a pass, not a
     # failure — it must stay distinguishable from "mutation failed".
     if summary.get("skipped_reason") == SKIPPED_REASON_NO_CHANGES:
+        counts = (
+            "total",
+            "killed",
+            "surviving",
+            "timeout",
+            "error",
+            "skipped",
+            "incompetent",
+            "pending",
+            "equivalent",
+            "unexplained_surviving",
+        )
+        if any(summary.get(name, 0) != 0 for name in counts) or summary.get(
+            "stale_baseline_entries"
+        ):
+            print("A no-change summary contains mutation results or errors.")
+            return 1
         print("[OK] No relevant modules changed - mutation testing skipped (pass).")
         return 0
 
@@ -2348,27 +2362,7 @@ def check_results(summary_path: Path) -> int:
 
 def _no_op_summary() -> dict[str, Any]:
     """Summary for the legitimate no-op case (nothing relevant changed)."""
-    return {
-        "total": 0,
-        "killed": 0,
-        "surviving": 0,
-        "timeout": 0,
-        "error": 0,
-        "skipped": 0,
-        "incompetent": 0,
-        "pending": 0,
-        "equivalent": 0,
-        "equivalent_mutants": [],
-        "equivalent_dormant": 0,
-        "equivalent_dormant_ids": [],
-        "equivalent_superseded": 0,
-        "equivalent_superseded_ids": [],
-        "unexplained_surviving": 0,
-        "unexplained_mutants": [],
-        "stale_baseline_entries": [],
-        "baseline_entries": 0,
-        "skipped_reason": SKIPPED_REASON_NO_CHANGES,
-    }
+    return {**parse_results([]), "skipped_reason": SKIPPED_REASON_NO_CHANGES}
 
 
 def main() -> int:
@@ -2431,7 +2425,9 @@ def main() -> int:
         "resume procedure is printed — the session is resumed with --resume.",
     )
     parser.add_argument(
-        "--timeout", type=int, default=DEFAULT_TIMEOUT, help="Timeout per test run (seconds)"
+        "--timeout",
+        type=int,
+        help="Exact time limit per test run in seconds (default: at least the configured floor and twice the measured baseline)",
     )
     parser.add_argument(
         "--budget",
@@ -2461,6 +2457,9 @@ def main() -> int:
     if args.check_results:
         return check_results(Path(args.check_results))
 
+    if args.timeout is not None and args.timeout <= 0:
+        print("--timeout must be positive", file=sys.stderr)
+        return 1
     if args.exec_timeout is not None and args.exec_timeout < 0:
         print(f"--exec-timeout must be >= 0 (got {args.exec_timeout})", file=sys.stderr)
         return 1
@@ -2537,7 +2536,15 @@ def main() -> int:
         print(f"Mutating explicitly requested modules: {', '.join(modules)}")
     elif args.mode == "diff":
         print(f"Running diff-based mutation against {args.base_sha}")
-        modules = get_changed_modules(args.base_sha, TARGET_MODULES)
+        try:
+            modules = get_changed_modules(args.base_sha, TARGET_MODULES)
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(
+                f"Could not determine changed modules: {getattr(exc, 'stderr', '') or exc}",
+                file=sys.stderr,
+            )
+            write_summary(parse_results({"error": "git_diff_failed"}), Path("mutation-results"))
+            return 1
         if not modules:
             print("No relevant modules changed - skipping mutation testing")
             write_summary(_no_op_summary(), Path("mutation-results"))

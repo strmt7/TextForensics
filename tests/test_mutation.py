@@ -20,6 +20,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 def _load_runner(runner_path: Path):
@@ -621,6 +622,68 @@ class CosmicRayIntegrationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, f"No-op summary must pass: {result.stdout}")
         finally:
             Path(temp_path).unlink(missing_ok=True)
+
+    def test_unavailable_git_comparison_fails_and_records_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [sys.executable, str(self.runner_path), "--base-sha", "missing-ref"],
+                cwd=directory,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Could not determine changed modules", result.stderr)
+            path = Path(directory) / "mutation-results" / "summary.json"
+            summary = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(summary["error"], 1)
+            self.assertNotIn("skipped_reason", summary)
+            self.assertEqual(self.runner.check_results(path), 1)
+
+    def test_no_change_marker_requires_an_empty_successful_comparison(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "summary.json"
+            for field in ("error", "pending", "total", "surviving", "stale_baseline_entries"):
+                with self.subTest(field=field):
+                    value = ["stale"] if field == "stale_baseline_entries" else 1
+                    path.write_text(json.dumps({**self.runner._no_op_summary(), field: value}))
+                    self.assertEqual(self.runner.check_results(path), 1)
+
+    def test_baseline_sets_the_resumable_timeout_and_honors_an_explicit_limit(self):
+        seen = {}
+
+        def invoke(cmd, **kwargs):
+            seen[cmd[1]] = tomllib.loads(Path(cmd[2]).read_text())["cosmic-ray"]
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        for requested, elapsed, expected in ((None, 34.1, 69), (None, 1.0, 30), (47, 21.3, 47)):
+            with (
+                self.subTest(requested=requested, elapsed=elapsed),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                (root / "tests").mkdir()
+                (root / "tests/test_benchmark.py").touch()
+                seen.clear()
+                with (
+                    patch.object(self.runner, "run_command", side_effect=invoke),
+                    patch.object(self.runner, "time") as clock,
+                    patch.object(self.runner, "_trim_session_to_budget", return_value=(8, 1)),
+                    patch.object(self.runner, "_exec_session", return_value=(0, [])),
+                ):
+                    clock.monotonic.side_effect = (1000.0, 1000.0 + elapsed)
+                    code, _ = self.runner.run_cosmic_ray(
+                        ["textforensics.benchmark"],
+                        root / "missing.toml",
+                        "sample",
+                        timeout=requested,
+                        project_root=root,
+                    )
+                self.assertEqual(code, 0)
+                self.assertEqual(seen["baseline"]["timeout"], requested or 600)
+                self.assertEqual(seen["init"]["timeout"], expected)
+                self.assertEqual(seen["baseline"]["test-command"], seen["init"]["test-command"])
+                config = tomllib.loads((root / "mutation-results/sample.toml").read_text())
+                self.assertEqual(config["cosmic-ray"], seen["init"])
 
     def test_runner_check_results_bare_zero_fails(self):
         """Verify a zero summary WITHOUT the marker still fails (not a vacuous pass)."""
