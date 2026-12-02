@@ -58,6 +58,15 @@ sampling target. The comparison still checks each workload's mean
 against a 1.20 ratio.
 [Hosted timing](https://github.com/strmt7/TextForensics/actions/runs/46757113836)
 
+The later threshold checkpoint `240df5f` passed all 19 hosted CI jobs and
+33 claims. The source-identical threshold change passed 7,317 tests and
+8,611 subtests with seven skips locally. Its hosted benchmark passed 12
+matched comparisons and nine end-to-end checks. The separate hosted
+regression reported a Python 3.12 drift-target crash. Python 3.11 and
+3.13 passed. A normal Python 3.12 installed run compared all 34 packaged
+probes. The hosted failure is still open.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/46833779309) · [Benchmark](https://github.com/strmt7/TextForensics/actions/runs/46832618586) · [Hosted regression](https://github.com/strmt7/TextForensics/actions/runs/46832617087)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -148,35 +157,30 @@ Start with [benchmark metrics](../src/textforensics/benchmark.py),
 
 ### 2. Version the analyzed text representation and replay outcome
 
-**Current gap.** A report hash uses canonical LF. Some detectors still receive
-the original Python text. A string containing two bare carriage returns can
-share a digest with its LF counterpart and produce a different paragraph count
-or score. Older report and case artifacts may depend on the historical
-processing sequence. Some replay summaries also treat the absence of a
-detector check as a successful set of supplied checks.
+The optional `canonical-lf/v1` profile gives the same scores, input
+counts, conditions and digest to logically identical LF, CRLF and bare CR
+input. The report records it alongside the input counts. The WebSocket
+normalizes before streaming detector rows and reuses those observations
+in the final bundle. Case replay selects the recorded profile. A legacy
+fixture still needs the original line endings to reproduce its score,
+even when the LF input matches its content hash. Tests exercise Python,
+CLI files and stdin, HTTP, browser batch and streaming, and MCP.
+[Analysis profiles](OPERATIONS.md#portable-analysis-input)
 
-A synthetic bare-CR fixture reproduced the scoring difference in direct Python,
-CLI stdin, HTTP, WebSocket streaming, and MCP. CLI file input produced the LF
-result. All six paths reported the same content hash for LF, CRLF, and bare CR.
-
-1. Build a reference matrix for original strings, CLI files and stdin, HTTP
-   submissions, streamed browser results and MCP. Use LF, CRLF, bare CR,
-   combining characters and multilingual paragraph boundaries. Record
-   the logical digest and each observed detector input and output.
-2. Define an explicit analysis-input profile for new runs. Apply normalization
-   once before any detector, condition extraction or robustness computation.
-   Ensure browser streaming passes observations from that same profile to
-   the report builder.
-3. Store the profile with new results. Preserve the current digest contract
-   and use legacy processing for replay of an older record. Compare
-   version-matched detector observations using their own native semantics.
-4. Report separate outcomes for artifact readability, input hash equality,
-   detector checks performed, and Trust Map checks performed. Use inconclusive
-   when a requested replay cannot run. Validate the compatibility of any
-   public result-status change before updating CLI or MCP consumers.
-5. Add parity fixtures and old-artifact replay fixtures. Include identical
-   logical inputs from different transports and adverse controls with
-   multiple source records or missing replay inputs.
+1. Define which new workflows should select the portable profile
+   automatically. Keep the compatibility tests for consumers and stored
+   artifacts. Qualify any changed detector observations before applying a
+   matching validation record to that workflow.
+2. Compare version-matched detector observations using their own native
+   semantics. Define inputs and outcomes for requests to replay a detector
+   whose version or provider observation was unavailable.
+3. Report separate outcomes for artifact readability, input hash equality,
+   detector checks performed, and Trust Map checks performed. Some current
+   replay summaries say reproduced when detectors were omitted. Use
+   inconclusive when a requested replay cannot run. Validate public status
+   compatibility before updating CLI or MCP consumers.
+4. Extend replay fixtures with adverse controls involving multiple source
+   records and missing replay inputs.
 
 Check [input hashing](../src/textforensics/ledger.py),
 [report construction](../src/textforensics/report.py), and

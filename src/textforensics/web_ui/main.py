@@ -38,6 +38,7 @@ from .._bounded_json import bounded_json_loads
 from .._build_info import get_version
 from .._report_render import _calibrated_display, _calibrated_value, _text_items
 from .._report_render import render_html_report as _build_html_report
+from ..analysis_input import AnalysisProfile, prepare_analysis_text
 from ..config import (
     Settings,
     ensure_bind_allowed,
@@ -477,6 +478,7 @@ if BaseModel is not None:
 
     class TextRequest(BaseModel):
         text: str
+        analysis_profile: AnalysisProfile | None = None
 
     class AnalyzeResponse(BaseModel):
         success: bool
@@ -810,7 +812,9 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
             policy = ExecutionPolicy.default_local_only(
                 max_input_bytes=active_settings.max_input_bytes
             )
-            bundle = build_forensic_bundle(checked(req.text), execution_policy=policy)
+            bundle = build_forensic_bundle(
+                checked(req.text), execution_policy=policy, analysis_profile=req.analysis_profile
+            )
             result = bundle.to_dict()
             analysis_id = store_analysis(result)
             return AnalyzeResponse(success=True, data=result, analysis_id=analysis_id)
@@ -861,7 +865,12 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
             policy = ExecutionPolicy.default_local_only(
                 max_input_bytes=active_settings.max_input_bytes
             )
-            bundle = await run_in_threadpool(build_forensic_bundle, text, execution_policy=policy)
+            bundle = await run_in_threadpool(
+                build_forensic_bundle,
+                text,
+                execution_policy=policy,
+                analysis_profile=payload.get("analysis_profile"),
+            )
         except ValueError:
             return JSONResponse(status_code=400, content={"error": "invalid request"})
         return JSONResponse(status_code=200, content=bundle.to_dict())
@@ -1161,6 +1170,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                 # ── Existing analysis protocol ────────────────────
                 elif msg_type == "analyze":
                     text = message.get("text", "")
+                    analysis_profile = message.get("analysis_profile")
                     if not isinstance(text, str):
                         await websocket.send_json(_ws_error_body(422))
                         continue
@@ -1178,7 +1188,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                     # Validate input (oversize -> 413, invalid -> 422;
                     # constant messages only, connection stays open).
                     try:
-                        validated_text = checked(text)
+                        validated_text = prepare_analysis_text(checked(text), analysis_profile)
                     except HTTPException as exc:
                         await websocket.send_json(_ws_error_body(exc.status_code))
                         continue
@@ -1236,6 +1246,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                         validated_text,
                         execution_policy=policy,
                         observations=detector_results,
+                        analysis_profile=analysis_profile,
                     )
                     result_data = bundle.to_dict()
                     analysis_id = await asyncio.to_thread(store_analysis, result_data)

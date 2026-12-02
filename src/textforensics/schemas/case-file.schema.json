@@ -380,6 +380,13 @@
     },
     "forensic_bundle": {
       "properties": {
+        "input": {
+          "properties": {
+            "analysis_profile": {
+              "const": "canonical-lf/v1"
+            }
+          }
+        },
         "schema": {
           "enum": [
             "textforensics.forensic-bundle/v1",

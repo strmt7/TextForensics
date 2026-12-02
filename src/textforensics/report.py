@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from .analysis_input import AnalysisProfile, prepare_analysis_text
 from .conditions import InputConditions, extract_conditions
 from .consensus import family_balanced_consensus
 from .detectors import (
@@ -427,6 +428,7 @@ def build_forensic_bundle(
     cancellation: CancellationToken | None = None,
     disjointness: Any | None = None,
     observations: Iterable[Mapping[str, Any]] | None = None,
+    analysis_profile: AnalysisProfile | None = None,
 ) -> ForensicBundle:
     """Build the forensic bundle for ``text``.
 
@@ -443,9 +445,18 @@ def build_forensic_bundle(
     ``RemoteNotConsented`` failure row); an observation for an unknown
     detector, or a prediction row for a skipped detector, fails
     closed with :class:`ValueError`.
+
+    With ``analysis_profile="canonical-lf/v1"``, CRLF and bare CR become
+    LF before detector execution, condition extraction, and robustness
+    probes. If supplying observations, prepare the text before collecting
+    them and pass that prepared text here.
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")
+    prepared_text = prepare_analysis_text(text, analysis_profile)
+    if observations is not None and prepared_text != text:
+        raise ValueError("Precomputed observations require text prepared for the analysis profile.")
+    text = prepared_text
     if registry is not None and registry_path is not None:
         raise ValueError("Pass registry or registry_path, not both.")
     if deterministic and fixed_timestamp is not None:
@@ -647,14 +658,15 @@ def build_forensic_bundle(
             "deprecated": True,
         }
 
+    input_metadata: dict[str, Any] = {**counts, "raw_text_included": False}
+    if analysis_profile is not None:
+        input_metadata["analysis_profile"] = analysis_profile
+
     return ForensicBundle(
         schema=BUNDLE_SCHEMA,
         generated_at_utc=generated_at_utc,
         content_sha256=text_sha256(text),
-        input={
-            **counts,
-            "raw_text_included": False,
-        },
+        input=input_metadata,
         input_conditions=conditions.to_dict(),
         detector_results=detector_results,
         detector_failures=detector_failures,

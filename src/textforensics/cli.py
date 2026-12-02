@@ -14,6 +14,7 @@ from ._build_info import (
     get_version,
     verify_build_identity,
 )
+from .analysis_input import CANONICAL_LF
 from .atomic_io import write_text_output
 from .benchmark import (
     DatasetFormatError,
@@ -734,6 +735,9 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--file", "-f")
     report.add_argument("--text", "-t", help="Provide text directly instead of --file or stdin.")
     report.add_argument("--from-bundle", metavar="PATH", help="Render a saved JSON bundle as HTML.")
+    report.add_argument(
+        "--analysis-profile", choices=(CANONICAL_LF,), help="Use LF newlines for analysis."
+    )
     report.add_argument("--ledger")
     report.add_argument("--output", "-o")
     report.add_argument(
@@ -764,6 +768,9 @@ def build_parser() -> argparse.ArgumentParser:
     case_export.add_argument("--file", "-f")
     case_export.add_argument(
         "--text", "-t", help="Provide text directly instead of --file or stdin."
+    )
+    case_export.add_argument(
+        "--analysis-profile", choices=(CANONICAL_LF,), help="Use LF newlines for analysis."
     )
     case_export.add_argument("--ledger")
     case_export.add_argument("--output", "-o", required=True)
@@ -1424,6 +1431,7 @@ def _render_saved_report(args: argparse.Namespace) -> int:
         args.ledger,
         args.fixed_timestamp,
         args.remote_detector,
+        args.analysis_profile,
     )
     if (
         args.rich
@@ -1941,6 +1949,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             deterministic=args.deterministic,
             fixed_timestamp=args.fixed_timestamp,
             execution_policy=_policy_for_cli(args, settings),
+            analysis_profile=args.analysis_profile,
         )
         data = bundle.to_dict()
         if args.deterministic:
@@ -1976,6 +1985,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 deterministic=args.deterministic,
                 fixed_timestamp=args.fixed_timestamp,
                 execution_policy=_policy_for_cli(args, settings),
+                analysis_profile=args.analysis_profile,
             )
             bundle_dict = bundle.to_dict()
             if args.deterministic:

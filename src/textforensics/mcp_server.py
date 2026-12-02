@@ -5,6 +5,7 @@ from typing import Any
 
 from . import mcp_tools
 from ._bounded_json import bounded_json_loads
+from .analysis_input import AnalysisProfile
 from .casefile import seal_case_file
 from .config import Settings, validate_text_input
 from .detectors import list_detector_health, list_detector_metadata
@@ -88,31 +89,39 @@ def _server():
         text: str,
         remote_detector_ids: list[str] | None = None,
         remote_consent: bool = False,
+        analysis_profile: AnalysisProfile | None = None,
     ) -> str:
         """Build detector observations, Trust Map, stability, and limitations.
 
         Local-only by default. Remote detectors run only when their IDs
         are listed in ``remote_detector_ids`` AND ``remote_consent`` is
         true; anything else is rejected.
+        Set ``analysis_profile`` to ``canonical-lf/v1`` for portable newlines.
         """
         assert_execution_allowed()
         policy = _policy_for_mcp(remote_detector_ids, remote_consent, settings)
-        return dumped(build_forensic_bundle(checked(text), execution_policy=policy).to_dict())
+        bundle = build_forensic_bundle(
+            checked(text), execution_policy=policy, analysis_profile=analysis_profile
+        ).to_dict()
+        return dumped(bundle)
 
     @mcp.tool()
     def build_case_file(
         text: str,
         remote_detector_ids: list[str] | None = None,
         remote_consent: bool = False,
+        analysis_profile: AnalysisProfile | None = None,
     ) -> str:
         """Build a sealed, raw-text-free case artifact for the supplied text.
 
         Local-only by default; see :func:`build_forensic_report` for
-        the remote-consent contract.
+        remote consent and analysis input profiles.
         """
         assert_execution_allowed()
         policy = _policy_for_mcp(remote_detector_ids, remote_consent, settings)
-        bundle = build_forensic_bundle(checked(text), execution_policy=policy).to_dict()
+        bundle = build_forensic_bundle(
+            checked(text), execution_policy=policy, analysis_profile=analysis_profile
+        ).to_dict()
         return dumped(seal_case_file(bundle))
 
     @mcp.tool()

@@ -57,6 +57,7 @@ from pathlib import Path
 from typing import Any
 
 from ._build_info import get_version
+from .analysis_input import CANONICAL_LF, prepare_analysis_text
 from .atomic_io import atomic_write_bytes
 from .conditions import conditions_from_dict
 from .detectors import (
@@ -252,6 +253,8 @@ def _validate_portable_bundle(bundle: Mapping[str, Any]) -> None:
         or input_metadata.get("raw_text_included") is not False
     ):
         raise ValueError("Forensic bundle must explicitly declare raw_text_included=false.")
+    if "analysis_profile" in input_metadata and input_metadata["analysis_profile"] != CANONICAL_LF:
+        raise ValueError("Forensic bundle declares an unsupported analysis profile.")
 
     forbidden = _forbidden_paths(bundle)
     if forbidden:
@@ -2302,10 +2305,23 @@ def replay_case_file(
     else:
         checks["text"] = {"status": "not_supplied"}
 
+    input_metadata = bundle.get("input")
+    profile = (
+        input_metadata.get("analysis_profile") if isinstance(input_metadata, Mapping) else None
+    )
     if detectors is not None:
         if text is None:
             errors.append("text_required_for_detector_replay")
             checks["detectors"] = {"status": "not_performed", "reason": "text_not_supplied"}
+        elif (
+            isinstance(input_metadata, Mapping)
+            and "analysis_profile" in input_metadata
+            and profile != CANONICAL_LF
+        ):
+            checks["detectors"] = {
+                "status": "not_performed",
+                "reason": "unsupported_analysis_profile",
+            }
         else:
             # The sealed observation is the authoritative determinism
             # declaration; fall back to the bundle-recorded value for
@@ -2335,7 +2351,7 @@ def replay_case_file(
             detector_errors, detector_warnings, detector_checks = _replay_detectors(
                 bundle.get("detector_results", []),
                 detectors,
-                text,
+                prepare_analysis_text(text, profile),
                 atol=float(atol),
                 determinism_by_detector=determinism_by_detector,
             )

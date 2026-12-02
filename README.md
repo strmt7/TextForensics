@@ -254,6 +254,10 @@ textforensics report --file essay.txt --output report.json
 Use `report --compact` or `scan --compact` for compact JSON with all
 result fields, suitable for sending to a model or another tool.
 
+Use `report --analysis-profile canonical-lf/v1` to make scoring consistent
+across LF, CRLF and bare CR line endings.
+[Analysis profiles](docs/OPERATIONS.md#portable-analysis-input)
+
 Save a standalone HTML report suitable for opening in a browser.
 
 ```bash

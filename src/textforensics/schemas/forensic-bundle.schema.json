@@ -41,7 +41,8 @@
         "word_count": {"type": "integer", "minimum": 0},
         "sentence_count": {"type": "integer", "minimum": 0},
         "paragraph_count": {"type": "integer", "minimum": 0},
-        "raw_text_included": {"const": false}
+        "raw_text_included": {"const": false},
+        "analysis_profile": {"const": "canonical-lf/v1"}
       },
       "additionalProperties": true
     },

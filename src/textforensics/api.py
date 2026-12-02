@@ -4,6 +4,7 @@ from typing import Any
 
 from ._bounded_json import checked_json_text
 from ._build_info import get_version
+from .analysis_input import AnalysisProfile
 from .casefile import seal_case_file
 from .config import Settings, ensure_bind_allowed, validate_text_input
 from .detectors import list_detector_health, list_detector_metadata
@@ -42,6 +43,9 @@ if BaseModel is not None:
         # IDs, and unknown IDs are all rejected with 422.
         remote_detector_ids: list[str] | None = None
         remote_consent: bool = False
+
+    class ReportRequest(TextRequest):
+        analysis_profile: AnalysisProfile | None = None
 
     class CompareRequest(BaseModel):
         before: str
@@ -218,16 +222,20 @@ def create_app(settings: Settings | None = None):
         return analyze_text(checked(req.text)).to_dict()
 
     @app.post("/v1/report")
-    def report(req: TextRequest):
+    def report(req: ReportRequest):
         assert_execution_allowed()
         policy = _policy_for_request(req)
-        return build_forensic_bundle(checked(req.text), execution_policy=policy).to_dict()
+        return build_forensic_bundle(
+            checked(req.text), execution_policy=policy, analysis_profile=req.analysis_profile
+        ).to_dict()
 
     @app.post("/v1/case")
-    def case(req: TextRequest):
+    def case(req: ReportRequest):
         assert_execution_allowed()
         policy = _policy_for_request(req)
-        bundle = build_forensic_bundle(checked(req.text), execution_policy=policy).to_dict()
+        bundle = build_forensic_bundle(
+            checked(req.text), execution_policy=policy, analysis_profile=req.analysis_profile
+        ).to_dict()
         return seal_case_file(bundle)
 
     @app.post("/v1/audit")

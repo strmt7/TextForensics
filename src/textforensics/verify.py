@@ -367,6 +367,8 @@ def verify_case_file(payload: dict[str, Any]) -> dict[str, Any]:
         inp = bundle.get("input")
         if not isinstance(inp, dict) or inp.get("raw_text_included") is not False:
             errors.append("input.raw_text_included must be False")
+        elif "analysis_profile" in inp and inp["analysis_profile"] != "canonical-lf/v1":
+            errors.append("input.analysis_profile is unsupported")
 
         # --- Detector results sanity ---
         detector_results = bundle.get("detector_results", [])

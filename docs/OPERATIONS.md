@@ -5,6 +5,32 @@
 
 ---
 
+## Portable analysis input
+
+The `canonical-lf/v1` profile converts CRLF and bare CR into LF before
+detectors, input conditions, and robustness probes read the text. It
+preserves other Unicode characters and spacing. JSON reports record the
+profile in `input.analysis_profile`. The content SHA-256 continues to
+identify the canonical LF text.
+
+```bash
+textforensics report --file essay.txt --analysis-profile canonical-lf/v1
+textforensics case export --file essay.txt --analysis-profile canonical-lf/v1 -o case.json
+```
+
+In Python, pass `analysis_profile="canonical-lf/v1"` to
+`build_forensic_bundle`. Supply the same field in JSON requests to
+`/v1/report`, `/v1/case`, `/api/analyze`, or `/api/report`, in
+`analyze` messages to `/ws/analyze`, and in the MCP
+`build_forensic_report` and `build_case_file` tool arguments.
+
+Omitting the option selects the historical input behavior. During detector
+replay, a case with the profile selects canonical LF. A case without the
+profile uses the supplied text as received by replay. For such a case,
+reproducing the detector output may require the original line endings even
+when the canonical hash matches. Inspect the text and detector checks
+individually when evaluating replay.
+
 ## 1. Monitoring
 
 ### 1.1 Detector Health
