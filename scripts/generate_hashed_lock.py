@@ -78,6 +78,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from http.client import IncompleteRead
 from pathlib import Path
 from time import sleep
 
@@ -167,11 +168,11 @@ def parse_pinned(path: Path) -> list[tuple[str, str, str | None]]:
 _PYPI_CACHE: dict[tuple[str, str | None], dict] = {}
 
 
-def _is_transient_pypi_failure(error: OSError) -> bool:
+def _is_transient_pypi_failure(error: OSError | IncompleteRead) -> bool:
     if isinstance(error, urllib.error.HTTPError):
         return error.code in {500, 502, 503, 504}
     reason = error.reason if isinstance(error, urllib.error.URLError) else error
-    return isinstance(reason, (TimeoutError, ConnectionError))
+    return isinstance(reason, (TimeoutError, ConnectionError, IncompleteRead))
 
 
 def pypi_json(name: str, version: str | None = None) -> dict:
@@ -198,8 +199,12 @@ def pypi_json(name: str, version: str | None = None) -> dict:
             with urllib.request.urlopen(request, timeout=30) as response:
                 data = json.load(response)
             break
-        except OSError as exc:
+        except (OSError, IncompleteRead) as exc:
             if attempt == PYPI_FETCH_ATTEMPTS - 1 or not _is_transient_pypi_failure(exc):
+                if isinstance(exc, IncompleteRead):
+                    raise ValueError(
+                        f"Incomplete PyPI response for {normalized} at {url}."
+                    ) from exc
                 raise
             if isinstance(exc, urllib.error.HTTPError):
                 exc.close()

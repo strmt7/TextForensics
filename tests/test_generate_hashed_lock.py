@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from http.client import IncompleteRead
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock
@@ -460,6 +461,31 @@ def test_pypi_metadata_propagates_http_failures(status, delays, monkeypatch):
     assert fetch.call_count == len(delays) + 1
     assert observed_delays == delays
     assert cache == {}
+
+
+@pytest.mark.parametrize("eventual_success", [True, False])
+def test_pypi_metadata_retries_an_incomplete_response_body(eventual_success, monkeypatch):
+    class TruncatedBody(BytesIO):
+        def read(self, *args):
+            raise IncompleteRead(b'{"info"', 80)
+
+    responses = [TruncatedBody(), TruncatedBody()]
+    responses.append(BytesIO(b'{"info": {}}') if eventual_success else TruncatedBody())
+    fetch = Mock(side_effect=responses)
+    delays = []
+    cache = {}
+    monkeypatch.setattr(gen.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(gen, "sleep", delays.append)
+    monkeypatch.setattr(gen, "_PYPI_CACHE", cache)
+    if eventual_success:
+        assert gen.pypi_json("example", "1.0") == {"info": {}}
+        assert cache == {("example", "1.0"): {"info": {}}}
+    else:
+        with pytest.raises(ValueError, match="Incomplete PyPI response for example"):
+            gen.pypi_json("example", "1.0")
+        assert cache == {}
+    assert delays == [1, 2]
+    assert all(response.closed for response in responses)
 
 
 class TestLiveLockfile:

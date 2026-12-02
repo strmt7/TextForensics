@@ -222,7 +222,10 @@ scores and avoids scanning all already-scored rows for each cutoff.
   [Mutation workflow](../.github/workflows/mutation.yml)
 - Both lockfile generators retry temporary PyPI service and connection
   failures. Each request has up to three attempts, and a successful response
-  is cached for the rest of the run. Permanent errors and exhausted retries
+  is cached for the rest of the run. A live closure check received 16,384
+  bytes of a longer response for SQLAlchemy. The shared reader retries a
+  truncated HTTP body and caches the metadata only after a complete read.
+  Permanent errors and exhausted retries
   still fail the closure check.
   [Lockfile tests](../tests/test_generate_hashed_lock.py)
 
