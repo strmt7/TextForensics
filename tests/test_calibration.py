@@ -54,6 +54,17 @@ from textforensics.calibration import (
 from textforensics.evidence import DisjointnessProof
 
 
+def test_select_threshold_prefers_lower_cutoff_at_equal_recall(monkeypatch):
+    rows = [("human", 0.2), ("human", 0.6), ("ai", 0.8)]
+    monkeypatch.setattr(
+        "textforensics.calibration._load_scores", lambda *a, **kw: (rows, 0, "a" * 64)
+    )
+    selected = select_threshold("train.jsonl", target_fpr=0.5)
+    assert selected.threshold == 0.6
+    assert selected.observed_fpr == 0.5
+    assert selected.observed_tpr == 1.0
+
+
 def hex64(seed: int) -> str:
     return f"{seed:064x}"
 

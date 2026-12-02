@@ -128,16 +128,16 @@ benchmark defaults to v1 for existing consumers. An AI-only held-out
 test exercises the new result through the CLI and verifier.
 [Calibration guide](CALIBRATION.md)
 
-The threshold solvers can choose different cutoffs when multiple candidates
-tie on recall. Both solvers have callers and saved artifacts.
+The threshold solvers share cutoff enumeration and score counting. They
+retain their documented tie policies and saved artifact formats. A scored
+fixture checks the different cutoffs at equal recall.
+[Threshold policy](CALIBRATION.md#34-full-pipeline)
 
-1. Extend the benchmark fixtures to cover solver ties, all-abstention cases
-   and both native directions. Derive expected observations and cutoffs by
-   hand before changing either solver.
-2. Document the tie policy, then implement one threshold-selection routine for
-   both commands if the policy matches. Retain the named policy and native
-   direction with each new artifact. Each stored artifact should identify
-   the scorer and the exact fit and evaluation inputs used.
+1. Extend the benchmark fixtures to cover all-abstention cases and both
+   native directions before exposing them as versioned inputs.
+2. Record the tie policy and native direction in new artifacts. Each stored
+   artifact should identify the scorer and the exact fit and evaluation
+   inputs used.
 3. Give threshold evaluation its own versioned result and preserve replay of
    saved results. Require sufficient human observations before a run can
    supply human false-positive evidence.
@@ -154,6 +154,10 @@ share a digest with its LF counterpart and produce a different paragraph count
 or score. Older report and case artifacts may depend on the historical
 processing sequence. Some replay summaries also treat the absence of a
 detector check as a successful set of supplied checks.
+
+A synthetic bare-CR fixture reproduced the scoring difference in direct Python,
+CLI stdin, HTTP, WebSocket streaming, and MCP. CLI file input produced the LF
+result. All six paths reported the same content hash for LF, CRLF, and bare CR.
 
 1. Build a reference matrix for original strings, CLI files and stdin, HTTP
    submissions, streamed browser results and MCP. Use LF, CRLF, bare CR,

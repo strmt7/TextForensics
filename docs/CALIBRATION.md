@@ -184,6 +184,13 @@ assert result["evaluation_result"]["evaluation_mode"] == "held_out"
 The benchmarking CLI accepts its own threshold artifact from `calibrate`.
 Pass the calibration dataset to include the full proof in the benchmark.
 
+Both fitting commands count scores at or above the cutoff as positive and
+maximize AI recall within the target human FPR. At equal recall, `calibrate`
+selects the lowest human FPR, then the lowest cutoff. `select-threshold`
+selects the lowest cutoff among all candidates within the target. For human
+scores of 0.2 and 0.6 and an AI score of 0.8 with a target FPR of 0.5,
+`calibrate` selects 0.8 and `select-threshold` selects 0.6.
+
 ```bash
 textforensics calibrate calibration.jsonl -o calibration.json
 textforensics benchmark evaluation.jsonl --calibration calibration.json --calibration-dataset calibration.jsonl

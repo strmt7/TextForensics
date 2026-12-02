@@ -87,6 +87,15 @@ def test_benchmark_v2_reports_denominators(rows, counts, denominators, rates):
     assert verify_benchmark(json.loads(json.dumps(v2)))["valid"]
 
 
+def test_calibrate_prefers_lower_human_fpr_at_equal_recall(monkeypatch):
+    rows = [("human", 0.2), ("human", 0.6), ("ai", 0.8)]
+    monkeypatch.setattr(benchmark, "_load_scores", lambda *a, **kw: (rows, 0, "a" * 64))
+    fitted = calibrate_threshold_jsonl("train.jsonl", target_fpr=0.5)
+    assert fitted["recommended_threshold"] == 0.8
+    assert fitted["observed_false_positive_rate"] == 0.0
+    assert fitted["observed_true_positive_rate"] == 1.0
+
+
 def write_dataset(path: Path, human_suffix: str = "", ai_suffix: str = "") -> None:
     rows = [
         {"label": "human", "text": HUMAN + human_suffix},

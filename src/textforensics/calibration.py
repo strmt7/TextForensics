@@ -62,6 +62,8 @@ from .benchmark import (
     _describe_overlap,
     _load_scores,
     _metrics,
+    _threshold_candidates,
+    _threshold_points,
     dataset_sha256,
     prove_disjointness,
 )
@@ -1810,23 +1812,9 @@ def select_threshold(
             f"Found {len(humans)} human and {len(ais)} AI samples."
         )
 
-    humans.sort()
-    ais.sort()
-    max_score = max(score for _, score in rows)
-    candidates = sorted(
-        {
-            *(score for _, score in rows),
-            math.nextafter(max_score, math.inf),
-        }
-    )
-
+    candidates = _threshold_candidates(rows)
     best: ThresholdSelectionResult | None = None
-    for threshold in candidates:
-        fp = len(humans) - bisect.bisect_left(humans, threshold)
-        tp = len(ais) - bisect.bisect_left(ais, threshold)
-        fpr = fp / len(humans)
-        tpr = tp / len(ais)
-
+    for threshold, fpr, tpr in _threshold_points(candidates, humans, ais):
         if fpr <= target_fpr:
             # Prefer higher TPR (catch more AI) with same or lower FPR
             candidate = ThresholdSelectionResult(

@@ -164,23 +164,8 @@ def calibrate_threshold_jsonl(
     if not humans or not ais:
         raise ValueError("Calibration requires at least one human and one AI sample.")
 
-    humans.sort()
-    ais.sort()
-    max_score = max(score for _, score in rows)
-    candidates = sorted(
-        {
-            *(score for _, score in rows),
-            math.nextafter(max_score, math.inf),
-        }
-    )
-
     best: tuple[tuple[float, float, float], float, float, float] | None = None
-    for threshold in candidates:
-        # A score equal to the threshold belongs to the positive tail.
-        fp = len(humans) - bisect.bisect_left(humans, threshold)
-        tp = len(ais) - bisect.bisect_left(ais, threshold)
-        fpr = fp / len(humans)
-        tpr = tp / len(ais)
+    for threshold, fpr, tpr in _threshold_points(_threshold_candidates(rows), humans, ais):
         if fpr <= target_fpr:
             candidate = (tpr, -fpr, -threshold)
             if best is None or candidate > best[0]:
@@ -1119,3 +1104,23 @@ def benchmark_result_v2(result: dict[str, Any]) -> dict[str, Any]:
             metric: result[metric] if count else None for metric, count in rate_denominators.items()
         },
     }
+
+
+def _threshold_candidates(rows: Sequence[tuple[str, float]]) -> list[float]:
+    """Include every observed cutoff and one cutoff above the largest score."""
+    max_score = max(score for _, score in rows)
+    return sorted({*(score for _, score in rows), math.nextafter(max_score, math.inf)})
+
+
+def _threshold_points(
+    candidates: Sequence[float], humans: list[float], ais: list[float]
+) -> Iterator[tuple[float, float, float]]:
+    """Yield cutoff, human FPR and AI recall for higher-is-positive scores."""
+    humans.sort()
+    ais.sort()
+    human_count, ai_count = len(humans), len(ais)
+    for threshold in candidates:
+        # A score equal to the threshold belongs to the positive tail.
+        fp = human_count - bisect.bisect_left(humans, threshold)
+        tp = ai_count - bisect.bisect_left(ais, threshold)
+        yield threshold, fp / human_count, tp / ai_count
