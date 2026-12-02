@@ -131,9 +131,23 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         scoped = self.runner.test_command_for(["textforensics.trust"], self.project_root)
         self.assertEqual(
             scoped,
-            "python -m pytest tests/test_trust.py tests/test_w1_worker_d.py "
+            "python -m pytest tests/test_trust.py "
+            "tests/test_w1_worker_d.py::TestIF11DefaultRedaction "
+            "tests/test_w1_worker_d.py::TestIF11ExplicitOptIn "
+            "tests/test_w1_worker_d.py::TestC03WholeCasePrivacy "
+            "tests/test_w1_worker_d.py::TestC06SealRecordAfterRejection "
+            "tests/test_w1_worker_d.py::TestC12MalformedShapes "
+            "tests/test_w1_worker_d.py::TestCore07TrustCompleteness "
+            "tests/test_w1_worker_d.py::TestCasefileReplayMalformedRobustness "
+            "tests/test_w1_worker_d.py::TestObservatoryCallTimeRegistry "
             "tests/test_audit_w2_worker_a.py tests/test_audit_w2_worker_f_trust.py -x -q",
         )
+        shared = "tests/test_w1_worker_d.py"
+        combined = self.runner.test_command_for(
+            ["textforensics.trust", "textforensics.datasets"], self.project_root
+        ).split()
+        self.assertEqual(combined.count(shared), 1)
+        self.assertFalse(any(target.startswith(shared + "::") for target in combined))
         # Policy tests live in test_enterprise_policy.py, not test_policy.py;
         # the override map scopes them instead of falling back to the full
         # suite (whose ~3-minute runtime exceeds the per-test-run timeout

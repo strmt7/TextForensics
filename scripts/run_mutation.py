@@ -635,7 +635,12 @@ def test_command_for(modules: list[str], project_root: Path) -> str:
                 file=sys.stderr,
             )
             return "python -m pytest tests/ -x -q --tb=short"
-    joined = " ".join(dict.fromkeys(test_files))
+    targets = dict.fromkeys(test_files)
+    joined = " ".join(
+        target
+        for target in targets
+        if "::" not in target or target.partition("::")[0] not in targets
+    )
     return f"python -m pytest {joined} -x -q"
 
 
@@ -689,6 +694,17 @@ def test_command_for(modules: list[str], project_root: Path) -> str:
 # test_w1_consent_stop.py and 22 of the 36 tests in
 # test_audit_w5_worker_a.py) which the map cannot express, so a bare
 # file list would run whole files and exceed the per-mutant timeout.
+_CASE_AND_TRUST_TESTS = [
+    "tests/test_w1_worker_d.py::TestIF11DefaultRedaction",
+    "tests/test_w1_worker_d.py::TestIF11ExplicitOptIn",
+    "tests/test_w1_worker_d.py::TestC03WholeCasePrivacy",
+    "tests/test_w1_worker_d.py::TestC06SealRecordAfterRejection",
+    "tests/test_w1_worker_d.py::TestC12MalformedShapes",
+    "tests/test_w1_worker_d.py::TestCore07TrustCompleteness",
+    "tests/test_w1_worker_d.py::TestCasefileReplayMalformedRobustness",
+    "tests/test_w1_worker_d.py::TestObservatoryCallTimeRegistry",
+]
+
 _MODULE_TEST_FILES: dict[str, list[str]] = {
     # W2 kill tests live in test_audit_w2_worker_f_calibration.py
     # alongside the dedicated file; the W4 kill tests live in
@@ -781,7 +797,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # kill tests live in test_audit_w2_worker_f_trust.py.
     "textforensics.trust": [
         "tests/test_trust.py",
-        "tests/test_w1_worker_d.py",
+        *_CASE_AND_TRUST_TESTS,
         "tests/test_audit_w2_worker_a.py",
         "tests/test_audit_w2_worker_f_trust.py",
     ],
@@ -798,14 +814,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     "textforensics.casefile": [
         "tests/test_casefile.py",
         "tests/test_evidence_assessment.py",
-        "tests/test_w1_worker_d.py::TestIF11DefaultRedaction",
-        "tests/test_w1_worker_d.py::TestIF11ExplicitOptIn",
-        "tests/test_w1_worker_d.py::TestC03WholeCasePrivacy",
-        "tests/test_w1_worker_d.py::TestC06SealRecordAfterRejection",
-        "tests/test_w1_worker_d.py::TestC12MalformedShapes",
-        "tests/test_w1_worker_d.py::TestCore07TrustCompleteness",
-        "tests/test_w1_worker_d.py::TestCasefileReplayMalformedRobustness",
-        "tests/test_w1_worker_d.py::TestObservatoryCallTimeRegistry",
+        *_CASE_AND_TRUST_TESTS,
         "tests/test_analysis_profile.py::test_canonical_profile_matches_lf_in_reports_and_case_replay",
         "tests/test_analysis_profile.py::test_legacy_replay_preserves_bare_cr_even_when_lf_matches_the_hash",
         "tests/test_analysis_profile.py::test_explicit_invalid_profile_is_rejected_by_both_case_verifiers",
