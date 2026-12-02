@@ -20,7 +20,7 @@ Expected live state (verified, not assumed — see
 tests/test_audit_w9_worker_c_* assertions):
   validation registry: 15 records / 8 supported, registry_id
   3202e9a97342d0df972eaa6dc233bd6837955b2d17297e64542e7a163c3ba7cc
-  evidence registry: 50 records.
+  evidence registry: 50 records through the November 16 checkpoint.
 """
 
 from __future__ import annotations
@@ -45,7 +45,6 @@ BUILTIN_ID = "textforensics/builtin-heuristic"
 
 EXPECTED_VALIDATION_COUNT = 15
 EXPECTED_SUPPORTED_COUNT = 8
-EXPECTED_EVIDENCE_COUNT = 50
 EXPECTED_VALIDATION_REGISTRY_ID = "3202e9a97342d0df972eaa6dc233bd6837955b2d17297e64542e7a163c3ba7cc"
 
 
@@ -80,24 +79,26 @@ def test_validation_registry_loads_with_documented_counts():
     assert len(registry.records_for(BUILTIN_ID)) == 9
 
 
-def test_evidence_registry_loads_with_documented_count():
-    """The shipped evidence registry is the U7 claim-to-evidence index:
-    pointer records (evidence_record_id -> run artifact + SHA-256),
-    per docs/evidence/README.md and evidence-registry.schema.json. It
-    is NOT a list of full EvidenceRecord dicts, so it is qualified by
-    its JSON schema (see test_registries_validate_against_shipped_json_
-    schemas) and by re-hashing every artifact — the same check the
-    claims gate performs — not by evidence.load_registry."""
+def test_evidence_registry_indexes_every_shipped_run_once():
+    """Keep the original W9 checkpoint and account for every later measurement."""
     import hashlib
     import re
 
     payload = json.loads(EVIDENCE_REGISTRY.read_text(encoding="utf-8"))
     assert payload["schema"] == "textforensics.evidence-registry/v1"
     records = payload["records"]
-    assert len(records) == EXPECTED_EVIDENCE_COUNT
     ids = [r["evidence_record_id"] for r in records]
     assert len(set(ids)) == len(ids)
     assert all(re.fullmatch(r"EV-[0-9]{8}-[a-z0-9-]+", i) for i in ids)
+    assert sum(i.split("-")[1] <= "20261116" for i in ids) == 50
+    expected_artifacts = {
+        p.relative_to(REPO_ROOT).as_posix()
+        for p in (EVIDENCE_REGISTRY.parent / "runs").glob("*.json")
+        if json.loads(p.read_bytes())["schema"] == "textforensics.run-artifact/v1"
+    }
+    indexed = [r["run_artifact"] for r in records]
+    assert len(indexed) == len(set(indexed))
+    assert set(indexed) == expected_artifacts
     for record in records:
         artifact = REPO_ROOT / record["run_artifact"]
         assert artifact.is_file(), f"missing artifact {record['run_artifact']}"
@@ -105,16 +106,8 @@ def test_evidence_registry_loads_with_documented_count():
         assert digest == record["run_artifact_sha256"], record["evidence_record_id"]
 
 
-def test_claims_gate_registry_functions_verify_all_50_records():
-    """Qualify the evidence registry through the claims gate's own
-    loader/verifier (scripts/check_claims.py): schema validation of
-    the registry, re-hash of all 50 artifacts, schema validation of
-    every artifact. The full gate binary (33/33) is exercised by the
-    repo's claims tests and CI; this flow asserts the gate inputs for
-    the evidence registry are truthful. (A full-gate run is not
-    embedded here: it re-installs pinned build tools into a temp venv
-    and is environment-sensitive — it failed ENOSPC on this VM's 512M
-    /tmp before the directory was cleaned.)"""
+def test_claims_gate_registry_functions_verify_every_record():
+    """Check that the claims gate validates and returns every catalog entry."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
@@ -124,9 +117,9 @@ def test_claims_gate_registry_functions_verify_all_50_records():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     records = module.load_registry(REPO_ROOT)
-    assert len(records) == EXPECTED_EVIDENCE_COUNT
-    _, failures = module.verify_registry_records(REPO_ROOT, records)
+    verified, failures = module.verify_registry_records(REPO_ROOT, records)
     assert failures == []
+    assert set(verified) == {record["evidence_record_id"] for record in records}
 
 
 def test_registries_validate_against_shipped_json_schemas():
