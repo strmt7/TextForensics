@@ -22,6 +22,8 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import io
+import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -87,7 +89,9 @@ def build_source(tmp_path):
     lockfile = source / "requirements-tools-hashed.txt"
     lockfile.write_bytes(b"build==1.2.3\nsetuptools==80.0.0\nwheel==0.45.0\n")
     subprocess.run(["git", "init", "-q"], cwd=source, check=True)
-    subprocess.run(["git", "add", lockfile.name], cwd=source, check=True)
+    (source / "src").mkdir()
+    (source / "src" / "module.py").write_text("# package source\n")
+    subprocess.run(["git", "add", lockfile.name, "src"], cwd=source, check=True)
     subprocess.run(
         [
             "git",
@@ -199,6 +203,40 @@ class TestCompareFunctions:
         assert any("pkg/code.py" in d for d in report["diffs"])
 
 
+def test_clean_reproduction_inputs_keep_exact_revision(check_module, build_source, tmp_path):
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=build_source, text=True
+    ).strip()
+    tracked = build_source / "requirements-tools-hashed.txt"
+    original = tracked.read_bytes()
+    tracked.write_text("uncommitted edit\n")
+    (build_source / "local-input").write_text("untracked\n")
+    copy = tmp_path / "input"
+    check_module._export_clean_copy(build_source, revision, copy)
+    check_module._normalize_mtimes(copy, 0)
+    assert (
+        subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=copy, text=True).strip()
+        == revision
+    )
+    assert subprocess.check_output(["git", "status", "--porcelain"], cwd=copy) == b""
+    assert (copy / tracked.name).read_bytes() == original
+    assert not (copy / "local-input").exists()
+    assert tracked.read_text() == "uncommitted edit\n"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX umask")
+def test_build_subprocess_uses_documented_umask(check_module, tmp_path):
+    previous = os.umask(0o077)
+    try:
+        result = check_module._run(
+            [sys.executable, "-c", "import os; print(oct(os.umask(0)))"], cwd=tmp_path
+        )
+        assert result.returncode == 0
+        assert result.stdout.strip() == "0o22"
+    finally:
+        assert os.umask(previous) == 0o077
+
+
 def test_build_profile_comes_from_archived_source(
     tmp_path, check_module, monkeypatch, build_source
 ):
@@ -218,8 +256,9 @@ def test_build_profile_comes_from_archived_source(
 
     wheel = tmp_path / "build.whl"
     sdist = tmp_path / "build.tar.gz"
-    _make_wheel(wheel, {"pkg/code.py": b"v1"})
-    _make_sdist(sdist, {"pkg-0.2.0/setup.py": b"a"})
+    identity = json.dumps({"source_commit": source_sha, "source_commit_verified": True}).encode()
+    _make_wheel(wheel, {"textforensics/_build_info.json": identity})
+    _make_sdist(sdist, {"build/src/textforensics/_sdist_provenance.json": identity})
     monkeypatch.setattr(check_module, "_make_build_venv", fake_build_venv)
     monkeypatch.setattr(check_module, "_build_once", lambda *a: {"wheel": wheel, "sdist": sdist})
 
@@ -229,6 +268,55 @@ def test_build_profile_comes_from_archived_source(
     assert report["source_sha"] == source_sha
     assert report["tools_lockfile_sha256"] == hashlib.sha256(archived_lock).hexdigest()
     assert report["build_profile"] == {"build": "1.2.3", "setuptools": "80.0.0", "wheel": "0.45.0"}
+
+
+@pytest.mark.parametrize("bad_artifact", ["wheel", "sdist"])
+@pytest.mark.parametrize(
+    "bad_identity",
+    [
+        None,
+        b"[]",
+        b"{}",
+        b'{"source_commit":"abc","source_commit_verified":"true"}',
+        b'{"source_commit":"other","source_commit_verified":true}',
+    ],
+)
+def test_identical_artifacts_require_embedded_revision(
+    check_module, tmp_path, bad_artifact, bad_identity
+):
+    good = b'{"source_commit":"abc","source_commit_verified":true}'
+
+    def members(kind, member):
+        data = bad_identity if kind == bad_artifact else good
+        return {member: data} if data is not None else {}
+
+    wheel = tmp_path / "build.whl"
+    sdist = tmp_path / "build.tar.gz"
+    _make_wheel(wheel, members("wheel", "textforensics/_build_info.json"))
+    _make_sdist(sdist, members("sdist", "build/src/textforensics/_sdist_provenance.json"))
+    with pytest.raises(
+        RuntimeError, match="embedded build revision|verify the selected source commit"
+    ):
+        check_module._verify_build_revision(wheel, sdist, "abc")
+
+
+def test_container_context_uses_committed_root_files_and_verified_wheel(
+    check_module, build_source, tmp_path
+):
+    lock = build_source / "requirements-tools-hashed.txt"
+    committed = lock.read_bytes()
+    lock.write_text("local edits")
+    (build_source / "local-note.txt").touch()
+    wheel = tmp_path / "textforensics-0.2.0-py3-none-any.whl"
+    wheel.write_bytes(b"selected wheel")
+    dest = tmp_path / "candidate"
+    check_module._stage_container_context(build_source, "HEAD", wheel, dest)
+    assert sorted(p.name for p in dest.iterdir()) == ["package-wheel", lock.name]
+    assert (dest / lock.name).read_bytes() == committed
+    assert (dest / "package-wheel" / wheel.name).read_bytes() == wheel.read_bytes()
+    with pytest.raises(FileExistsError):
+        check_module._stage_container_context(build_source, "HEAD", wheel, dest)
+    assert lock.read_text() == "local edits"
 
 
 @pytest.mark.parametrize("keep", [True, False])

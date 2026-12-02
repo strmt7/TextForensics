@@ -94,6 +94,27 @@ Docker builds from the source context record build-time fingerprints.
 The source commit is reported as unknown when that context carries no Git or
 source-archive identity.
 
+To build a local candidate with a verifiable source revision, start in a
+Git checkout with Python 3.12 and `jq`. The comparison builds the wheel and
+source archive twice, checks the revision embedded in each format, and
+stages one matching wheel in a fresh Docker context.
+
+```bash
+umask 022
+work=$(mktemp -d)
+python scripts/check_reproducibility.py --outdir "$work/repro" --container-context "$work/image"
+commit=$(git rev-parse HEAD)
+digest=$(jq -er .wheel_a_sha256 "$work/repro/report.json")
+docker build --build-arg PACKAGE_INPUT=package-wheel --build-arg WHEEL_SHA256="$digest" \
+  --build-arg SOURCE_COMMIT="$commit" -t textforensics:candidate "$work/image"
+docker run --rm --read-only textforensics:candidate build-info --verify --expected-commit "$commit"
+```
+
+The candidate workflow records the wheel SHA-256 in its summary. The
+image build checks the wheel bytes before installation and its source
+revision after installation. CPU architecture can change the runtime
+dependency wheels and the resulting image digest.
+
 The image:
 - runs as an unprivileged numeric UID/GID;
 - contains only the API runtime, not build tools;

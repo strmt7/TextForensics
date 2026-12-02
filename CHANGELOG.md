@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- Reproducible package builds verify the source revision embedded in the
+  wheel and source archive. Container candidates install that wheel and
+  check its digest and installed revision.
 - `case verify --replay-local` compares recorded observations with the
   installed built-in CPU detector. JSON and ZIP replay results report the
   input hash check, observation counts and Trust Map state check.

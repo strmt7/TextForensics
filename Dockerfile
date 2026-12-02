@@ -36,14 +36,37 @@ RUN python -m pip wheel \
     --require-hashes -r requirements-container-hashed.txt \
     --wheel-dir /wheels
 
-# Copy source after the pinned dependency layer. Include the build hook
-# and the contracts it fingerprints.
+# Local builds compile src. Candidate builds supply the wheel from the
+# two-build comparison and check both its bytes and installed revision.
 COPY pyproject.toml setup.py MANIFEST.in README.md LICENSE ./
 COPY AGENTS.md ARCHITECTURE.md SPEC.md engineering.toml ./
-COPY src ./src
-RUN python -m pip wheel \
-    $(echo "$PIP_TRUSTED_HOST" | sed -e '/^$/d' -e 's/,/ --trusted-host /g' -e 's/^/--trusted-host /') \
-    --wheel-dir /wheels --no-deps ".[api]"
+ARG PACKAGE_INPUT=src
+ARG WHEEL_SHA256
+ARG SOURCE_COMMIT
+COPY ${PACKAGE_INPUT} ./src
+RUN <<'SH'
+set -eu
+case "$PACKAGE_INPUT" in
+    src)
+        test -z "${WHEEL_SHA256:-}${SOURCE_COMMIT:-}" || { echo "Use package-wheel with a digest and revision" >&2; exit 1; }
+        python -m pip wheel \
+            $(echo "${PIP_TRUSTED_HOST:-}" | sed -e '/^$/d' -e 's/,/ --trusted-host /g' -e 's/^/--trusted-host /') \
+            --wheel-dir /wheels --no-deps ".[api]"
+        ;;
+    package-wheel)
+        : "${WHEEL_SHA256:?Set WHEEL_SHA256}" "${SOURCE_COMMIT:?Set SOURCE_COMMIT}"
+        set -- src/textforensics-*.whl
+        if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            echo "Expected exactly one TextForensics wheel" >&2
+            exit 1
+        fi
+        digest=$(sha256sum "$1")
+        test "${digest%% *}" = "$WHEEL_SHA256" || { echo "Wheel SHA-256 mismatch" >&2; exit 1; }
+        cp "$1" /wheels/
+        ;;
+    *) echo "Unknown package input: $PACKAGE_INPUT" >&2; exit 1 ;;
+esac
+SH
 
 # ── Runtime stage ────────────────────────────────────────────────────────────
 
@@ -83,7 +106,9 @@ ENV PYTHONUNBUFFERED=1 \
 # the wheels the builder stage produced (package + API extras closure);
 # --no-deps is safe because every dependency wheel is in /wheels already.
 COPY --from=builder /wheels /wheels
+ARG SOURCE_COMMIT
 RUN python -m pip install --no-index --no-deps /wheels/*.whl \
+    && if [ -n "$SOURCE_COMMIT" ]; then textforensics build-info --verify --expected-commit "$SOURCE_COMMIT"; fi \
     && rm -rf /wheels /tmp/pip*
 
 WORKDIR /app

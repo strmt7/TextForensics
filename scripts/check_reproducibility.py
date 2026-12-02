@@ -2,7 +2,7 @@
 """Executable reproducibility check (ENG-03, W6).
 
 Builds the TextForensics wheel + sdist TWICE from two independent
-clean exports of one source commit, using that commit's tools lockfile, with
+clean checkouts of one source commit, using that commit's tools lockfile, with
 ``SOURCE_DATE_EPOCH=1704067200`` and ``PYTHONHASHSEED=0``, using the
 exact audited build profile (the pinned build/setuptools/wheel from
 ``requirements-tools-hashed.txt``, installed into a throwaway venv),
@@ -18,7 +18,7 @@ workflow's build-reproducibility job runs it as its gating step.
 
 Usage:
     python scripts/check_reproducibility.py [--source PATH]
-        [--outdir PATH] [--keep] [--sde SECONDS]
+        [--outdir PATH] [--container-context PATH] [--keep] [--sde SECONDS]
 
 Exit codes: 0 = both builds byte-identical; 1 = any difference, or
 the builds could not be performed.
@@ -43,6 +43,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TOOLS_LOCKFILE = "requirements-tools-hashed.txt"
 DEFAULT_SDE = 1704067200
+BUILD_UMASK = 0o022
 
 
 def _sha256_file(path: Path) -> str:
@@ -60,7 +61,14 @@ def _run(
     merged["PYTHONDONTWRITEBYTECODE"] = "1"
     if env:
         merged.update(env)
-    return subprocess.run(cmd, cwd=str(cwd), env=merged, capture_output=True, text=True)
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd),
+        env=merged,
+        capture_output=True,
+        text=True,
+        umask=BUILD_UMASK if os.name == "posix" else -1,
+    )
 
 
 def _tools_lockfile_pins(path: Path) -> dict[str, str]:
@@ -90,24 +98,17 @@ def _git_toplevel(source: Path) -> Path:
 
 
 def _export_clean_copy(source_root: Path, revision: str, dest: Path) -> None:
-    """Export a pristine copy of the selected commit into dest."""
-    dest.mkdir(parents=True, exist_ok=True)
-    archive = subprocess.run(
-        ["git", "-C", str(source_root), "archive", revision],
-        capture_output=True,
-        check=False,
-    )
-    if archive.returncode != 0:
-        raise RuntimeError(
-            f"git archive {revision} failed in {source_root}: "
-            f"{archive.stderr.decode(errors='replace')[-1000:]}"
-        )
-    with tarfile.open(fileobj=io.BytesIO(archive.stdout), mode="r|") as tar:
-        # filter="data": the archive is our own `git archive HEAD` output,
-        # but extraction without a filter is flagged (CodeQL py/tarslip)
-        # and would be unsafe if the input ever stopped being trusted.
-        # Same form as scripts/verify_release.py.
-        tar.extractall(dest, filter="data")
+    """Fetch only the selected Git revision into an independent, clean checkout."""
+    dest.mkdir(parents=True)
+    for args in (
+        ["init", "--quiet", "--initial-branch=main"],
+        ["config", "core.autocrlf", "false"],
+        ["fetch", "--quiet", "--no-tags", "--depth=1", str(source_root), revision],
+        ["checkout", "--quiet", "-B", "main", "FETCH_HEAD"],
+    ):
+        result = _run(["git", *args], cwd=dest)
+        if result.returncode:
+            raise RuntimeError(f"git {args[0]} for {revision} failed: {result.stderr.strip()}")
 
 
 def _normalize_mtimes(root: Path, epoch: int) -> None:
@@ -119,10 +120,12 @@ def _normalize_mtimes(root: Path, epoch: int) -> None:
     byte comparison to be meaningful.
     """
     for dirpath, dirnames, filenames in os.walk(root):
+        if Path(dirpath) == root and ".git" in dirnames:
+            dirnames.remove(".git")
         for name in filenames:
-            os.utime(Path(dirpath) / name, (epoch, epoch))
+            os.utime(Path(dirpath) / name, (epoch, epoch), follow_symlinks=False)
         for name in dirnames:
-            os.utime(Path(dirpath) / name, (epoch, epoch))
+            os.utime(Path(dirpath) / name, (epoch, epoch), follow_symlinks=False)
 
 
 def _make_build_venv(workdir: Path, lockfile: Path) -> Path:
@@ -265,6 +268,49 @@ def compare_sdists(first: Path, second: Path) -> list[str]:
     return diffs
 
 
+def _verify_build_revision(wheel: Path, sdist: Path, revision: str) -> None:
+    """Check the build hook's source identity in both matching distributions."""
+    root = sdist.name.removesuffix(".tar.gz")
+    try:
+        with zipfile.ZipFile(wheel) as wheel_archive:
+            wheel_info = json.loads(wheel_archive.read("textforensics/_build_info.json"))
+        with tarfile.open(sdist, "r:gz") as sdist_archive:
+            member = sdist_archive.extractfile(f"{root}/src/textforensics/_sdist_provenance.json")
+            if member is None:
+                raise ValueError("the sdist provenance member is not a file")
+            with member:
+                sdist_info = json.load(member)
+    except (KeyError, ValueError, tarfile.TarError, zipfile.BadZipFile) as exc:
+        raise RuntimeError(f"could not read embedded build revision: {exc}") from exc
+    for path, info in ((wheel, wheel_info), (sdist, sdist_info)):
+        if not (
+            isinstance(info, dict)
+            and info.get("source_commit") == revision
+            and info.get("source_commit_verified") is True
+        ):
+            raise RuntimeError(f"{path.name} does not verify the selected source commit {revision}")
+
+
+def _stage_container_context(source: Path, revision: str, wheel: Path, dest: Path) -> None:
+    """Stage the committed root build files and the reproduced wheel for Docker."""
+    # Docker uses root-level package metadata and the dependency lock. Omit
+    # source directories so this context can install only the selected wheel.
+    result = subprocess.run(
+        ["git", "-C", str(source), "archive", revision, "--", ":(top,glob)*"],
+        capture_output=True,
+    )
+    if result.returncode:
+        raise RuntimeError(
+            f"git archive for container failed: {result.stderr.decode(errors='replace')}"
+        )
+    dest.mkdir(parents=True)
+    with tarfile.open(fileobj=io.BytesIO(result.stdout), mode="r:") as archive:
+        archive.extractall(dest, filter="data")
+    package_dir = dest / "package-wheel"
+    package_dir.mkdir()
+    shutil.copyfile(wheel, package_dir / wheel.name)
+
+
 def check_reproducibility(source: Path, epoch: int, workdir: Path) -> dict[str, object]:
     """Run the two-build comparison; return a report dict.
 
@@ -310,10 +356,13 @@ def check_reproducibility(source: Path, epoch: int, workdir: Path) -> dict[str, 
                 diffs.extend(compare_wheels(artifacts_a[kind], artifacts_b[kind]))
             else:
                 diffs.extend(compare_sdists(artifacts_a[kind], artifacts_b[kind]))
+    if not diffs:
+        _verify_build_revision(artifacts_a["wheel"], artifacts_a["sdist"], source_sha)
     report: dict[str, object] = {
         "source_root": str(source_root),
         "source_sha": source_sha,
         "source_date_epoch": epoch,
+        "build_umask": f"{BUILD_UMASK:04o}" if os.name == "posix" else None,
         "build_profile": {name: pins[name] for name in profile_tools},
         "tools_lockfile_sha256": lockfile_sha256,
         **artifact_hashes,
@@ -344,6 +393,11 @@ def main(argv: list[str] | None = None) -> int:
         help="copy the four built artifacts and report.json here",
     )
     parser.add_argument(
+        "--container-context",
+        type=Path,
+        help="stage the verified wheel and committed Docker build inputs in a new directory",
+    )
+    parser.add_argument(
         "--keep",
         action="store_true",
         help="keep the working directory (under --outdir or a temp dir) for inspection",
@@ -371,6 +425,11 @@ def main(argv: list[str] | None = None) -> int:
                         shutil.copy2(artifact, dest_dir / artifact.name)
                 (args.outdir / "report.json").write_text(
                     json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+                )
+            if args.container_context is not None and report["identical"]:
+                wheel = next((workdir / "dist-a").glob("*.whl"))
+                _stage_container_context(
+                    workdir / "copy-a", str(report["source_sha"]), wheel, args.container_context
                 )
     except (OSError, RuntimeError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)

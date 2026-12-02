@@ -38,8 +38,8 @@ jobs:
 
       # ENG-03 (W6): the executable reproducibility check. It builds
       # the wheel + sdist TWICE from two independent clean source
-      # copies (git archive HEAD exports, so untracked/uncommitted
-      # files cannot leak into either build) with
+      # checkouts of the selected commit, so the build hook captures the
+      # exact Git identity and the input excludes local edits, with
       # SOURCE_DATE_EPOCH=1704067200 and PYTHONHASHSEED=0, using the
       # exact audited build profile (pinned build/setuptools/wheel
       # from requirements-tools-hashed.txt, installed into a throwaway

@@ -35,6 +35,11 @@ on:
       - ".dockerignore"
       - "compose.yaml"
       - "pyproject.toml"
+      - "setup.py"
+      - "MANIFEST.in"
+      - "requirements-container-hashed.txt"
+      - "requirements-tools-hashed.txt"
+      - "scripts/check_reproducibility.py"
       - "src/**"
       - ".github/workflows/container.yml"
   schedule:
@@ -131,6 +136,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - &package_python
+        name: Set up Python for the reproducible package build
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-tools-hashed.txt
+
+      - &prepare_wheel
+        name: Reproduce the wheel and stage the image inputs
+        id: wheel
+        run: |
+          set -euo pipefail
+          umask 022
+          output="$RUNNER_TEMP/package-reproduction"
+          python scripts/check_reproducibility.py --outdir "$output" \
+            --container-context "$RUNNER_TEMP/textforensics-image"
+          commit=$(git rev-parse HEAD)
+          test "$(jq -er .source_sha "$output/report.json")" = "$commit"
+          digest=$(jq -er .wheel_a_sha256 "$output/report.json")
+          echo "source_commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+
       - name: Read package version
         id: version
         run: |
@@ -159,8 +187,12 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
-          file: Dockerfile
+          context: ${{ runner.temp }}/textforensics-image
+          file: ${{ runner.temp }}/textforensics-image/Dockerfile
+          build-args: &verified_wheel |
+            PACKAGE_INPUT=package-wheel
+            WHEEL_SHA256=${{ steps.wheel.outputs.sha256 }}
+            SOURCE_COMMIT=${{ steps.wheel.outputs.source_commit }}
           platforms: linux/amd64,linux/arm64
           push: false
           cache-from: type=gha
@@ -172,8 +204,9 @@ jobs:
         id: load
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
-          file: Dockerfile
+          context: ${{ runner.temp }}/textforensics-image
+          file: ${{ runner.temp }}/textforensics-image/Dockerfile
+          build-args: *verified_wheel
           platforms: linux/amd64
           push: false
           load: true
@@ -213,6 +246,7 @@ jobs:
         run: |
           set -euo pipefail
           IMAGE=textforensics:candidate
+          docker run --rm --read-only "$IMAGE" build-info --verify --expected-commit "$(git rev-parse HEAD)"
           docker run -d --rm --read-only --name tf-acceptance \
             -p 127.0.0.1:8765:8765 "$IMAGE"
           trap 'docker stop tf-acceptance >/dev/null 2>&1 || true' EXIT
@@ -275,6 +309,7 @@ jobs:
           echo "- **Registry:** \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Version:** \`${{ steps.version.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **SHA:** \`${{ github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Package wheel SHA-256:** ${{ steps.wheel.outputs.sha256 }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Platforms:** linux/amd64, linux/arm64" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Digest:** \`${{ steps.load.outputs.imageid }}\` (loaded candidate image ID; the multi-arch build publishes no digest with push: false)" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Published:** no (candidate build only; promotion requires explicit dispatch + acceptance gate)" >> "$GITHUB_STEP_SUMMARY"
@@ -310,6 +345,9 @@ jobs:
         with:
           ref: ${{ github.event.inputs.candidate-sha || github.sha }}
           fetch-depth: 0
+
+      - *package_python
+      - *prepare_wheel
 
       - name: Read package version
         id: version
@@ -370,8 +408,9 @@ jobs:
       - name: Build amd64 image for acceptance checks
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
-          file: Dockerfile
+          context: ${{ runner.temp }}/textforensics-image
+          file: ${{ runner.temp }}/textforensics-image/Dockerfile
+          build-args: *verified_wheel
           platforms: linux/amd64
           push: false
           load: true
@@ -382,6 +421,7 @@ jobs:
         run: |
           set -euo pipefail
           IMAGE=textforensics:promote-candidate
+          docker run --rm --read-only "$IMAGE" build-info --verify --expected-commit "$(git rev-parse HEAD)"
           docker run -d --rm --read-only --name tf-promote-acceptance \
             -p 127.0.0.1:8765:8765 "$IMAGE"
           trap 'docker stop tf-promote-acceptance >/dev/null 2>&1 || true' EXIT
@@ -427,8 +467,9 @@ jobs:
         id: build-push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
-          file: Dockerfile
+          context: ${{ runner.temp }}/textforensics-image
+          file: ${{ runner.temp }}/textforensics-image/Dockerfile
+          build-args: *verified_wheel
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -467,6 +508,7 @@ jobs:
           echo "- **Registry:** \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Version:** \`${{ steps.version.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Candidate SHA:** \`${{ github.event.inputs.candidate-sha || github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Package wheel SHA-256:** ${{ steps.wheel.outputs.sha256 }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Platforms:** linux/amd64, linux/arm64" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Digest:** \`${{ steps.build-push.outputs.digest }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Tags:** latest, ${{ steps.version.outputs.version }}, sha-${{ github.event.inputs.candidate-sha || github.sha }}" >> "$GITHUB_STEP_SUMMARY"

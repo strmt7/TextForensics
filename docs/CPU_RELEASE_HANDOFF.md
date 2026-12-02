@@ -113,6 +113,17 @@ The local coverage run measured 87.93% of Python statements and 81.90%
 of branches. The hosted container and reproducibility workflows passed.
 [Coverage and review priorities](ARCHITECTURE.md#december-2026-architecture-review) · [Container](https://github.com/strmt7/TextForensics/actions/runs/46864148017) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/46864148065)
 
+### Replay and operating point checkpoints
+
+The clean CPU checkout at `056dc8c` passed 7,357 tests. The threshold
+checkpoint at `154e637` passed 7,360. Each had seven skips and 8,657
+passing subtests on CPython 3.12.3. Fresh wheel installs on 3.11–3.15
+and a source install on 3.12 exercised case replay. The second checkpoint
+also verified artifacts written by both threshold commands. The research
+review records the implications of recent evaluations of human editing,
+creative writing and Hausa text for the remaining held-out corpus work.
+[Replay](https://github.com/strmt7/TextForensics/commit/056dc8c) · [Thresholds](https://github.com/strmt7/TextForensics/commit/154e637) · [Research](RESEARCH.md#operating-point-evidence)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -344,10 +355,13 @@ health and versioned report endpoints.
 2. Compare repeated outputs and inspect archive metadata when bytes differ.
    Record artifact SHA-256, member modes, ownership and build-tool versions.
    Retain the successful inputs and outcomes together.
-3. Design the image build to consume the matching verified wheel or to
-   embed independently verified source identity at build time. Check
-   `build-info --verify` inside the installed candidate image. Test a
-   mismatched package deliberately using an isolated local fixture.
+3. Use `check_reproducibility.py --container-context` to stage the exact
+   wheel and committed root build files. Two clean checkouts build the
+   distributions independently. Matching bytes must include the verified
+   revision in both formats. The candidate image checks the wheel digest
+   before installation and runs `build-info --verify --expected-commit`
+   inside the image. Repeat with a different digest and with a correct
+   wheel from another commit. Both builds must fail.
 4. Repeat the wheel install on all supported interpreters and check the
    source archive outside a Git checkout. Exercise core install, optional
    CLI formatting, API/browser/MCP, default drift corpus, all schemas,
