@@ -14,10 +14,6 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 
 WORKDIR /build
 
-# Copy the package metadata and resource manifest before the source.
-COPY pyproject.toml MANIFEST.in README.md LICENSE ./
-COPY src ./src
-
 # Build wheels for the package and its API extras
 # (PIP_TRUSTED_HOST is expanded by the Dockerfile parser from the ARG above;
 # the sed turns a comma list into --trusted-host flags. pip's build-isolation
@@ -39,6 +35,12 @@ RUN python -m pip wheel \
     $(echo "$PIP_TRUSTED_HOST" | sed -e '/^$/d' -e 's/,/ --trusted-host /g' -e 's/^/--trusted-host /') \
     --require-hashes -r requirements-container-hashed.txt \
     --wheel-dir /wheels
+
+# Copy source after the pinned dependency layer. Include the build hook
+# and the contracts it fingerprints.
+COPY pyproject.toml setup.py MANIFEST.in README.md LICENSE ./
+COPY AGENTS.md ARCHITECTURE.md SPEC.md engineering.toml ./
+COPY src ./src
 RUN python -m pip wheel \
     $(echo "$PIP_TRUSTED_HOST" | sed -e '/^$/d' -e 's/,/ --trusted-host /g' -e 's/^/--trusted-host /') \
     --wheel-dir /wheels --no-deps ".[api]"

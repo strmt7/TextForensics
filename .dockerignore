@@ -10,6 +10,7 @@ dependabot.yml
 
 # Documentation
 *.md
+!AGENTS.md
 !README.md
 !LICENSE
 !SECURITY.md

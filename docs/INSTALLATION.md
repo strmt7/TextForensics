@@ -84,6 +84,16 @@ The image defaults to `textforensics serve`, which provides the JSON API
 and returns 404 for `GET /`. See the browser UI setup below for the
 separate `textforensics web` command.
 
+Inspect the image's packaged contract and dependency fingerprints locally.
+
+```bash
+docker run --rm textforensics:local build-info
+```
+
+Docker builds from the source context record build-time fingerprints.
+The source commit is reported as unknown when that context carries no Git or
+source-archive identity.
+
 The image:
 - runs as an unprivileged numeric UID/GID;
 - contains only the API runtime, not build tools;

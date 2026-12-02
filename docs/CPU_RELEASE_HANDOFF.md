@@ -95,6 +95,17 @@ The separate hosted regression on the same runtime source at `a641f7a`
 passed Python 3.11, 3.12 and 3.13.
 [CI](https://github.com/strmt7/TextForensics/actions/runs/46845993484) · [Mutation run](https://github.com/strmt7/TextForensics/actions/runs/46845992728) · [Hosted regression](https://github.com/strmt7/TextForensics/actions/runs/46842626511)
 
+### Research and inference checkpoint
+
+The clean CPU checkout at `e0522c9` passed 7,338 tests and 8,657 subtests
+with seven skips on CPython 3.12.3. Threshold evaluation v1 and v2
+verified on fresh wheels from Python 3.11 through 3.15 and on the 3.12
+source install. Both distributions reproduced at the default epoch and
+at epoch zero. A shallow GitHub checkout reproduced the tested package
+bytes. The hosted benchmark passed 12 same-runner comparisons and nine
+end-to-end assertions.
+[Code checkpoint](https://github.com/strmt7/TextForensics/commit/e0522c9) · [Benchmark](https://github.com/strmt7/TextForensics/actions/runs/46861073725)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -302,6 +313,14 @@ describes the family order. The [evidence report card](evidence/report-card.md)
 records the current gaps in qualified sample counts and confidence intervals.
 
 ### 5. Use one verified installed artifact in the release inputs
+
+The local image build includes the package build hook and its contract
+inputs. Its installed `build-info` records the build-time fingerprints and
+reports unknown Git provenance from a plain Docker source context.
+The read-only image built with pinned offline wheels exposed the contract
+and dependency fingerprints, listed all 14 schemas, and served the
+health and versioned report endpoints.
+[Container installation](INSTALLATION.md#docker)
 
 1. Build the wheel and source archive from the exact intended Git revision
    using pinned tools and a documented POSIX umask, source epoch and hash
