@@ -116,6 +116,26 @@ input must match the language, length, domain, editing regime and any declared
 generator and population. Compare the entries individually. Archived v1
 assessments replay the threshold-coverage policy under which they were made.
 
+### Declaring input conditions through a service
+
+Send known conditions alongside the submitted text to `/v1/report` or
+`/v1/case`. The browser's `/api/report`, `/api/analyze` and WebSocket
+`analyze` message accept the same object. MCP exposes it as the optional
+`declared_conditions` argument to `build_forensic_report` and `build_case_file`.
+
+```json
+{
+  "text": "Nous avons relevé la hauteur de la rivière.",
+  "declared_conditions": {"language": "fr", "editing_regime": "human_only"}
+}
+```
+
+The other supported fields are `domain_genre`, `generator` and
+`human_population`. Supply them when that information is known. The report's
+`input_conditions.declared` retains the normalized declarations, together
+with observed cues under `input_conditions.cues`. A declaration describes
+the input and can select an evidence slice. It cannot establish authorship.
+
 ## 1. Monitoring
 
 ### 1.1 Detector Health

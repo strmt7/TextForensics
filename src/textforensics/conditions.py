@@ -716,7 +716,12 @@ def detect_domain(text: str) -> tuple[str, str, dict[str, Any]]:
     return best_domain, "low", cues
 
 
-def _validate_declared(declared: Mapping[str, Any]) -> dict[str, Any]:
+def normalize_declared_conditions(declared: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Validate caller-supplied conditions without analyzing the submitted text."""
+    if declared is None:
+        return {}
+    if not isinstance(declared, Mapping):
+        raise TypeError("declared must be a mapping or None.")
     allowed = {
         "language",
         "domain_genre",
@@ -813,10 +818,7 @@ def extract_conditions(
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must be a non-empty string.")
-    if declared is not None and not isinstance(declared, Mapping):
-        raise TypeError("declared must be a mapping or None.")
-
-    normalized_declared = _validate_declared(declared or {})
+    normalized_declared = normalize_declared_conditions(declared)
     tokens = _WORD_RE.findall(text)
     words = len(tokens)
     script = detect_script(text)

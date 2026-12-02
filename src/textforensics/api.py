@@ -6,6 +6,7 @@ from ._bounded_json import checked_json_text
 from ._build_info import get_version
 from .analysis_input import AnalysisProfile
 from .casefile import seal_case_file
+from .conditions import normalize_declared_conditions
 from .config import Settings, ensure_bind_allowed, validate_text_input
 from .detectors import list_detector_health, list_detector_metadata
 from .execution_policy import (
@@ -46,6 +47,7 @@ if BaseModel is not None:
 
     class ReportRequest(TextRequest):
         analysis_profile: AnalysisProfile | None = None
+        declared_conditions: dict[str, str | None] | None = None
 
     class CompareRequest(BaseModel):
         before: str
@@ -221,22 +223,27 @@ def create_app(settings: Settings | None = None):
         assert_execution_allowed()
         return analyze_text(checked(req.text)).to_dict()
 
-    @app.post("/v1/report")
-    def report(req: ReportRequest):
+    def report_for_request(req: ReportRequest):
         assert_execution_allowed()
         policy = _policy_for_request(req)
+        try:
+            normalize_declared_conditions(req.declared_conditions)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid declared conditions.") from exc
         return build_forensic_bundle(
-            checked(req.text), execution_policy=policy, analysis_profile=req.analysis_profile
+            checked(req.text),
+            execution_policy=policy,
+            analysis_profile=req.analysis_profile,
+            declared_conditions=req.declared_conditions,
         ).to_dict()
+
+    @app.post("/v1/report")
+    def report(req: ReportRequest):
+        return report_for_request(req)
 
     @app.post("/v1/case")
     def case(req: ReportRequest):
-        assert_execution_allowed()
-        policy = _policy_for_request(req)
-        bundle = build_forensic_bundle(
-            checked(req.text), execution_policy=policy, analysis_profile=req.analysis_profile
-        ).to_dict()
-        return seal_case_file(bundle)
+        return seal_case_file(report_for_request(req))
 
     @app.post("/v1/audit")
     def audit(req: TextRequest):

@@ -195,6 +195,17 @@ zero exact text overlaps and one shared source. Use the actual upstream
 member name and rebuild older caches before cross-strategy evaluation.
 [Group-aware split checks](CALIBRATION.md#22-disjointness-verification)
 
+### Input conditions across report interfaces
+
+HTTP report and case creation, browser batch and streaming, and both MCP
+tools accept the same declared conditions as the CLI. Reports preserve
+the normalized values and their origin. An invalid stream request returns
+an error before detector execution and accepts a subsequent valid request
+on the same connection. Four archived mutation exclusions called this
+error branch unreachable. Each applied mutation now fails the stream
+regression, leaving 7,019 entries in the baseline.
+[Interface contract](OPERATIONS.md#declaring-input-conditions-through-a-service) · [Stream regression](../tests/test_report_conditions.py)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -216,7 +227,7 @@ scores and avoids scanning all already-scored rows for each cutoff.
 
 - The mutation tests keep a position count and digest for each of the 46
   modules. The 1,337 module-position pairs matched the earlier fixture
-  during conversion. Each of the 7,023 proofs still validates against its
+  during conversion. All 7,023 proofs at that checkpoint matched their
   source operator, span and occurrence. The test file went from 52,691 to
   43,779 tokens with the `o200k_base` encoding.
   [Mutation tests](../tests/test_mutation.py)

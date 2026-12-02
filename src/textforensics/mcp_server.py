@@ -90,6 +90,7 @@ def _server():
         remote_detector_ids: list[str] | None = None,
         remote_consent: bool = False,
         analysis_profile: AnalysisProfile | None = None,
+        declared_conditions: dict[str, str | None] | None = None,
     ) -> str:
         """Build detector observations, Trust Map, stability, and limitations.
 
@@ -97,11 +98,15 @@ def _server():
         are listed in ``remote_detector_ids`` AND ``remote_consent`` is
         true; anything else is rejected.
         Set ``analysis_profile`` to ``canonical-lf/v1`` for portable newlines.
+        Supply known language, domain or editing conditions in ``declared_conditions``.
         """
         assert_execution_allowed()
         policy = _policy_for_mcp(remote_detector_ids, remote_consent, settings)
         bundle = build_forensic_bundle(
-            checked(text), execution_policy=policy, analysis_profile=analysis_profile
+            checked(text),
+            execution_policy=policy,
+            analysis_profile=analysis_profile,
+            declared_conditions=declared_conditions,
         ).to_dict()
         return dumped(bundle)
 
@@ -111,6 +116,7 @@ def _server():
         remote_detector_ids: list[str] | None = None,
         remote_consent: bool = False,
         analysis_profile: AnalysisProfile | None = None,
+        declared_conditions: dict[str, str | None] | None = None,
     ) -> str:
         """Build a sealed, raw-text-free case artifact for the supplied text.
 
@@ -120,7 +126,10 @@ def _server():
         assert_execution_allowed()
         policy = _policy_for_mcp(remote_detector_ids, remote_consent, settings)
         bundle = build_forensic_bundle(
-            checked(text), execution_policy=policy, analysis_profile=analysis_profile
+            checked(text),
+            execution_policy=policy,
+            analysis_profile=analysis_profile,
+            declared_conditions=declared_conditions,
         ).to_dict()
         return dumped(seal_case_file(bundle))
 

@@ -482,6 +482,7 @@ def build_forensic_bundle(
     # remote consent, stop checked here and before every detector/probe.
     effective_policy = execution_policy or ExecutionPolicy.default_local_only()
     assert_execution_allowed(effective_policy, cancellation=cancellation)
+    conditions: InputConditions = extract_conditions(text, declared=declared_conditions)
 
     registry_verified: bool | None = None
     artifact_verification: Any | None = None
@@ -551,7 +552,6 @@ def build_forensic_bundle(
         )
         for detector, prediction in zip(successful_detectors, predictions, strict=True)
     ]
-    conditions: InputConditions = extract_conditions(text, declared=declared_conditions)
     counts = text_counts(text, word_count=conditions.word_count)
     provenance = verify_ledger(ledger_path) if ledger_path else {}
     provenance = {

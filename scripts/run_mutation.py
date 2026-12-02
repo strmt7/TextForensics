@@ -735,6 +735,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     "textforensics.report": [
         "tests/test_report.py",
         "tests/test_evidence_assessment.py",
+        "tests/test_report_conditions.py::test_invalid_declaration_precedes_detector_execution",
         "tests/test_audit_w2_worker_f_report.py",
         "tests/test_audit_w5_worker_f_report.py",
     ],

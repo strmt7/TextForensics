@@ -39,6 +39,7 @@ from .._build_info import get_version
 from .._report_render import _calibrated_display, _calibrated_value, _text_items
 from .._report_render import render_html_report as _build_html_report
 from ..analysis_input import AnalysisProfile, prepare_analysis_text
+from ..conditions import normalize_declared_conditions
 from ..config import (
     Settings,
     ensure_bind_allowed,
@@ -479,6 +480,7 @@ if BaseModel is not None:
     class TextRequest(BaseModel):
         text: str
         analysis_profile: AnalysisProfile | None = None
+        declared_conditions: dict[str, str | None] | None = None
 
     class AnalyzeResponse(BaseModel):
         success: bool
@@ -813,7 +815,10 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                 max_input_bytes=active_settings.max_input_bytes
             )
             bundle = build_forensic_bundle(
-                checked(req.text), execution_policy=policy, analysis_profile=req.analysis_profile
+                checked(req.text),
+                execution_policy=policy,
+                analysis_profile=req.analysis_profile,
+                declared_conditions=req.declared_conditions,
             )
             result = bundle.to_dict()
             analysis_id = store_analysis(result)
@@ -859,7 +864,9 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                 payload.get("text"),
                 max_input_bytes=active_settings.max_input_bytes,
             )
-        except ValueError:
+            declared = payload.get("declared_conditions")
+            normalize_declared_conditions(declared)
+        except (TypeError, ValueError):
             return JSONResponse(status_code=400, content={"error": "invalid request"})
         try:
             policy = ExecutionPolicy.default_local_only(
@@ -870,6 +877,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                 text,
                 execution_policy=policy,
                 analysis_profile=payload.get("analysis_profile"),
+                declared_conditions=declared,
             )
         except ValueError:
             return JSONResponse(status_code=400, content={"error": "invalid request"})
@@ -1189,10 +1197,12 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                     # constant messages only, connection stays open).
                     try:
                         validated_text = prepare_analysis_text(checked(text), analysis_profile)
+                        declared = message.get("declared_conditions")
+                        normalize_declared_conditions(declared)
                     except HTTPException as exc:
                         await websocket.send_json(_ws_error_body(exc.status_code))
                         continue
-                    except ValueError:
+                    except (TypeError, ValueError):
                         await websocket.send_json(_ws_error_body(422))
                         continue
 
@@ -1247,6 +1257,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                         execution_policy=policy,
                         observations=detector_results,
                         analysis_profile=analysis_profile,
+                        declared_conditions=declared,
                     )
                     result_data = bundle.to_dict()
                     analysis_id = await asyncio.to_thread(store_analysis, result_data)
