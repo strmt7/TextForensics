@@ -836,6 +836,45 @@ class VerifyCalibrationEdgeCases(unittest.TestCase):
 class VerifyBenchmarkEdgeCases(unittest.TestCase):
     """Tests for verify_benchmark edge cases."""
 
+    def test_v2_recomputes_unavailable_rates_and_rejects_inconsistencies(self):
+        result = {
+            "schema": "textforensics.benchmark-result/v2",
+            "dataset_sha256": "a" * 64,
+            "threshold": 0.5,
+            "evaluated": 1,
+            "tp": 1,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0,
+            "denominators": {"decisions": 1, "human": 0, "ai": 1, "predicted_ai": 1},
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "true_positive_rate": 1.0,
+            "specificity": None,
+            "false_positive_rate": None,
+            "false_negative_rate": 0.0,
+        }
+        verification = verify_benchmark(result)
+        self.assertTrue(verification["valid"])
+        self.assertIsNone(verification["recomputed_metrics"]["false_positive_rate"])
+
+        inconsistent = {
+            "false_positive_rate": 0.0,
+            "precision": None,
+            "accuracy": True,
+            "denominators": {**result["denominators"], "human": False},
+            "evaluated": 2,
+            "tp": -1,
+            "threshold": float("nan"),
+            "dataset_sha256": "invalid",
+            "schema": "textforensics.benchmark-result/v3",
+        }
+        for field, replacement in inconsistent.items():
+            with self.subTest(field=field):
+                self.assertFalse(verify_benchmark({**result, field: replacement})["valid"])
+        del result["specificity"]
+        self.assertFalse(verify_benchmark(result)["valid"])
+
     def test_zero_total(self):
         """Test with zero total samples."""
         result = {

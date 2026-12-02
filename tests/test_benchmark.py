@@ -17,6 +17,7 @@ from textforensics.benchmark import (
     _load_scores,
     _metrics,
     benchmark_jsonl,
+    benchmark_result_v2,
     benchmark_with_calibration_jsonl,
     calibrate_threshold_jsonl,
     check_disjointness,
@@ -29,6 +30,7 @@ from textforensics.benchmark import (
     validate_disjointness,
     verify_fingerprint,
 )
+from textforensics.verify import verify_benchmark
 
 HUMAN = (
     "I ran the test twice this morning. The first result looked wrong, "
@@ -38,6 +40,51 @@ AI = (
     "Furthermore, it is important to note that this robust solution "
     "seamlessly unlocks the potential of an ever-evolving landscape."
 )
+
+
+@pytest.mark.parametrize(
+    ("rows", "counts", "denominators", "rates"),
+    [
+        (
+            [("human", 0.1)] * 3 + [("human", 0.5)] + [("ai", 0.4)] * 2 + [("ai", 0.5)] * 2,
+            (2, 1, 3, 2),
+            (8, 4, 4, 3),
+            (0.625, 0.6667, 0.5, 0.75, 0.25, 0.5),
+        ),
+        ([("ai", 0.5)], (1, 0, 0, 0), (1, 0, 1, 1), (1.0, 1.0, 1.0, None, None, 0.0)),
+        ([("human", 0.1)], (0, 0, 1, 0), (1, 1, 0, 0), (1.0, None, None, 1.0, 0.0, None)),
+        ([], (0, 0, 0, 0), (0, 0, 0, 0), (None, None, None, None, None, None)),
+    ],
+)
+def test_benchmark_v2_reports_denominators(rows, counts, denominators, rates):
+    v1 = {
+        "schema": "textforensics.benchmark-result/v1",
+        "dataset_sha256": "a" * 64,
+        **_metrics(rows, 0.5),
+    }
+    v2 = benchmark_result_v2(v1)
+    assert v1["schema"].endswith("/v1") and "denominators" not in v1
+    assert v2["schema"] == "textforensics.benchmark-result/v2"
+    assert tuple(v2[key] for key in ("tp", "fp", "tn", "fn")) == counts
+    assert v2["denominators"] == dict(
+        zip(("decisions", "human", "ai", "predicted_ai"), denominators, strict=True)
+    )
+    assert (
+        tuple(
+            v2[key]
+            for key in (
+                "accuracy",
+                "precision",
+                "true_positive_rate",
+                "specificity",
+                "false_positive_rate",
+                "false_negative_rate",
+            )
+        )
+        == rates
+    )
+    assert verify_benchmark(v1)["valid"]
+    assert verify_benchmark(json.loads(json.dumps(v2)))["valid"]
 
 
 def write_dataset(path: Path, human_suffix: str = "", ai_suffix: str = "") -> None:

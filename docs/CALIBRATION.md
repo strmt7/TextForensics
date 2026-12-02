@@ -189,6 +189,25 @@ textforensics calibrate calibration.jsonl -o calibration.json
 textforensics benchmark evaluation.jsonl --calibration calibration.json --calibration-dataset calibration.jsonl
 ```
 
+Benchmark JSON defaults to `textforensics.benchmark-result/v1` for existing
+consumers. Select `--result-version 2` to include class and decision counts
+under `denominators` and get `null` for rates with a zero denominator.
+`decisions` counts scored rows, `human` and `ai` count the reference labels,
+and `predicted_ai` counts scores at or above the threshold. An AI-only
+dataset leaves human false-positive rate and specificity unavailable.
+The `held_out_evaluation` label describes the dataset split.
+Release claims still require sufficient held-out observations for each rate.
+
+```bash
+textforensics benchmark evaluation.jsonl --calibration calibration.json --calibration-dataset calibration.jsonl --result-version 2 > result.json
+textforensics verify --benchmark result.json
+```
+
+The Python API provides the same export through `benchmark_result_v2` in
+`textforensics.benchmark`. Pass it the output of either benchmark function.
+Verification checks the stored confusion counts and recomputes denominators
+and rates independently for v2. The verifier also accepts v1 results.
+
 ---
 
 ## 4. Artifact Format

@@ -19,6 +19,7 @@ from .benchmark import (
     DatasetFormatError,
     _sample_overlap_result,
     benchmark_jsonl,
+    benchmark_result_v2,
     benchmark_with_calibration_jsonl,
     calibrate_threshold_jsonl,
     dataset_sha256,
@@ -616,6 +617,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Evaluate the built-in baseline on labeled JSONL.",
     )
     bench.add_argument("dataset")
+    bench.add_argument(
+        "--result-version",
+        type=int,
+        choices=(1, 2),
+        default=1,
+        help="Benchmark JSON version. Version 2 includes denominators and null for undefined rates.",
+    )
     group = bench.add_mutually_exclusive_group()
     group.add_argument("--threshold", type=float)
     group.add_argument("--calibration", help="Calibration artifact JSON.")
@@ -1837,6 +1845,8 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 args.dataset,
                 threshold=args.threshold if args.threshold is not None else 0.5,
             )
+        if args.result_version == 2:
+            result = benchmark_result_v2(result)
         _write_json(None, result)
 
     elif args.command == "fingerprint":

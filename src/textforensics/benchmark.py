@@ -1088,3 +1088,34 @@ def _describe_overlap(sample_overlap: int, group_overlap: int) -> str:
     if sample_overlap:
         return f"{sample_overlap} overlapping samples"
     return f"source-group overlap (count {group_overlap})"
+
+
+def benchmark_result_v2(result: dict[str, Any]) -> dict[str, Any]:
+    """Export a result from either benchmark function with explicit denominators."""
+    if result.get("schema") != "textforensics.benchmark-result/v1":
+        raise ValueError("Benchmark v2 export requires a benchmark-result/v1 result.")
+
+    human = result["tn"] + result["fp"]
+    ai = result["tp"] + result["fn"]
+    predicted_ai = result["tp"] + result["fp"]
+    rate_denominators = {
+        "accuracy": result["evaluated"],
+        "precision": predicted_ai,
+        "true_positive_rate": ai,
+        "false_negative_rate": ai,
+        "specificity": human,
+        "false_positive_rate": human,
+    }
+    return {
+        **result,
+        "schema": "textforensics.benchmark-result/v2",
+        "denominators": {
+            "decisions": result["evaluated"],
+            "human": human,
+            "ai": ai,
+            "predicted_ai": predicted_ai,
+        },
+        **{
+            metric: result[metric] if count else None for metric, count in rate_denominators.items()
+        },
+    }

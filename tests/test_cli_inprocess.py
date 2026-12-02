@@ -236,6 +236,46 @@ class CliInProcessTests(unittest.TestCase):
             self.assertEqual(out, "")
             self.assertIn("source-group overlap (count 1)", err)
 
+    def test_benchmark_v2_ai_only_held_out_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cal = Path(tmp) / "cal.jsonl"
+            evaluation = Path(tmp) / "eval.jsonl"
+            report = Path(tmp) / "report.json"
+            cal.write_text(
+                json.dumps({"label": "human", "text": TEXT})
+                + "\n"
+                + json.dumps({"label": "ai", "text": FORMULAIC})
+                + "\n",
+                encoding="utf-8",
+            )
+            evaluation.write_text(
+                json.dumps({"label": "ai", "text": "Furthermore, the next example is distinctive."})
+                + "\n",
+                encoding="utf-8",
+            )
+            args = ["benchmark", str(evaluation), "--calibration-dataset", str(cal)]
+            code, out, err = self._run_main(args)
+            self.assertEqual(code, EXIT_OK, err)
+            legacy = json.loads(out)
+            self.assertEqual(legacy["schema"], "textforensics.benchmark-result/v1")
+            self.assertEqual(legacy["false_positive_rate"], 0.0)
+            code, out, err = self._run_main([*args, "--result-version", "2"])
+            self.assertEqual(code, EXIT_OK, err)
+            result = json.loads(out)
+            self.assertEqual(result["schema"], "textforensics.benchmark-result/v2")
+            self.assertEqual(result["mode"], "held_out_evaluation")
+            self.assertEqual(result["disjointness_proof"], legacy["disjointness_proof"])
+            self.assertEqual(result["denominators"]["human"], 0)
+            self.assertIsNone(result["false_positive_rate"])
+            report.write_text(out, encoding="utf-8")
+            code, out, err = self._run_main(["verify", "--benchmark", str(report)])
+            self.assertEqual(code, EXIT_OK, err)
+            verification = json.loads(out)
+            self.assertTrue(verification["overall_valid"])
+            self.assertIsNone(
+                verification["benchmark"]["recomputed_metrics"]["false_positive_rate"]
+            )
+
     def test_benchmark_same_dataset_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "data.jsonl"

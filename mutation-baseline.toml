@@ -52828,12 +52828,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_BitOr:8"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_BitOr"
 occurrence = 8
-start_pos = [755, 33]
-end_pos = [755, 34]
+start_pos = [765, 33]
+end_pos = [765, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52841,12 +52841,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_BitOr:10"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_BitOr"
 occurrence = 10
-start_pos = [760, 33]
-end_pos = [760, 34]
+start_pos = [770, 33]
+end_pos = [770, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52854,12 +52854,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_BitOr:12"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_BitOr"
 occurrence = 12
-start_pos = [765, 33]
-end_pos = [765, 34]
+start_pos = [775, 33]
+end_pos = [775, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52867,12 +52867,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_BitOr:14"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_BitOr"
 occurrence = 14
-start_pos = [770, 33]
-end_pos = [770, 34]
+start_pos = [780, 33]
+end_pos = [780, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52880,12 +52880,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_BitOr:16"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_BitOr"
 occurrence = 16
-start_pos = [775, 33]
-end_pos = [775, 34]
+start_pos = [785, 33]
+end_pos = [785, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52893,12 +52893,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_LShift:8"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_LShift"
 occurrence = 8
-start_pos = [755, 33]
-end_pos = [755, 34]
+start_pos = [765, 33]
+end_pos = [765, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52906,12 +52906,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_LShift:10"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_LShift"
 occurrence = 10
-start_pos = [760, 33]
-end_pos = [760, 34]
+start_pos = [770, 33]
+end_pos = [770, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52919,12 +52919,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_LShift:12"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_LShift"
 occurrence = 12
-start_pos = [765, 33]
-end_pos = [765, 34]
+start_pos = [775, 33]
+end_pos = [775, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52932,12 +52932,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_LShift:14"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_LShift"
 occurrence = 14
-start_pos = [770, 33]
-end_pos = [770, 34]
+start_pos = [780, 33]
+end_pos = [780, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -52945,12 +52945,12 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_Add_LShift:16"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_Add_LShift"
 occurrence = 16
-start_pos = [775, 33]
-end_pos = [775, 34]
+start_pos = [785, 33]
+end_pos = [785, 34]
 function = "verify_benchmark"
 kind = "domain-equivalent"
 source_text = "+"
-source_fingerprint = "624e5d36c9c0998059b5b3bb8d38b91abcafef118849ce65348db34aae1be12d"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4bd65f7a81bd546a591fb7419cda755ff46e0e729b0870738728c4b1ac330c87"
 reason = "Zero-denominator GUARDS (if (counts[tp] + counts[fn])), not the rate computations; only truthiness is used. Counts are validated as exact non-negative integers (bool excluded) before the block. For non-negative ints, a|b is 0 iff a+b is 0 (identical truthiness); a<<b differs in truthiness only when a==0, b>0 - where the computed value is round(0/(0+b)) = 0.0, same as the else 0.0. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_verify_benchmark."
 
 [[equivalent]]
@@ -57046,8 +57046,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_Add:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_Add"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57130,8 +57130,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_BitAnd:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_BitAnd"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57214,8 +57214,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_BitXor:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_BitXor"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57298,8 +57298,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_Div:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_Div"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57382,8 +57382,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_FloorDiv:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_FloorDiv"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57466,8 +57466,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_LShift:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_LShift"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57550,8 +57550,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_Mod:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_Mod"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57634,8 +57634,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_Mul:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_Mul"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57718,8 +57718,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_Pow:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_Pow"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57802,8 +57802,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_RShift:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_RShift"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -57886,8 +57886,8 @@ id = "textforensics.verify:core/ReplaceBinaryOperator_BitOr_Sub:11"
 module = "textforensics.verify"
 operator = "core/ReplaceBinaryOperator_BitOr_Sub"
 occurrence = 11
-start_pos = [885, 36]
-end_pos = [885, 37]
+start_pos = [952, 36]
+end_pos = [952, 37]
 function = "verify_case_file_path"
 kind = "arg"
 annotation = "str | Path"
@@ -61637,9 +61637,9 @@ reason = "iter_detectrl_x_rows: `expect_element = False` at datasets.py:2393. Th
 id = "textforensics.cli:core/ReplaceComparisonOperator_Eq_LtE:70"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
-occurrence = 71
-start_pos = [2535, 41]
-end_pos = [2535, 43]
+occurrence = 72
+start_pos = [2545, 41]
+end_pos = [2545, 43]
 function = "_run_policy_command"
 kind = "domain-equivalent"
 source_text = "=="
@@ -76405,12 +76405,12 @@ id = "textforensics.cli:core/AddNot:83"
 module = "textforensics.cli"
 operator = "core/AddNot"
 occurrence = 90
-start_pos = [1675, 15]
-end_pos = [1675, 68]
+start_pos = [1683, 15]
+end_pos = [1683, 68]
 function = "_run"
 kind = "unobservable-value"
 source_text = "hasattr(args, \"deterministic\") and args.deterministic"
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Unobservable-value mutant (_run, scan branch, line 1614): `hasattr(args, \"deterministic\") and args.deterministic` -> `not hasattr(args, \"deterministic\") and args.deterministic`. The strip is a no-op on every scan payload: AnalysisResult.to_dict() is asdict() over the fields score/verdict/confidence/disagreement/robustness_stability/word_count/analyzers/features/warnings (engine.py), which never carry the detector_results/detector_failures keys _strip_runtime_ms removes. Verified empirically: `scan --json` output contains no 'runtime_ms'/'detector_results'/'detector_failures', with or without --deterministic."
 
 [[equivalent]]
@@ -76418,12 +76418,12 @@ id = "textforensics.cli:core/ReplaceAndWithOr:11"
 module = "textforensics.cli"
 operator = "core/ReplaceAndWithOr"
 occurrence = 12
-start_pos = [1675, 46]
-end_pos = [1675, 49]
+start_pos = [1683, 46]
+end_pos = [1683, 49]
 function = "_run"
 kind = "unobservable-value"
 source_text = "and"
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Unobservable-value mutant (_run, scan branch, line 1614): `hasattr(args, 'deterministic') and args.deterministic` -> `hasattr(args, 'deterministic') or args.deterministic`. Same no-op strip as occ 83: the mutant would strip on every scan, but _strip_runtime_ms removes nothing from an AnalysisResult payload (no detector_results/detector_failures keys), so the output is identical with or without --deterministic."
 
 [[equivalent]]
@@ -76431,25 +76431,25 @@ id = "textforensics.cli:core/ReplaceComparisonOperator_Eq_Is:47"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Eq_Is"
 occurrence = 48
-start_pos = [2140, 35]
-end_pos = [2140, 37]
+start_pos = [2150, 35]
+end_pos = [2150, 37]
 function = "_run"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Domain-equivalent mutant (_run, capability check branch, line 2093): `claim.tier == EvidenceTier.VALIDATED` -> `claim.tier is EvidenceTier.VALIDATED`. EvidenceTier is a plain Enum (policy.py:77, `class EvidenceTier(Enum)`), and Enum members are singletons, so `==` coincides with `is`."
 
 [[equivalent]]
 id = "textforensics.cli:core/ReplaceComparisonOperator_Eq_LtE:36"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
-occurrence = 37
-start_pos = [1918, 37]
-end_pos = [1918, 39]
+occurrence = 38
+start_pos = [1928, 37]
+end_pos = [1928, 39]
 function = "_run"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Domain-equivalent mutant (_run, schema validate branch, line 1864): `len(errors) == 0` -> `len(errors) <= 0`. A length is never negative, so `<= 0` coincides with `== 0` on every input."
 
 [[equivalent]]
@@ -76457,12 +76457,12 @@ id = "textforensics.cli:core/ReplaceComparisonOperator_Is_Eq:0"
 module = "textforensics.cli"
 operator = "core/ReplaceComparisonOperator_Is_Eq"
 occurrence = 0
-start_pos = [2196, 67]
-end_pos = [2196, 69]
+start_pos = [2206, 67]
+end_pos = [2206, 69]
 function = "_run"
 kind = "unobservable-value"
 source_text = "is"
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Unobservable-value mutant (_run, capability register branch, line 2149): `ledger.get(args.detector, args.capability) is claim` -> `==`. CapabilityLedger.get returns either the identical stored object (via _find, policy.py:316-326, which returns the stored claim with no copy) or None; the claim just registered is that stored object, so `is` is True exactly when `==` is True (dataclass __eq__ on the same object), and `None == claim` is False exactly when `None is claim` is False."
 
 [[equivalent]]
@@ -76470,12 +76470,12 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:6"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 7
-start_pos = [1678, 35]
-end_pos = [1678, 40]
+start_pos = [1686, 35]
+end_pos = [1686, 40]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Unobservable-value mutant (_run, scan branch, line 1617): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for scan (cli.py:460, store_true, default False), and main is the only _run caller, so args.rich is always present and the getattr default is never consulted. Same W4 precedent as the other rich-default mutants."
 
 [[equivalent]]
@@ -76483,12 +76483,12 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:7"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 8
-start_pos = [1723, 57]
-end_pos = [1723, 62]
+start_pos = [1731, 57]
+end_pos = [1731, 62]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Unobservable-value mutant (_run, localize diff branch, line 1667): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for localize (cli.py:551, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76496,12 +76496,12 @@ id = "textforensics.cli:core/ReplaceFalseWithTrue:12"
 module = "textforensics.cli"
 operator = "core/ReplaceFalseWithTrue"
 occurrence = 9
-start_pos = [2008, 37]
-end_pos = [2008, 42]
+start_pos = [2018, 37]
+end_pos = [2018, 42]
 function = "_run"
 kind = "unobservable-value"
 source_text = "False"
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Unobservable-value mutant (_run, case export branch, line 1953): `getattr(args, 'rich', False)` -> `getattr(args, 'rich', True)`. The parser always defines --rich for case export (cli.py:750, store_true, default False), and main is the only _run caller, so the getattr default is never consulted."
 
 [[equivalent]]
@@ -76509,12 +76509,12 @@ id = "textforensics.cli:core/ReplaceOrWithAnd:28"
 module = "textforensics.cli"
 operator = "core/ReplaceOrWithAnd"
 occurrence = 31
-start_pos = [2208, 22]
-end_pos = [2208, 24]
+start_pos = [2218, 22]
+end_pos = [2218, 24]
 function = "_run"
 kind = "unobservable-value"
 source_text = "or"
-source_fingerprint = "cea31b79da92163c87d9acd9c5b1b51485fd3f4e2986c33d5ed5670f2c18fa9f"
+source_fingerprint = "a3a41812b185b4052de3d5ead45a36ceda27c6138ed7f28034b0267a125c01e9"
 reason = "Unobservable-value mutant (_run, capability register branch, line 2161): `if issues or not effective:` -> `if issues and not effective:`. The two predicates coincide on every CLI-registerable claim: validate_claim's three issue sources are exactly the effectiveness failures (no evidence — impossible, the CLI always builds exactly one EvidenceRef; VALIDATED without EXECUTED evidence — not effective; expired, including unparseable valid_until, which claim_is_expired treats as expired — not effective), the CLI's --tier/--label choices are exactly the valid enum members, and the CLI ledger has no evidence resolver, so the resolver-failure path cannot occur. `or` therefore coincides with `and`."
 
 [[equivalent]]

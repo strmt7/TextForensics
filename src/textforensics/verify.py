@@ -674,15 +674,15 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
     ``benchmark._metrics``. It re-computes rates from tp/fp/tn/fn and
     compares them to the stored values.
 
-    Domains are validated BEFORE any recomputation or comparison (C19):
-    counts must be exact non-negative integers (booleans are not
-    integers, fractional/string/null counts are not counts), stored
-    rates must be present, finite numbers in [0, 1], and the dataset
-    fingerprint must be 64 lowercase hex characters.  An invalid
-    domain is an artifact rejection, not a comparison result — a NaN
-    rate can never compare equal, and a negative count can never be
-    rescued by algebraically consistent rates.  Rates are still
-    independently derived from valid counts, as before.
+    Counts must be exact non-negative integers. The dataset fingerprint
+    must be 64 lowercase hex characters, and all rate fields must be
+    present. Version 1 accepts finite rates in [0, 1] and interprets an
+    undefined rate as zero. Version 2 requires null for an undefined
+    rate and checks that every stored denominator agrees with the counts.
+    The version 1 comparison allows its historical rounding tolerance.
+    Version 2 compares against the independently rounded rate. An invalid
+    stored value marks verification invalid even if the remaining values
+    agree with the confusion counts.
 
     Parameters
     ----------
@@ -705,6 +705,16 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
         return {
             "valid": False,
             "errors": ["benchmark result must be a JSON object"],
+            "recomputed_metrics": recomputed,
+        }
+
+    schema = result.get("schema", "textforensics.benchmark-result/v1")
+    if schema == "textforensics.benchmark-result/v2":
+        return _verify_benchmark_v2(result)
+    if schema != "textforensics.benchmark-result/v1":
+        return {
+            "valid": False,
+            "errors": ["unsupported benchmark result schema"],
             "recomputed_metrics": recomputed,
         }
 
@@ -814,6 +824,63 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
         "errors": errors,
         "recomputed_metrics": recomputed,
     }
+
+
+def _verify_benchmark_v2(result: dict[str, Any]) -> dict[str, Any]:
+    errors = []
+    for field in ("tp", "fp", "tn", "fn", "evaluated"):
+        value = result.get(field)
+        if type(value) is not int or value < 0:
+            errors.append(f"{field} must be a non-negative integer")
+    if errors:
+        return {"valid": False, "errors": errors, "recomputed_metrics": {}}
+
+    tp, fp, tn, fn = (result[field] for field in ("tp", "fp", "tn", "fn"))
+    human, ai = fp + tn, tp + fn
+    decisions, predicted_ai = human + ai, tp + fp
+    if result["evaluated"] != decisions:
+        errors.append("evaluated must equal the sum of the four confusion counts")
+
+    denominators = {"decisions": decisions, "human": human, "ai": ai, "predicted_ai": predicted_ai}
+    stored = result.get("denominators")
+    if (
+        not isinstance(stored, dict)
+        or stored != denominators
+        or any(type(value) is not int for value in stored.values())
+    ):
+        errors.append("denominators must match the confusion counts")
+
+    fractions = {
+        "accuracy": (tp + tn, decisions),
+        "precision": (tp, predicted_ai),
+        "true_positive_rate": (tp, ai),
+        "false_negative_rate": (fn, ai),
+        "specificity": (tn, human),
+        "false_positive_rate": (fp, human),
+    }
+    recomputed = {
+        metric: round(numerator / denominator, 4) if denominator else None
+        for metric, (numerator, denominator) in fractions.items()
+    }
+    for metric, expected in recomputed.items():
+        actual = result.get(metric)
+        if metric not in result or isinstance(actual, bool) or actual != expected:
+            errors.append(f"{metric}: expected {expected!r} from the confusion counts")
+
+    fingerprint = result.get("dataset_sha256")
+    if (
+        not isinstance(fingerprint, str)
+        or len(fingerprint) != 64
+        or any(c not in "0123456789abcdef" for c in fingerprint)
+    ):
+        errors.append("missing or invalid dataset_sha256")
+    threshold = result.get("threshold")
+    if type(threshold) not in (int, float) or (
+        isinstance(threshold, float) and not math.isfinite(threshold)
+    ):
+        errors.append("threshold is not a finite number")
+
+    return {"valid": not errors, "errors": errors, "recomputed_metrics": recomputed}
 
 
 # ---------------------------------------------------------------------------

@@ -121,28 +121,26 @@ whenever a public result gains a version.
 
 ### 1. Version the benchmark metric and operating-point contracts
 
-**Current gap.** A one-class evaluation can encode a zero for a rate with no
-denominator. For instance, an AI-only test has no human false-positive
-observations. The threshold solvers can also choose different cutoffs when
-multiple candidates tie on recall. The historical report shape and both
-solvers have consumers.
+Benchmark v2 is available through `--result-version 2`. It records the
+class and decision denominators and reports undefined rates as `null`.
+The independent verifier handles both releases of the contract, and the
+benchmark defaults to v1 for existing consumers. An AI-only held-out
+test exercises the new result through the CLI and verifier.
+[Calibration guide](CALIBRATION.md)
 
-1. Collect small fixtures for both classes, human-only, AI-only, all
-   abstentions, ties, exact boundary scores and both native directions.
-   Derive expected confusion counts by hand before changing the solver.
-2. Define a versioned result that carries confusion counts, class and decision
-   denominators, and an explicit unavailable value for undefined rates.
-   Keep historical readers able to verify the arithmetic of their own format.
-3. Document the tie policy, then implement one threshold-selection routine for
+The threshold solvers can choose different cutoffs when multiple candidates
+tie on recall. Both solvers have callers and saved artifacts.
+
+1. Extend the benchmark fixtures to cover solver ties, all-abstention cases
+   and both native directions. Derive expected observations and cutoffs by
+   hand before changing either solver.
+2. Document the tie policy, then implement one threshold-selection routine for
    both commands if the policy matches. Retain the named policy and native
    direction with each new artifact. Each stored artifact should identify
    the scorer and the exact fit and evaluation inputs used.
-4. Use the main result contract in benchmark exports and the independent
-   verifier. Preserve their separate calculation implementations so one
-   arithmetic mistake cannot make both sides agree.
-5. Test a disjoint AI-only evaluation. Its human FPR must read as unavailable,
-   and evidence eligibility must remain incomplete where human measurements
-   or sample-count requirements are missing.
+3. Give threshold evaluation its own versioned result and preserve replay of
+   saved results. Require sufficient human observations before a run can
+   supply human false-positive evidence.
 
 Start with [benchmark metrics](../src/textforensics/benchmark.py),
 [threshold evaluation](../src/textforensics/calibration.py), and the
