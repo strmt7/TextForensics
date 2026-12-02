@@ -18,6 +18,43 @@ The working package and its regression tests establish software behavior.
 Detector performance claims require qualified, held-out scientific evidence.
 [Evidence report card](evidence/report-card.md)
 
+## Current CPU result and next implementation steps
+
+The published case-replay code at `854276c` passed 7,496 tests and 8,670
+subtests with five skips. It reproduced its wheel and source archive and
+passed 20 JSON/ZIP replay scenarios on each of six clean installations.
+The observatory's earlier three-module mutation rerun completed all 200
+samples, with zero unexplained survivors or timeouts.
+[Case checkpoint](https://github.com/strmt7/TextForensics/commit/854276c9a7b5c8d0dea2d9172b2a88850910da09) · [Hosted mutation result](https://github.com/strmt7/TextForensics/actions/runs/46935398869)
+
+The native benchmark at `e246cf5` measured 128 human seeds and 128 fully
+AI-edited endpoints from OpAI-Bench. The built-in detector flagged zero
+in **both** groups. It abstained on 59 human and 57 edited documents.
+The six installs reproduced the complete aggregate artifact byte for
+byte. Each also preserved 120 historical diagnostic results and agreed
+with an independent graph traversal on 1,000 split comparisons.
+[Reproduction, source selection and counts](CALIBRATION.md#opai-bench-endpoint-pilot)
+
+1. Keep each source's revisions together when preparing new evidence.
+   Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
+   and OpAI-Bench caches carry the upstream parent in their metadata.
+   Keep ambiguous or partially edited examples for a separate regime.
+2. Before evaluating another decision rule, record the immutable detector
+   configuration, input profile, development data, target human false-positive
+   ceiling, minimum useful recall and treatment of abstentions. Reserve
+   new sources for the final estimate. Using these pilot outcomes to tune
+   a rule makes the pilot part of development for that rule.
+3. Measure held-out recall, human false flags and decision coverage per
+   declared domain and editing regime. Count unique human sources and
+   account for repeated variants in uncertainty estimates. Each pilot domain
+   has 32 human sources. The qualifying policy requires at least 100 human
+   and 100 AI samples per relevant slice plus its interval and evidence
+   checks. Publish a scoped conclusion only when those checks succeed.
+4. Repeat the command, package and replay checks below after changing a
+   reader, scorer or public result. Separate an unavailable measurement
+   from one that failed, and preserve the original artifact for replay.
+   The owner retains GPU qualification and the release decision.
+
 ## Verified checkpoint
 
 Use `b37b3f14a5b53ec3aeffa47f0643788a4ecdff59` as the reference when reproducing
@@ -299,9 +336,7 @@ The registry-bound replay at `92667a1` passed 7,496 tests and 8,670
 subtests with five skips. Installed checks then found inconsistent exit
 codes when a required longitudinal summary was absent. The follow-up
 at `854276c` returns exit code 2 for both JSON and ZIP in that case.
-Six clean installations passed 20 replay scenarios each using genuine
-archived cases, different registries, custom ceilings and changed probe
-summaries. The wheel and source archive each reproduced byte for byte.
+The replay cases cover archived registries, custom ceilings and changed probe summaries.
 [Case replay](https://github.com/strmt7/TextForensics/commit/854276c9a7b5c8d0dea2d9172b2a88850910da09)
 
 ## Completed implementation

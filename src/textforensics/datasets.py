@@ -822,6 +822,32 @@ class NormalizedRow:
             row["source_document_id"] = self.source_document_id
         return row
 
+    def to_benchmark_row(self) -> dict[str, str]:
+        """Export a binary example with its available source links for a local benchmark."""
+        if type(self.label) is not int or self.label not in (0, 1):
+            raise DatasetFetchError("A binary benchmark row requires a known human or AI label.")
+        row = {
+            "text": self.text,
+            "label": "human" if self.label == 0 else "ai",
+            "source_id": self.source_id,
+        }
+        parent = self.source_document_id
+        if parent is None and self.dataset in ("raid", "opai_bench"):
+            # Older caches already retain these upstream grouping fields in meta.
+            if self.dataset == "raid":
+                source = self.meta.get("source_id")
+                if source in (None, "") and self.label == 0:
+                    source = self.source_id
+            else:
+                source = self.meta.get("document_hash_id")
+            if source is not None and source != "":
+                if not isinstance(source, str) or not source.strip():
+                    raise DatasetFetchError(f"{self.dataset}: invalid source document identifier")
+                parent = f"{self.dataset}:{source.strip()}"
+        if parent is not None:
+            row["source_document_id"] = parent
+        return row
+
 
 SPECS: dict[str, DatasetSpec] = {
     "detectrl_x": DatasetSpec(
@@ -1318,6 +1344,8 @@ class DatasetsServerClient:
     datasets: ``/splits`` and ``/size`` for metadata, ``/rows`` for
     paginated row fetches (at most 100 rows per request). No state is
     kept between calls, so the client is safe to construct per use.
+    Pass an upstream commit as ``expected_revision`` to require a matching
+    viewer revision on each response in a repeatable comparison.
     ``base_url`` must be https (http on loopback only, for local
     fixtures); anything else raises at construction — the same scheme
     policy the downloader enforces (see
@@ -1331,12 +1359,14 @@ class DatasetsServerClient:
         timeout_s: float = DEFAULT_TIMEOUT_S,
         retries: int = DEFAULT_RETRIES,
         user_agent: str = "TextForensics/0.2.0 (research evaluation)",
+        expected_revision: str | None = None,
     ) -> None:
         _require_https_or_loopback_http(base_url)
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
         self.retries = retries
         self.user_agent = user_agent
+        self.expected_revision = expected_revision
 
     def _get_json(self, path: str, params: dict[str, str]) -> dict[str, Any]:
         url = f"{self.base_url}{path}?{urllib.parse.urlencode(params)}"
@@ -1349,6 +1379,13 @@ class DatasetsServerClient:
                 # loopback only); path is a fixed literal, params urlencoded.
                 # Redirects go through _guarded_urlopen (no downgrade).
                 with _guarded_urlopen(request, timeout=self.timeout_s) as response:
+                    if (
+                        self.expected_revision is not None
+                        and response.headers.get("x-revision") != self.expected_revision
+                    ):
+                        raise DatasetFetchError(
+                            "Dataset viewer response does not match the requested revision."
+                        )
                     return json.loads(response.read().decode("utf-8"))
             except (
                 urllib.error.URLError,
@@ -1398,7 +1435,21 @@ class DatasetsServerClient:
                 "length": str(length),
             },
         )
-        return [row["row"] for row in payload.get("rows", [])]
+        entries = payload.get("rows")
+        if not isinstance(entries, list) or len(entries) > length:
+            raise DatasetFetchError("Dataset viewer returned an invalid row page.")
+        rows = []
+        for index, entry in enumerate(entries, start=offset):
+            if not isinstance(entry, dict) or not isinstance(entry.get("row"), dict):
+                raise DatasetFetchError(f"Dataset viewer row {index} is missing its record.")
+            if type(entry.get("row_idx")) is not int or entry["row_idx"] != index:
+                raise DatasetFetchError(
+                    f"Dataset viewer row does not match requested offset {index}."
+                )
+            if entry.get("truncated_cells", []) != []:
+                raise DatasetFetchError(f"Dataset viewer row {index} contains truncated cells.")
+            rows.append(entry["row"])
+        return rows
 
 
 def fetch_sample(

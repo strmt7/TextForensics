@@ -301,6 +301,45 @@ and provenance beyond the supplied development file. The per-document
 Wilson intervals assume independent observations. Repeated excerpts
 from one source require a source-aware uncertainty analysis.
 
+#### OpAI-Bench endpoint pilot
+
+The CPU pilot paired each human seed (`v0`) with its fully AI-edited
+endpoint (`v8`) at upstream revision `072c03c7051409346aaba05168d183cf6d863ee9`.
+The authors distinguish the row's `record_id` from the source's
+`document_hash_id`, which links edits of the same original document.
+They list Apache-2.0 and describe the corpus as research and evaluation data.
+[Pinned dataset card](https://huggingface.co/datasets/OpAI-Bench1/OpAI-Bench/blob/072c03c7051409346aaba05168d183cf6d863ee9/README.md)
+
+In each upstream split, the selection takes eight consecutive
+trajectories at 16 evenly spaced starting positions, including the first
+and last possible blocks. Each trajectory has nine versions. The 256
+development rows cover 115 distinct sources. The 256 evaluation rows
+cover 128 distinct sources, with 32 pairs in each of abstracts, essays,
+news and reports. The split check found zero shared samples and zero
+shared source groups.
+
+| Evaluation endpoint | AI-like | Human-like | Abstained | Failed |
+|---|---:|---:|---:|---:|
+| Human seed | 0 | 69 | 59 | 0 |
+| Fully AI-edited | 0 | 71 | 57 | 0 |
+
+The built-in adapter at `e246cf5` missed every edited endpoint at its
+native decision rule on this sample. Its human decision coverage was
+69/128 and its edited-endpoint coverage was 71/128. The worst-slice
+false-positive rate remains unknown. Each domain supplies 32 human
+sources, and the two endpoints of each pair share an original document.
+[Aggregate artifact](validation/opai-native-pilot.json) · [Measured code](https://github.com/strmt7/TextForensics/commit/e246cf56260a65eb2545a4cdec78d94702c41ddb)
+
+Run the reproduction with the CPU package installed. It checks the
+viewer revision on every page, reconstructs the groups in temporary
+files and compares the complete result with the aggregate artifact.
+The second command checks the recorded arithmetic offline.
+
+```bash
+python scripts/reproduce_native_opai.py
+textforensics verify --benchmark docs/validation/opai-native-pilot.json
+```
+
 ## 4. Artifact Format
 
 ### 4.1 Calibration Artifact

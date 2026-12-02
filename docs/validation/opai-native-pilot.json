@@ -1,0 +1,98 @@
+{
+  "schema": "textforensics.native-verdict-benchmark/v2",
+  "mode": "held_out_native_verdict",
+  "detector_id": "textforensics/builtin-heuristic",
+  "detector_version": "0.1.0",
+  "detector_family": "stylometric-heuristic",
+  "analysis_profile": "canonical-lf/v1",
+  "dataset_sha256": "496271a84ab1e12d2fcccba94271029b4dd9fb66d0670673bca52ad93a28d560",
+  "skipped": 0,
+  "native_score_directions": [
+    "higher_means_ai"
+  ],
+  "counts": {
+    "human": {
+      "ai_like": 0,
+      "human_like": 69,
+      "abstain": 59,
+      "failed": 0
+    },
+    "ai": {
+      "ai_like": 0,
+      "human_like": 71,
+      "abstain": 57,
+      "failed": 0
+    }
+  },
+  "rates": {
+    "human": {
+      "ai_like_per_observation": {
+        "numerator": 0,
+        "denominator": 128,
+        "value": 0.0,
+        "wilson_95": [
+          0.0,
+          0.029138
+        ]
+      },
+      "ai_like_per_decision": {
+        "numerator": 0,
+        "denominator": 69,
+        "value": 0.0,
+        "wilson_95": [
+          0.0,
+          0.052739
+        ]
+      },
+      "decision_coverage": {
+        "numerator": 69,
+        "denominator": 128,
+        "value": 0.539062,
+        "wilson_95": [
+          0.452828,
+          0.62302
+        ]
+      }
+    },
+    "ai": {
+      "ai_like_per_observation": {
+        "numerator": 0,
+        "denominator": 128,
+        "value": 0.0,
+        "wilson_95": [
+          0.0,
+          0.029138
+        ]
+      },
+      "ai_like_per_decision": {
+        "numerator": 0,
+        "denominator": 71,
+        "value": 0.0,
+        "wilson_95": [
+          0.0,
+          0.05133
+        ]
+      },
+      "decision_coverage": {
+        "numerator": 71,
+        "denominator": 128,
+        "value": 0.554688,
+        "wilson_95": [
+          0.468242,
+          0.637946
+        ]
+      }
+    }
+  },
+  "disjointness_proof": {
+    "schema": "textforensics.disjointness-proof/v2",
+    "status": "verified",
+    "overlap_count": 0,
+    "group_overlap_count": 0,
+    "training_count": 256,
+    "evaluation_count": 256,
+    "training_hash": "bdb14e5f4f779a09aa57d8b74085875a6bd39c908ff4a29de91f3c10b40c536d",
+    "evaluation_hash": "496271a84ab1e12d2fcccba94271029b4dd9fb66d0670673bca52ad93a28d560",
+    "errors": []
+  }
+}

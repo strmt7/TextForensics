@@ -310,6 +310,33 @@ class CacheDirTests(unittest.TestCase):
 
 
 class ClientTests(unittest.TestCase):
+    def test_rows_checks_revision_position_and_complete_cells(self) -> None:
+        client = DatasetsServerClient(expected_revision="a" * 40, retries=0)
+        row = {"row_idx": 4, "row": {"text": "public example"}, "truncated_cells": []}
+        for revision, entry, error in (
+            ("a" * 40, row, None),
+            ("b" * 40, row, "revision"),
+            (None, row, "revision"),
+            ("a" * 40, {**row, "row_idx": 3}, "offset"),
+            ("a" * 40, {**row, "row_idx": 4.0}, "offset"),
+            ("a" * 40, {**row, "truncated_cells": ["text"]}, "truncated"),
+            ("a" * 40, {**row, "row": None}, "record"),
+        ):
+            response = _fake_response({"rows": [entry]})
+            response.headers = {"x-revision": revision} if revision else {}
+            with (
+                self.subTest(revision=revision, entry=entry),
+                mock.patch("textforensics.datasets._guarded_urlopen", return_value=response),
+            ):
+                if error:
+                    with self.assertRaisesRegex(DatasetFetchError, error):
+                        client.rows("example/data", "default", "test", offset=4, length=1)
+                else:
+                    self.assertEqual(
+                        client.rows("example/data", "default", "test", offset=4, length=1),
+                        [row["row"]],
+                    )
+
     def test_rows_parses_payload(self) -> None:
         payload = {"rows": [{"row_idx": 0, "row": {"text": "a", "label": 1}}]}
         with mock.patch(
@@ -1443,6 +1470,35 @@ class StridedSampleTests(unittest.TestCase):
 
 
 class MapperTests(unittest.TestCase):
+    def test_binary_projection_links_edits_and_preserves_cache_representation(self) -> None:
+        from dataclasses import replace
+
+        base = _row("A version of the passage.", 1)
+        for dataset, meta, parent in (
+            ("opai_bench", {"document_hash_id": "original"}, "opai_bench:original"),
+            ("raid", {"source_id": "original"}, "raid:original"),
+        ):
+            row = replace(base, dataset=dataset, meta=meta)
+            self.assertNotIn("source_document_id", row.to_jsonl())
+            sample = row.to_benchmark_row()
+            self.assertEqual(
+                sample,
+                {"text": row.text, "label": "ai", "source_id": "r0", "source_document_id": parent},
+            )
+            self.assertNotIn("source_document_id", row.to_jsonl())
+            with self.assertRaisesRegex(DatasetFetchError, "identifier"):
+                replace(row, meta=dict.fromkeys(meta, False)).to_benchmark_row()
+        human = replace(base, label=0, dataset="raid")
+        self.assertEqual(human.to_benchmark_row()["source_document_id"], "raid:r0")
+        self.assertNotIn("source_document_id", base.to_benchmark_row())
+        self.assertEqual(
+            replace(base, source_document_id="known").to_benchmark_row()["source_document_id"],
+            "known",
+        )
+        for label in (None, False, 2):
+            with self.assertRaisesRegex(DatasetFetchError, "known human or AI label"):
+                replace(base, label=label).to_benchmark_row()
+
     def test_raid_human_and_machine(self) -> None:
         human = map_row(
             "raid",
