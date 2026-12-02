@@ -440,9 +440,9 @@ claims:
     executable_check: "python scripts/check_reproducibility.py"
     owner: "dev"
     last_verified: "2026-12-02"
-    notes: "Two clean checkouts of the selected commit use its pinned tools, a fixed epoch and hash seed, and POSIX umask 0022. The check compares wheel and sdist bytes and verifies the commit embedded in both archives. The historical evidence record captures the original archive-export comparison."
-    evidence_record_id: "EV-20261115-reproducibility"
-    run_artifact_sha256: "9a590077f0dae82f065babebd1af24fee4ea61ed625dfd42d4944b0b6a0b5895"
+    notes: "Two clean checkouts of the selected commit use its pinned tools, a fixed epoch and hash seed, and POSIX umask 0022. The check compares wheel and sdist bytes and verifies the commit embedded in both archives. The linked December run recorded the resulting wheel and source archive digests."
+    evidence_record_id: "EV-20261202-reproducibility"
+    run_artifact_sha256: "ad27dcbd8a6772c1e2d672f0b92f911638915567f7799987e805030492a3a2e4"
     values:
       source_date_epoch: 1704067200
 

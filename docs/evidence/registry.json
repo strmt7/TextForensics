@@ -249,6 +249,11 @@
       "evidence_record_id": "EV-20261116-reproduction-registry",
       "run_artifact": "docs/evidence/runs/EV-20261116-reproduction-registry.json",
       "run_artifact_sha256": "3e1d2b6012f3f3f7c7a3f8b01bef06185b45b3e8770a48c8952c99e8fa30ce4b"
+    },
+    {
+      "evidence_record_id": "EV-20261202-reproducibility",
+      "run_artifact": "docs/evidence/runs/EV-20261202-reproducibility.json",
+      "run_artifact_sha256": "ad27dcbd8a6772c1e2d672f0b92f911638915567f7799987e805030492a3a2e4"
     }
   ],
   "schema": "textforensics.evidence-registry/v1"

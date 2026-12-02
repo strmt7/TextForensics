@@ -154,6 +154,27 @@ clock, policy and proof digest. Every earlier observed value in those
 seven cases was compared before updating the grid.
 [Registry replay](OPERATIONS.md#replay-with-a-local-evidence-registry) · [Regression grid](../tests/test_audit_w2_worker_f_report.py)
 
+### Native verdicts and measurement provenance
+
+At `5b5d2f8` the clean CPU suite passed 7,381 tests and 8,657 subtests
+with seven skips. Both distribution formats reproduced from that commit.
+On Python 3.11–3.15, installed reports retained each matching threshold
+measurement, left native-verdict FPR unknown, and replayed the same
+assessment from JSON and ZIP. A source install on 3.12 passed the same
+checks. JSON and ZIP created by the earlier installed v1 assessment also
+replayed successfully. The archived December build links the measured
+wheel and source digests to that revision and the tested workflow.
+[Measurement](evidence/runs/EV-20261202-reproducibility.json) · [Assessment contract](OPERATIONS.md#replay-with-a-local-evidence-registry)
+
+At `9b6f22e` the native-verdict benchmark and independent verifier passed
+the installed wheel matrix and the 3.12 source install. The all-abstention
+fixture had zero decision coverage and an undefined rate among decisions.
+A second fixture included an execution failure, both score directions,
+and observations from each reference class. Independent calculations
+agreed on 51,476 binomial records, including a zero denominator. These
+are software checks. The qualified worst-slice human FPR remains unknown.
+[Native benchmark](CALIBRATION.md#35-measuring-detector-native-decisions) · [Evidence report card](evidence/report-card.md)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |

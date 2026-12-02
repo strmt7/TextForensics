@@ -9,6 +9,7 @@ build/
 .ruff_cache/
 .textforensics-ledger.jsonl
 .textforensics-ledger.jsonl.lock
+docs/evidence/registry.json.lock
 .DS_Store
 .coverage
 .coverage.*

@@ -43,10 +43,6 @@ DETERMINISM_FILTER = (
 UNMEASURED_VERSIONS = ["3.11", "3.13", "3.14", "3.15"]
 
 
-def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def _git_sha() -> str:
     result = subprocess.run(
         ["git", "rev-parse", "HEAD"],
@@ -109,15 +105,19 @@ def _base_record(record_id: str, kind: str, command: str) -> dict:
 
 
 def _write_record(record: dict, force: bool) -> Path:
+    from textforensics.atomic_io import atomic_write_bytes, file_lock
+
     errors = _validate_artifact(record)
     if errors:
         raise ValueError(f"Artifact {record['evidence_record_id']} fails schema: {errors}")
     path = RUNS_DIR / f"{record['evidence_record_id']}.json"
-    if path.exists() and not force:
-        print(f"  exists, skipping (use --force to replace): {path.name}")
-        return path
-    path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"  wrote {path.name} (sha256 {_sha256_file(path)[:12]}...)")
+    raw = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode()
+    with file_lock(REGISTRY_FILE):
+        if path.exists() and not force:
+            print(f"  exists, skipping (use --force to replace): {path.name}")
+            return path
+        atomic_write_bytes(path, raw)
+    print(f"  wrote {path.name} (sha256 {hashlib.sha256(raw).hexdigest()[:12]}...)")
     return path
 
 
@@ -501,29 +501,71 @@ def _repro_cited() -> str:
 
 
 def rebuild_registry() -> None:
-    """Rewrite registry.json from every valid artifact in runs/."""
+    """Index run artifacts, preserving previously registered records on failure."""
+    from textforensics.atomic_io import file_lock
+
+    with file_lock(REGISTRY_FILE):
+        _rebuild_registry()
+
+
+def _rebuild_registry() -> None:
     import jsonschema
 
+    from textforensics.atomic_io import atomic_write_bytes
     from textforensics.schema import load_schema
 
     registry_schema = load_schema("evidence-registry")
+    previous = json.loads(REGISTRY_FILE.read_bytes())["records"] if REGISTRY_FILE.exists() else []
+    registered = {row["run_artifact"]: row for row in previous}
     records = []
+    seen = set()
     for path in sorted(RUNS_DIR.glob("EV-*.json")):
-        artifact = json.loads(path.read_text(encoding="utf-8"))
+        raw = path.read_bytes()
+        artifact = json.loads(raw)
+        name = f"docs/evidence/runs/{path.name}"
+        if (
+            isinstance(artifact, dict)
+            and isinstance(artifact.get("schema"), str)
+            and artifact["schema"] != "textforensics.run-artifact/v1"
+            and "evidence_record_id" not in artifact
+            and name not in registered
+        ):
+            continue
+        errors = _validate_artifact(artifact)
+        if errors:
+            raise ValueError(f"{name} fails the run artifact schema: {errors}")
+        digest = hashlib.sha256(raw).hexdigest()
+        embedded_id = artifact["evidence_record_id"]
+        record_id = embedded_id
+        prior = registered.get(name)
+        if prior is not None and prior["evidence_record_id"] != embedded_id:
+            # Historical catalogs can name a byte-identified artifact differently.
+            if prior["run_artifact_sha256"] != digest:
+                raise ValueError(
+                    f"Changed artifact behind catalog ID {prior['evidence_record_id']}"
+                )
+            record_id = prior["evidence_record_id"]
+        identities = {record_id, embedded_id}
+        if seen.intersection(identities):
+            raise ValueError(f"Duplicate or changed evidence record ID at {name}: {record_id}")
+        seen.update(identities)
         records.append(
             {
-                "evidence_record_id": artifact["evidence_record_id"],
-                "run_artifact": f"docs/evidence/runs/{path.name}",
-                "run_artifact_sha256": _sha256_file(path),
+                "evidence_record_id": record_id,
+                "run_artifact": name,
+                "run_artifact_sha256": digest,
             }
         )
+    missing = registered.keys() - {row["run_artifact"] for row in records}
+    if missing:
+        raise ValueError(f"Missing registered run artifacts: {sorted(missing)}")
     registry = {"schema": "textforensics.evidence-registry/v1", "records": records}
     validator = jsonschema.Draft202012Validator(registry_schema)
     errors = [str(e.message) for e in validator.iter_errors(registry)]
     if errors:
         raise ValueError(f"Registry fails schema: {errors}")
-    REGISTRY_FILE.write_text(
-        json.dumps(registry, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    atomic_write_bytes(
+        REGISTRY_FILE, (json.dumps(registry, indent=2, sort_keys=True) + "\n").encode()
     )
     print(f"Rebuilt registry.json with {len(records)} records")
 
