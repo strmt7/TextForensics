@@ -92,6 +92,31 @@ offsets, measure boundary errors and report performance by span length
 and language. The corpus requires a permissions check before use.
 [LLMTrace, EMNLP Findings, October 2026](https://aclanthology.org/2026.findings-emnlp.1951/)
 
+The W3C Web Annotation model defines text positions in Unicode code
+points. Unicode's sentence-boundary specification separately defines
+how to select boundaries and tailor them for a language. TextForensics
+uses code point positions in the chosen source representation. Its v1
+sentence rule remains the package's existing punctuation and following
+character heuristic. Broader language coverage requires a versioned
+splitter and boundary evaluation on the intended scripts.
+[W3C text positions](https://www.w3.org/TR/annotation-model/#text-position-selector) · [Unicode 18.0 text segmentation, September 2026](https://www.unicode.org/reports/tr29/tr29-49.html#Sentence_Boundaries)
+
+For a reproducible comparison, decode each data line in Unicode 18.0's
+`SentenceBreakTest.txt` as code points, taking a boundary at each
+`÷`. Trim Python whitespace from each reference segment, drop empty
+segments and compare the resulting ordered half-open ranges to
+`split_sentences_with_offsets`. The current v1 rule matched every range
+on 469 of 512 vectors, including 16 whitespace-only or otherwise empty
+reference selections. It returned 498 nonempty ranges across the file,
+of which 455 matched a reference range exactly. The reference had 545.
+For example, the reference splits `.A` at index 1. The v1 splitter
+requires intervening whitespace. Python 3.11–3.15 gave identical counts.
+These synthetic inputs measure boundary behavior. Estimating localization
+accuracy requires labeled passages in the intended language and domain.
+The source file's SHA-256 is
+`84ca7516e7bd1203ab7e8d888ae77f0a0af0a254d10e09a2847000588848885c`.
+[Unicode 18.0 test vectors](https://www.unicode.org/Public/18.0.0/ucd/auxiliary/SentenceBreakTest.txt)
+
 Kim and colleagues measured lexical diversity by word class in
 second-language writing using a moving-average type-token ratio. Their
 evaluation treats text length and word class as measurement choices.

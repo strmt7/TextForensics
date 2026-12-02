@@ -255,6 +255,14 @@ previous bytes and an existing file's mode on Linux. Installation
 upgrades can read their old ledger before making the first project-local
 registration. [Capability ledger](OPERATIONS.md#working-with-a-detector-capability-ledger)
 
+The ledger checkpoint `4bc9438` passed 7,443 tests and 8,660 subtests
+with five skips on CPython 3.12. Two clean builds produced identical
+wheel and source archives. Each supported wheel and the 3.12 source
+install read the earlier ledger, preserved its bytes and retained all
+eight concurrently registered claims. The earlier browser revision also
+completed hosted CI, mutation, container and reproducibility workflows.
+[Ledger checkpoint](https://github.com/strmt7/TextForensics/commit/4bc9438) · [Browser CI](https://github.com/strmt7/TextForensics/actions/runs/46925751362) · [Browser mutation run](https://github.com/strmt7/TextForensics/actions/runs/46925751387)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -484,6 +492,18 @@ separate regression cases. Two independently applied changes to the
 public Python signatures now fail when the caller passes `text` by
 keyword, leaving 7,017 mutation exclusions.
 [Semantic checker](../src/textforensics/semantic.py) · [Regressions](../tests/test_semantic.py) · [Research](RESEARCH.md#within-document-localization)
+
+Mixed-origin file reports now refer to the original UTF-8 text. A CRLF
+fixture had its first segment at `[3, 23)`; the earlier file command
+reported `[2, 22)` and hashed LF-normalized text. File, argument and
+pipe now agree on the document hash and every span. The explicit
+`canonical-lf/v1` profile reproduces the earlier representation.
+Against the prior sentence splitter, all 8,322 spans in 1,600 seeded
+inputs matched on each of Python 3.11–3.15. This includes repeated
+sentences, combining marks, supplementary characters and mixed line
+endings. Span-level accuracy against annotated authorship boundaries
+still requires an independent evaluation.
+[Reading offsets](OPERATIONS.md#locating-a-mixed-origin-reports-source-spans) · [CLI regression](../tests/test_cli.py)
 
 1. Record the current built-in adapter baseline and declared language and
    length bounds. Use CPU fixtures at either side of the minimum length and

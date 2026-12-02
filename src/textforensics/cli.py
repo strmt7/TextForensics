@@ -16,7 +16,7 @@ from ._build_info import (
     get_version,
     verify_build_identity,
 )
-from .analysis_input import CANONICAL_LF
+from .analysis_input import CANONICAL_LF, prepare_analysis_text
 from .atomic_io import atomic_write_bytes, file_lock, write_text_output
 from .benchmark import (
     DatasetFormatError,
@@ -87,7 +87,13 @@ def _import_enterprise():
     return ep
 
 
-def _read_text(path: str | None, settings: Settings, text: str | None = None) -> str:
+def _read_text(
+    path: str | None,
+    settings: Settings,
+    text: str | None = None,
+    *,
+    preserve_newlines: bool = False,
+) -> str:
     """Read input text from --file, --text, or stdin (in that order).
 
     ``--text`` is validated like file/stdin input (non-empty, within the
@@ -98,6 +104,7 @@ def _read_text(path: str | None, settings: Settings, text: str | None = None) ->
         return read_text_file(
             path,
             max_input_bytes=settings.max_input_bytes,
+            preserve_newlines=preserve_newlines,
         )
     if text is not None:
         return validate_text_input(
@@ -106,7 +113,16 @@ def _read_text(path: str | None, settings: Settings, text: str | None = None) ->
         )
     if sys.stdin.isatty():
         raise ValueError("Provide --file, --text, or pipe text through stdin.")
-    text = sys.stdin.read(settings.max_input_bytes + 1)
+    binary_stdin = getattr(sys.stdin, "buffer", None) if preserve_newlines else None
+    if binary_stdin is None:
+        text = sys.stdin.read(settings.max_input_bytes + 1)
+    else:
+        data = binary_stdin.read(settings.max_input_bytes + 1)
+        if len(data) > settings.max_input_bytes:
+            raise ValueError(
+                f"Text exceeds the configured input limit of {settings.max_input_bytes} bytes."
+            )
+        text = data.decode("utf-8")
     return validate_text_input(
         text,
         max_input_bytes=settings.max_input_bytes,
@@ -579,6 +595,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     mixed_origin.add_argument("--json", action="store_true", help="Print the full report as JSON.")
     mixed_origin.add_argument("--out", "-o", help="Write the report JSON to this file.")
+    mixed_origin.add_argument(
+        "--analysis-profile",
+        choices=(CANONICAL_LF,),
+        help="Normalize line endings to LF before locating spans. The default uses the original text.",
+    )
     mixed_origin.add_argument(
         "--language",
         help="Input language code (e.g. en). Without it no validation slice can cover the regime and the verdict is withheld.",
@@ -1603,7 +1624,10 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
     """
     from .mixed_origin import build_mixed_origin_report
 
-    text = _read_text(args.file, settings, text=args.text)
+    text = prepare_analysis_text(
+        _read_text(args.file, settings, text=args.text, preserve_newlines=True),
+        args.analysis_profile,
+    )
 
     repo_root = Path(__file__).resolve().parent.parent.parent
     registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")

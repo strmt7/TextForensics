@@ -186,6 +186,27 @@ Individual evidence paths and a configuration file are mutually exclusive.
 On creation, explicit CLI assessment time or policy options take precedence.
 Replay uses the policy recorded by the case.
 
+## Locating a mixed-origin report's source spans
+
+`mixed-origin` hashes the exact UTF-8 input from a file, an argument
+or a pipe. Each `segments[].span` holds a zero-based start and an
+exclusive end in Unicode code points. For a decoded Python string,
+`text[start:end]` is the passage whose UTF-8 SHA-256 appears in that
+segment. A CRLF occupies two positions. A supplementary character such
+as 🪶 occupies one, and a combining mark occupies its own position.
+Look up repeated sentences using their offsets.
+
+```bash
+textforensics mixed-origin --file draft.txt --out spans.json
+textforensics mixed-origin --file draft.txt --analysis-profile canonical-lf/v1 --out lf-spans.json
+```
+
+The second command expresses the hash and offsets in the LF-normalized
+representation. Use it to compare an earlier file-based report made
+on text containing CR or CRLF. Check `input.content_hash` against the
+chosen representation before using its offsets. A withheld verdict
+returns exit code 1 and includes the segment evidence.
+
 ## Interpreting localized anomalies
 
 `localize anomalies` compares word entropy, sentence-length variation

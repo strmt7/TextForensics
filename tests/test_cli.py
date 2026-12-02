@@ -1,10 +1,15 @@
+import hashlib
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from textforensics.cli import _read_text
+from textforensics.config import Settings
 from textforensics.constants import (
     EXIT_DOWNGRADED,
     EXIT_ERROR,
@@ -33,12 +38,74 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, EXIT_OK)
         self.assertIn("textforensics", result.stdout.lower())
 
+    def test_mixed_origin_spans_bind_to_the_selected_source_across_transports(self):
+        sentences = ["First 🪶 e\u0301 entry.", "Repeated line.", "Repeated line.", "Last line."]
+        source = f"\u2003 {sentences[0]}\r\n{sentences[1]}\r{sentences[2]}\n\t{sentences[3]}\r\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mixed.txt"
+            path.write_bytes(source.encode("utf-8"))
+            for profile in ([], ["--analysis-profile", "canonical-lf/v1"]):
+                text = source.replace("\r\n", "\n").replace("\r", "\n") if profile else source
+                reports = []
+                for args in (["--file", str(path)], ["--text", source], []):
+                    with self.subTest(profile=profile, transport=args[:1] or "stdin"):
+                        result = subprocess.run(
+                            [
+                                sys.executable,
+                                "-m",
+                                "textforensics.cli",
+                                "mixed-origin",
+                                "--json",
+                                "--no-adversarial",
+                                *profile,
+                                *args,
+                            ],
+                            input=None if args else source.encode("utf-8"),
+                            capture_output=True,
+                        )
+                        self.assertEqual(result.returncode, EXIT_DOWNGRADED, result.stderr)
+                        report = json.loads(result.stdout)
+                        reports.append(report)
+                        self.assertEqual(report["input"]["char_count"], len(text))
+                        self.assertEqual(
+                            report["input"]["content_hash"],
+                            "sha256:" + hashlib.sha256(text.encode()).hexdigest(),
+                        )
+                        cursor = 0
+                        for item, sentence in zip(report["segments"], sentences, strict=True):
+                            start = text.index(sentence, cursor)
+                            cursor = start + len(sentence)
+                            self.assertEqual(item["span"], [start, cursor])
+                            self.assertEqual(
+                                item["text_hash"],
+                                "sha256:" + hashlib.sha256(sentence.encode()).hexdigest(),
+                            )
+                self.assertEqual(reports[0], reports[1])
+                self.assertEqual(reports[0], reports[2])
+
     def test_scan_json_from_stdin(self):
         result = self.run_cli("scan", "--json", input_text=TEXT)
         self.assertEqual(result.returncode, EXIT_OK, result.stderr)
         payload = json.loads(result.stdout)
         self.assertIn("diagnostic_reliability", payload)
         self.assertIn("confidence_semantics", payload)
+
+    def test_exact_stdin_counts_utf8_bytes_before_decoding(self):
+        text = "é\r\n"
+        settings = Settings(max_input_bytes=4)
+        with (
+            io.TextIOWrapper(io.BytesIO(text.encode()), encoding="utf-8", newline=None) as stream,
+            patch.object(sys, "stdin", stream),
+        ):
+            self.assertEqual(_read_text(None, settings, preserve_newlines=True), text)
+        with (
+            io.TextIOWrapper(io.BytesIO(b"abcd\xc3\xa9"), encoding="utf-8") as stream,
+            patch.object(sys, "stdin", stream),
+            self.assertRaisesRegex(ValueError, "input limit of 4 bytes"),
+        ):
+            _read_text(None, settings, preserve_newlines=True)
+        with patch.object(sys, "stdin", io.StringIO(text)):
+            self.assertEqual(_read_text(None, settings, preserve_newlines=True), text)
 
     def test_case_export_verify_and_tamper(self):
         with tempfile.TemporaryDirectory() as tmp:

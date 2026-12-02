@@ -237,25 +237,17 @@ def _sha256(text: str) -> str:
 
 
 def split_sentences_with_offsets(text: str) -> list[tuple[str, int, int]]:
-    """Split ``text`` into sentences with char offsets.
-
-    Uses the shared ``SENTENCE_RE`` splitter (same as ``features`` /
-    ``localize``). Offsets are found sequentially so repeated identical
-    sentences resolve to their own occurrence, in order.
-    """
-    clean = text.strip()
-    parts = [s.strip() for s in SENTENCE_RE.split(clean) if s.strip()]
-    if not parts and clean:
-        parts = [clean]
-    sentences: list[tuple[str, int, int]] = []
-    cursor = 0
-    for part in parts:
-        start = text.find(part, cursor)
-        if start < 0:  # pragma: no cover - defensive; split output comes from text
-            start = cursor
-        end = start + len(part)
-        sentences.append((part, start, end))
-        cursor = end
+    """Return each v1 sentence and its half-open Unicode code point range."""
+    end = len(text.rstrip())
+    if end == 0:
+        return []
+    start = len(text) - len(text.lstrip())
+    sentences = []
+    for separator in SENTENCE_RE.finditer(text, start, end):
+        stop = separator.start()
+        sentences.append((text[start:stop], start, stop))
+        start = separator.end()
+    sentences.append((text[start:end], start, end))
     return sentences
 
 
