@@ -145,6 +145,15 @@ wheel digest or expected commit failed image construction. The cloud
 image checks used a local copy of the pinned dependency wheels.
 [Code checkpoint](https://github.com/strmt7/TextForensics/commit/440629e) · [Repeat the installed check](INSTALLATION.md#docker)
 
+The registry replay implementation at `7f65df6` passed installed JSON
+and ZIP replay with split and artifact checks on CPython 3.11–3.15 and
+from the source archive on 3.12. Two clean builds produced identical
+distributions. The report regression grid now uses a fixed assessment
+instant for its seven registry cases. The new expectations cover the
+clock, policy and proof digest. Every earlier observed value in those
+seven cases was compared before updating the grid.
+[Registry replay](OPERATIONS.md#replay-with-a-local-evidence-registry) · [Regression grid](../tests/test_audit_w2_worker_f_report.py)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |

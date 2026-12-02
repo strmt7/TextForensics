@@ -6751,6 +6751,8 @@ def probe_report_bundle():
     ]
     for name, kwargs, extra in cases:
         text_arg = kwargs.pop("text", text)
+        if kwargs.get("registry") is not None:
+            kwargs["evidence_as_of"] = "2026-11-06T00:00:00+00:00"
         try:
             bundle = build_forensic_bundle(text_arg, **kwargs)
             rows.append(
