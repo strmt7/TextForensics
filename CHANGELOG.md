@@ -8,6 +8,13 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `benchmark --result-version 2` includes class and decision counts.
+  Undefined rates are reported as JSON `null`.
+- `report` and `case export` accept `--analysis-profile canonical-lf/v1`
+  for consistent analysis across LF, CRLF and bare CR input. Python,
+  HTTP, WebSocket and MCP report requests accept the same profile.
+  Case replay applies the recorded profile.
+
 - `scan --compact` and `report --compact` emit compact JSON for tools
   and model context. MCP tools use compact JSON text by default.
 

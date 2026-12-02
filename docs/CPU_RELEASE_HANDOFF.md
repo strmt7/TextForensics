@@ -64,8 +64,31 @@ The later threshold checkpoint `240df5f` passed all 19 hosted CI jobs and
 matched comparisons and nine end-to-end checks. The separate hosted
 regression reported a Python 3.12 drift-target crash. Python 3.11 and
 3.13 passed. A normal Python 3.12 installed run compared all 34 packaged
-probes. The hosted failure is still open.
+probes. The earlier crash remains unexplained.
 [CI](https://github.com/strmt7/TextForensics/actions/runs/46833779309) · [Benchmark](https://github.com/strmt7/TextForensics/actions/runs/46832618586) · [Hosted regression](https://github.com/strmt7/TextForensics/actions/runs/46832617087)
+
+### Portable analysis checkpoint
+
+The clean CPU checkout at `e7db193` passed 7,329 tests and 8,657 subtests
+with seven skips on CPython 3.12.3. All 14 packaged schemas validated,
+Sphinx built with warnings treated as errors, and Twine checked both
+distributions. Fresh wheels on Python 3.11–3.15 and the source archive on
+3.12 passed the profile and detector replay checks. On an installed 3.12
+wheel, 81 mixed newline inputs matched an independent normalization
+oracle and reproduced their built-in detector observations.
+
+The runtime source at `a641f7a` passed all 12 same-runner performance
+comparisons and nine end-to-end checks. Its default deterministic report
+and case export matched `240df5f` byte for byte on the legacy fixture.
+A shallow checkout reproduced both package artifacts.
+[Source checkpoint](https://github.com/strmt7/TextForensics/commit/a641f7a) · [Benchmark](https://github.com/strmt7/TextForensics/actions/runs/46842688368) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/46842626224)
+
+The targeted case-file mutation run on `e7db193` against `240df5f`
+caught all 200 sampled changes with zero timeouts and zero unexplained
+survivors. All 19 hosted CI jobs and 33 claims passed on `e7db193`.
+The separate hosted regression on the same runtime source at `a641f7a`
+passed Python 3.11, 3.12 and 3.13.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/46845993484) · [Mutation run](https://github.com/strmt7/TextForensics/actions/runs/46845992728) · [Hosted regression](https://github.com/strmt7/TextForensics/actions/runs/46842626511)
 
 ## Completed implementation
 
