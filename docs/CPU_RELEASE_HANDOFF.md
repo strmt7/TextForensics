@@ -6,6 +6,11 @@ the current implementation handoff. The staged roadmap and the earlier audit
 retain the rationale and evidence for decisions made before this continuation.
 [Implementation plan](IMPLEMENTATION_PLAN.md) · [Earlier work plan](REMAINING_WORK_PLAN.md)
 
+The December 2026 research review records the evidence for the current
+architecture. The source census and interface review identify where it
+needs further parity, applicability, and replay checks.
+[Research](RESEARCH.md#findings-from-the-december-2026-review) · [Architecture](ARCHITECTURE.md#december-2026-architecture-review) · [Product landscape](NOVELTY.md)
+
 Development proceeds in one thread directly on `main`. The repository owner
 will run GPU qualification and make the release decision. The evidence report
 card currently records **unknown** as the worst-slice human false-positive rate.
@@ -122,6 +127,11 @@ scores and avoids scanning all already-scored rows for each cutoff.
   43.50 seconds for the dataset multi-buffer fixture, and hit the hosted
   30-second limit.
   [Mutation runner](../scripts/run_mutation.py)
+- The golden case, archive and archive manifest now share one deterministic
+  source fixture. The archive comparison uses the same member name and LF
+  bytes as the generator. The original extraction-v1 archive and manifest
+  are checked in as replay coverage.
+  [Fixture generator](../scripts/generate_golden.py) · [Compatibility tests](../tests/test_trust_integration.py)
 - Threshold fitting records the live built-in scorer. A requested detector ID
   or version that differs from that scorer is rejected before the dataset is
   read or a threshold artifact is written. The two CLI flags still let
@@ -178,14 +188,20 @@ retain their documented tie policies and saved artifact formats. A scored
 fixture checks the different cutoffs at equal recall.
 [Threshold policy](CALIBRATION.md#34-full-pipeline)
 
+Threshold evaluation v2 records the detector identity, direction, cutoff
+rule and rate denominators. The artifact verifier accepts both evaluation
+versions and checks v2 held-out split metadata. The held-out AI-only test
+passes artifact verification with an unknown human false-positive rate.
+[Evaluation artifacts](CALIBRATION.md#42-evaluation-result)
+
 1. Extend the benchmark fixtures to cover all-abstention cases and both
    native directions before exposing them as versioned inputs.
 2. Record the tie policy and native direction in new artifacts. Each stored
    artifact should identify the scorer and the exact fit and evaluation
    inputs used.
-3. Give threshold evaluation its own versioned result and preserve replay of
-   saved results. Require sufficient human observations before a run can
-   supply human false-positive evidence.
+3. Use held-out observations and a declared interval method before a run
+   can supply human false-positive evidence. Report decided and abstained
+   observations by reference class when evaluating detector-native verdicts.
 
 Start with [benchmark metrics](../src/textforensics/benchmark.py),
 [threshold evaluation](../src/textforensics/calibration.py), and the
@@ -259,9 +275,14 @@ See [evidence eligibility](../src/textforensics/evidence.py) and
 2. Version any change to native verdict eligibility. Record the new
    applicability contract and preserve old native observations on replay.
    Requalify evidence for the new adapter version before promotion.
-3. Improve condition fixtures for Unicode sentence starts and short
-   domain markers. Require real token boundaries for inferred markers such
-   as salutations. For localized anomalies, record the chunk count and
+3. Condition extraction v2 uses Unicode word boundaries for lexical cues.
+   At `b7010d6`, “She admires the art and wears her heart on her sleeve.”
+   was labeled social media from an embedded `rt ` cue. “The capital was
+   quiet before a functional ceremony began.” was labeled technical
+   from embedded `api` and `function`. Both now leave the effective domain
+   unknown. Tests cover genuine cues, caller declarations and archived
+   version 1 conditions. Extend the fixtures to Unicode sentence
+   boundaries. For localized anomalies, record the chunk count and
    reference distribution. The current population z-score cannot reach
    the default cutoff of 2.0 with four chunks.
 4. For any later remote calibration, record the observed provider revision

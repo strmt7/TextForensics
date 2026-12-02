@@ -1,9 +1,46 @@
 # Architecture — TextForensics
 
-> Living document. Last major update: 2026-11-02.
+> Living document. Last major update: 2026-12-02.
 > See [AGENTS.md](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md) for the non-negotiable development contract.
 
 ---
+
+## December 2026 architecture review
+
+The strongest product boundary is the assessment that links detector
+observations to applicable, reproducible evidence. A caller submits text
+and optionally declares an analysis-input profile. Detector execution
+produces native observations and failures. The evidence layer matches
+the instrument, operating point and input conditions to qualified
+records. The report presents the resulting Trust Map, disagreement and
+limitations. Case export carries the evidence and replay metadata across
+installations. [Research findings](RESEARCH.md#findings-from-the-december-2026-review) · [Current handoff](CPU_RELEASE_HANDOFF.md)
+
+The source census at `b7010d6` parsed and tokenized 63 package Python
+files (57,620 lines), 51 engineering scripts (36,941 lines), and 266 Python
+test files (169,931 lines). It also parsed the tracked JSON and TOML
+records in the source and documentation scope, checked 25 YAML files and
+six JavaScript files, and parsed the browser template. The packaged
+schemas, executable checks and generated evidence inventories have their
+own validation paths. The detailed findings below focus on execution
+paths and cross-interface contracts.
+
+| Area | Finding and next implementation check |
+|---|---|
+| Scoring and metrics | Threshold evaluation and benchmarking now share the writer for explicit rates. Their independent verifier recomputes from confusion counts. Exercise two native score directions, abstaining instruments, and split lineage before generalizing the fixed high-score threshold interface. [Calibration](CALIBRATION.md) |
+| Reports and evidence | `build_forensic_bundle` already receives detectors, conditions and a registry. Treat the assessment date, exact evidence provenance, and operating point as explicit report inputs that can be replayed. Keep the primary and independent applicability computations testable. [Handoff on evidence context](CPU_RELEASE_HANDOFF.md#3-share-a-verified-evidence-context-across-report-interfaces) |
+| Input conditions | Extraction version 2 guards lexical cues with Unicode word boundaries. Replay loads the archived condition fields and extraction version. The next fixtures cover Unicode sentence segmentation and jointly applicable language, length, genre and editing conditions. [Condition extraction](../src/textforensics/conditions.py) |
+| Cases and replay | `canonical-lf/v1` aligns the text seen by the report and the reported digest across transports. The next replay contract should distinguish hash equality, native observations and Trust Map re-derivation. Compare archive and JSON case outcomes on the same fixtures. [Portable input](OPERATIONS.md#portable-analysis-input) |
+| Browser and transports | The browser app owns local session and history memory. A multi-instance deployment needs explicit state ownership. Keep report assembly and observation reuse in the core. Exercise the same fixture through CLI, HTTP, MCP and streaming, then measure compatibility and latency. [Browser workspace](INSTALLATION.md#using-the-browser-workspace) |
+| Drift and availability | Keep per-detector paired coverage visible. Use a short scheduled probe path for routine checks and retain full longitudinal data for qualification. Measure runtime and comparability under the installed wheel and container. [Observatory](OBSERVATORY.md) |
+| Release engineering | Keep installed artifact checks, proof revalidation and independent builds together. Evaluate the current handoff on the exact candidate before the owner makes a publication decision. [Quality gates](QUALITY_GATES.md) · [Release procedure](RELEASE.md) |
+
+During further refactoring, extract pieces of the large CLI dispatch and
+browser app factory by operation. Preserve their current entry points and
+error contracts. Start with command- and transport-level parity tests,
+follow with an installed smoke run, and compare the affected workloads on
+the same runner. The standalone verifier has an independent implementation
+and a dedicated compatibility test surface.
 
 ## 1. Component Map
 
@@ -122,7 +159,7 @@ Family-balanced categorical consensus that does **not** fuse probabilities.
 - `validate_no_contamination(cal_path, test_path)` — ensures disjointness via dataset and sample-level hashing
 - `run_calibration_evaluation(cal_path, eval_path, target_fpr)` — full pipeline with contamination check
 
-### 1.6 Provenance (`src/textforensics/provenance.py`)
+### 1.6 Provenance (`src/textforensics/ledger.py`)
 
 Tamper-evident local draft ledger:
 - JSONL format with chained `record_sha256` → `previous_record_sha256`
@@ -516,9 +553,10 @@ User Input (text)
 ### 5.1 CLI (`src/textforensics/cli.py`)
 
 Primary command-line interface. Key capabilities:
-- `textforensics analyze` — run analysis on text (stdin, file, or argument)
+- `textforensics scan` — run pattern analysis on text (stdin, file, or argument)
+- `textforensics report` — create a forensic report
 - `textforensics detectors --health` — check all detector health
-- `textforensics bundle` — create forensic bundle
+- `textforensics bundle` — pack and inspect archive artifacts
 - `textforensics case` — create/export sealed case files
 - `textforensics drift` — manage drift observatory snapshots
 - `textforensics benchmark` — run benchmark evaluation
@@ -526,7 +564,7 @@ Primary command-line interface. Key capabilities:
 
 Output formats: JSON, JSONL, and rich terminal output (when `rich` is available).
 
-### 5.2 CLI (`src/textforensics/cli.py`)
+### 5.2 CLI implementation
 
 Single CLI implementation (argparse, zero extra dependencies). It owns the
 `scan`, `report`, `case`, `bundle` (including `check`), `capability`
@@ -540,12 +578,12 @@ flag and `TEXTFORENSICS_CLI` environment switch were removed.
 ### 5.3 API / HTTP Server (`src/textforensics/api.py`)
 
 FastAPI-based HTTP server:
-- `POST /analyze` — analyze text, returns forensic bundle
-- `POST /bundle` — create forensic bundle
-- `POST /case` — create sealed case file
+- `POST /v1/analyze` — run the pattern analysis
+- `POST /v1/report` — create a forensic bundle
+- `POST /v1/case` — create a sealed case file
 - `GET /healthz` — liveness probe
 - `GET /readyz` — readiness probe
-- `GET /detectors` — list available detectors
+- `GET /v1/detectors` — list available detectors
 
 **Network safety:** Binds to loopback by default. Remote binding requires `--allow-remote`.
 
@@ -553,7 +591,7 @@ FastAPI-based HTTP server:
 
 Model Context Protocol integration for AI tooling:
 - Exposes analysis as MCP tools for LLM agents
-- Structured tool responses match detector protocol
+- Tools return compact JSON text with the schema for each operation
 - Same privacy guarantees as other interfaces
 
 ### 5.5 Browser UI (`src/textforensics/web_ui/`)
@@ -604,15 +642,17 @@ report = verify_case_file(case_payload)
 
 | Schema | File | Purpose |
 |---|---|---|
-| `textforensics.detector-result/v1` | `schemas/detector-result.schema.json` | Detector prediction output |
-| `textforensics.forensic-bundle/v1` | `schemas/forensic-bundle.schema.json` | Full analysis report |
-| `textforensics.case-file/v1` | `schemas/case-file.schema.json` | Portable sealed artifact |
-| `textforensics.trust-map/v1` | `schemas/trust-map.schema.json` | Trust Map assessment |
+| `textforensics.detector-result/v1` and `/v2` | `schemas/detector-result.schema.json` | Detector prediction output |
+| `textforensics.forensic-bundle/v1` and `/v2` | `schemas/forensic-bundle.schema.json` | Full analysis report with v2 as the current writer |
+| `textforensics.case-file/v1` through `/v4` | `schemas/case-file.schema.json` | Portable artifact with v4 as the default seal |
+| `textforensics.trust-map/v1` through `/v3` | `schemas/trust-map.schema.json` | Trust assessment with versioned derivation |
 | `textforensics.drift-corpus/v1` | (inline) | Probe corpus for drift tracking |
 | `textforensics.drift-snapshot/v1` | (inline) | Single drift observation |
 | `textforensics.drift-snapshot-store/v1` | (inline) | Multiple drift snapshots |
 | `textforensics.drift-report/v1` | (inline) | Drift comparison report |
 | `textforensics.threshold-selection/v1` | (inline) | Calibration threshold artifact |
+| `textforensics.evaluation-result/v1` and `/v2` | (inline) | Threshold evaluation with optional explicit rates and operating point |
+| `textforensics.benchmark-result/v1` and `/v2` | (inline) | Benchmark metrics with optional explicit rates |
 | `textforensics.capability-ledger/v1` | (inline) | Capability claims registry |
 | `textforensics-ledger/v1` | (inline) | Provenance ledger record |
 

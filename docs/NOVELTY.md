@@ -31,6 +31,20 @@ Strong public evaluation resources already exist:
 
 ## The open space TextForensics should own
 
+The December 2026 review found both mature classifiers and published work
+on inspectable AI-text evidence. Pangram and GPTZero publish technical
+evaluations for their own detectors. The EMNLP evidence-interface study
+includes a controlled review workflow for one detector and interface
+package. Compare these systems on disclosed tasks and versions before
+making any performance claim. [Pangram 4](https://www.pangram.com/blog/pangram-4-technical) · [GPTZero 5](https://gptzero.me/research/gptzero-5) · [EMNLP 2026 evidence study](https://aclanthology.org/2026.findings-emnlp.1539/)
+
+TextForensics' product test is whether a reviewer can trace an observation
+from an interchangeable detector through a matched validation slice, see
+coverage and disagreement, and verify a portable case later. The same
+case should expose an unsupported condition, an unavailable observation,
+and a drifted instrument as distinct outcomes. That combination is the
+focus of the implementation plan. [CPU handoff](CPU_RELEASE_HANDOFF.md)
+
 ### 1. Applicability-conditioned reliability
 For the current input, determine whether detector performance has actually been validated for its language, length, domain, editing regime and other material conditions.
 

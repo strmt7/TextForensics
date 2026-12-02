@@ -1,6 +1,60 @@
 # Research map
 
-This file records the initial external research anchors for the project. It is not a claim that TextForensics reproduces their published results.
+This file records the external evidence for TextForensics' evaluation
+and deployment design. The December 2026 review combines published
+work, dated preprints, and primary technical specifications. TextForensics
+performance claims require its own versioned runs.
+
+## Findings from the December 2026 review
+
+| Evidence | Implication for TextForensics |
+|---|---|
+| NIST AI 700-1 studies human and generated summaries tied to source articles. Its discriminator evaluation reports ranking, probability quality, and results by generator. [NIST, June 2025](https://doi.org/10.6028/NIST.AI.700-1) | Keep source-related records together across splits. Report discrimination and probability calibration independently. The summary domain supplies a specific evaluation setting. |
+| The 2025 NAACL study tested seven detectors under unseen conditions and found settings where recall at 1% FPR fell to zero. [Tufts et al.](https://aclanthology.org/2025.findings-naacl.271/) | Evaluate at the operational false-positive ceiling. Save paired recall, human observations, confidence intervals, and the dataset slice. |
+| The 2026 WATTLE study links generated records to the original human webpages. Performance on the realistic web rewrites was weaker than on the study's standard evaluation. [Chernikov et al.](https://aclanthology.org/2026.wac-1.25/) | Group by the original document. Keep direct generation and rewritten source material in separately reported regimes. |
+| An EMNLP 2026 study evaluated complete evidence interfaces in a controlled user study on unedited English texts across three domains and four generators. It distinguishes detector correctness from how people inspect evidence and decide. [Li et al.](https://aclanthology.org/2026.findings-emnlp.1539/) | Evaluate whether reviewers can find the applicable evidence, see uncertainty, and defer decisions when coverage is inadequate. The study's result concerns its complete detector and interface package. |
+| A July 2026 preprint found that a standard fine-tuned RoBERTa was competitive in-domain and degraded under generator or domain shift. [Shen et al., preprint v1](https://arxiv.org/abs/2607.03680v1) | Include a simple, matched-data baseline in any future GPU qualification. Keep held-out domains and generators separate from development. |
+| ACL 2025 reports false-positive control through multiscaled conformal calibration in its evaluation. A November 2026 preprint analyzes length-conditioned calibration and abstention with exchangeable calibration and test passages. [Zhu et al.](https://aclanthology.org/2025.acl-long.601/) · [Janga and Zhan, preprint v1](https://arxiv.org/abs/2611.10901v1) | Measure coverage and false positives by length. Document the assumptions of a calibration guarantee and preserve an unknown state for unqualified regimes. |
+| A July 2026 matched-authorship preprint evaluates direct generation and AI rewriting under separate provenance labels at a fixed human FPR. [ARB, preprint v1](https://arxiv.org/abs/2607.29539v1) | Record what changed during editing and which source document it came from. Report mixed-origin evidence separately from document-level binary rates. |
+
+### Operating-point evidence
+
+1. Freeze the scoring implementation, input representation, decision rule,
+   fit split, held-out split, and labels before interpreting a rate. Keep a
+   source-group identifier with related texts and editorial variants.
+2. Record the human and AI sample counts, positive predictions, abstentions,
+   and excluded or failed observations. Report coverage by reference class.
+   The current scalar threshold path assigns a decision to every scored row.
+3. Use a held-out interval for each stated false-positive ceiling. With zero
+   errors and independent human observations, the one-sided 95% exact
+   binomial upper limit is `1 - 0.05 ** (1 / n)`. It first falls below 1% at
+   `n = 299`. Correlated writing variants share a source group, so repeated
+   edits cannot supply independent sample counts. Simultaneous claims
+   across multiple slices need a declared uncertainty policy.
+   [NIST exact binomial limits](https://itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
+4. Preserve an undefined rate when its denominator is zero. When the held-out
+   evidence is too sparse for the stated ceiling, record the measurement and
+   its uncertainty and withhold the supported verdict.
+   [Calibration artifacts](CALIBRATION.md#42-evaluation-result)
+
+### Integration design
+
+- The MCP July 2026 tools specification defines structured result schemas and
+  recommends providing serialized JSON text for client compatibility.
+  Keep the existing compact text contract in compatibility tests. Measure
+  result size and exercise installed clients before introducing structured
+  results. [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+- Build wheels and source archives through the pinned build backend and
+  verify the installed artifact outside the checkout. Preserve the normalized
+  build timestamp and compare artifact bytes from independent checkouts.
+  PyPA documents `pylock.toml` for repeatable installation. Evaluate parity
+  against the current lock before considering a format migration.
+  [PyPA build tools](https://packaging.python.org/en/latest/guides/tool-recommendations/) · [PyPA lock specification](https://packaging.python.org/en/latest/specifications/pylock-toml/) · [SOURCE_DATE_EPOCH](https://reproducible-builds.org/specs/source-date-epoch/)
+- Enterprise evaluation needs a lifecycle record and documented measurement
+  limits. Keep local telemetry settings explicit. If testing opt-in operational
+  metrics, use counts, latency, failures, and interface versions, and keep
+  submitted text outside the metric dimensions.
+  [NIST AI 600-1](https://doi.org/10.6028/NIST.AI.600-1) · [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/how-to-write-conventions/)
 
 ## Benchmarks
 
@@ -8,16 +62,19 @@ This file records the initial external research anchors for the project. It is n
 https://github.com/liamdugan/raid
 
 Large benchmark spanning many generators, domains, decoding settings and robustness transformations. Use it as one major stress-test family, not the only evaluation source.
+[ACL 2024 paper](https://aclanthology.org/2024.acl-long.674/)
 
 ### DetectRL
 https://github.com/NLP2CT/DetectRL
 
 Designed around realistic conditions such as prompt variation, human revision, writing errors, varying length and robustness scenarios.
+[NeurIPS 2024 paper](https://proceedings.neurips.cc/paper_files/paper/2024/hash/b61bdf7e9f64c04ec75a26e781e2ad51-Abstract-Datasets_and_Benchmarks_Track.html)
 
 ### M4
 https://github.com/mbzuai-nlp/M4
 
 Multi-generator, multi-domain and multilingual benchmark. Its published work emphasizes difficulty generalizing to unseen domains and generators.
+[EACL 2024 paper](https://aclanthology.org/2024.eacl-long.83/) · [M4GT-Bench](https://aclanthology.org/2024.acl-long.218/)
 
 ## Detector-method references
 
