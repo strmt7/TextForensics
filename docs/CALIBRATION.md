@@ -77,7 +77,11 @@ groups. Give excerpts and revisions of one source the same
 `source_document_id` and keep that group within one split. The accepted
 identifiers also include `document_id`, `source_id` and `group_id`. Use
 the same field and identifier namespace across splits. A matching value
-in the same field links the rows. Matching whitespace- and case-normalized
+in the same field links the rows. String identifiers preserve leading zeros.
+An integer matches its decimal string, so `14` and `"14"` link the same
+source. Null and blank identifiers are absent. An unsupported identifier
+type or a row without nonempty text prevents a verified result.
+Matching whitespace- and case-normalized
 text links rows even when IDs differ or are absent. Version 2 follows all
 these links transitively and counts each connected group spanning both
 files once. A unique per-row `source_id` can therefore coexist with a
@@ -273,11 +277,29 @@ input fails before a file is written. Verification recomputes the
 arithmetic from the stored counts. To reproduce the observations, rerun
 the adapter on the original JSONL with the recorded profile.
 
-This diagnostic describes the supplied documents. Qualification also needs
-an independently held-out, suitably licensed corpus, validation of its
-source grouping and an uncertainty analysis for the intended population.
-The per-document intervals do not account for dependence among documents
-from the same source.
+Supply the development file to measure the native verdict on a verified
+holdout relative to that file. Development rows need source text and may
+omit labels. Evaluation rows need a human or AI label. Both files can
+carry the source identifiers described in section 2.2.
+
+```bash
+textforensics benchmark-native evaluation.jsonl --development-dataset development.jsonl -o held-out.json
+textforensics verify --benchmark held-out.json --native-split development.jsonl evaluation.jsonl
+```
+
+The v2 result includes the two file digests, row counts, sample overlap
+and source-group overlap. It checks that the bytes actually scored and
+the number of attempted observations match the proof. A failed adapter
+call counts as an attempt. A skipped evaluation row prevents a held-out
+result. Verification checks the recorded arithmetic and proof fields.
+Giving the verifier the original files also repeats the split check and
+sets `split_files` to `verified` or `mismatch`. Without the files it reads
+`not_supplied`. Repeat the benchmark to reproduce the adapter calls.
+
+A corpus qualification also needs its release, license, sampling design,
+and provenance beyond the supplied development file. The per-document
+Wilson intervals assume independent observations. Repeated excerpts
+from one source require a source-aware uncertainty analysis.
 
 ## 4. Artifact Format
 

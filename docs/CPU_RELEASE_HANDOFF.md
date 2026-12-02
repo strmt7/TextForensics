@@ -291,8 +291,18 @@ The observatory checkpoint `7056805` passed 7,492 tests and 8,674
 subtests with five skips. A wheel and source archive from two independent
 builds matched byte for byte. All six installations repeated the probe
 chronology comparisons and replayed the older case exports. The full-budget
-hosted mutation comparison against the earlier failing base was requested
-separately. [Observatory checkpoint](https://github.com/strmt7/TextForensics/commit/7056805770e9244f90cbf65f75fa2b503c3c52c6) · [Hosted comparison](https://github.com/strmt7/TextForensics/actions/runs/46935398869)
+hosted mutation comparison against the earlier failing base killed 196 of
+200 changes and matched four recorded equivalents. It had zero timeouts
+and zero unexplained survivors. [Observatory checkpoint](https://github.com/strmt7/TextForensics/commit/7056805770e9244f90cbf65f75fa2b503c3c52c6) · [Hosted comparison](https://github.com/strmt7/TextForensics/actions/runs/46935398869)
+
+The registry-bound replay at `92667a1` passed 7,496 tests and 8,670
+subtests with five skips. Installed checks then found inconsistent exit
+codes when a required longitudinal summary was absent. The follow-up
+at `854276c` returns exit code 2 for both JSON and ZIP in that case.
+Six clean installations passed 20 replay scenarios each using genuine
+archived cases, different registries, custom ceilings and changed probe
+summaries. The wheel and source archive each reproduced byte for byte.
+[Case replay](https://github.com/strmt7/TextForensics/commit/854276c9a7b5c8d0dea2d9172b2a88850910da09)
 
 ## Completed implementation
 
@@ -409,8 +419,13 @@ passes artifact verification with an unknown human false-positive rate.
 1. The native-verdict diagnostic now counts AI-like, human-like, abstained
    and failed outcomes by reference class. Its public CLI and verifier
    have all-abstention, absent-class, failed-observation, mixed-direction
-   and changed-denominator fixtures. Add a held-out manifest binding
-   before using these observations in a qualifying registry record.
+   and changed-denominator fixtures. Supply `--development-dataset` to
+   produce the v2 held-out result. Retain the development and evaluation
+   files. Recheck their hashes, row counts, sample overlap and connected
+   source groups with `verify --benchmark RESULT --native-split DEV EVAL`.
+   The v1 diagnostic remains available for a single file. A qualifying
+   registry record also needs the corpus release and license, detector
+   configuration, population, sampling unit and uncertainty method.
    [Native decision measurement](CALIBRATION.md#35-measuring-detector-native-decisions)
 2. Threshold-selection v2 records the scorer, inclusive direction, candidate
    cutoffs, tie policy, fit counts, skipped rows and fit dataset identity.

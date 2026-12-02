@@ -19,6 +19,15 @@ performance claims require its own versioned runs.
 
 ### Operating-point evidence
 
+MLCommons' Croissant 1.1 uses W3C PROV-O to describe derivation at
+dataset, file and individual record level. The distinction matters for
+holdouts. A file digest identifies the bytes, while a common document ID
+can identify an excerpt or a revision in a different file. The native
+verdict benchmark now records both split digests and checks related
+documents using the identifiers supplied by the corpus author. Dataset
+release, license and independent sampling still belong in the corpus
+record. [MLCommons, February 2026](https://mlcommons.org/2026/02/croissant-1-1-standard/) · [Croissant specification](https://docs.mlcommons.org/croissant/)
+
 Scikit-learn's grouped cross-validation guidance treats repeated
 observations from a subject as a unit when the evaluation targets unseen
 subjects. In a text corpus, excerpts and rewrites can share a source even

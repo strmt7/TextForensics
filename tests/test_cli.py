@@ -200,11 +200,12 @@ class CliTests(unittest.TestCase):
             self.assertEqual(result.returncode, EXIT_INCOMPLETE)
             self.assertFalse(json.loads(result.stdout).get("overall_valid", True))
 
-    def test_verify_all_flag_requires_artifacts(self):
-        """verify --all without artifacts should return error."""
-        result = self.run_cli("verify", "--all")
-        self.assertEqual(result.returncode, EXIT_ERROR)
-        self.assertIn("No artifacts provided", result.stdout)
+    def test_verify_requires_artifacts(self):
+        for args in (("verify",), ("verify", "--all")):
+            with self.subTest(args=args):
+                result = self.run_cli(*args)
+                self.assertEqual(result.returncode, EXIT_ERROR)
+                self.assertIn("No artifacts provided", result.stdout)
 
     def test_exit_codes_match_constants(self):
         """Exit codes should match the defined constants."""

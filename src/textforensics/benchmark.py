@@ -409,6 +409,26 @@ def _normalize_text_for_group(text: str) -> str:
     return " ".join(str(text).lower().split())
 
 
+def _split_text_and_groups(row: Any, line_number: int) -> tuple[str, list[str]]:
+    if not isinstance(row, dict):
+        raise ValueError(f"Line {line_number} must be a JSON object")
+    text = row.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"Line {line_number} requires non-empty text")
+    groups = []
+    for field_name in _GROUP_ID_FIELDS:
+        value = row.get(field_name)
+        if value is None:
+            continue
+        if type(value) is int:
+            value = str(value)
+        if not isinstance(value, str):
+            raise ValueError(f"Line {line_number} requires a string or integer for {field_name}")
+        if key := value.strip():
+            groups.append(f"id:{field_name}:{key}")
+    return text, groups
+
+
 def _sample_and_group_hashes(
     path: Path,
     *,
@@ -445,21 +465,15 @@ def _sample_and_group_hashes(
                     raise ValueError(f"Line {line_number} is not valid JSON") from exc
                 errors.append(f"Line {line_number} is not valid JSON; skipped")
                 continue
-            if not isinstance(row, dict):
+            try:
+                text, group_keys = _split_text_and_groups(row, line_number)
+            except ValueError as exc:
                 if strict:
-                    raise ValueError(f"Line {line_number} must be a JSON object")
-                errors.append(f"Line {line_number} must be a JSON object; skipped")
+                    raise
+                errors.append(f"{exc}; skipped")
                 continue
-            text = row.get("text", "")
-            if not isinstance(text, str):
-                text = json.dumps(text, sort_keys=True, ensure_ascii=False)
             sample_hashes.append(_compute_content_hash(text))
             normalized = _normalize_text_for_group(text)
-            group_keys = []
-            for field_name in _GROUP_ID_FIELDS:
-                value = row.get(field_name)
-                if isinstance(value, str) and value.strip():
-                    group_keys.append(f"id:{field_name}:{value.strip()}")
             row_groups = [
                 hashlib.sha256(
                     json.dumps(
@@ -1146,14 +1160,25 @@ def benchmark_native_jsonl(
     *,
     detector: Detector | None = None,
     analysis_profile: AnalysisProfile | None = None,
+    development_path: str | Path | None = None,
     strict: bool = True,
 ) -> dict[str, Any]:
-    """Measure a local adapter's actual categorical decisions, including abstentions."""
+    """Measure native decisions and optionally check the supplied development/evaluation split."""
     adapter = BuiltinHeuristicDetector() if detector is None else detector
     if is_remote_detector(adapter):
         raise ValueError("Native verdict benchmarking requires a local detector.")
     if analysis_profile not in (None, CANONICAL_LF):
         raise ValueError("Unsupported analysis profile.")
+    proof = None
+    if development_path is not None:
+        proof = prove_disjointness(development_path, path, strict=strict)
+        if proof.status == "contaminated":
+            detail = _describe_overlap(proof.overlap_count, proof.group_overlap_count)
+            raise DatasetFormatError(f"Development and evaluation datasets share {detail}.")
+        if proof.status != "verified":
+            raise DatasetFormatError(
+                "Could not verify the development/evaluation split: " + "; ".join(proof.errors)
+            )
     counts = {
         label: {"ai_like": 0, "human_like": 0, "abstain": 0, "failed": 0}
         for label in ("human", "ai")
@@ -1179,7 +1204,7 @@ def benchmark_native_jsonl(
             "ai_like_per_decision": _native_rate(flagged, decided),
             "decision_coverage": _native_rate(decided, observed + outcomes["failed"]),
         }
-    return {
+    result = {
         "schema": "textforensics.native-verdict-benchmark/v1",
         "mode": "diagnostic_native_verdict",
         "detector_id": adapter.detector_id,
@@ -1192,6 +1217,18 @@ def benchmark_native_jsonl(
         "counts": counts,
         "rates": rates,
     }
+    if proof is not None:
+        attempted = sum(sum(row.values()) for row in counts.values())
+        if digest != proof.evaluation_hash or skipped or attempted != proof.evaluation_count:
+            raise DatasetFormatError(
+                "Scored evaluation bytes or row counts differ from the verified split."
+            )
+        result.update(
+            schema="textforensics.native-verdict-benchmark/v2",
+            mode="held_out_native_verdict",
+            disjointness_proof=proof.to_dict(),
+        )
+    return result
 
 
 def _explicit_rate_fields(result: dict[str, Any]) -> dict[str, Any]:

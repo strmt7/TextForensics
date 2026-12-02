@@ -770,7 +770,9 @@ def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
+def verify_benchmark(
+    result: dict[str, Any], *, native_split: tuple[str | Path, str | Path] | None = None
+) -> dict[str, Any]:
     """Re-derive benchmark and threshold evaluation rates from stored counts.
 
     This is an independent implementation of the metrics check in
@@ -791,6 +793,10 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
     ----------
     result:
         A benchmark result dict or serialized ``EvaluationResult``.
+    native_split:
+        Original development and evaluation JSONL files, in that order. For
+        a held-out native verdict benchmark, repeat the sample and source-group
+        comparison and check both file digests against the stored proof.
 
     Returns
     -------
@@ -811,8 +817,17 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
         }
 
     schema = result.get("schema", "textforensics.benchmark-result/v1")
-    if schema == "textforensics.native-verdict-benchmark/v1":
-        return _verify_native_verdict_benchmark(result)
+    if native_split is not None and schema != "textforensics.native-verdict-benchmark/v2":
+        return {
+            "valid": False,
+            "errors": ["original split files require a held-out native verdict benchmark"],
+            "recomputed_metrics": {},
+        }
+    if schema in (
+        "textforensics.native-verdict-benchmark/v1",
+        "textforensics.native-verdict-benchmark/v2",
+    ):
+        return _verify_native_verdict_benchmark(result, native_split=native_split)
     if schema in ("textforensics.benchmark-result/v2", "textforensics.evaluation-result/v2"):
         return _verify_benchmark_v2(result)
     if schema not in ("textforensics.benchmark-result/v1", "textforensics.evaluation-result/v1"):
@@ -1073,11 +1088,54 @@ def _matches_native_rate(recorded: Any, expected: dict[str, Any]) -> bool:
     )
 
 
-def _verify_native_verdict_benchmark(result: dict[str, Any]) -> dict[str, Any]:
+def _native_split_errors(proof: Any, evaluation_hash: str, attempts: int) -> list[str]:
+    if not isinstance(proof, dict) or proof.get("schema") != "textforensics.disjointness-proof/v2":
+        return ["held-out native verdicts require a source-group split proof"]
+    errors = []
+    development = proof.get("training_hash")
+    if (
+        not isinstance(development, str)
+        or len(development) != 64
+        or any(c not in "0123456789abcdef" for c in development)
+        or development == evaluation_hash
+        or proof.get("evaluation_hash") != evaluation_hash
+    ):
+        errors.append(
+            "split proof must identify the distinct development and scored evaluation files"
+        )
+    if (
+        type(proof.get("training_count")) is not int
+        or proof["training_count"] <= 0
+        or type(proof.get("evaluation_count")) is not int
+        or proof["evaluation_count"] != attempts
+        or attempts <= 0
+    ):
+        errors.append(
+            "split proof counts must cover a nonempty development file and every attempted evaluation row"
+        )
+    if (
+        proof.get("status") != "verified"
+        or proof.get("errors") != []
+        or any(
+            type(proof.get(key)) is not int or proof[key] != 0
+            for key in ("overlap_count", "group_overlap_count")
+        )
+    ):
+        errors.append(
+            "split proof must record complete checks with zero sample and source-group overlap"
+        )
+    return errors
+
+
+def _verify_native_verdict_benchmark(
+    result: dict[str, Any], *, native_split: tuple[str | Path, str | Path] | None
+) -> dict[str, Any]:
     errors = []
     recomputed = {}
-    if result.get("mode") != "diagnostic_native_verdict":
-        errors.append("native verdict benchmarks require diagnostic mode")
+    held_out = result["schema"] == "textforensics.native-verdict-benchmark/v2"
+    expected_mode = "held_out_native_verdict" if held_out else "diagnostic_native_verdict"
+    if result.get("mode") != expected_mode:
+        errors.append(f"native verdict benchmark requires {expected_mode} mode")
     for field in ("detector_id", "detector_version", "detector_family"):
         if not isinstance(result.get(field), str) or not result[field].strip():
             errors.append(f"{field} must identify the measured adapter")
@@ -1109,7 +1167,7 @@ def _verify_native_verdict_benchmark(result: dict[str, Any]) -> dict[str, Any]:
             "errors": [*errors, "counts and rates require both reference classes"],
             "recomputed_metrics": {},
         }
-    observations = 0
+    observations = attempts = 0
     for label in sorted(labels):
         row = counts[label]
         if (
@@ -1120,6 +1178,7 @@ def _verify_native_verdict_benchmark(result: dict[str, Any]) -> dict[str, Any]:
             errors.append(f"invalid categorical counts for {label}")
             continue
         attempted = sum(row.values())
+        attempts += attempted
         observed = attempted - row["failed"]
         decided = observed - row["abstain"]
         observations += observed
@@ -1150,7 +1209,26 @@ def _verify_native_verdict_benchmark(result: dict[str, Any]) -> dict[str, Any]:
         or bool(directions) != bool(observations)
     ):
         errors.append("native_score_directions must describe the observed predictions")
-    return {"valid": not errors, "errors": errors, "recomputed_metrics": recomputed}
+    report = {"errors": errors, "recomputed_metrics": recomputed}
+    if held_out:
+        proof = result.get("disjointness_proof")
+        proof_errors = _native_split_errors(proof, digest, attempts)
+        errors.extend(proof_errors)
+        if result.get("skipped") != 0:
+            errors.append("a held-out native benchmark requires every evaluation row")
+        report["split_files"] = "not_supplied"
+        if native_split is not None:
+            from .benchmark import prove_disjointness
+
+            actual = prove_disjointness(*native_split)
+            if proof_errors or actual.status != "verified" or actual.to_dict() != proof:
+                report["split_files"] = "mismatch"
+                errors.append(
+                    "original development and evaluation files do not reproduce the recorded split proof"
+                )
+            else:
+                report["split_files"] = "verified"
+    return {"valid": not errors, **report}
 
 
 @dataclass(slots=True)
@@ -1176,6 +1254,8 @@ def verify_all(
     case_payload: dict[str, Any] | None = None,
     calibration_artifact: dict[str, Any] | None = None,
     benchmark_result: dict[str, Any] | None = None,
+    *,
+    native_split: tuple[str | Path, str | Path] | None = None,
 ) -> VerificationReport:
     """Run all verifications and return a consolidated report.
 
@@ -1207,7 +1287,14 @@ def verify_all(
         results.append(report.calibration)
 
     if benchmark_result is not None:
-        report.benchmark = verify_benchmark(benchmark_result)
+        report.benchmark = verify_benchmark(benchmark_result, native_split=native_split)
+        results.append(report.benchmark)
+    elif native_split is not None:
+        report.benchmark = {
+            "valid": False,
+            "errors": ["original split files require a benchmark result"],
+            "recomputed_metrics": {},
+        }
         results.append(report.benchmark)
 
     report.overall_valid = all(r.get("valid", False) for r in results)

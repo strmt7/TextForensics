@@ -725,6 +725,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Measure the built-in adapter's decisions, abstentions and failures on labeled JSONL.",
     )
     native.add_argument("dataset")
+    native.add_argument(
+        "--development-dataset",
+        help="Check this development JSONL for sample and source-group overlap before scoring the evaluation file.",
+    )
     native.add_argument("--analysis-profile", choices=(CANONICAL_LF,))
     native.add_argument("--output", "-o")
 
@@ -1037,6 +1041,12 @@ def build_parser() -> argparse.ArgumentParser:
     verify_cmd.add_argument(
         "--benchmark",
         help="Path to a benchmark or threshold evaluation result JSON to verify.",
+    )
+    verify_cmd.add_argument(
+        "--native-split",
+        nargs=2,
+        metavar=("DEVELOPMENT", "EVALUATION"),
+        help="Recheck the recorded held-out native benchmark split against its original JSONL files.",
     )
     verify_cmd.add_argument(
         "--all",
@@ -2096,7 +2106,11 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(args.output, artifact)
 
     elif args.command == "benchmark-native":
-        result = benchmark_native_jsonl(args.dataset, analysis_profile=args.analysis_profile)
+        result = benchmark_native_jsonl(
+            args.dataset,
+            analysis_profile=args.analysis_profile,
+            development_path=args.development_dataset,
+        )
         _write_json(args.output, result)
         if any(row["failed"] for row in result["counts"].values()):
             return EXIT_INCOMPLETE
@@ -2493,8 +2507,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         if args.benchmark:
             benchmark_result = json.loads(Path(args.benchmark).read_text(encoding="utf-8"))
 
-        if args.all and not (case_payload or calibration_artifact or benchmark_result):
-            # --all without explicit paths: verify every artifact we can find
+        if not (args.case_file or args.calibration or args.benchmark):
             _write_json(
                 None,
                 {
@@ -2508,6 +2521,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             case_payload=case_payload,
             calibration_artifact=calibration_artifact,
             benchmark_result=benchmark_result,
+            native_split=tuple(args.native_split) if args.native_split else None,
         )
         _write_json(None, report.to_dict())
         return EXIT_OK if report.overall_valid else EXIT_INCOMPLETE

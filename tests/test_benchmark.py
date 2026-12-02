@@ -1898,6 +1898,23 @@ def test_normalized_text_adds_only_overlap_unaccounted_for_by_shared_group(tmp_p
     assert proof.group_overlap_count == 3
 
 
+def test_split_numeric_source_ids_and_unreadable_text_do_not_certify_separation(tmp_path):
+    fit, evaluation = tmp_path / "fit.jsonl", tmp_path / "evaluation.jsonl"
+    _write_proof_rows(fit, [{"text": "Original.", "group_id": 0}])
+    for identifier, expected in (("0", "contaminated"), ("00", "verified"), (None, "verified")):
+        _write_proof_rows(evaluation, [{"text": "Variant.", "group_id": identifier}])
+        assert benchmark.prove_disjointness(fit, evaluation).status == expected
+
+    for bad in ({"text": []}, {}, {"text": "   "}, {"text": "Variant.", "group_id": True}):
+        _write_proof_rows(evaluation, [{"text": "Independent."}, bad])
+        proof = benchmark.prove_disjointness(fit, evaluation, strict=False)
+        assert proof.status == "unknown" and proof.evaluation_count == 1
+        assert "Line 2" in proof.errors[0]
+        _write_proof_rows(evaluation, [{"text": "Variant.", "group_id": "0"}, bad])
+        proof = benchmark.prove_disjointness(fit, evaluation, strict=False)
+        assert proof.status == "contaminated" and proof.group_overlap_count == 1
+
+
 class DisjointnessProofAuditW2Tests(unittest.TestCase):
     """CORE-06: held-out labels require a sample/group-level
     disjointness proof; reordering, relabelling and near-duplicate

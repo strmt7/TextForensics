@@ -141,3 +141,137 @@ def test_native_benchmark_failed_reads_and_execution_stay_visible(tmp_path):
     with pytest.raises(ValueError, match="local detector"):
         benchmark_native_jsonl(path, detector=detector)
     assert detector.inputs == []
+
+
+def test_held_out_native_cli_rechecks_original_files_and_preserves_diagnostic_v1(tmp_path):
+    development = tmp_path / "development.jsonl"
+    development.write_text('{"text":"A development passage.","source_id":"A"}\n', encoding="utf-8")
+    evaluation = _dataset(tmp_path, [("human", "Tea."), ("human", "Coffee.")])
+    output = tmp_path / "result.json"
+    cli = [sys.executable, "-m", "textforensics.cli"]
+    subprocess.run(
+        [
+            *cli,
+            "benchmark-native",
+            str(evaluation),
+            "--development-dataset",
+            str(development),
+            "-o",
+            str(output),
+        ],
+        check=True,
+    )
+    artifact = json.loads(output.read_text())
+    assert artifact["mode"] == "held_out_native_verdict"
+    assert artifact["schema"] == "textforensics.native-verdict-benchmark/v2"
+    assert artifact["disjointness_proof"] == {
+        "schema": "textforensics.disjointness-proof/v2",
+        "status": "verified",
+        "training_hash": hashlib.sha256(development.read_bytes()).hexdigest(),
+        "evaluation_hash": hashlib.sha256(evaluation.read_bytes()).hexdigest(),
+        "training_count": 1,
+        "evaluation_count": 2,
+        "overlap_count": 0,
+        "group_overlap_count": 0,
+        "errors": [],
+    }
+    diagnostic = benchmark_native_jsonl(evaluation)
+    assert diagnostic["schema"].endswith("/v1")
+    assert diagnostic["rates"] == artifact["rates"]
+    assert "disjointness_proof" not in diagnostic
+    assert not verify_benchmark(diagnostic, native_split=(development, evaluation))["valid"]
+    assert verify_benchmark(artifact)["split_files"] == "not_supplied"
+    command = [
+        *cli,
+        "verify",
+        "--benchmark",
+        str(output),
+        "--native-split",
+        str(development),
+        str(evaluation),
+    ]
+    valid = json.loads(subprocess.run(command, capture_output=True, text=True, check=True).stdout)
+    assert valid["overall_valid"] and valid["benchmark"]["split_files"] == "verified"
+    development.write_text(
+        '{"text":"Another development passage.","source_id":"A"}\n', encoding="utf-8"
+    )
+    invalid = subprocess.run(command, capture_output=True, text=True)
+    assert invalid.returncode == 2
+    assert json.loads(invalid.stdout)["benchmark"]["split_files"] == "mismatch"
+    assert not verify_benchmark(artifact, native_split=(evaluation, development))["valid"]
+
+
+def test_native_split_proof_binds_evaluation_attempts_and_rejects_incomplete_proofs(tmp_path):
+    development = tmp_path / "dev.jsonl"
+    development.write_text('{"text":"Reserved source."}\n')
+    path = _dataset(tmp_path, [("human", "failed one"), ("ai", "abstain two")])
+    result = benchmark_native_jsonl(
+        path, detector=CategoricalFixture(), development_path=development
+    )
+    assert result["counts"]["human"]["failed"] == 1
+    assert verify_benchmark(result, native_split=(development, path))["valid"]
+    for field, value in (
+        ("schema", "textforensics.disjointness-proof/v1"),
+        ("status", "unknown"),
+        ("training_hash", result["dataset_sha256"]),
+        ("training_hash", "bad"),
+        ("evaluation_hash", "0" * 64),
+        ("training_count", 0),
+        ("training_count", True),
+        ("evaluation_count", 1),
+        ("evaluation_count", 2.0),
+        ("overlap_count", False),
+        ("group_overlap_count", -1),
+        ("group_overlap_count", True),
+        ("errors", ["unreadable"]),
+    ):
+        changed = deepcopy(result)
+        changed["disjointness_proof"][field] = value
+        assert not verify_benchmark(changed)["valid"], (field, value)
+    for field, value in (
+        ("skipped", 1),
+        ("mode", "diagnostic_native_verdict"),
+        ("disjointness_proof", {}),
+    ):
+        assert not verify_benchmark({**result, field: value})["valid"]
+
+
+def test_native_split_refuses_overlap_malformed_inputs_and_changes_before_scoring(
+    tmp_path, monkeypatch
+):
+    from textforensics import benchmark
+
+    development = tmp_path / "dev.jsonl"
+    development.write_text('{"text":"Development text","group_id":14}\n')
+    path = tmp_path / "test.jsonl"
+    path.write_text('{"text":"Evaluation text","label":"human","group_id":"14"}\n')
+    detector = CategoricalFixture()
+    with pytest.raises(DatasetFormatError, match="source-group overlap"):
+        benchmark_native_jsonl(path, detector=detector, development_path=development)
+    assert not detector.inputs
+
+    path.write_text('{"text":"Independent text","label":"unknown"}\n')
+    with pytest.raises(DatasetFormatError, match="row counts"):
+        benchmark_native_jsonl(path, development_path=development, strict=False)
+    for content in (
+        "",
+        '{"source_id":"no-text"}',
+        '{"text":42}',
+        '{"text":"   "}',
+        '{"text":"Valid","group_id":[]}',
+    ):
+        development.write_text(content)
+        with pytest.raises(DatasetFormatError, match="Could not verify"):
+            benchmark_native_jsonl(path, development_path=development)
+    development.write_text('{"text":"Independent development text"}\n')
+    path.write_text('{"text":"A short passage","label":"human"}\n')
+    original = benchmark.prove_disjointness
+
+    def change_after_split(*args, **kwargs):
+        proof = original(*args, **kwargs)
+        path.write_text('{"text":"Another short passage","label":"human"}\n')
+        return proof
+
+    monkeypatch.setattr(benchmark, "prove_disjointness", change_after_split)
+    with pytest.raises(DatasetFormatError, match="Scored evaluation bytes"):
+        benchmark_native_jsonl(path, development_path=development)

@@ -882,13 +882,7 @@ EXPECTED_PROBE_BM_SAMPLE_HASHES = [
             "(['f0464def1b620234dd6dd6d16b9657eea046dae24980a63ac25f168440de837f', '1f8f27800fefd091631ffa4a40de1f3770a8844c2c2cfe1c024979627b146183'], ['512917a9edf44c4881e7409974ee19b263c16fb8d14c51a5a3718bff0067c3c4', 'c104791c6d5d4b02a04b56aac44830fd167667552fb36e89031d495a14a8fa16'], 2, [], 'cdfb05bc94ce5638f812655565898c847f8ab10f6ad99409f6d4328123b6233c')",
         ),
     ),
-    (
-        "nontext",
-        (
-            "ok",
-            "(['c9614dfb839defaafbe88f94eb91979a3887c598b5d2b0cd7f3216b2fd5d4630', 'cc0bfe9bec92d06ff983878b85c7302f002ff2b9ea73669f87ad239b5771670d'], ['282a3287dacf73163c28bf24dd6e244d6c50ac331fe6316dc2cf4e620c6a5e1f', '6f96ee183bbee1762b9e52f0fb6a4bd6bd4a18385d502f78f1e112e7b9860d5d'], 2, [], 'a9d2d4101aeea3dd5778cca59e2f6ea350c56349a63ac14e935eb89dbe4031c8')",
-        ),
-    ),
+    ("nontext", ("raise", "ValueError", "Line 1 requires non-empty text")),
     (
         "empty",
         (
@@ -930,13 +924,7 @@ EXPECTED_PROBE_BM_SAMPLE_HASHES = [
             "(['af71f18a36bb503721a7264db141977bd40899a6b8ebe892a709a3604ae6d61e', 'a08a674ae7e723a72600b50b46e50bed0cfc700df74475fd89f9985a2edd464d'], ['e4d57d45bd6db496ae3eb4b2f1ed4126cb4f15240510db4ecb52a23dfd2ca770', '8f06a2f6cd534bc008b5e75255bf3c1cbd836440fad63823e4d39273a8621e69'], 2, [], '644564c690892aae3d66b12a920d51ced2915c0ffab7f7a90b25df437c9e172d')",
         ),
     ),
-    (
-        "dict-text",
-        (
-            "ok",
-            "(['1db142fba02657097834255e29cbcc5e925aedff8531d4130c0f0f33b3a36501', 'd552d6e375f6388068e533bad6724728286bddd128b87cc92483478f7a288e08'], ['7740a808aec80a0d608f984e0635b8550239e2585de318b5980934b762c704f3', 'fb041212a3554168f4738980a7106dccfce1a3f35ee6ca36c667bed05c43ffa8'], 2, [], '0c0bdf63fb3436c87a505b203d9a5d956f845798994594b5df975b31180d4b06')",
-        ),
-    ),
+    ("dict-text", ("raise", "ValueError", "Line 1 requires non-empty text")),
     (
         "two-group-fields",
         (
