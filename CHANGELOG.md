@@ -134,6 +134,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Input condition extraction v2 matches domain cues on word boundaries.
+  Archived conditions retain their recorded extraction version.
+
 - Threshold selection checks the live built-in scorer identity before reading
   the dataset. Split diagnostics reuse the source proof, handle missing and
   empty files, and allow identical files only in explicit diagnostic mode.

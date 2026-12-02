@@ -10,7 +10,9 @@ import json
 import unittest
 from pathlib import Path
 
+from textforensics.bundle import read_bundle, verify_bundle
 from textforensics.casefile import seal_case_file
+from textforensics.conditions import conditions_from_dict
 from textforensics.policy import (
     CapabilityClaim,
     CapabilityLedger,
@@ -216,6 +218,14 @@ class GoldenCaseFileTests(unittest.TestCase):
 
         result = verify_case_file(payload)
         self.assertTrue(result["valid"], f"Golden case file validation failed: {result['errors']}")
+
+    def test_archived_v1_condition_extraction_still_loads(self):
+        archive = GOLDEN_CASE_FILE.parent / "legacy" / "case-bundle-valid.tar.gz"
+        verified = verify_bundle(archive)
+        self.assertTrue(verified.valid, verified.errors)
+        archived = read_bundle(archive)
+        restored = conditions_from_dict(archived["input_conditions"])
+        self.assertEqual(restored.extraction_version, "1")
 
     def test_case_file_generation_is_deterministic(self):
         """Generating the same case file twice should produce identical output."""

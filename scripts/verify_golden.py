@@ -25,6 +25,7 @@ from textforensics.constants import EXIT_ERROR, EXIT_OK
 from textforensics.report import build_forensic_bundle
 
 # Test configuration
+GOLDEN_CASE_NAME = "case-file-valid.json"
 GOLDEN_TEST_TEXT = (
     "I tested this text to verify the golden case file generation. "
     "It contains enough words for detection in some detectors."
@@ -65,6 +66,11 @@ def generate_case_file() -> dict[str, Any]:
         deterministic=True,
         fixed_timestamp="1970-01-01T00:00:00+00:00",
     )
+
+
+def case_fixture_bytes(case: dict[str, Any]) -> bytes:
+    """Serialize a golden case with LF line endings on every host."""
+    return (json.dumps(case, indent=2, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
 
 
 def verify_golden_file(golden_path: Path) -> tuple[bool, str]:

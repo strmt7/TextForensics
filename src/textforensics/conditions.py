@@ -27,7 +27,8 @@ from typing import Any
 from .features import WORD_RE as _WORD_RE
 
 CONDITIONS_SCHEMA = "textforensics.input-conditions/v1"
-EXTRACTION_VERSION = "1"
+EXTRACTION_VERSION = "2"
+_LEGACY_EXTRACTION_VERSION = "1"
 
 LENGTH_BANDS: tuple[tuple[str, int, int | None], ...] = (
     ("very_short", 0, 49),
@@ -659,13 +660,34 @@ def _detect_language(words: list[str], script: str) -> tuple[str, str, dict[str,
     return "und", "low", cues
 
 
+def _domain_word_character(char: str) -> bool:
+    return char.isalnum() or char == "_" or unicodedata.category(char).startswith("M")
+
+
+def _has_domain_cue(text: str, cue: str) -> bool:
+    """Match literal cues at word edges where the cue has an alphanumeric edge."""
+    starts_with_word = cue[0].isalnum()
+    ends_with_word = cue[-1].isalnum()
+    start = text.find(cue)
+    while start >= 0:
+        end = start + len(cue)
+        starts_inside_word = (
+            starts_with_word and start > 0 and _domain_word_character(text[start - 1])
+        )
+        ends_inside_word = ends_with_word and end < len(text) and _domain_word_character(text[end])
+        if not (starts_inside_word or ends_inside_word):
+            return True
+        start = text.find(cue, start + 1)
+    return False
+
+
 def _domain_scores(text: str) -> dict[str, int]:
     lower = f" {text.lower()} "
     scores: dict[str, int] = {}
     for domain, cues in _DOMAIN_CUES.items():
         hits = 0
         for cue in cues:
-            if cue in lower:
+            if _has_domain_cue(lower, cue):
                 hits += 2 if " " in cue else 1
         if hits:
             scores[domain] = hits
@@ -890,5 +912,5 @@ def conditions_from_dict(payload: Mapping[str, Any]) -> InputConditions:
         human_population=str(payload.get("human_population", "unknown")),
         declared=dict(payload.get("declared", {})),
         cues=dict(payload.get("cues", {})),
-        extraction_version=str(payload.get("extraction_version", EXTRACTION_VERSION)),
+        extraction_version=str(payload.get("extraction_version", _LEGACY_EXTRACTION_VERSION)),
     )

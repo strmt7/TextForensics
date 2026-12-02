@@ -1,5 +1,5 @@
 {
-  "case_sha256": "129d1ea191eec0426c14bc0b75a7c552ea211857804048cb24e122b637bcfd68",
+  "case_sha256": "cbae0e2618f1260e5d0b6ae6d8b2d89a94dcb407773db704386c9c5d45e28716",
   "created_at_utc": "1970-01-01T00:00:00+00:00",
   "custody": [
     {
@@ -219,7 +219,7 @@
       "domain_confidence": "low",
       "domain_genre": "general",
       "editing_regime": "unknown",
-      "extraction_version": "1",
+      "extraction_version": "2",
       "generator": null,
       "human_population": "unknown",
       "language": "en",
@@ -521,7 +521,7 @@
         "domain_confidence": "low",
         "domain_genre": "general",
         "editing_regime": "unknown",
-        "extraction_version": "1",
+        "extraction_version": "2",
         "generator": null,
         "human_population": "unknown",
         "language": "en",

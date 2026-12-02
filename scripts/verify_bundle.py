@@ -18,54 +18,29 @@ import sys
 import tempfile
 from pathlib import Path
 
+from verify_golden import GOLDEN_CASE_NAME, case_fixture_bytes, generate_case_file
+
 from textforensics.bundle import pack_bundle, verify_bundle
-from textforensics.casefile import seal_case_file
 from textforensics.constants import EXIT_ERROR, EXIT_OK
-from textforensics.report import build_forensic_bundle
 
 # ---------------------------------------------------------------------------
 # Test configuration
 # ---------------------------------------------------------------------------
 
-GOLDEN_TEST_TEXT = (
-    "I tested this text to verify the golden bundle generation. "
-    "It contains enough words for detection in some detectors."
-)
-
 GOLDEN_BUNDLE_NAME = "case-bundle-valid.tar.gz"
 GOLDEN_MANIFEST_NAME = "case-bundle-valid.tar.gz.manifest.json"
 
 
-def _generate_case_file() -> dict:
-    """Generate a deterministic case file for golden comparison."""
-    bundle = build_forensic_bundle(GOLDEN_TEST_TEXT, ledger_path=None)
-    bundle_dict = bundle.to_dict()
-
-    for r in bundle_dict.get("detector_results", []):
-        r.pop("runtime_ms", None)
-    for f in bundle_dict.get("detector_failures", []):
-        f.pop("runtime_ms", None)
-
-    return seal_case_file(
-        bundle_dict,
-        deterministic=True,
-        fixed_timestamp="1970-01-01T00:00:00+00:00",
-    )
-
-
-def _generate_bundle() -> tuple[str, str]:
+def _generate_bundle() -> tuple[str, dict[str, str]]:
     """Generate a bundle from the golden test case file.
 
     Returns (bundle_digest, per_file_digests).
     """
-    case = _generate_case_file()
+    case = generate_case_file()
 
     with tempfile.TemporaryDirectory() as tmp:
-        case_path = Path(tmp) / "case.json"
-        case_path.write_text(
-            json.dumps(case, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
+        case_path = Path(tmp) / GOLDEN_CASE_NAME
+        case_path.write_bytes(case_fixture_bytes(case))
         bundle_path = Path(tmp) / GOLDEN_BUNDLE_NAME
         manifest = pack_bundle(case_path, bundle_path)
         return manifest.bundle_digest, manifest.per_file_digests
