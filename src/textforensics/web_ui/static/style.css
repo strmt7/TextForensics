@@ -117,7 +117,7 @@ strong { font-weight: 650; }
 .history-panel { grid-area: history; }
 .results-panel { grid-area: results; }
 
-textarea, select {
+textarea, select, .condition-fields input {
     width: 100%;
     border: 1px solid var(--line-strong);
     border-radius: 8px;
@@ -144,6 +144,12 @@ textarea::placeholder { color: var(--muted); }
     font-size: 0.87rem;
 }
 .input-stats { margin-top: 8px; font-variant-numeric: tabular-nums; }
+.input-conditions { margin-top: 14px; }
+.condition-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 10px 12px; }
+.condition-fields label { display: grid; gap: 4px; align-content: start; font-size: 0.9rem; }
+.condition-fields select, .condition-fields input { min-width: 0; min-height: 44px; }
+#submittedConditions { overflow-wrap: anywhere; }
+#declaredValues dt::first-letter { text-transform: uppercase; }
 .input-stats span + span::before { content: "·"; margin-inline-end: 10px; }
 .input-actions, .results-actions, .dialog-actions {
     display: flex;

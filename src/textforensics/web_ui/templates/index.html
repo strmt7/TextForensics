@@ -37,6 +37,29 @@
                     <span id="wordCount">0 words</span>
                     <span id="charCount">0 characters</span>
                 </div>
+                <details id="conditionOptions" class="disclosure input-conditions">
+                    <summary>Known input conditions</summary>
+                    <div class="disclosure-body">
+                        <p class="input-notice">Supply the conditions you know to match this text to relevant validation evidence.</p>
+                        <div class="condition-fields">
+                            <label>Language tag
+                                <input id="conditionLanguage" type="text" pattern="{{ language_tag_pattern }}" placeholder="e.g. fr-CA" aria-errormessage="analysisStatus" spellcheck="false">
+                            </label>
+                            <label>Domain or genre
+                                <select id="conditionDomain"><option value="">Unspecified</option>
+                                    {% for value in domain_options %}<option value="{{ value }}">{{ value | replace('_', ' ') | capitalize }}</option>{% endfor %}
+                                </select>
+                            </label>
+                            <label>Editing regime
+                                <select id="conditionEditing"><option value="">Unspecified</option>
+                                    {% for value in editing_options %}<option value="{{ value }}">{{ value | replace('_', ' ') | capitalize }}</option>{% endfor %}
+                                </select>
+                            </label>
+                            <label>Generator <input id="conditionGenerator" type="text"></label>
+                            <label>Human population <input id="conditionPopulation" type="text"></label>
+                        </div>
+                    </div>
+                </details>
                 <div class="input-actions">
                     <button id="analyzeBtn" class="btn btn-primary" type="button">
                         <span class="btn-text">Analyze text</span>
@@ -95,6 +118,10 @@
                                     <div><dt>Independent families</dt><dd id="familyCount"></dd></div>
                                     <div><dt>Elapsed time</dt><dd id="analysisTime"></dd></div>
                                 </dl>
+                                <div id="submittedConditions" class="hidden">
+                                    <h4>Declared conditions</h4>
+                                    <dl id="declaredValues" class="result-facts"></dl>
+                                </div>
                                 <div id="verdictDisplay" class="verdict-display"></div>
                                 <div id="calibrationPanel" class="calibration-panel hidden">
                                     <h4>Calibrated ensemble estimate</h4>

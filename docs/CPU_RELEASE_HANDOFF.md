@@ -220,6 +220,15 @@ for an unreadable or changed measurement. The scoped test at `8efa78e`
 rejects both substitutions (499 and 501) and accepts the intended 500.
 [Mutation run](https://github.com/strmt7/TextForensics/actions/runs/46915277777) · [Regression](../tests/test_execution_policy.py)
 
+The browser editor now accepts all five declarations. At 1,440 × 980 the
+batch request and at 390 × 844 the streaming request carried the same
+normalized values. Chromium displayed the saved declarations and the
+downloaded JSON preserved them after an editor change. Tab history
+restored the submitted fields. Both runs checked keyboard focus for an
+invalid language tag, correction of the error message and horizontal
+fit. The form takes its options from the service's accepted vocabularies.
+[Browser workspace](INSTALLATION.md#using-the-browser-workspace) · [Interaction regressions](../tests/web_ui_interactions_harness.js)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |

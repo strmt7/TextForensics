@@ -195,19 +195,23 @@ non-loopback guard applies: `--host 0.0.0.0` without
    You can also press Ctrl+Enter or Command+Enter. Leave **Stream detector
    updates** selected to see observations arrive during the analysis. The
    browser submits the editor text with its surrounding whitespace intact.
+   Open **Known input conditions** to declare the language tag, domain,
+   editing regime, generator or human population. Leave unknown fields
+   empty. Both batch and streaming use the values present at submission.
 2. Read the **Trust Map** for evidence coverage. Expand **Evidence and
    limitations** where available to see what the dimension cites and
    how far its findings apply. Open **Detector observations** for
    individual detector results and **Warnings and limitations** for
-   report-wide caveats.
+   report-wide caveats. **Analysis details** shows the submitted declarations.
    **Forensic bundle (JSON)** contains the underlying data. Calibrated
    charts appear when the result contains calibrated estimates.
 3. Use **Download JSON**, **CSV**, or **HTML** to save the current result.
    Downloads come from the same server report shown in the workspace.
 4. Open an earlier result under **Analysis history**. **This tab** keeps
-   the latest 20 results and their submitted text until the page closes or
-   reloads. **Server** opens results retained in the running process and
-   keeps the current editor draft. Use **Load older analyses** when more
+   the latest 20 results until the page closes or reloads. Opening a tab
+   result restores its submitted text and declarations. **Server** opens
+   results retained in the running process and keeps the current editor
+   draft. Use **Load older analyses** when more
    server results are available. Choose **Compare** and pick a second
    result from the selected history source. The comparison shows changes
    in detector observations, evidence coverage, and consensus. Detector

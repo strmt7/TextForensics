@@ -73,6 +73,22 @@ class TestPageRendering:
         assert "Analyze" in resp.text
         assert "text/html" in resp.headers["content-type"]
 
+    def test_editor_offers_supported_input_conditions(self, client):
+        import re
+
+        from textforensics.conditions import DOMAINS, EDITING_REGIMES, LANGUAGE_TAG_PATTERN
+
+        page = client.get("/").text
+        assert f'pattern="{LANGUAGE_TAG_PATTERN}"' in page
+        for field, permitted in (
+            ("conditionDomain", DOMAINS),
+            ("conditionEditing", EDITING_REGIMES),
+        ):
+            select = page.split(f'<select id="{field}">', 1)[1].split("</select>", 1)[0]
+            assert set(re.findall(r'<option value="([^"]*)"', select)) == {""} | (
+                permitted - {"unknown"}
+            )
+
     def test_static_css(self, client):
         resp = client.get("/static/style.css")
         assert resp.status_code == 200
@@ -90,7 +106,13 @@ class TestPageRendering:
 
 
 @pytest.mark.parametrize(
-    "case", ["history-cancellation", "comparison-selection", "submitted-text-identity"]
+    "case",
+    [
+        "history-cancellation",
+        "comparison-selection",
+        "submitted-text-identity",
+        "declared-conditions",
+    ],
 )
 def test_browser_interactions(case):
     node = shutil.which("node")

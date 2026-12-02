@@ -40,7 +40,12 @@ from .._build_info import get_version
 from .._report_render import _calibrated_display, _calibrated_value, _text_items
 from .._report_render import render_html_report as _build_html_report
 from ..analysis_input import AnalysisProfile, prepare_analysis_text
-from ..conditions import normalize_declared_conditions
+from ..conditions import (
+    DOMAINS,
+    EDITING_REGIMES,
+    LANGUAGE_TAG_PATTERN,
+    normalize_declared_conditions,
+)
 from ..config import (
     Settings,
     ensure_bind_allowed,
@@ -743,7 +748,14 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
         return templates.TemplateResponse(
             request,
             "index.html",
-            {"request": request, "version": get_version(), "session_id": session_id},
+            {
+                "request": request,
+                "version": get_version(),
+                "session_id": session_id,
+                "domain_options": sorted(DOMAINS - {"unknown"}),
+                "editing_options": sorted(EDITING_REGIMES - {"unknown"}),
+                "language_tag_pattern": LANGUAGE_TAG_PATTERN,
+            },
         )
 
     @app.get("/index.html", response_class=HTMLResponse)

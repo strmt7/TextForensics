@@ -1088,7 +1088,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.web_ui.main": (
             14,
-            "7243fdebd4c8074cdba449e76083a1bb44282e435922032e8a05cabc2df7c1d7",
+            "7da78e62b1a820bd32761ed66748a537e811e04c450341a61273359434767dca",
         ),
         "textforensics.workspace_integrity": (
             9,

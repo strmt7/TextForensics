@@ -38,6 +38,8 @@ LENGTH_BANDS: tuple[tuple[str, int, int | None], ...] = (
     ("very_long", 1000, None),
 )
 
+LANGUAGE_TAG_PATTERN = r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*"
+
 DOMAINS = frozenset(
     {
         "academic",
@@ -741,7 +743,7 @@ def normalize_declared_conditions(declared: Mapping[str, Any] | None) -> dict[st
             raise ValueError(f"Declared {key} must be a non-empty string or null.")
         value = value.strip()
         if key == "language":
-            if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", value):
+            if not re.fullmatch(LANGUAGE_TAG_PATTERN, value):
                 raise ValueError("Declared language must be a BCP-47-like tag.")
             normalized[key] = value.lower()
         elif key == "domain_genre":

@@ -49,7 +49,81 @@ if (testCase === 'submitted-text-identity') {
     });
 }
 
+if (testCase === 'declared-conditions') {
+    const bundle = request => ({
+        input: { word_count: 2 },
+        input_conditions: { declared: { values: request.declared_conditions || {} } },
+        consensus: { verdict: 'abstain' },
+        trust_map: { overall: 'insufficient' },
+    });
+    sandbox.fetch = async (_, options) => {
+        sandbox.batch = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ success: true, data: bundle(sandbox.batch) }) };
+    };
+    sandbox.window.location = { protocol: 'http:', host: 'localhost' };
+    sandbox.WebSocket = class {
+        static CLOSING = 2;
+        constructor() { queueMicrotask(() => this.onopen()); }
+        send(raw) {
+            sandbox.stream = JSON.parse(raw);
+            this.onmessage({ data: JSON.stringify({ type: 'complete', data: bundle(sandbox.stream) }) });
+        }
+        close() {}
+    };
+}
+
 const cases = {
+    'declared-conditions': `
+    initialize();
+    elements.textInput.value = 'Deux mots.';
+    conditionFields.language.value = ' FR-ca ';
+    conditionFields.domain_genre.value = 'academic';
+    conditionFields.editing_regime.value = 'human_only';
+    conditionFields.generator.value = ' Example Model ';
+    conditionFields.human_population.value = 'Adult writers';
+    const expected = { language: 'fr-ca', domain_genre: 'academic', editing_regime: 'human_only',
+        generator: 'Example Model', human_population: 'Adult writers' };
+    const submitted = handleAnalyze();
+    conditionFields.generator.value = 'Later draft';
+    conditionFields.generator.listeners.input();
+    assert.match(elements.draftStatus.textContent, /running analysis/);
+    await submitted;
+    assert.equal(JSON.stringify(batch.declared_conditions), JSON.stringify(expected));
+    assert.match(elements.declaredValues.innerHTML, /Example Model/);
+    assert.match(elements.draftStatus.textContent, /different draft/);
+
+    loadHistoryItem('1');
+    assert.equal(conditionFields.generator.value, 'Example Model');
+    assert.equal(elements.draftStatus.textContent, '');
+    elements.streamToggle.checked = true;
+    await handleAnalyze();
+    assert.equal(stream.type, 'analyze');
+    assert.equal(JSON.stringify(stream.declared_conditions), JSON.stringify(expected));
+    showAnalysis(state.history[0].data);
+    assert.match(elements.draftStatus.textContent, /server history/);
+
+    handleClear();
+    assert.ok(Object.values(conditionFields).every(f => f.value === ''));
+    elements.textInput.value = 'New text.';
+    await handleAnalyze();
+    assert.ok(!Object.hasOwn(stream, 'declared_conditions'));
+    elements.streamToggle.checked = false;
+    await handleAnalyze();
+    assert.ok(!Object.hasOwn(batch, 'declared_conditions'));
+    conditionFields.language.value = 'invalid tag';
+    conditionFields.language.validity = { patternMismatch: true };
+    const runs = state.history.length;
+    await handleAnalyze();
+    assert.equal(state.history.length, runs);
+    assert.equal(elements.conditionOptions.open, true);
+    assert.match(elements.analysisStatus.textContent, /language tag/);
+    assert.equal(conditionFields.language.ariaInvalid, 'true');
+    conditionFields.language.value = 'fr';
+    conditionFields.language.validity = { patternMismatch: false };
+    conditionFields.language.listeners.input();
+    assert.equal(conditionFields.language.ariaInvalid, null);
+    assert.equal(elements.analysisStatus.textContent, '');
+`,
     'history-cancellation': `
     const listing = loadServerHistory();
     assert.equal(elements.historyStatus.textContent, 'Loading server history…');

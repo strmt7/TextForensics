@@ -5,7 +5,7 @@ const SERVER_HISTORY_PAGE_SIZE = 50;
 const PRIMARY_TRUST_DIMENSIONS = 4;
 const state = {
     currentAnalysis: null,
-    analysisText: null,
+    submission: null,
     selectedHistory: null,
     history: [],
     nextHistoryId: 1,
@@ -20,6 +20,9 @@ const state = {
 
 const elements = {
     textInput: document.getElementById('textInput'),
+    conditionOptions: document.getElementById('conditionOptions'),
+    submittedConditions: document.getElementById('submittedConditions'),
+    declaredValues: document.getElementById('declaredValues'),
     wordCount: document.getElementById('wordCount'),
     charCount: document.getElementById('charCount'),
     analyzeBtn: document.getElementById('analyzeBtn'),
@@ -78,6 +81,14 @@ const elements = {
     compareVerdict: document.getElementById('compareVerdict'),
 };
 
+const conditionFields = {
+    language: document.getElementById('conditionLanguage'),
+    domain_genre: document.getElementById('conditionDomain'),
+    editing_regime: document.getElementById('conditionEditing'),
+    generator: document.getElementById('conditionGenerator'),
+    human_population: document.getElementById('conditionPopulation'),
+};
+
 const VERDICT_LABELS = {
     ai_like: 'AI-like', human_like: 'Human-like', abstain: 'Abstain',
     insufficient_evidence: 'Insufficient evidence', mixed: 'Mixed', error: 'Error', unknown: 'Unknown',
@@ -95,6 +106,15 @@ const DIMENSION_LABELS = {
 };
 
 function initialize() {
+    for (const field of Object.values(conditionFields)) {
+        field.addEventListener('input', () => {
+            if (field.ariaInvalid === 'true' && !field.validity?.patternMismatch) {
+                field.ariaInvalid = null;
+                setStatus(elements.analysisStatus);
+            }
+            updateDraftStatus();
+        });
+    }
     elements.textInput.addEventListener('input', () => {
         updateInputStats();
         updateDraftStatus();
@@ -159,14 +179,33 @@ function updateInputStats() {
 
 function updateDraftStatus() {
     let message = '';
-    if (state.analysisText === null && state.currentAnalysis) {
+    if (state.submission === null && state.currentAnalysis) {
         message = 'This result was opened from server history. Use Analyze text to run the editor draft.';
-    } else if (state.analysisText !== null && elements.textInput.value !== state.analysisText) {
-        message = state.currentAnalysis
-            ? 'The result and downloads describe the submitted text. The editor contains a different draft.'
-            : 'The running analysis uses the submitted text. The editor has newer changes.';
+    } else if (state.submission) {
+        const draft = readDeclaredConditions();
+        const saved = state.submission.declared_conditions || {};
+        if (elements.textInput.value !== state.submission.text ||
+            Object.keys(conditionFields).some(key => draft[key] !== saved[key])) {
+            message = state.currentAnalysis
+                ? 'The result and downloads describe the submitted text and conditions. The editor contains a different draft.'
+                : 'The running analysis uses the submitted text and conditions. The editor has newer changes.';
+        }
     }
     if (elements.draftStatus.textContent !== message) setStatus(elements.draftStatus, message);
+}
+
+function readDeclaredConditions() {
+    const declared = {};
+    for (const [key, field] of Object.entries(conditionFields)) {
+        const value = field.value.trim();
+        if (value) declared[key] = key === 'language' ? value.toLowerCase() : value;
+    }
+    return declared;
+}
+
+function restoreDeclaredConditions(values = {}) {
+    for (const [key, field] of Object.entries(conditionFields)) field.value = values[key] || '';
+    conditionFields.language.ariaInvalid = null;
 }
 
 async function requestJson(url, options) {
@@ -205,7 +244,7 @@ function cancelAnalysis() {
 
 function clearResults(analyzing = false) {
     state.currentAnalysis = null;
-    state.analysisText = null;
+    state.submission = null;
     state.selectedHistory = null;
     elements.analysisResult.classList.add('hidden');
     elements.resultsPlaceholder.classList.remove('hidden');
@@ -229,6 +268,18 @@ async function handleAnalyze() {
         elements.textInput.focus();
         return;
     }
+    const language = conditionFields.language;
+    language.value = language.value.trim();
+    if (language.validity?.patternMismatch) {
+        elements.conditionOptions.open = true;
+        language.ariaInvalid = 'true';
+        setStatus(elements.analysisStatus, 'Use a language tag such as en or fr-CA.', true);
+        language.focus();
+        return;
+    }
+    language.ariaInvalid = null;
+    const declared = readDeclaredConditions();
+    const submission = Object.keys(declared).length ? { text, declared_conditions: declared } : { text };
 
     cancelHistoryRequest();
     const request = new AbortController();
@@ -236,12 +287,12 @@ async function handleAnalyze() {
     const started = performance.now();
     setStatus(elements.analysisStatus);
     clearResults(true);
-    state.analysisText = text;
+    state.submission = submission;
     setAnalyzing(true);
     try {
         const { data, analysis_id: serverId } = elements.streamToggle.checked
-            ? await analyzeWithWebSocket(text, request.signal)
-            : await analyzeWithREST(text, request.signal);
+            ? await analyzeWithWebSocket(submission, request.signal)
+            : await analyzeWithREST(submission, request.signal);
         if (!request.signal.aborted) {
             handleCompleteAnalysis(data, Math.round(performance.now() - started), text, serverId);
             setStatus(elements.analysisStatus, 'Analysis complete.');
@@ -264,6 +315,7 @@ function handleClear() {
     cancelAnalysis();
     cancelHistoryRequest();
     elements.textInput.value = '';
+    restoreDeclaredConditions();
     setStatus(elements.analysisStatus);
     updateInputStats();
     clearResults();
@@ -276,7 +328,7 @@ function webSocketUrl(location) {
     return `${scheme}//${location.host}/ws/analyze`;
 }
 
-function analyzeWithWebSocket(text, signal) {
+function analyzeWithWebSocket(submission, signal) {
     return new Promise((resolve, reject) => {
         const socket = new WebSocket(webSocketUrl(window.location));
         const observations = [];
@@ -298,7 +350,7 @@ function analyzeWithWebSocket(text, signal) {
         }
         socket.onopen = () => {
             try {
-                socket.send(JSON.stringify({ type: 'analyze', text }));
+                socket.send(JSON.stringify({ type: 'analyze', ...submission }));
             } catch {
                 finish(new Error(disconnected));
             }
@@ -326,8 +378,8 @@ function analyzeWithWebSocket(text, signal) {
     });
 }
 
-async function analyzeWithREST(text, signal) {
-    const response = await requestJson('/api/analyze', postJson({ text }, signal));
+async function analyzeWithREST(submission, signal) {
+    const response = await requestJson('/api/analyze', postJson(submission, signal));
     if (!response.success) throw new Error(response.error || 'Analysis failed.');
     return response;
 }
@@ -353,7 +405,15 @@ function showAnalysis(data, elapsedMs = null, text = null) {
         throw new Error('The server did not return a forensic bundle.');
     }
     state.currentAnalysis = data;
-    state.analysisText = text;
+    const declared = data.input_conditions?.declared?.values || {};
+    state.submission = text === null ? null : { text, declared_conditions: declared };
+    const entries = Object.entries(declared);
+    elements.declaredValues.innerHTML = entries.map(([key, value]) => {
+        const label = DIMENSION_LABELS[key] || humanize(key);
+        const display = key === 'editing_regime' || key === 'domain_genre' ? humanize(value) : value;
+        return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(display)}</dd></div>`;
+    }).join('');
+    elements.submittedConditions.classList.toggle('hidden', !entries.length);
     closeCompareView();
     setStatus(elements.reportStatus);
     elements.resultsPlaceholder.classList.add('hidden');
@@ -719,6 +779,7 @@ function loadHistoryItem(id) {
     if (!item) return;
     cancelAnalysis();
     elements.textInput.value = item.text;
+    restoreDeclaredConditions(item.data.input_conditions?.declared?.values);
     updateInputStats();
     setStatus(elements.analysisStatus);
     state.selectedHistory = { tabId: id, serverId: item.serverId };

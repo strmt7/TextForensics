@@ -123,6 +123,11 @@ Send known conditions alongside the submitted text to `/v1/report` or
 `analyze` message accept the same object. MCP exposes it as the optional
 `declared_conditions` argument to `build_forensic_report` and `build_case_file`.
 
+In the browser editor, open **Known input conditions**. Blank fields are
+omitted. The completed report displays the supplied values under
+**Analysis details**. Changing the editor after submission marks the draft
+as different and leaves the saved report and its downloads intact.
+
 ```json
 {
   "text": "Nous avons relevé la hauteur de la rivière.",
