@@ -56,6 +56,16 @@ matched score or a green replay provides software evidence only.
    its uncertainty and withhold the supported verdict.
    [Calibration artifacts](CALIBRATION.md#42-evaluation-result)
 
+### Reproducible installed artifacts
+
+The Python packaging specification defines the source archive's root by
+its distribution name and version. The build comparison reads that root's
+provenance and the wheel's installed build record independently. The
+Reproducible Builds project documents how the caller's umask can change
+archive member permissions. The build subprocesses use POSIX umask 0022
+alongside the pinned tools, source epoch and hash seed.
+[Python Packaging Authority](https://packaging.python.org/en/latest/specifications/source-distribution-format/) · [Reproducible Builds](https://reproducible-builds.org/docs/archives/)
+
 ### Integration design
 
 - The MCP July 2026 tools specification defines structured result schemas and

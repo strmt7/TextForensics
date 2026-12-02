@@ -433,14 +433,14 @@ claims:
     status: "verified"
     evidence_type: "doc"
     evidence_path: ".github/workflows/reproducibility.yml"
-    doc_sha256: "299494d837cb3170e2440fb09ce27842fcacc4a9964cccaf7f9f6476f0722565"
-    doc_as_of_sha: "9f5884730cb3a1365accae5b5920423e9177f367"
+    doc_sha256: "d8cc0235cbc71ea39552c7bfdaa339e20461b1854f0cad60809dfe462ae67986"
+    doc_as_of_sha: "459e3b97b2ba7b0f7ece6374cf9dae816f2dd1cc"
     doc_state: "implemented"
     executable_property: true
     executable_check: "python scripts/check_reproducibility.py"
     owner: "dev"
-    last_verified: "2026-11-15"
-    notes: "W6 ENG-03 fix (2026-11-15): scripts/check_reproducibility.py builds twice from independent clean git-archive copies with SOURCE_DATE_EPOCH=1704067200 and compares wheel and sdist bytes FATALLY (exit 1 on any diff, with member-level diffs); the reproducibility workflow's build job runs it as its gating step. setuptools 84.2.1 does not honor SOURCE_DATE_EPOCH for sdist entries, so setup.py pins release-tree mtimes and the gzip header mtime when the epoch is set. Verified 2026-11-15: two clean builds byte-identical (wheel sha256 1f72e0c9…, sdist sha256 36c8cc81…); the executable check re-runs on every claims-gate invocation. Build profile: build 1.6.1, setuptools 84.2.1, wheel 0.48.0 from requirements-tools-hashed.txt. Digest re-recorded 2026-11-16 after the ENG-07 vacuous-green fix (reproducibility summary no longer claims stale pinned build-dep versions); the build/compare steps are unchanged. as-of SHA updated 2026-11-16 after the W7 integration rebase (same content, rebased commit)."
+    last_verified: "2026-12-02"
+    notes: "Two clean checkouts of the selected commit use its pinned tools, a fixed epoch and hash seed, and POSIX umask 0022. The check compares wheel and sdist bytes and verifies the commit embedded in both archives. The historical evidence record captures the original archive-export comparison."
     evidence_record_id: "EV-20261115-reproducibility"
     run_artifact_sha256: "9a590077f0dae82f065babebd1af24fee4ea61ed625dfd42d4944b0b6a0b5895"
     values:
