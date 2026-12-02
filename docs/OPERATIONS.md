@@ -105,6 +105,17 @@ file whose bytes have changed yields `failed`. Earlier cases remain
 readable. Their recorded states may lack enough information to reproduce
 the original assessment policy.
 
+Assessment v2 asks whether human false positives were measured for the
+detector's native verdict. A numerical threshold in a v1 evidence record
+does not identify the adapter's decision rule, boundary ties or abstentions.
+The native rate therefore reads `unknown`. Each jointly matching measurement
+is available under the dimension's `observed.detector_observed`, keyed by
+detector ID. Its `registered_thresholds` lists the evidence and slice IDs,
+cutoff, reported rate, denominator, interval and record eligibility. The
+input must match the language, length, domain, editing regime and any declared
+generator and population. Compare the entries individually. Archived v1
+assessments replay the threshold-coverage policy under which they were made.
+
 ## 1. Monitoring
 
 ### 1.1 Detector Health

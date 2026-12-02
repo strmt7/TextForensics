@@ -101,6 +101,8 @@ from .conditions import InputConditions
 
 EVIDENCE_SCHEMA = "textforensics.validation-evidence/v1"
 REGISTRY_SCHEMA = "textforensics.evidence-registry/v1"
+ASSESSMENT_V1 = "textforensics.evidence-assessment/v1"
+ASSESSMENT_V2 = "textforensics.evidence-assessment/v2"
 
 TRUST_STATES = ("supported", "partial", "unknown", "out_of_scope")
 _STATE_RANK = {"out_of_scope": 0, "unknown": 1, "partial": 2, "supported": 3}
@@ -1108,8 +1110,11 @@ class EvidenceAssessment:
     fpr_ceiling: float
     requires_artifact_verification: bool
     split_proof_sha256: str | None
+    schema: str = ASSESSMENT_V2
 
     def __post_init__(self) -> None:
+        if self.schema not in (ASSESSMENT_V1, ASSESSMENT_V2):
+            raise EvidenceError("Unsupported evidence assessment.")
         instant = _parse_iso8601(self.assessed_at_utc, "assessed_at_utc")
         object.__setattr__(self, "assessed_at_utc", instant.isoformat())
         _require_int(self.max_age_days, "max_age_days", minimum=1)
@@ -1120,9 +1125,14 @@ class EvidenceAssessment:
         if self.split_proof_sha256 is not None:
             _require_hex(self.split_proof_sha256, "split_proof_sha256")
 
+    @property
+    def native_verdict_fpr(self) -> bool:
+        """V1 assessed the recorded cutoffs. V2 assesses the detector's native verdict."""
+        return self.schema == ASSESSMENT_V2
+
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema": "textforensics.evidence-assessment/v1",
+            "schema": self.schema,
             "assessed_at_utc": self.assessed_at_utc,
             "max_age_days": self.max_age_days,
             "fpr_ceiling": self.fpr_ceiling,
@@ -1132,12 +1142,10 @@ class EvidenceAssessment:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> EvidenceAssessment:
-        if (
-            not isinstance(payload, Mapping)
-            or payload.get("schema") != "textforensics.evidence-assessment/v1"
-        ):
+        if not isinstance(payload, Mapping):
             raise EvidenceError("Unsupported evidence assessment.")
         return cls(
+            schema=payload["schema"],
             assessed_at_utc=payload["assessed_at_utc"],
             max_age_days=payload["max_age_days"],
             fpr_ceiling=payload["fpr_ceiling"],
@@ -1936,6 +1944,7 @@ def assess_detector_coverage(
     identity: InferenceIdentity | None = None,
     disjointness: EvidenceProofs | None = None,
     artifact_verification: RegistryVerification | Mapping[str, Any] | None = None,
+    native_decision: Mapping[str, Any] | None = None,
 ) -> DetectorCoverage:
     """Assess one detector's evidence coverage for an input condition set.
 
@@ -1956,6 +1965,9 @@ def assess_detector_coverage(
     interval whose upper bound meets the ceiling, and the reported
     statistic is the worst (largest) upper bound across required
     slices.
+
+    With a native decision, v1 registry cutoffs are reported separately
+    for each matching slice. They cannot establish its decision rule.
     """
     current = _coerce_now(now)
     if max_age_days < 1:
@@ -1977,6 +1989,8 @@ def assess_detector_coverage(
     # only applicable slices of eligible records that meet the sample
     # floor count as required slices.
     fpr_pairs: list[tuple[EvidenceRecord, ValidationSlice, MetricEstimate | None]] = []
+    registered_thresholds: list[dict[str, Any]] = []
+    threshold_limitations: list[str] = []
 
     if not records:
         dimensions["language"] = _metadata_language(supported_languages, conditions)
@@ -2007,6 +2021,8 @@ def assess_detector_coverage(
                 "temporal_version_stability",
             )
         }
+        if native_decision is not None:
+            del all_candidates["human_false_positive_evidence"]
         for record in records:
             verdict = check_record_eligibility(
                 record,
@@ -2032,7 +2048,25 @@ def assess_detector_coverage(
                 if not match.applicable:
                     continue
                 matched_slice_ids.append(slice_.slice_id)
-                if verdict.eligible and slice_.adequate_samples:
+                if native_decision is not None:
+                    metric = slice_.metric("fpr")
+                    if (
+                        metric is not None
+                        and record.detector_family == detector_family
+                        and slice_.calibration_id == effective_identity.calibration_id
+                        and _matches_fpr_regime(slice_.conditions, match, conditions)
+                    ):
+                        threshold_limitations.extend((*record.limitations, *slice_.limitations))
+                        registered_thresholds.append(
+                            {
+                                "evidence_id": record.evidence_id,
+                                "slice_id": slice_.slice_id,
+                                "threshold": slice_.threshold,
+                                "fpr": metric.to_dict(),
+                                "record_eligible": verdict.eligible,
+                            }
+                        )
+                elif verdict.eligible and slice_.adequate_samples:
                     fpr_pairs.append((record, slice_, slice_.metric("fpr")))
                 for dimension in all_candidates:
                     candidate = _record_candidate(
@@ -2052,11 +2086,12 @@ def assess_detector_coverage(
         for dimension, candidates in all_candidates.items():
             dimensions[dimension] = _best_candidate(candidates, dimension)
 
-        dimensions["human_false_positive_evidence"] = _worst_fpr_dimension(
-            dimensions["human_false_positive_evidence"],
-            fpr_pairs,
-            fpr_ceiling=fpr_ceiling,
-        )
+        if native_decision is None:
+            dimensions["human_false_positive_evidence"] = _worst_fpr_dimension(
+                dimensions["human_false_positive_evidence"],
+                fpr_pairs,
+                fpr_ceiling=fpr_ceiling,
+            )
 
         # Metadata can only downgrade, never upgrade, an evidence-backed state.
         metadata_language = _metadata_language(supported_languages, conditions)
@@ -2065,6 +2100,30 @@ def assess_detector_coverage(
         metadata_length = _metadata_length(min_words, max_words, conditions)
         if metadata_length.state == "out_of_scope":
             dimensions["text_length"] = metadata_length
+
+    if native_decision is not None:
+        threshold_limitations.extend(
+            f"ineligible for support: {reason}"
+            for _, reasons in ineligible_records
+            for reason in reasons
+        )
+        dimensions["human_false_positive_evidence"] = DimensionCoverage(
+            dimension="human_false_positive_evidence",
+            state="unknown",
+            reason=(
+                "The registered thresholds do not identify the detector's native decision and "
+                "abstention rules. Its human false-positive rate is unknown."
+                if registered_thresholds
+                else "No registered human false-positive measurement matches the input regime and detector identity."
+            ),
+            evidence_refs=tuple(dict.fromkeys(row["evidence_id"] for row in registered_thresholds)),
+            observed={
+                "scope": "detector_native_verdict",
+                "native_decision": dict(native_decision),
+                "registered_thresholds": registered_thresholds,
+            },
+            limitations=tuple(dict.fromkeys(threshold_limitations)),
+        )
 
     limitations: list[str] = []
     if not records:
@@ -2343,6 +2402,7 @@ def coverage_for_predictions(
     fpr_ceiling: float = DEFAULT_FPR_CEILING,
     disjointness: EvidenceProofs | None = None,
     artifact_verification: RegistryVerification | Mapping[str, Any] | None = None,
+    native_verdict_fpr: bool = False,
 ) -> tuple[DetectorCoverage, ...]:
     """Assess coverage for detector predictions or protocol-like objects.
 
@@ -2383,9 +2443,32 @@ def coverage_for_predictions(
                 ),
                 disjointness=disjointness,
                 artifact_verification=artifact_verification,
+                native_decision=(
+                    {
+                        "verdict": getattr(prediction, "verdict", None),
+                        "threshold": getattr(prediction, "threshold", None),
+                        "score_direction": getattr(prediction, "native_score_direction", "unknown"),
+                    }
+                    if native_verdict_fpr
+                    else None
+                ),
             )
         )
     return tuple(rows)
+
+
+def _matches_fpr_regime(
+    slice_conditions: SliceConditions, match: SliceMatch, conditions: InputConditions
+) -> bool:
+    """A threshold observation must cover the joint regime the holder describes."""
+    if (match.language, match.length, match.domain, match.editing) != ("match",) * 4:
+        return False
+    if conditions.generator is not None and conditions.generator not in slice_conditions.generators:
+        return False
+    return (
+        conditions.human_population == "unknown"
+        or conditions.human_population in slice_conditions.human_populations
+    )
 
 
 def aggregate_coverage_states(rows: Iterable[DetectorCoverage]) -> dict[str, str]:

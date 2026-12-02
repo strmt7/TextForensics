@@ -38,6 +38,15 @@ studies support separate language, generator and genre holdouts. A
 matched score or a green replay provides software evidence only.
 [Widening NLP Workshop, October 2026](https://aclanthology.org/2026.winlp-main.5/) · [LREC, May 2026](https://aclanthology.org/2026.lrec-1.329/)
 
+Li and colleagues evaluated how people used three detector-and-interface
+packages in a controlled study. Their findings motivate keeping each
+measurement beside its provenance and stating which decision it describes.
+Traub and colleagues distinguish risk among accepted decisions from risk
+across the whole sample in selective classification. For an adapter that
+can abstain, preserve decision coverage and the denominator of each rate.
+A numerical cutoff alone cannot establish the FPR of the adapter's
+categorical decision. [Findings of EMNLP, October 2026](https://aclanthology.org/2026.findings-emnlp.1539/) · [NeurIPS 2024](https://proceedings.neurips.cc/paper_files/paper/2024/hash/047c84ec50bd8ea29349b996fc64af4b-Abstract-Conference.html)
+
 1. Freeze the scoring implementation, input representation, decision rule,
    fit split, held-out split, and labels before interpreting a rate. Keep a
    source-group identifier with related texts and editorial variants.

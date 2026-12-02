@@ -2152,6 +2152,7 @@ def _replay_evidence_inputs(
         "now": assessment.assessed_at_utc,
         "max_age_days": assessment.max_age_days,
         "fpr_ceiling": assessment.fpr_ceiling,
+        "native_verdict_fpr": assessment.native_verdict_fpr,
     }
     missing: list[str] = []
     if assessment.split_proof_sha256 is not None:

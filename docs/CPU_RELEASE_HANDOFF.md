@@ -324,10 +324,15 @@ and MCP still need a configured evidence source.
 2. Require both dataset roles, hashes, row counts and a full group check for
    current evidence. Make incomplete legacy records readable and retain their
    recorded historical status for inspection.
-3. Match the joint input regime, detector version, native direction and exact
-   operating point before a record can support a Trust Map dimension. Include
-   source-document grouping and explicit scope for document and segment
-   evidence. Keep conflicting evidence references visible.
+3. New registry-backed assessments preserve each numerical cutoff and its
+   measured FPR separately when the joint input conditions match. The
+   native-verdict FPR stays unknown with v1 numerical records, including
+   when two cutoff values happen to agree. Archived v1 assessments retain
+   their historical result. To qualify a native rule, record decision
+   counts and abstentions by reference class for the exact adapter and input
+   profile, bind the observations to held-out source groups, and verify the
+   interval against the stated ceiling. Specify whether the unit is a
+   document or segment.
 4. Timestamped and calendar-date registries now withhold future runs from
    an earlier assessment. Boundary tests exercise microseconds, UTC date
    changes, expiry and a later evaluation that would veto an earlier FPR

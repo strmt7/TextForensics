@@ -758,7 +758,7 @@ EXPECTED_PROBE_REPORT_BUNDLE = [
                     "verification_status": "verified",
                     "summary": {"registry_id": "mock-registry", "record_count": 0},
                     "assessment": {
-                        "schema": "textforensics.evidence-assessment/v1",
+                        "schema": "textforensics.evidence-assessment/v2",
                         "assessed_at_utc": "2026-11-06T00:00:00+00:00",
                         "max_age_days": 365,
                         "fpr_ceiling": 0.05,
@@ -921,7 +921,7 @@ EXPECTED_PROBE_REPORT_BUNDLE = [
                     "verification_status": "verified",
                     "summary": {"registry_id": "mock-registry", "record_count": 0},
                     "assessment": {
-                        "schema": "textforensics.evidence-assessment/v1",
+                        "schema": "textforensics.evidence-assessment/v2",
                         "assessed_at_utc": "2026-11-06T00:00:00+00:00",
                         "max_age_days": 365,
                         "fpr_ceiling": 0.05,
@@ -1885,7 +1885,7 @@ EXPECTED_PROBE_REPORT_BUNDLE = [
                     "verification_status": "not_checked",
                     "summary": {"registry_id": "mock-registry", "record_count": 0},
                     "assessment": {
-                        "schema": "textforensics.evidence-assessment/v1",
+                        "schema": "textforensics.evidence-assessment/v2",
                         "assessed_at_utc": "2026-11-06T00:00:00+00:00",
                         "max_age_days": 365,
                         "fpr_ceiling": 0.05,
@@ -2102,7 +2102,7 @@ EXPECTED_PROBE_REPORT_BUNDLE = [
                     "verification_status": "not_checked",
                     "summary": {"registry_id": "mock-registry", "record_count": 0},
                     "assessment": {
-                        "schema": "textforensics.evidence-assessment/v1",
+                        "schema": "textforensics.evidence-assessment/v2",
                         "assessed_at_utc": "2026-11-06T00:00:00+00:00",
                         "max_age_days": 365,
                         "fpr_ceiling": 0.05,
@@ -2259,7 +2259,7 @@ EXPECTED_PROBE_REPORT_BUNDLE = [
                     "verification_status": "verified",
                     "summary": {"registry_id": "mock-registry", "record_count": 0},
                     "assessment": {
-                        "schema": "textforensics.evidence-assessment/v1",
+                        "schema": "textforensics.evidence-assessment/v2",
                         "assessed_at_utc": "2026-11-06T00:00:00+00:00",
                         "max_age_days": 365,
                         "fpr_ceiling": 0.05,
@@ -2452,7 +2452,7 @@ EXPECTED_PROBE_REPORT_BUNDLE = [
                     "verification_status": "not_checked",
                     "summary": {"registry_id": "mock-registry", "record_count": 0},
                     "assessment": {
-                        "schema": "textforensics.evidence-assessment/v1",
+                        "schema": "textforensics.evidence-assessment/v2",
                         "assessed_at_utc": "2026-11-06T00:00:00+00:00",
                         "max_age_days": 365,
                         "fpr_ceiling": 0.05,
@@ -2603,7 +2603,7 @@ EXPECTED_PROBE_REPORT_BUNDLE = [
                     "verification_status": "verified",
                     "summary": {"registry_id": "mock-registry", "record_count": 0},
                     "assessment": {
-                        "schema": "textforensics.evidence-assessment/v1",
+                        "schema": "textforensics.evidence-assessment/v2",
                         "assessed_at_utc": "2026-11-06T00:00:00+00:00",
                         "max_age_days": 365,
                         "fpr_ceiling": 0.05,

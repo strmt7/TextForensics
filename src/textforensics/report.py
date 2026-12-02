@@ -587,6 +587,7 @@ def build_forensic_bundle(
             split_proof_sha256=split_proof_digest(disjointness),
         )
         trust_kwargs["now"] = assessment.assessed_at_utc
+        trust_kwargs["native_verdict_fpr"] = assessment.native_verdict_fpr
         registry_summary["assessment"] = assessment.to_dict()
     trust_map: TrustMap = assess_trust_map(
         conditions,

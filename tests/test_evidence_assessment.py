@@ -14,7 +14,12 @@ from tests.test_audit_w2_worker_a import _v2_record
 from textforensics.benchmark import prove_disjointness
 from textforensics.casefile import replay_case_file, seal_case_file
 from textforensics.detectors import BuiltinHeuristicDetector
-from textforensics.evidence import EvidenceRegistry, split_proof_digest
+from textforensics.evidence import (
+    ASSESSMENT_V1,
+    ASSESSMENT_V2,
+    EvidenceRegistry,
+    split_proof_digest,
+)
 from textforensics.report import build_forensic_bundle
 from textforensics.schema import validate_forensic_bundle
 from textforensics.sealed_bundle import pack_sealed_bundle, verify_sealed_bundle
@@ -22,6 +27,17 @@ from textforensics.sealed_bundle import pack_sealed_bundle, verify_sealed_bundle
 TEXT = "We counted the samples again before writing the measurements in the station notebook. " * 12
 WHEN = "2026-11-06T00:00:00+00:00"
 CONDITIONS = {"language": "en", "domain_genre": "general", "editing_regime": "human_only"}
+
+
+def _fpr(bundle):
+    dimension = next(
+        d
+        for d in bundle["trust_map"]["dimensions"]
+        if d["dimension"] == "human_false_positive_evidence"
+    )
+    return dimension, dimension["observed"]["detector_observed"][
+        BuiltinHeuristicDetector.detector_id
+    ]
 
 
 @pytest.fixture
@@ -75,12 +91,25 @@ def test_resealed_case_uses_original_clock_policy_and_rechecks_local_inputs(evid
     assert assessment["assessed_at_utc"] == WHEN
     assert assessment["split_proof_sha256"] == split_proof_digest(by_id)
     assert str(tmp_path) not in json.dumps(assessment)
-    fpr = next(
-        d
-        for d in bundle["trust_map"]["dimensions"]
-        if d["dimension"] == "human_false_positive_evidence"
-    )
-    assert fpr["state"] == "supported"
+    assert assessment["schema"] == ASSESSMENT_V2
+    fpr, observed = _fpr(bundle)
+    record = registry.records[0]
+    assert fpr["state"] == "unknown"
+    assert observed["scope"] == "detector_native_verdict"
+    assert observed["native_decision"] == {
+        "threshold": None,
+        "score_direction": "higher_means_ai",
+        "verdict": bundle["detector_results"][0]["verdict"],
+    }
+    assert observed["registered_thresholds"] == [
+        {
+            "evidence_id": record.evidence_id,
+            "slice_id": "s1",
+            "threshold": 0.5,
+            "fpr": record.slices[0].metrics["fpr"].to_dict(),
+            "record_eligible": True,
+        }
+    ]
     case = seal_case_file(bundle, deterministic=True, fixed_timestamp="2040-01-01T00:00:00Z")
     archive, _ = pack_sealed_bundle(case)
     options = dict(registry=registry, evidence_root=tmp_path, disjointness=by_id)
@@ -142,12 +171,9 @@ def test_registry_only_cli_replay_and_selection_of_original_inputs(evidence, tmp
     report = json.loads(run("report", *options))
     assert report["evidence_registry"]["assessment"]["assessed_at_utc"] == WHEN
     assert report["input_conditions"]["declared"]["values"] == CONDITIONS
-    fpr = next(
-        d
-        for d in report["trust_map"]["dimensions"]
-        if d["dimension"] == "human_false_positive_evidence"
-    )
-    assert fpr["state"] == "supported"
+    fpr, observed = _fpr(report)
+    assert fpr["state"] == "unknown"
+    assert observed["registered_thresholds"][0]["fpr"]["n"] == 200
     path = tmp_path / "case.json"
     run("case", "export", *options, "--seal", "-o", path)
     for case in (path, tmp_path / "case.sealed.zip"):
@@ -200,3 +226,110 @@ def test_registry_assessment_requires_valid_portable_policy(evidence):
     ):
         with pytest.raises(ValueError):
             build_forensic_bundle(TEXT, detectors=[], registry=registry, **options)
+
+
+def test_threshold_diagnostics_require_one_joint_regime_and_keep_each_cutoff(evidence):
+    from textforensics.conditions import extract_conditions
+    from textforensics.evidence import coverage_for_predictions
+
+    registry, _ = evidence
+    record = registry.records[0]
+    original = record.slices[0]
+    slices = (
+        original,
+        replace(original, slice_id="lower-cutoff", threshold=0.25),
+        replace(
+            original,
+            slice_id="other-edit",
+            conditions=replace(original.conditions, editing_regimes=("mixed",)),
+        ),
+        replace(
+            original,
+            slice_id="other-domain",
+            conditions=replace(original.conditions, domains=("news",)),
+        ),
+        replace(original, slice_id="other-calibration", calibration_id="another-calibration"),
+        replace(original, slice_id="missing-metric", metrics={}),
+    )
+    registry = EvidenceRegistry(
+        [
+            replace(record, slices=slices),
+            replace(record, evidence_id="other-family", detector_family="other"),
+            replace(record, evidence_id="later", evaluated_at_utc="2027-01-01T00:00:00Z"),
+            replace(record, evidence_id="retracted", status="retracted"),
+        ]
+    )
+    detector = BuiltinHeuristicDetector()
+    prediction = replace(
+        detector.detect(TEXT), threshold=0.5, native_score_direction="lower_means_ai"
+    )
+
+    def assess(declared):
+        (row,) = coverage_for_predictions(
+            [prediction],
+            extract_conditions(TEXT, declared=declared),
+            registry=registry,
+            now=WHEN,
+            native_verdict_fpr=True,
+        )
+        return row.dimensions["human_false_positive_evidence"]
+
+    matched = assess({**CONDITIONS, "generator": "g1", "human_population": "pop_a"})
+    assert matched.state == "unknown"
+    assert matched.evidence_refs == (record.evidence_id,)
+    rows = matched.observed["registered_thresholds"]
+    assert [(row["slice_id"], row["threshold"]) for row in rows] == [
+        ("s1", 0.5),
+        ("lower-cutoff", 0.25),
+    ]
+    assert all(row["record_eligible"] is False for row in rows)
+    assert matched.observed["native_decision"]["score_direction"] == "lower_means_ai"
+    for conditions in (
+        {"language": "en", "domain_genre": "general"},
+        {**CONDITIONS, "language": "fr"},
+        {**CONDITIONS, "generator": "different"},
+        {**CONDITIONS, "human_population": "different"},
+    ):
+        assert assess(conditions).observed["registered_thresholds"] == []
+
+
+def test_archived_v1_assessment_replays_registered_cutoff_policy(evidence, tmp_path):
+    from textforensics.conditions import extract_conditions
+    from textforensics.trust import assess_trust_map
+
+    registry, proof = evidence
+    detector = BuiltinHeuristicDetector()
+    bundle = build_forensic_bundle(
+        TEXT,
+        detectors=[detector],
+        registry=registry,
+        disjointness=proof,
+        verify_evidence=True,
+        evidence_root=str(tmp_path),
+        deterministic=True,
+        fixed_timestamp=WHEN,
+        declared_conditions=CONDITIONS,
+    ).to_dict()
+    assert _fpr(bundle)[0]["state"] == "unknown"
+    bundle["evidence_registry"]["assessment"]["schema"] = ASSESSMENT_V1
+    bundle["trust_map"] = assess_trust_map(
+        extract_conditions(TEXT, declared=CONDITIONS),
+        [detector.detect(TEXT)],
+        registry=registry,
+        disjointness=proof,
+        artifact_verification=registry.verify_artifacts(tmp_path),
+        registry_verified=True,
+        now=WHEN,
+        generated_at_utc=WHEN,
+        robustness=bundle["robustness"]["detectors"],
+    ).to_dict()
+    assert _fpr(bundle)[0]["state"] == "supported"
+    case = seal_case_file(bundle, deterministic=True, fixed_timestamp=WHEN)
+    archive, _ = pack_sealed_bundle(case)
+    options = dict(registry=registry, disjointness=proof, evidence_root=tmp_path)
+    for result in (
+        replay_case_file(case, **options),
+        verify_sealed_bundle(archive, **options)["replay"],
+    ):
+        assert result["scope"]["trust_map_states"] == "rederived"
+        assert not result["errors"]

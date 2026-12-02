@@ -430,6 +430,7 @@ def assess_trust_map(
     generated_at_utc: str | None = None,
     disjointness: Any | None = None,
     artifact_verification: Any | None = None,
+    native_verdict_fpr: bool = False,
 ) -> TrustMap:
     """Build a Trust Map v2 for one input condition set and detector set.
 
@@ -465,6 +466,7 @@ def assess_trust_map(
         fpr_ceiling=fpr_ceiling,
         disjointness=disjointness,
         artifact_verification=artifact_verification,
+        native_verdict_fpr=native_verdict_fpr,
     )
     dimensions = [_aggregate_evidence_dimension(name, rows) for name in EVIDENCE_DIMENSIONS]
     dimensions.append(_diversity_dimension(prediction_list, failure_count))

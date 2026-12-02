@@ -97,7 +97,7 @@
           "type": "object",
           "required": ["schema", "assessed_at_utc", "max_age_days", "fpr_ceiling", "requires_artifact_verification", "split_proof_sha256"],
           "properties": {
-            "schema": {"const": "textforensics.evidence-assessment/v1"},
+            "schema": {"enum": ["textforensics.evidence-assessment/v1", "textforensics.evidence-assessment/v2"]},
             "assessed_at_utc": {"type": "string", "format": "date-time"},
             "max_age_days": {"type": "integer", "minimum": 1},
             "fpr_ceiling": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
