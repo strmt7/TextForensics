@@ -14,7 +14,7 @@ import hashlib
 import tempfile
 import unittest
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -435,6 +435,43 @@ def _prediction(detector_id: str = "a", family: str = "fam1") -> DetectorPredict
 
 
 class Core01Tests(unittest.TestCase):
+    def test_future_run_or_evaluation_is_unavailable_at_the_assessed_instant(self):
+        from textforensics.evidence import check_record_eligibility
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fingerprint, benchmark, run = _write_artifacts(root)
+            instant = datetime.fromisoformat(NOW)
+            later = instant + timedelta(microseconds=1)
+            record = _v2_record(
+                evaluated_at=NOW,
+                benchmark_fingerprint=fingerprint,
+                benchmark_hash=benchmark,
+                run_hash=run,
+            )
+            for deferred in (
+                replace(record, evaluated_at_utc=later.isoformat()),
+                replace(
+                    record, provenance=replace(record.provenance, executed_at_utc=later.isoformat())
+                ),
+            ):
+                registry = EvidenceRegistry([deferred])
+                inputs = _eligible_inputs(registry, root)
+                self.assertFalse(deferred.is_fresh(instant, max_age_days=1))
+                self.assertTrue(deferred.is_fresh(later, max_age_days=1))
+                verdict = check_record_eligibility(deferred, now=instant, **inputs)
+                self.assertFalse(verdict.eligible)
+                self.assertTrue(any("after the assessment time" in s for s in verdict.reasons))
+                self.assertTrue(check_record_eligibility(deferred, now=later, **inputs).eligible)
+                coverage = _v2_coverage(registry, **inputs)
+                self.assertEqual(coverage.record_ids, (record.evidence_id,))
+                self.assertEqual(coverage.matched_slice_ids, ())
+                self.assertFalse(_supported_dimensions(coverage))
+                self.assertTrue(all(not dim.evidence_refs for dim in coverage.dimensions.values()))
+
+        self.assertTrue(record.is_fresh(instant + timedelta(days=1), max_age_days=1))
+        self.assertFalse(record.is_fresh(later + timedelta(days=1), max_age_days=1))
+
     def test_audit_repro_yields_no_supported_dimension(self):
         """Wildcard version + train split + incompatible editing regime +
         missing artifacts must not produce any supported dimension."""
@@ -602,6 +639,51 @@ class Core01Tests(unittest.TestCase):
 
 
 class Core02V3Tests(unittest.TestCase):
+    def test_as_of_utc_date_excludes_future_runs_from_states_and_worst_fpr(self):
+        from textforensics.validation import effective_status
+
+        control = _v3_record_dict()
+        future = _v3_record_dict(
+            record_id="evr-20261107-later-test-builtin-heuristic",
+            fpr_slices=({"slice_id": "later", "value": 0.4, "ci": (0.32, 0.48)},),
+        )
+        future["run"]["run_date"] = "2026-11-07"
+        future["signature"] = compute_signature(future)
+        registry = _v3_registry(control, future)
+        before = "2026-11-07T01:59:59.999999+02:00"
+        on_date = datetime(2026, 11, 7, tzinfo=UTC)
+        self.assertEqual(
+            effective_status(future, detector_version=V3_VERSION, now=before), "unknown"
+        )
+        self.assertEqual(
+            effective_status(future, detector_version=V3_VERSION, now=on_date), "supported"
+        )
+
+        def assess(records, now):
+            return derive_trust_map(
+                _v3_conditions(),
+                records,
+                detector_id=V3_DETECTOR,
+                detector_version=V3_VERSION,
+                now=now,
+            )
+
+        earlier = assess(registry, before)
+        self.assertEqual(earlier.generated_at_utc, "2026-11-06T23:59:59.999999+00:00")
+        current = next(
+            d for d in earlier.dimensions if d.dimension == "human_false_positive_evidence"
+        )
+        self.assertEqual(current.state, "supported")
+        self.assertEqual(current.evidence_refs, [control["record_id"]])
+        self.assertTrue(any(future["record_id"] in item for item in earlier.limitations))
+        isolated = assess(_v3_registry(future), before)
+        self.assertTrue(all(d.state == "unknown" for d in isolated.dimensions))
+        measured = next(
+            d for d in assess(registry, on_date).dimensions if d.dimension == current.dimension
+        )
+        self.assertNotEqual(measured.state, "supported")
+        self.assertIn(future["record_id"], measured.evidence_refs)
+
     def test_adverse_slice_in_same_record_blocks_support(self):
         """CI uppers 0.01 and 0.9 in one sealed record: supported is
         wrong; the reported upper must be the worst (0.9), not the min."""

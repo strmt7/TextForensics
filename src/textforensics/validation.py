@@ -1561,6 +1561,15 @@ def effective_status(
         return "stale"
     if current.date() > due:
         return "stale"
+    run = payload.get("run")
+    try:
+        run_date = _parse_date(
+            run.get("run_date") if isinstance(run, Mapping) else None, "run.run_date"
+        )
+    except ValidationError:
+        return "unknown"
+    if current.date() < run_date:
+        return "unknown"
     stored = payload.get("status")
     if stored == "supported" and missing_mandatory_fields(payload):
         return "partial"
@@ -2514,6 +2523,19 @@ def derive_trust_map(
     robustness_list = list(robustness)
 
     records = registry.records_for(detector_id)
+    try:
+        assessment_time = _coerce_now(now)
+    except ValidationError:
+        assessment_time = None
+    future_ids: set[str] = set()
+    if assessment_time is not None:
+        now = assessment_time
+        future_ids = {
+            record.record_id
+            for record in records
+            if date.fromisoformat(record.run.run_date) > assessment_time.date()
+        }
+        records = tuple(record for record in records if record.record_id not in future_ids)
     language = conditions.effective_language
     domain = conditions.effective_domain
     mapped_editing = INPUT_EDITING_REGIME_MAP.get(conditions.effective_editing_regime, "unknown")
@@ -2767,13 +2789,16 @@ def derive_trust_map(
                 f"{watch.get('run_id')} ({watch.get('run_at_utc')}); human "
                 "review required."
             )
-    if not records:
+    if future_ids:
+        limitations.append(
+            "Records with run dates after the UTC assessment date were excluded: "
+            + ", ".join(sorted(future_ids))
+            + "."
+        )
+    elif not records:
         limitations.append(f"No validation records exist for detector {detector_id!r}.")
 
-    try:
-        generated_at_utc = _coerce_now(now).isoformat()
-    except ValidationError:
-        generated_at_utc = datetime.now(UTC).isoformat()
+    generated_at_utc = (assessment_time or datetime.now(UTC)).isoformat()
 
     return TrustMap(
         schema=TRUST_SCHEMA_V3,

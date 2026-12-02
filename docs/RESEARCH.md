@@ -66,6 +66,13 @@ archive member permissions. The build subprocesses use POSIX umask 0022
 alongside the pinned tools, source epoch and hash seed.
 [Python Packaging Authority](https://packaging.python.org/en/latest/specifications/source-distribution-format/) · [Reproducible Builds](https://reproducible-builds.org/docs/archives/)
 
+W3C PROV's generation-before-use constraint makes the order of evidence
+events explicit. TextForensics applies this to historical assessments
+using the precision a record actually carries. Timestamped evaluations
+can be compared to an instant. A validation run recorded by calendar date
+supports comparison at UTC day resolution.
+[W3C PROV Constraints, constraint 37](https://www.w3.org/TR/prov-constraints/#generation-precedes-usage)
+
 ### Integration design
 
 - The MCP July 2026 tools specification defines structured result schemas and

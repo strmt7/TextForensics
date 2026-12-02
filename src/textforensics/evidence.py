@@ -43,7 +43,8 @@ of these hold:
 * applicable conditions — per slice, via :meth:`SliceConditions.matches`
   (a slice whose editing regime does not cover the input cannot support
   the editing dimension, and an inapplicable slice never supports);
-* freshness — ``age_days(now) <= max_age_days``;
+* freshness — the run and evaluation have occurred, and the evaluation
+  age is at most ``max_age_days``;
 * sufficient samples — at least one slice with ``n_human >= 100`` and
   ``n_ai >= 100``. The floor is 100/100: the Wilson 95% upper bound for
   zero observed false positives is ``z^2 / (n + z^2)`` — 0.0714 at n=50
@@ -702,12 +703,19 @@ class EvidenceRecord:
     def evaluated_at(self) -> datetime:
         return _parse_iso8601(self.evaluated_at_utc, "evaluated_at_utc")
 
+    @property
+    def available_at(self) -> datetime:
+        """Earliest instant at which the recorded run and evaluation have both occurred."""
+        executed = _parse_iso8601(self.provenance.executed_at_utc, "executed_at_utc")
+        return max(self.evaluated_at, executed)
+
     def age_days(self, now: datetime | str | None = None) -> float:
         current = _coerce_now(now)
         return max(0.0, (current - self.evaluated_at).total_seconds() / 86400.0)
 
     def is_fresh(self, now: datetime | str | None = None, *, max_age_days: int) -> bool:
-        return self.age_days(now) <= max_age_days
+        current = _coerce_now(now)
+        return self.available_at <= current and self.age_days(current) <= max_age_days
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1219,6 +1227,8 @@ def check_record_eligibility(
     if not ok and verification_reason is not None:
         reasons.append(verification_reason)
     current = _coerce_now(now)
+    if record.available_at > current:
+        reasons.append("the recorded run or evaluation occurs after the assessment time")
     if record.age_days(current) > max_age_days:
         reasons.append(
             f"record is stale (age {record.age_days(current):.1f} days exceeds "
@@ -1272,6 +1282,7 @@ def _sample_state(slice_: ValidationSlice) -> str:
 
 
 def _freshness_state(record: EvidenceRecord, now: datetime, max_age_days: int) -> str:
+    """Classify the age of a record already available at the assessment time."""
     age = record.age_days(now)
     if age <= max_age_days:
         return "supported"
@@ -1945,6 +1956,8 @@ def assess_detector_coverage(
             if not verdict.eligible:
                 ineligible_records.append((record.evidence_id, verdict.reasons))
             if record.status != "active":
+                continue
+            if record.available_at > current:
                 continue
             for slice_ in record.slices:
                 match = slice_.conditions.matches(conditions)

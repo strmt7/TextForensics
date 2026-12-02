@@ -132,6 +132,19 @@ of the four reported mutations individually made an existing threshold
 test fail. The unmodified code passed the same command.
 [Replay CI](https://github.com/strmt7/TextForensics/actions/runs/46876072943) · [Threshold CI](https://github.com/strmt7/TextForensics/actions/runs/46878810438) · [Mutation run](https://github.com/strmt7/TextForensics/actions/runs/46878810492)
 
+### Installed candidate checkpoint
+
+The package and claims checkpoint `440629e` passed 7,373 CPU tests with
+seven skips and 8,657 subtests. A full checkout under caller umask 0077
+and a shallow checkout under 0022 produced the same wheel and source
+archive. Two further builds matched at epoch zero. Fresh installs passed
+on CPython 3.11–3.15 and from source on 3.12. The read-only amd64 image
+verified the expected revision, served health and report requests, listed
+all 14 schemas and ran its packaged drift corpus. Supplying the wrong
+wheel digest or expected commit failed image construction. The cloud
+image checks used a local copy of the pinned dependency wheels.
+[Code checkpoint](https://github.com/strmt7/TextForensics/commit/440629e) · [Repeat the installed check](INSTALLATION.md#docker)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -302,9 +315,11 @@ operating point or editing regime.
    operating point before a record can support a Trust Map dimension. Include
    source-document grouping and explicit scope for document and segment
    evidence. Keep conflicting evidence references visible.
-4. Treat assessment time as a reproducible input. Test expiration, future
-   evidence and repeated evaluation on the same archived context. Record
-   the evidence actually used so replay can rederive the result.
+4. Timestamped and calendar-date registries now withhold future runs from
+   an earlier assessment. Boundary tests exercise microseconds, UTC date
+   changes, expiry and a later evaluation that would veto an earlier FPR
+   result. Persist the original assessment clock and its other inputs
+   through report creation, deterministic case export and replay.
 5. Wire CLI, HTTP and MCP options through the common builder. Run a case
    containing matching evidence, a mismatched threshold, an inapplicable
    editing regime, and a missing proof through every supported transport.

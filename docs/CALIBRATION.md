@@ -374,6 +374,14 @@ Before a calibration artifact is considered release-ready:
 
 ## 7. Calibration and the Trust Map
 
+When reproducing evidence coverage in Python, pass the assessment instant
+as `now`. Timestamped evaluation records become available once both their
+run and evaluation times have passed or equal that instant. The maximum
+age includes its endpoint. Validation records with a calendar run date
+become available on that UTC date. Later runs contribute neither support
+nor a veto to an earlier human false-positive assessment. Reconstructing
+earlier edits to a registry requires its archived snapshot.
+
 An eligible detector-local artifact supports a probability for that
 detector's observation. The Trust Map's human false-positive dimension
 uses registered held-out evidence for the detector and input regime.
