@@ -8,6 +8,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `benchmark-native` measures categorical outcomes and decision coverage
+  for human and AI examples. The verifier checks the rates, denominators
+  and Wilson intervals from the stored counts.
+
 - Local reports and cases accept an evidence registry, declared conditions,
   an assessment time and files for split and artifact checks. Replaying a
   registry-backed case uses its recorded policy and checks the holder's inputs.

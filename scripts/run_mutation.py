@@ -703,6 +703,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # alongside the dedicated file.
     "textforensics.benchmark": [
         "tests/test_benchmark.py",
+        "tests/test_native_verdict_benchmark.py",
         "tests/test_audit_w2_worker_f_benchmark.py",
     ],
     # W2 kill tests live in test_audit_w2_worker_f_validation.py
@@ -934,6 +935,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # test_audit_w3_worker_f4_verify.py.
     "textforensics.verify": [
         "tests/test_verify.py",
+        "tests/test_native_verdict_benchmark.py",
         "tests/test_casefile_v3.py",
         "tests/test_verify_consolidation.py",
         "tests/test_audit_w2_worker_f_verify.py",
@@ -970,6 +972,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # runtime survivors).
     "textforensics.cli": [
         "tests/test_cli.py",
+        "tests/test_native_verdict_benchmark.py",
         "tests/test_evidence_assessment.py",
         "tests/test_audit_w4_worker_f_cli.py",
         "tests/test_audit_w5_worker_f_cli.py",

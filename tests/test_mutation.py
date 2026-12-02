@@ -179,7 +179,8 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         verify = self.runner.test_command_for(["textforensics.verify"], self.project_root)
         self.assertEqual(
             verify,
-            "python -m pytest tests/test_verify.py tests/test_casefile_v3.py "
+            "python -m pytest tests/test_verify.py tests/test_native_verdict_benchmark.py "
+            "tests/test_casefile_v3.py "
             "tests/test_verify_consolidation.py "
             "tests/test_audit_w2_worker_f_verify.py "
             "tests/test_audit_w3_worker_b.py tests/test_audit_w3_worker_c.py "
@@ -206,7 +207,7 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         benchmark = self.runner.test_command_for(["textforensics.benchmark"], self.project_root)
         self.assertEqual(
             benchmark,
-            "python -m pytest tests/test_benchmark.py "
+            "python -m pytest tests/test_benchmark.py tests/test_native_verdict_benchmark.py "
             "tests/test_audit_w2_worker_f_benchmark.py -x -q",
         )
         validation = self.runner.test_command_for(["textforensics.validation"], self.project_root)
@@ -294,7 +295,8 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         cli = self.runner.test_command_for(["textforensics.cli"], self.project_root)
         self.assertEqual(
             cli,
-            "python -m pytest tests/test_cli.py tests/test_evidence_assessment.py tests/test_audit_w4_worker_f_cli.py "
+            "python -m pytest tests/test_cli.py tests/test_native_verdict_benchmark.py "
+            "tests/test_evidence_assessment.py tests/test_audit_w4_worker_f_cli.py "
             "tests/test_audit_w5_worker_f_cli.py -x -q",
         )
         detection_cache = self.runner.test_command_for(
@@ -914,7 +916,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.benchmark": (
             45,
-            "d998858daaea9e3c19d6f98357d418d16ac5394693d0e712546e3a3daed99621",
+            "ce2cd583e51d0d16894759037c53f0f8384edb8b8d2776008eafcd60947bb24a",
         ),
         "textforensics.bundle": (
             18,
@@ -934,7 +936,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "be47732d6d474face7fe7d8e5db1d7b4768936cbd244fc822f5a2f0fc3024eb5",
+            "deb172ecd5d8347ea23fdbeb694d6a2838cf1a45553f1d5bf89c4db5319d71b8",
         ),
         "textforensics.consensus": (
             28,
@@ -1062,7 +1064,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.verify": (
             32,
-            "21fa49a012583867d0cf1e03a8924037b5de6c432cdd34b0e9a13a9eade18045",
+            "0ea2eeccc4959f4f0952c3ad029c31f5b013f0c68d1e4c0bbeae52b95cfc34fd",
         ),
         "textforensics.watermarking": (
             17,
@@ -1878,7 +1880,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual({e["occurrence"] for e in bench}, {0, 1, 2, 3, 10, 12, 13})
         self.assertEqual(
             {tuple(e["start_pos"]) for e in bench},
-            {(39, 46), (39, 53), (662, 18), (730, 30), (738, 30)},
+            {(41, 46), (41, 53), (676, 18), (744, 30), (752, 30)},
         )
         self.assertEqual({e["source_text"] for e in bench}, {"1024", "True"})
         self.assertEqual(len({e["source_fingerprint"] for e in bench}), 3)
@@ -2169,7 +2171,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(bench_domain), 32)
         self.assertEqual(
             {e["occurrence"] for e in bench_domain},
-            {0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13},
+            {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13},
             "occurrences must match the benchmark full-session dump "
             "(13 round-1 + 14 round-2 genuinely-equivalent survivors) "
             "plus the W2 proof and F2 re-proof appends, as re-derived "
@@ -2184,7 +2186,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {e["function"] for e in bench_domain},
             {
-                "_load_scores",
+                "_load_scores.score_row",
                 "_metrics",
                 "_sample_and_group_hashes",
                 "benchmark_with_calibration_jsonl",
@@ -2197,28 +2199,28 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {tuple(e["start_pos"]) for e in bench_domain},
             {
-                (39, 51),
-                (81, 58),
-                (96, 34),
-                (100, 18),
-                (107, 32),
-                (108, 32),
-                (109, 32),
-                (110, 40),
-                (111, 38),
-                (162, 54),
-                (163, 51),
-                (170, 36),
-                (171, 41),
-                (298, 35),
-                (299, 50),
-                (318, 35),
-                (400, 4),
-                (453, 34),
-                (469, 4),
-                (556, 19),
-                (556, 38),
-                (854, 44),
+                (41, 51),
+                (54, 54),
+                (110, 34),
+                (114, 18),
+                (121, 32),
+                (122, 32),
+                (123, 32),
+                (124, 40),
+                (125, 38),
+                (176, 54),
+                (177, 51),
+                (184, 36),
+                (185, 41),
+                (312, 35),
+                (313, 50),
+                (332, 35),
+                (414, 4),
+                (467, 34),
+                (483, 4),
+                (570, 19),
+                (570, 38),
+                (868, 44),
             },
         )
         # The six chunk-size Mul entries share one position and function
@@ -2229,7 +2231,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             e for e in bench_domain if e["operator"].startswith("core/ReplaceBinaryOperator_Mul_")
         ]
         self.assertEqual(len(mul), 6)
-        self.assertEqual({tuple(e["start_pos"]) for e in mul}, {(39, 51), (400, 4), (469, 4)})
+        self.assertEqual({tuple(e["start_pos"]) for e in mul}, {(41, 51), (414, 4), (483, 4)})
         self.assertEqual({e["source_text"] for e in mul}, {"*"})
         self.assertEqual(len({e["source_fingerprint"] for e in mul}), 3)
         # The ten _metrics denominator-guard entries (Add_LShift / Add_BitOr
@@ -2243,7 +2245,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(guard), 10)
         self.assertEqual(
             {tuple(e["start_pos"]) for e in guard},
-            {(107, 32), (108, 32), (109, 32), (110, 40), (111, 38)},
+            {(121, 32), (122, 32), (123, 32), (124, 40), (125, 38)},
         )
         self.assertEqual({e["source_text"] for e in guard}, {"+"})
         self.assertEqual(len({e["source_fingerprint"] for e in guard}), 1)

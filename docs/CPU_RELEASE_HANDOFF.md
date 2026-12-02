@@ -256,8 +256,12 @@ versions and checks v2 held-out split metadata. The held-out AI-only test
 passes artifact verification with an unknown human false-positive rate.
 [Evaluation artifacts](CALIBRATION.md#42-evaluation-result)
 
-1. Extend the benchmark fixtures to cover all-abstention cases and both
-   native directions before exposing them as versioned inputs.
+1. The native-verdict diagnostic now counts AI-like, human-like, abstained
+   and failed outcomes by reference class. Its public CLI and verifier
+   have all-abstention, absent-class, failed-observation, mixed-direction
+   and changed-denominator fixtures. Add a held-out manifest binding
+   before using these observations in a qualifying registry record.
+   [Native decision measurement](CALIBRATION.md#35-measuring-detector-native-decisions)
 2. Threshold-selection v2 records the scorer, inclusive direction, candidate
    cutoffs, tie policy, fit counts, skipped rows and fit dataset identity.
    The loader reads files from both threshold CLI commands. The independent
@@ -266,8 +270,9 @@ passes artifact verification with an unknown human false-positive rate.
    search. Retain the distinct held-out input for the evaluation.
    [Selection artifact](CALIBRATION.md#41-calibration-artifact)
 3. Use held-out observations and a declared interval method before a run
-   can supply human false-positive evidence. Report decided and abstained
-   observations by reference class when evaluating detector-native verdicts.
+   can supply human false-positive evidence. The diagnostic reports
+   Wilson intervals among observed and decided documents. Qualifying use
+   also needs the sampling unit and any dependence within source groups.
 
 Start with [benchmark metrics](../src/textforensics/benchmark.py),
 [threshold evaluation](../src/textforensics/calibration.py), and the

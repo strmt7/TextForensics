@@ -20,11 +20,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .analysis_input import CANONICAL_LF, AnalysisProfile, prepare_analysis_text
 from .atomic_io import atomic_write_bytes
-from .detectors import BuiltinHeuristicDetector
+from .detectors import BuiltinHeuristicDetector, Detector, execute_detector, is_remote_detector
 from .engine import analyze_text
 from .evidence import DisjointnessProof
 from .ledger import canonical_text
+from .probe_metrics import wilson_ci
 
 CALIBRATION_SCHEMA = "textforensics.calibration/v1"
 
@@ -47,6 +49,19 @@ def _load_scores(
     strict: bool = True,
 ) -> tuple[list[tuple[str, float]], int, str]:
     rows: list[tuple[str, float]] = []
+
+    def score_row(label: str, text: str) -> None:
+        score = analyze_text(text, include_robustness=False).score
+        rows.append((label, float(score)))
+
+    skipped, digest = _visit_labelled_text(path, score_row, strict=strict)
+    return rows, skipped, digest
+
+
+def _visit_labelled_text(
+    path: str | Path, visit: Callable[[str, str], None], *, strict: bool
+) -> tuple[int, str]:
+    """Visit validated rows once and fingerprint the same bytes, including skipped lines."""
     skipped = 0
     digest = hashlib.sha256()
     # Keep the original line endings so UTF-8 round-trips to the bytes scored.
@@ -78,9 +93,8 @@ def _load_scores(
                 skipped += 1
                 continue
 
-            score = analyze_text(text, include_robustness=False).score
-            rows.append((label, float(score)))
-    return rows, skipped, digest.hexdigest()
+            visit(label, text)
+    return skipped, digest.hexdigest()
 
 
 def _metrics(
@@ -1083,6 +1097,70 @@ def benchmark_result_v2(result: dict[str, Any]) -> dict[str, Any]:
         **result,
         "schema": "textforensics.benchmark-result/v2",
         **_explicit_rate_fields(result),
+    }
+
+
+def _native_rate(numerator: int, denominator: int) -> dict[str, Any]:
+    return {
+        "numerator": numerator,
+        "denominator": denominator,
+        "value": round(numerator / denominator, 6) if denominator else None,
+        "wilson_95": [round(x, 6) for x in wilson_ci(numerator, denominator)]
+        if denominator
+        else None,
+    }
+
+
+def benchmark_native_jsonl(
+    path: str | Path,
+    *,
+    detector: Detector | None = None,
+    analysis_profile: AnalysisProfile | None = None,
+    strict: bool = True,
+) -> dict[str, Any]:
+    """Measure a local adapter's actual categorical decisions, including abstentions."""
+    adapter = BuiltinHeuristicDetector() if detector is None else detector
+    if is_remote_detector(adapter):
+        raise ValueError("Native verdict benchmarking requires a local detector.")
+    if analysis_profile not in (None, CANONICAL_LF):
+        raise ValueError("Unsupported analysis profile.")
+    counts = {
+        label: {"ai_like": 0, "human_like": 0, "abstain": 0, "failed": 0}
+        for label in ("human", "ai")
+    }
+    directions: set[str] = set()
+
+    def observe(label: str, text: str) -> None:
+        prediction, _ = execute_detector(adapter, prepare_analysis_text(text, analysis_profile))
+        if prediction is None:
+            counts[label]["failed"] += 1
+        else:
+            counts[label][prediction.verdict] += 1
+            directions.add(prediction.native_score_direction)
+
+    skipped, digest = _visit_labelled_text(path, observe, strict=strict)
+    rates = {}
+    for label, outcomes in counts.items():
+        flagged = outcomes["ai_like"]
+        decided = flagged + outcomes["human_like"]
+        observed = decided + outcomes["abstain"]
+        rates[label] = {
+            "ai_like_per_observation": _native_rate(flagged, observed),
+            "ai_like_per_decision": _native_rate(flagged, decided),
+            "decision_coverage": _native_rate(decided, observed + outcomes["failed"]),
+        }
+    return {
+        "schema": "textforensics.native-verdict-benchmark/v1",
+        "mode": "diagnostic_native_verdict",
+        "detector_id": adapter.detector_id,
+        "detector_version": adapter.detector_version,
+        "detector_family": adapter.detector_family,
+        "analysis_profile": analysis_profile,
+        "dataset_sha256": digest,
+        "skipped": skipped,
+        "native_score_directions": sorted(directions),
+        "counts": counts,
+        "rates": rates,
     }
 
 

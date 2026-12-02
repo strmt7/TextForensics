@@ -217,6 +217,45 @@ and rates independently for v2. The verifier also accepts v1 results.
 
 ---
 
+### 3.5 Measuring detector-native decisions
+
+`benchmark-native` runs the built-in CPU adapter once per labeled document.
+It uses the returned verdict, including abstentions. In Python,
+`textforensics.benchmark.benchmark_native_jsonl` also accepts a local
+detector adapter. The artifact records its identity, the native score
+directions observed, the input profile and the digest of the bytes read.
+
+```bash
+textforensics benchmark-native evaluation.jsonl --analysis-profile canonical-lf/v1 -o native.json
+textforensics verify --benchmark native.json
+```
+
+In `textforensics.native-verdict-benchmark/v1`, both reference classes have
+counts for `ai_like`, `human_like`, `abstain` and `failed`. For human rows,
+the first two rates below describe false flags. For AI rows they describe
+detection. All three expose their numerator, denominator, fraction and
+two-sided Wilson 95% interval with z = 1.96, rounded to six decimal places.
+
+| Rate | Numerator | Denominator |
+|---|---|---|
+| `ai_like_per_observation` | AI-like verdicts | All successful observations, including abstentions |
+| `ai_like_per_decision` | AI-like verdicts | AI-like and human-like verdicts |
+| `decision_coverage` | AI-like and human-like verdicts | All valid attempted documents, including failures |
+
+If every human example elicits an abstention, its decision coverage is
+zero and the false-flag rate among decisions is undefined. A zero
+denominator gives `null` for the fraction and interval. The CLI writes
+the counts and returns exit code 2 if an adapter call failed. Malformed
+input fails before a file is written. Verification recomputes the
+arithmetic from the stored counts. To reproduce the observations, rerun
+the adapter on the original JSONL with the recorded profile.
+
+This diagnostic describes the supplied documents. Qualification also needs
+an independently held-out, suitably licensed corpus, validation of its
+source grouping and an uncertainty analysis for the intended population.
+The per-document intervals do not account for dependence among documents
+from the same source.
+
 ## 4. Artifact Format
 
 ### 4.1 Calibration Artifact

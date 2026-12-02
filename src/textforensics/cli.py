@@ -20,6 +20,7 @@ from .benchmark import (
     DatasetFormatError,
     _sample_overlap_result,
     benchmark_jsonl,
+    benchmark_native_jsonl,
     benchmark_result_v2,
     benchmark_with_calibration_jsonl,
     calibrate_threshold_jsonl,
@@ -668,6 +669,14 @@ def build_parser() -> argparse.ArgumentParser:
     calibrate.add_argument("dataset")
     calibrate.add_argument("--target-fpr", type=float, default=0.01)
     calibrate.add_argument("--output", "-o")
+
+    native = sub.add_parser(
+        "benchmark-native",
+        help="Measure the built-in adapter's decisions, abstentions and failures on labeled JSONL.",
+    )
+    native.add_argument("dataset")
+    native.add_argument("--analysis-profile", choices=(CANONICAL_LF,))
+    native.add_argument("--output", "-o")
 
     # Original benchmark command (backward compatible)
     bench = sub.add_parser(
@@ -1911,6 +1920,12 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             target_fpr=args.target_fpr,
         )
         _write_json(args.output, artifact)
+
+    elif args.command == "benchmark-native":
+        result = benchmark_native_jsonl(args.dataset, analysis_profile=args.analysis_profile)
+        _write_json(args.output, result)
+        if any(row["failed"] for row in result["counts"].values()):
+            return EXIT_INCOMPLETE
 
     elif args.command == "benchmark":
         if args.calibration_dataset is not None:

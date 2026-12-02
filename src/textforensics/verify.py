@@ -811,6 +811,8 @@ def verify_benchmark(result: dict[str, Any]) -> dict[str, Any]:
         }
 
     schema = result.get("schema", "textforensics.benchmark-result/v1")
+    if schema == "textforensics.native-verdict-benchmark/v1":
+        return _verify_native_verdict_benchmark(result)
     if schema in ("textforensics.benchmark-result/v2", "textforensics.evaluation-result/v2"):
         return _verify_benchmark_v2(result)
     if schema not in ("textforensics.benchmark-result/v1", "textforensics.evaluation-result/v1"):
@@ -1041,6 +1043,114 @@ def _threshold_evaluation_errors(result: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------------------
 # Unified verification entry point
 # ---------------------------------------------------------------------------
+
+
+def _native_binomial_rate(k: int, n: int) -> dict[str, Any]:
+    """Recompute the reported fraction and two-sided Wilson limits from counts."""
+    value = interval = None
+    if n:
+        p = k / n
+        scale = 1.96**2 * (1 / n)
+        midpoint = p + scale / 2
+        radius = math.sqrt(scale * (p * (1 - p) + scale / 4))
+        interval = [
+            round(max(0.0, (midpoint - radius) / (1 + scale)), 6),
+            round(min(1.0, (midpoint + radius) / (1 + scale)), 6),
+        ]
+        value = round(p, 6)
+    return {"numerator": k, "denominator": n, "value": value, "wilson_95": interval}
+
+
+def _matches_native_rate(recorded: Any, expected: dict[str, Any]) -> bool:
+    if not isinstance(recorded, dict) or recorded != expected:
+        return False
+    if type(recorded["numerator"]) is not int or type(recorded["denominator"]) is not int:
+        return False
+    if expected["value"] is None:
+        return True
+    return type(recorded["value"]) in (int, float) and all(
+        type(bound) in (int, float) for bound in recorded["wilson_95"]
+    )
+
+
+def _verify_native_verdict_benchmark(result: dict[str, Any]) -> dict[str, Any]:
+    errors = []
+    recomputed = {}
+    if result.get("mode") != "diagnostic_native_verdict":
+        errors.append("native verdict benchmarks require diagnostic mode")
+    for field in ("detector_id", "detector_version", "detector_family"):
+        if not isinstance(result.get(field), str) or not result[field].strip():
+            errors.append(f"{field} must identify the measured adapter")
+    digest = result.get("dataset_sha256")
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or any(c not in "0123456789abcdef" for c in digest)
+    ):
+        errors.append("dataset_sha256 must identify the input bytes")
+    if "analysis_profile" not in result or result["analysis_profile"] not in (
+        None,
+        "canonical-lf/v1",
+    ):
+        errors.append("unknown or missing analysis_profile")
+    if type(result.get("skipped")) is not int or result["skipped"] < 0:
+        errors.append("skipped must be a non-negative integer")
+    counts = result.get("counts")
+    rates = result.get("rates")
+    labels = {"ai", "human"}
+    if (
+        not isinstance(counts, dict)
+        or set(counts) != labels
+        or not isinstance(rates, dict)
+        or set(rates) != labels
+    ):
+        return {
+            "valid": False,
+            "errors": [*errors, "counts and rates require both reference classes"],
+            "recomputed_metrics": {},
+        }
+    observations = 0
+    for label in sorted(labels):
+        row = counts[label]
+        if (
+            not isinstance(row, dict)
+            or set(row) != {"ai_like", "human_like", "abstain", "failed"}
+            or any(type(v) is not int or v < 0 for v in row.values())
+        ):
+            errors.append(f"invalid categorical counts for {label}")
+            continue
+        attempted = sum(row.values())
+        observed = attempted - row["failed"]
+        decided = observed - row["abstain"]
+        observations += observed
+        fractions = {
+            "ai_like_per_observation": (row["ai_like"], observed),
+            "ai_like_per_decision": (row["ai_like"], decided),
+            "decision_coverage": (decided, attempted),
+        }
+        recomputed[label] = {
+            key: _native_binomial_rate(*counts_) for key, counts_ in fractions.items()
+        }
+        reported = rates[label]
+        if not isinstance(reported, dict) or set(reported) != set(fractions):
+            errors.append(f"invalid rate fields for {label}")
+            continue
+        for key, expected in recomputed[label].items():
+            if not _matches_native_rate(reported[key], expected):
+                errors.append(f"{label}.{key} disagrees with categorical counts")
+    directions = result.get("native_score_directions")
+    if (
+        not isinstance(directions, list)
+        or any(
+            d not in ("higher_means_ai", "lower_means_ai", "unknown", "not_applicable")
+            for d in directions
+        )
+        or directions != sorted(set(directions))
+        or len(directions) > observations
+        or bool(directions) != bool(observations)
+    ):
+        errors.append("native_score_directions must describe the observed predictions")
+    return {"valid": not errors, "errors": errors, "recomputed_metrics": recomputed}
 
 
 @dataclass(slots=True)
