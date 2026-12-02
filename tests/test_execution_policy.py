@@ -20,6 +20,7 @@ import pytest
 from pydantic import BaseModel as _PydanticBaseModel
 
 from textforensics.emergency_stop import EmergencyStopError
+from textforensics.evidence import EvidenceArtifactError
 from textforensics.execution_policy import (
     CancellationToken,
     CompletenessAccounting,
@@ -256,6 +257,7 @@ class TestRedactingErrorContract:
         assert error_status_for_exception(EmergencyStopError("stop")) == 503
         assert error_status_for_exception(ValueError("Text exceeds the limit of 1 bytes.")) == 413
         assert error_status_for_exception(ValueError("bad type")) == 422
+        assert error_status_for_exception(EvidenceArtifactError("Measurement changed.")) == 500
         assert error_status_for_exception(RuntimeError("boom")) == 500
 
     def test_diagnostic_record_is_text_free(self):
