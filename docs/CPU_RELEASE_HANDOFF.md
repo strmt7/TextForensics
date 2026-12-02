@@ -124,6 +124,14 @@ review records the implications of recent evaluations of human editing,
 creative writing and Hausa text for the remaining held-out corpus work.
 [Replay](https://github.com/strmt7/TextForensics/commit/056dc8c) · [Thresholds](https://github.com/strmt7/TextForensics/commit/154e637) · [Research](RESEARCH.md#operating-point-evidence)
 
+All 19 hosted CI jobs passed on both commits. The separate threshold
+mutation run reported four surviving condition inversions. Its calibration
+test command omitted the file that exercises threshold selection and
+evaluation. The scoped command now includes that file. Reapplying each
+of the four reported mutations individually made an existing threshold
+test fail. The unmodified code passed the same command.
+[Replay CI](https://github.com/strmt7/TextForensics/actions/runs/46876072943) · [Threshold CI](https://github.com/strmt7/TextForensics/actions/runs/46878810438) · [Mutation run](https://github.com/strmt7/TextForensics/actions/runs/46878810492)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |

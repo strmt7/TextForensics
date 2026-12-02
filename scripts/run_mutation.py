@@ -695,6 +695,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # test_audit_w4_worker_f_calibration.py.
     "textforensics.calibration": [
         "tests/test_calibration.py",
+        "tests/test_threshold_selection.py",
         "tests/test_audit_w2_worker_f_calibration.py",
         "tests/test_audit_w4_worker_f_calibration.py",
     ],

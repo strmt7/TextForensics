@@ -199,6 +199,7 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         self.assertEqual(
             calibration,
             "python -m pytest tests/test_calibration.py "
+            "tests/test_threshold_selection.py "
             "tests/test_audit_w2_worker_f_calibration.py "
             "tests/test_audit_w4_worker_f_calibration.py -x -q",
         )
