@@ -48,8 +48,11 @@ from pathlib import Path
 __all__ = ["atomic_write_bytes", "atomic_write_text", "file_lock"]
 
 
-def atomic_write_bytes(path: str | Path, data: bytes) -> None:
+def atomic_write_bytes(path: str | Path, data: bytes, *, preserve_mode: bool = False) -> None:
     """Publish ``data`` at ``path`` atomically.
+
+    With ``preserve_mode``, retain an existing file's access bits on replacement.
+    New files use the temporary file's ordinary creation mode.
 
     Raises
     ------
@@ -65,6 +68,13 @@ def atomic_write_bytes(path: str | Path, data: bytes) -> None:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
+            if preserve_mode:
+                try:
+                    mode = target.stat().st_mode
+                except FileNotFoundError:
+                    pass
+                else:
+                    os.chmod(temp_path, mode & 0o777)
             os.fsync(handle.fileno())
         os.replace(temp_path, target)
         temp_path = None

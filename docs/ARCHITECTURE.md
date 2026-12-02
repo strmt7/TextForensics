@@ -71,6 +71,14 @@ follow with an installed smoke run, and compare the affected workloads on
 the same runner. The standalone verifier has an independent implementation
 and a dedicated compatibility test surface.
 
+Capability operations now have a separate dispatcher, which reduces
+`_run` from 705 to 569 lines. Reads and registrations share one ledger
+loader. A registration takes the local file lock before reading and
+holds it through atomic replacement. This gives another local writer
+the latest claim set when it acquires the lock. An installed package
+can also adopt its earlier ledger into the working directory.
+[Capability ledger operation](OPERATIONS.md#working-with-a-detector-capability-ledger)
+
 Start the next detailed review with the CLI's mixed-origin and Trust Map
 outcome paths, followed by declared-condition validation, applicability
 record construction, and source-group proof replay. Capture the CLI

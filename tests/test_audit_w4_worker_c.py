@@ -299,7 +299,7 @@ class TestS04CapabilityEvidence:
             out, err = sys.stdout.getvalue(), sys.stderr.getvalue()
         finally:
             sys.argv, sys.stdout, sys.stderr = old_argv, old_out, old_err
-        payload = json.loads(out.split("Registered:")[0])
+        payload = json.loads(out)
         assert payload["registered"] is True
         assert payload["issues"], "ineffective claim must carry its validation issues"
         assert payload["effective"] is False
@@ -333,7 +333,7 @@ class TestS04CapabilityEvidence:
             out = sys.stdout.getvalue()
         finally:
             sys.argv, sys.stdout, sys.stderr = old_argv, old_out, old_err
-        payload = json.loads(out.split("Registered:")[0])
+        payload = json.loads(out)
         assert payload["issues"] == []
         assert payload["effective"] is True
 

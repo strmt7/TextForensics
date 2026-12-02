@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import replace
 from importlib.resources import as_file, files
 from pathlib import Path
@@ -16,7 +17,7 @@ from ._build_info import (
     verify_build_identity,
 )
 from .analysis_input import CANONICAL_LF
-from .atomic_io import write_text_output
+from .atomic_io import atomic_write_bytes, file_lock, write_text_output
 from .benchmark import (
     DatasetFormatError,
     _sample_overlap_result,
@@ -1153,7 +1154,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     cap_list = cap_sub.add_parser("list", help="List all registered capabilities.")
     cap_list.add_argument("--detector", help="Filter by detector ID.")
-    cap_list.add_argument("--ledger", help="Path to the capability ledger JSON file.")
 
     cap_check = cap_sub.add_parser(
         "check",
@@ -1161,7 +1161,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cap_check.add_argument("detector", help="Detector ID.")
     cap_check.add_argument("capability", help="Capability name.")
-    cap_check.add_argument("--ledger", help="Path to the capability ledger JSON file.")
 
     cap_export = cap_sub.add_parser(
         "export",
@@ -1172,7 +1171,6 @@ def build_parser() -> argparse.ArgumentParser:
         "-o",
         help="Path to write JSON (default: stdout).",
     )
-    cap_export.add_argument("--ledger", help="Path to the capability ledger JSON file.")
 
     cap_register = cap_sub.add_parser(
         "register",
@@ -1187,11 +1185,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cap_register.add_argument("artifact", help="Evidence artifact path or run ID.")
     cap_register.add_argument(
-        "--ledger",
-        default=str(Path(__file__).resolve().parent.parent.parent / "capability_ledger.json"),
-        help="Path to the capability ledger JSON file (default: ./capability_ledger.json).",
-    )
-    cap_register.add_argument(
         "--label",
         choices=["reported", "calculated", "proposed", "executed"],
         default="calculated",
@@ -1205,7 +1198,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Evaluate capability ledger policies for a detector.",
     )
     cap_policy.add_argument("detector", help="Detector ID to check policies for.")
-    cap_policy.add_argument("--ledger", help="Path to the capability ledger JSON file.")
     cap_policy.add_argument(
         "--policy",
         "-p",
@@ -1214,6 +1206,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Policy bundle (default: production).",
     )
     cap_policy.add_argument("--json", "-j", action="store_true", help="Output as JSON.")
+    for command in (cap_list, cap_check, cap_export, cap_register, cap_policy):
+        command.add_argument(
+            "--ledger", help="Path to the capability ledger (default: ./capability_ledger.json)."
+        )
 
     build_info_cmd = sub.add_parser(
         "build-info",
@@ -1409,51 +1405,156 @@ def _settings_with_overrides(
     )
 
 
-def _load_default_ledger() -> CapabilityLedger:
-    """Load the default capability ledger from disk, or return an empty one."""
-    ledger_path = Path(__file__).resolve().parent.parent.parent / "capability_ledger.json"
-    if ledger_path.exists():
+def _load_capability_ledger(path: Path, *, use_legacy: bool) -> CapabilityLedger:
+    """Read the selected ledger, including a previous installation's default on upgrade."""
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        if not use_legacy:
+            return CapabilityLedger()
+        legacy = Path(__file__).resolve().parents[2] / "capability_ledger.json"
+        if legacy == path:
+            return CapabilityLedger()
         try:
-            data = json.loads(ledger_path.read_text(encoding="utf-8"))
-            return CapabilityLedger.from_dict(data)
-        except (json.JSONDecodeError, KeyError):
-            pass
-    return CapabilityLedger()
+            raw = legacy.read_bytes()
+        except FileNotFoundError:
+            return CapabilityLedger()
+        print(
+            f"Reading earlier capability ledger {legacy}. New registrations go to {path}.",
+            file=sys.stderr,
+        )
+        path = legacy
+    try:
+        data = strict_json_loads(raw.decode("utf-8"))
+        schema = "textforensics.capability-ledger/v1"
+        if (
+            not isinstance(data, dict)
+            or data.get("schema", schema) != schema
+            or (data and not isinstance(data.get("claims"), dict))
+        ):
+            raise ValueError("expected a v1 capability ledger with a claims object")
+        return CapabilityLedger.from_dict(data)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ValueError(f"cannot load capability ledger {path}: {exc}") from exc
 
 
-def _trust_map_exit_code(bundle: dict[str, Any]) -> int:
-    """Map a forensic bundle's Trust Map to an exit code.
+def _register_capability(args: argparse.Namespace, path: Path, ledger: CapabilityLedger) -> int:
+    tier = EvidenceTier[args.tier.upper()]
+    claim = CapabilityClaim(
+        detector_id=args.detector,
+        capability=args.capability,
+        tier=tier,
+        evidence=[
+            EvidenceRef(
+                label=EvidenceLabel[args.label.upper()],
+                tier=tier,
+                artifact=args.artifact,
+                detail=args.detail,
+            )
+        ],
+        valid_until=args.valid_until,
+    )
+    issues = ledger.register(claim)
+    data = (json.dumps(ledger.to_dict(), indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    atomic_write_bytes(path, data, preserve_mode=True)
+    effective = ledger.get(args.detector, args.capability) is claim
+    payload = {
+        "detector_id": args.detector,
+        "capability": args.capability,
+        "tier": tier.value,
+        "artifact": args.artifact,
+        "registered": True,
+        "issues": issues,
+        "effective": effective,
+    }
+    _write_json(None, payload)
+    print(f"Registered: {args.detector}/{args.capability} ({tier.value})", file=sys.stderr)
+    if issues or not effective:
+        detail = (
+            "; ".join(issues)
+            if issues
+            else ("claim is not currently effective (expired or missing executed evidence)")
+        )
+        print(
+            f"warning: registered claim {args.detector}/{args.capability} "
+            f"is not effective: {detail}",
+            file=sys.stderr,
+        )
+    return EXIT_OK
 
-    Returns EXIT_OK (0) when coverage is sufficient,
-    EXIT_DOWNGRADED (1) when partial, and EXIT_INCOMPLETE (2)
-    when detectors abstained or coverage is insufficient.
-    """
-    trust_map = bundle.get("trust_map")
-    if not isinstance(trust_map, dict):
-        return EXIT_INCOMPLETE
 
-    overall = trust_map.get("overall", "unknown")
-    if overall in ("insufficient", "mixed"):
-        return EXIT_INCOMPLETE
-    if overall == "mixed":
-        return EXIT_DOWNGRADED
-    if overall == "insufficient":
-        return EXIT_INCOMPLETE
-    if overall == "strong":
-        return EXIT_OK
+def _run_capability(args: argparse.Namespace) -> int:
+    path = Path(args.ledger or "capability_ledger.json").resolve()
+    registering = args.capability_command == "register"
+    with file_lock(path) if registering else nullcontext():
+        try:
+            ledger = _load_capability_ledger(path, use_legacy=args.ledger is None)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+        if registering:
+            return _register_capability(args, path, ledger)
 
-    # Fallback: inspect dimensions
-    dimensions = trust_map.get("dimensions", [])
-    if not isinstance(dimensions, list) or not dimensions:
-        return EXIT_INCOMPLETE
-
-    states = [d.get("state", "") for d in dimensions if isinstance(d, dict)]
-    if any(s == "out_of_scope" for s in states):
-        return EXIT_INCOMPLETE
-    if any(s == "unknown" for s in states):
-        return EXIT_INCOMPLETE
-    if any(s == "partial" for s in states):
-        return EXIT_DOWNGRADED
+    if args.capability_command == "list":
+        claims = ledger.to_dict()["claims"]
+        if args.detector:
+            claims = {args.detector: claims.get(args.detector, [])}
+        _write_json(None, claims)
+    elif args.capability_command == "check":
+        claim = ledger.enforce(args.detector, args.capability)
+        validated = claim.tier == EvidenceTier.VALIDATED
+        payload = {
+            "detector_id": args.detector,
+            "capability": args.capability,
+            "tier": claim.tier.value,
+            "validated": validated,
+            "evidence": [
+                {
+                    "label": e.label.value,
+                    "tier": e.tier.value,
+                    "artifact": e.artifact,
+                    "detail": e.detail,
+                }
+                for e in claim.evidence
+            ],
+            "valid_until": claim.valid_until,
+        }
+        _write_json(None, payload)
+        if not validated:
+            print(
+                f"warning: {args.detector}/{args.capability} is {claim.tier.value}, not VALIDATED.",
+                file=sys.stderr,
+            )
+    elif args.capability_command == "export":
+        _write_json(args.output, ledger.to_dict())
+    elif args.capability_command == "policy":
+        policy_map = {
+            "production": create_production_policy,
+            "report": create_report_generation_policy,
+            "calibration": create_calibration_policy,
+            "minimum": create_minimum_viable_policy,
+        }
+        if args.policy not in policy_map:  # pragma: no cover - argparse choices= guards this
+            print(
+                f"error: unknown policy '{args.policy}'. Use one of: {', '.join(policy_map)}",
+                file=sys.stderr,
+            )
+            return EXIT_ERROR
+        engine = policy_map[args.policy]()
+        results = engine.evaluate(ledger, args.detector)
+        all_passed = all(result.passed for result in results)
+        if args.json:
+            _write_json(None, [result.to_dict() for result in results])
+        else:
+            print(f"Policy evaluation: {args.policy} for {args.detector}")
+            for result in results:
+                status = "PASS" if result.passed else result.rule_id.upper()
+                print(f"  [{status}] {result.message}")
+                for missing in result.missing_claims:
+                    print(f"    MISSING: {missing}")
+                for gap in result.evidence_gaps:
+                    print(f"    GAP: {gap}")
+        return EXIT_OK if all_passed else EXIT_INCOMPLETE
     return EXIT_OK
 
 
@@ -2291,143 +2392,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 return EXIT_INCOMPLETE
 
     elif args.command == "capability":
-        # Load ledger from specified path or default location
-        ledger_path = getattr(args, "ledger", None) or str(
-            Path(__file__).resolve().parent.parent.parent / "capability_ledger.json"
-        )
-        if Path(ledger_path).exists():
-            try:
-                data = strict_json_loads(Path(ledger_path).read_text(encoding="utf-8"))
-                ledger = CapabilityLedger.from_dict(data)
-            except (ValueError, KeyError, TypeError, AttributeError) as exc:
-                # S04: a corrupt ledger file must never silently become
-                # an empty ledger — every later decision would then
-                # rest on claims that were never read.
-                print(
-                    f"error: cannot load capability ledger {ledger_path}: {exc}",
-                    file=sys.stderr,
-                )
-                return EXIT_ERROR
-        else:
-            ledger = CapabilityLedger()
-        if args.capability_command == "list":
-            claims = ledger.to_dict()["claims"]
-            if args.detector:
-                claims = {args.detector: claims.get(args.detector, [])}
-            _write_json(None, claims)
-        elif args.capability_command == "check":
-            claim = ledger.enforce(args.detector, args.capability)
-            validated = claim.tier == EvidenceTier.VALIDATED
-            payload = {
-                "detector_id": args.detector,
-                "capability": args.capability,
-                "tier": claim.tier.value,
-                "validated": validated,
-                "evidence": [
-                    {
-                        "label": e.label.value,
-                        "tier": e.tier.value,
-                        "artifact": e.artifact,
-                        "detail": e.detail,
-                    }
-                    for e in claim.evidence
-                ],
-                "valid_until": claim.valid_until,
-            }
-            _write_json(None, payload)
-            if not validated:
-                print(
-                    f"warning: {args.detector}/{args.capability} is "
-                    f"{claim.tier.value}, not VALIDATED.",
-                    file=sys.stderr,
-                )
-        elif args.capability_command == "export":
-            _write_json(args.output, ledger.to_dict())
-        elif args.capability_command == "register":
-            tier = EvidenceTier[args.tier.upper()]
-            claim = CapabilityClaim(
-                detector_id=args.detector,
-                capability=args.capability,
-                tier=tier,
-                evidence=[
-                    EvidenceRef(
-                        label=EvidenceLabel[args.label.upper()],
-                        tier=tier,
-                        artifact=args.artifact,
-                        detail=args.detail,
-                    )
-                ],
-                valid_until=args.valid_until,
-            )
-            issues = ledger.register(claim)
-            # Save the ledger back to disk
-            ledger_path = Path(args.ledger)
-            ledger_path.parent.mkdir(parents=True, exist_ok=True)
-            ledger_path.write_text(
-                json.dumps(ledger.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-            )
-            # S04: the ledger stays an honest record (the claim is
-            # stored even when ineffective), but the CLI must not
-            # present it as validated: the validation issues and the
-            # effective flag travel in the payload, and an ineffective
-            # registration warns on stderr. `get` returns the claim
-            # only when it is currently effective, and the latest
-            # registration is the claim just stored.
-            effective = ledger.get(args.detector, args.capability) is claim
-            payload = {
-                "detector_id": args.detector,
-                "capability": args.capability,
-                "tier": tier.value,
-                "artifact": args.artifact,
-                "registered": True,
-                "issues": issues,
-                "effective": effective,
-            }
-            _write_json(None, payload)
-            print(f"Registered: {args.detector}/{args.capability} ({tier.value})")
-            if issues or not effective:
-                detail = (
-                    "; ".join(issues)
-                    if issues
-                    else ("claim is not currently effective (expired or missing executed evidence)")
-                )
-                print(
-                    f"warning: registered claim {args.detector}/{args.capability} "
-                    f"is not effective: {detail}",
-                    file=sys.stderr,
-                )
-        elif args.capability_command == "policy":
-            # Ported from the former Typer CLI (capability policy). The Typer
-            # version computed all_passed only in the non-JSON branch, so
-            # --json always crashed with NameError and exited EXIT_ERROR;
-            # all_passed is computed up front here.
-            policy_map = {
-                "production": create_production_policy,
-                "report": create_report_generation_policy,
-                "calibration": create_calibration_policy,
-                "minimum": create_minimum_viable_policy,
-            }
-            if args.policy not in policy_map:  # pragma: no cover - argparse choices= guards this
-                print(
-                    f"error: unknown policy '{args.policy}'. Use one of: {', '.join(policy_map)}",
-                    file=sys.stderr,
-                )
-                return EXIT_ERROR
-            engine = policy_map[args.policy]()
-            results = engine.evaluate(ledger, args.detector)
-            all_passed = all(result.passed for result in results)
-            if args.json:
-                _write_json(None, [result.to_dict() for result in results])
-            else:
-                print(f"Policy evaluation: {args.policy} for {args.detector}")
-                for result in results:
-                    status = "PASS" if result.passed else result.rule_id.upper()
-                    print(f"  [{status}] {result.message}")
-                    for missing in result.missing_claims:
-                        print(f"    MISSING: {missing}")
-                    for gap in result.evidence_gaps:
-                        print(f"    GAP: {gap}")
-            return EXIT_OK if all_passed else EXIT_INCOMPLETE
+        return _run_capability(args)
 
     elif args.command == "bundle":
         if args.bundle_command == "pack":

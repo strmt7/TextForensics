@@ -216,6 +216,31 @@ These measurements describe stylistic variation within this document.
 Authorship localization requires evaluation against independently labeled
 spans. [Statistical basis](RESEARCH.md#within-document-localization)
 
+## Working with a detector capability ledger
+
+The five `capability` commands use `capability_ledger.json` in the
+current directory. Pass `--ledger PATH` on any of them to select a
+specific file. A registration writes one JSON receipt to standard
+output. Confirmation, migration notices and warnings go to standard
+error. Read the receipt's `effective` and `issues` fields to see whether
+the recorded claim satisfies the evidence rules.
+
+```bash
+textforensics capability register local/example language_coverage.en readable notes.md
+textforensics capability list --detector local/example
+textforensics capability export -o copy.json
+```
+
+Earlier installations looked next to the Python installation or at the
+source root. If the project has no default ledger yet, the CLI can read
+that earlier location and prints its path. The first registration copies
+those claims into the project's ledger with the new entry. To start an
+independent ledger, pass an explicit new path. Readers support the v1
+format and earlier unversioned claim maps. A registration checks the
+document type, locks the file through the read and update, and publishes
+the result by atomic replacement. Other local CLI registrations take the
+same lock, including when a symlink points at the selected ledger.
+
 ## 1. Monitoring
 
 ### 1.1 Detector Health

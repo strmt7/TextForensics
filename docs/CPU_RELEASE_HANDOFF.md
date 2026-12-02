@@ -237,6 +237,24 @@ parser separately exercised two of the skips and passed all 23 tests in
 that metrics module.
 [Browser checkpoint](https://github.com/strmt7/TextForensics/commit/2a70262) · [Source census](ARCHITECTURE.md#december-2026-architecture-review)
 
+The linked-source and semantic checkpoint `c27b35e` passed 7,437 tests
+and 8,660 subtests with five platform or external-tool skips. This clean
+CPU run included the optional Prometheus parser. The preceding split
+change replayed archived JSON and ZIP cases on Python 3.11–3.15 and a
+3.12 source install. The semantic checkpoint also reproduced both
+distributions byte for byte. All six installations verified 480 saved
+compatibility cases apiece.
+[Code checkpoint](https://github.com/strmt7/TextForensics/commit/c27b35e) · [Grouped evaluation](CALIBRATION.md#22-disjointness-verification)
+
+Eight local processes registered different detector claims against a
+ledger and a symlink to it. A short delay after each read made the race
+repeatable. All eight earlier commands reported success, but only two
+claims survived that run. With a lock around the read and replacement,
+all eight survived. An interrupted replacement also preserved the
+previous bytes and an existing file's mode on Linux. Installation
+upgrades can read their old ledger before making the first project-local
+registration. [Capability ledger](OPERATIONS.md#working-with-a-detector-capability-ledger)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |

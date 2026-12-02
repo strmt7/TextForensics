@@ -23,6 +23,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import json
+import os
 import sys
 from io import StringIO
 from pathlib import Path
@@ -1268,14 +1269,104 @@ def _claim(detector_id, capability, tier, label, *, evidence=True, valid_until="
     )
 
 
-def test_capability_default_ledger_path():
-    """(2030,58) Div_Add/BtAnd/BitOr/BitXor/FloorDiv/LShift/Mod/Mul/Pow/
-    RShift/Sub#17 (11 mutants): with no --ledger the default
-    capability_ledger.json path is built with Path / str."""
+def test_capability_default_ledger_path(tmp_path, monkeypatch):
+    from textforensics import cli
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        cli, "__file__", str(tmp_path / "install" / "pkg" / "textforensics" / "cli.py")
+    )
     args = _args(["capability", "list"])
     code, out, _err = _run_captured(args)
     assert code == EXIT_OK
     assert json.loads(out) == {}
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_capability_default_migrates_existing_claims_on_first_workspace_write(
+    tmp_path, monkeypatch
+):
+    from textforensics import cli
+
+    installed = tmp_path / "installed"
+    installed.mkdir()
+    legacy = installed / "capability_ledger.json"
+    previous = _ledger_file(installed, [_claim("old", "length", "READABLE", "CALCULATED")])
+    previous.rename(legacy)
+    original = legacy.read_bytes()
+    monkeypatch.setattr(cli, "__file__", str(installed / "pkg" / "textforensics" / "cli.py"))
+    monkeypatch.chdir(tmp_path)
+    workspace = tmp_path / "capability_ledger.json"
+
+    code, out, err = _run_captured(_args(["capability", "list"]))
+    assert code == EXIT_OK and set(json.loads(out)) == {"old"}
+    assert str(legacy) in err and not workspace.exists()
+    code, out, err = _run_captured(_args(["capability", "list", "--ledger", "other.json"]))
+    assert code == EXIT_OK and json.loads(out) == {} and not err
+    register = _args(["capability", "register", "new", "length", "readable", "run-2"])
+    code, out, err = _run_captured(register)
+    assert code == EXIT_OK and json.loads(out)["registered"]
+    assert str(legacy) in err and legacy.read_bytes() == original
+    assert set(json.loads(workspace.read_bytes())["claims"]) == {"old", "new"}
+    legacy.write_bytes(b"invalid")
+    code, out, err = _run_captured(_args(["capability", "export"]))
+    assert code == EXIT_OK and set(json.loads(out)["claims"]) == {"old", "new"} and not err
+    workspace.unlink()
+    code, out, err = _run_captured(register)
+    assert code == EXIT_ERROR and not out and str(legacy) in err and not workspace.exists()
+
+
+def test_registration_locks_the_read_and_commit_and_preserves_a_failed_update(
+    tmp_path, monkeypatch
+):
+    from textforensics import atomic_io, cli
+
+    path = _ledger_file(tmp_path, [_claim("first", "length", "READABLE", "CALCULATED")])
+    original = path.read_bytes()
+    events = []
+    lock, load, write = cli.file_lock, cli._load_capability_ledger, cli.atomic_write_bytes
+
+    @contextlib.contextmanager
+    def observe_lock(target):
+        assert target == path.resolve()
+        with lock(target):
+            events.append("lock")
+            try:
+                yield
+            finally:
+                events.append("unlock")
+
+    def observe_load(*args, **kwargs):
+        events.append("load")
+        return load(*args, **kwargs)
+
+    def observe_write(*args, **kwargs):
+        events.append("write")
+        return write(*args, **kwargs)
+
+    monkeypatch.setattr(cli, "file_lock", observe_lock)
+    monkeypatch.setattr(cli, "_load_capability_ledger", observe_load)
+    monkeypatch.setattr(cli, "atomic_write_bytes", observe_write)
+    args = _args(
+        ["capability", "register", "next", "length", "readable", "run", "--ledger", str(path)]
+    )
+    if os.name == "posix":
+        path.chmod(0o640)
+    with (
+        mock.patch.object(atomic_io.os, "replace", side_effect=OSError("interrupted")),
+        pytest.raises(OSError, match="interrupted"),
+    ):
+        _run_captured(args)
+    assert path.read_bytes() == original
+    assert not list(path.parent.glob(f".{path.name}.*.tmp"))
+    assert events == ["lock", "load", "write", "unlock"]
+    events.clear()
+    code, out, _err = _run_captured(args)
+    assert code == EXIT_OK and json.loads(out)["registered"]
+    assert events == ["lock", "load", "write", "unlock"]
+    assert set(json.loads(path.read_bytes())["claims"]) == {"first", "next"}
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o640
 
 
 def test_capability_corrupt_ledger_value_error(tmp_path):
@@ -1289,6 +1380,27 @@ def test_capability_corrupt_ledger_value_error(tmp_path):
     code, _out, err = _run_captured(args)
     assert code == EXIT_ERROR
     assert "cannot load capability ledger" in err
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {"schema": "textforensics.validation-registry/v1", "claims": {}},
+        {"schema": "textforensics.capability-ledger/v2", "claims": {}},
+        {"schema": "textforensics.capability-ledger/v1"},
+        {"records": []},
+    ],
+)
+def test_capability_register_preserves_an_unrecognized_document(tmp_path, record):
+    path = _write_json(tmp_path / "ledger.json", record)
+    original = path.read_bytes()
+    args = _args(
+        ["capability", "register", "new", "length", "readable", "run", "--ledger", str(path)]
+    )
+    code, out, err = _run_captured(args)
+    assert code == EXIT_ERROR and not out
+    assert "expected a v1 capability ledger" in err
+    assert path.read_bytes() == original
 
 
 def test_capability_corrupt_ledger_key_error(tmp_path):
@@ -1436,9 +1548,8 @@ def test_capability_register_payload(tmp_path):
     )
     code, out, err = _run_captured(args)
     assert code == EXIT_OK
-    # The register branch prints the payload JSON and then a
-    # "Registered: ..." line, so parse only the first JSON value.
-    payload, _end = json.JSONDecoder().raw_decode(out)
+    payload = json.loads(out)
+    assert "Registered: det-a/lang.en (readable)" in err
     assert payload["registered"] is True
     assert "not effective" not in err
     content = ledger_path.read_text(encoding="utf-8")

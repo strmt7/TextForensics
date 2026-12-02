@@ -928,7 +928,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.atomic_io": (
             6,
-            "7a5816fbcd22df159bd3c94f9f521ea4fc1fa79fb5c3e632f6d6c6a3dec10ccc",
+            "53f96a237fad2a96db83f959ddb61310c6f27d8717bca6192e238ce79daa2206",
         ),
         "textforensics.benchmark": (
             45,
@@ -952,7 +952,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "6b2a10d73e4f94ad3ff69ad2e36e793c18077d6b5474dde25e99022de8217c20",
+            "03c044a1f3797973d4e83419b0c7a5e283e95b2ce365a0b42a47babe2c02c820",
         ),
         "textforensics.consensus": (
             28,
@@ -1665,7 +1665,6 @@ class EquivalentBaselineTests(unittest.TestCase):
                 36,
                 37,
                 38,
-                39,
                 51,
                 54,
                 55,
@@ -1685,6 +1684,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 94,
                 95,
                 100,
+                104,
                 105,
                 130,
                 192,
@@ -1786,6 +1786,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 "_get_source_commit",
                 "_git_toplevel",
                 "_load_enterprise_policy_schema",
+                "_register_capability",
                 "_replay_trust_map_v3",
                 "_restrict_to_owner_windows",
                 "_run",
