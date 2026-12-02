@@ -69,7 +69,7 @@ from .detectors import (
     DetectorPrediction,
     execute_detector,
 )
-from .evidence import EvidenceRegistry
+from .evidence import EvidenceAssessment, EvidenceProofs, EvidenceRegistry, split_proof_digest
 from .ledger import text_sha256
 from .schema import validate_bundle_trust_map_pair, validate_trust_map_dimensions
 from .sealing import (
@@ -1379,6 +1379,16 @@ def seal_case_file(
         bundle["generated_at_utc"] = timestamp
         trust_map = bundle.get("trust_map")
         if isinstance(trust_map, dict):
+            summary = trust_map.get("evidence_registry")
+            original_time = trust_map.get("generated_at_utc")
+            if (
+                trust_map.get("schema") == TRUST_SCHEMA_V3
+                and isinstance(summary, dict)
+                and summary.get("record_count")
+                and isinstance(original_time, str)
+                and original_time != timestamp
+            ):
+                summary.setdefault("assessed_at_utc", original_time)
             trust_map["generated_at_utc"] = timestamp
         bundle = _strip_runtime_ms_from_bundle(bundle)
     else:
@@ -2034,12 +2044,22 @@ def _replay_trust_map_v3(
         return errors, warnings, checks
     detector_id = next(iter(detector_ids))
     detector_version = next(iter(detector_versions))
+    summary = sealed_trust.get("evidence_registry")
+    as_of = sealed_trust.get("generated_at_utc", "")
+    if isinstance(summary, Mapping) and "assessed_at_utc" in summary:
+        as_of = summary["assessed_at_utc"]
+        try:
+            datetime.fromisoformat(as_of)
+        except (ValueError, TypeError):
+            errors.append("invalid_validation_assessment_time")
+            checks["trust_map"] = {"status": "not_rederived", "reason": "invalid_assessment_time"}
+            return errors, warnings, checks
     rederived = derive_trust_map(
         conditions,
         validation_registry,
         detector_id=detector_id,
         detector_version=detector_version,
-        now=str(sealed_trust.get("generated_at_utc", "")),
+        now=str(as_of),
         predictions=predictions,
         robustness=robustness_rows,
         failure_count=failure_count,
@@ -2074,6 +2094,8 @@ def _replay_trust_map(
     registry: EvidenceRegistry | None,
     *,
     validation_registry: Any | None = None,
+    evidence_root: str | Path | None = None,
+    disjointness: EvidenceProofs | None = None,
 ) -> tuple[list[str], list[str], dict[str, Any]]:
     """Replay a sealed Trust Map, enforcing dimension-set completeness (C10).
 
@@ -2092,7 +2114,11 @@ def _replay_trust_map(
     replay's job is state re-derivation, not metadata acceptance.
     """
     errors, warnings, checks = _replay_trust_map_inner(
-        sealed_bundle, registry, validation_registry=validation_registry
+        sealed_bundle,
+        registry,
+        validation_registry=validation_registry,
+        evidence_root=evidence_root,
+        disjointness=disjointness,
     )
     if not errors and isinstance(sealed_bundle, Mapping):
         sealed_trust = sealed_bundle.get("trust_map")
@@ -2115,11 +2141,45 @@ def _replay_trust_map(
     return errors, warnings, checks
 
 
+def _replay_evidence_inputs(
+    assessment: EvidenceAssessment,
+    registry: EvidenceRegistry,
+    evidence_root: str | Path | None,
+    disjointness: EvidenceProofs | None,
+) -> tuple[dict[str, Any], list[str]]:
+    """Reconstruct the original policy and recheck its locally supplied inputs."""
+    inputs: dict[str, Any] = {
+        "now": assessment.assessed_at_utc,
+        "max_age_days": assessment.max_age_days,
+        "fpr_ceiling": assessment.fpr_ceiling,
+    }
+    missing: list[str] = []
+    if assessment.split_proof_sha256 is not None:
+        if disjointness is None:
+            missing.append("split_proof")
+        elif split_proof_digest(disjointness) != assessment.split_proof_sha256:
+            raise ValueError("split_proof_digest_mismatch")
+        else:
+            inputs["disjointness"] = disjointness
+    if assessment.requires_artifact_verification:
+        if evidence_root is None:
+            missing.append("evidence_root")
+        else:
+            verification = registry.verify_artifacts(evidence_root)
+            if not verification.verified:
+                raise ValueError("evidence_artifact_verification_failed")
+            inputs["registry_verified"] = True
+            inputs["artifact_verification"] = verification
+    return inputs, missing
+
+
 def _replay_trust_map_inner(
     sealed_bundle: Mapping[str, Any],
     registry: EvidenceRegistry | None,
     *,
     validation_registry: Any | None = None,
+    evidence_root: str | Path | None = None,
+    disjointness: EvidenceProofs | None = None,
 ) -> tuple[list[str], list[str], dict[str, Any]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -2206,6 +2266,28 @@ def _replay_trust_map_inner(
         checks["trust_map"] = {"status": "not_rederived", "reason": "registry_id_mismatch"}
         return errors, warnings, checks
 
+    assessment_inputs: dict[str, Any] = {}
+    if isinstance(sealed_registry, Mapping) and "assessment" in sealed_registry:
+        try:
+            if registry is None or not sealed_registry_id:
+                raise ValueError("assessment_requires_registry_id")
+            assessment = EvidenceAssessment.from_dict(sealed_registry["assessment"])
+            assessment_inputs, missing = _replay_evidence_inputs(
+                assessment, registry, evidence_root, disjointness
+            )
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            errors.append("invalid_evidence_assessment")
+            checks["trust_map"] = {"status": "not_rederived", "reason": str(exc)}
+            return errors, warnings, checks
+        if missing:
+            warnings.append("evidence_inputs_not_supplied:trust_map_not_rederived")
+            checks["trust_map"] = {
+                "status": "not_rederived",
+                "reason": "evidence_inputs_not_supplied",
+                "missing": missing,
+            }
+            return errors, warnings, checks
+
     try:
         conditions = conditions_from_dict(conditions_payload)
     except (KeyError, TypeError, ValueError) as exc:
@@ -2231,6 +2313,7 @@ def _replay_trust_map_inner(
         robustness=robustness_rows,
         failure_count=len(failures) if isinstance(failures, list) else 0,
         generated_at_utc=str(sealed_trust.get("generated_at_utc", "")),
+        **assessment_inputs,
     ).to_dict()
     sealed_states = {
         item.get("dimension"): item.get("state")
@@ -2343,6 +2426,8 @@ def replay_case_file(
     detectors: Iterable[Detector] | None = None,
     registry: EvidenceRegistry | None = None,
     validation_registry: Any | None = None,
+    evidence_root: str | Path | None = None,
+    disjointness: EvidenceProofs | None = None,
     atol: float = 1e-9,
     replay_local: bool = False,
 ) -> dict[str, Any]:
@@ -2484,7 +2569,11 @@ def replay_case_file(
         checks["detectors"] = {"status": "not_supplied"}
 
     trust_errors, trust_warnings, trust_checks = _replay_trust_map(
-        bundle, registry, validation_registry=validation_registry
+        bundle,
+        registry,
+        validation_registry=validation_registry,
+        evidence_root=evidence_root,
+        disjointness=disjointness,
     )
     errors.extend(trust_errors)
     warnings.extend(trust_warnings)
@@ -2502,7 +2591,18 @@ def replay_case_file(
             )
     if errors:
         replay_outcome = "failed"
-    elif not_reproducible or local_incomplete or (replay_local and trust_warnings):
+    elif (
+        not_reproducible
+        or local_incomplete
+        or (
+            trust_warnings
+            and (
+                replay_local
+                or isinstance(bundle.get("evidence_registry"), Mapping)
+                and "assessment" in bundle["evidence_registry"]
+            )
+        )
+    ):
         replay_outcome = "inconclusive"
     else:
         replay_outcome = "reproduced"
@@ -2528,6 +2628,8 @@ def replay_case_file_path(
     detectors: Iterable[Detector] | None = None,
     registry: EvidenceRegistry | None = None,
     validation_registry: Any | None = None,
+    evidence_root: str | Path | None = None,
+    disjointness: EvidenceProofs | None = None,
     atol: float = 1e-9,
     replay_local: bool = False,
 ) -> dict[str, Any]:
@@ -2547,6 +2649,8 @@ def replay_case_file_path(
         detectors=detectors,
         registry=registry,
         validation_registry=validation_registry,
+        evidence_root=evidence_root,
+        disjointness=disjointness,
         atol=atol,
         replay_local=replay_local,
     )

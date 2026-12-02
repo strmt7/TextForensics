@@ -33,7 +33,15 @@ from .detectors import (
     execute_detector,
     filter_detectors_by_policy,
 )
-from .evidence import EvidenceRegistry, load_registry
+from .evidence import (
+    DEFAULT_FPR_CEILING,
+    DEFAULT_MAX_AGE_DAYS,
+    EvidenceAssessment,
+    EvidenceProofs,
+    EvidenceRegistry,
+    load_registry,
+    split_proof_digest,
+)
 from .execution_policy import (
     CancellationToken,
     CompletenessAccounting,
@@ -426,7 +434,8 @@ def build_forensic_bundle(
     trust_fpr_ceiling: float | None = None,
     execution_policy: ExecutionPolicy | None = None,
     cancellation: CancellationToken | None = None,
-    disjointness: Any | None = None,
+    disjointness: EvidenceProofs | None = None,
+    evidence_as_of: datetime | str | None = None,
     observations: Iterable[Mapping[str, Any]] | None = None,
     analysis_profile: AnalysisProfile | None = None,
 ) -> ForensicBundle:
@@ -466,6 +475,8 @@ def build_forensic_bundle(
             raise ValueError("fixed_timestamp must be an ISO-8601 timestamp.") from exc
     if registry_path is not None:
         registry = load_registry(registry_path)
+    if evidence_as_of is not None and registry is None:
+        raise ValueError("evidence_as_of requires an evidence registry.")
 
     # Shared execution boundary (IF-01/IF-03): default local-only, explicit
     # remote consent, stop checked here and before every detector/probe.
@@ -565,6 +576,18 @@ def build_forensic_bundle(
         trust_kwargs["disjointness"] = disjointness
     if artifact_verification is not None:
         trust_kwargs["artifact_verification"] = artifact_verification
+    registry_summary = _registry_summary(registry, verified=registry_verified)
+    if registry is not None:
+        as_of = generated_at_utc if evidence_as_of is None else evidence_as_of
+        assessment = EvidenceAssessment(
+            assessed_at_utc=as_of.isoformat() if isinstance(as_of, datetime) else as_of,
+            max_age_days=DEFAULT_MAX_AGE_DAYS if trust_max_age_days is None else trust_max_age_days,
+            fpr_ceiling=DEFAULT_FPR_CEILING if trust_fpr_ceiling is None else trust_fpr_ceiling,
+            requires_artifact_verification=verify_evidence,
+            split_proof_sha256=split_proof_digest(disjointness),
+        )
+        trust_kwargs["now"] = assessment.assessed_at_utc
+        registry_summary["assessment"] = assessment.to_dict()
     trust_map: TrustMap = assess_trust_map(
         conditions,
         predictions,
@@ -676,7 +699,7 @@ def build_forensic_bundle(
         trust_map=trust_map.to_dict(),
         robustness={"detectors": robustness},
         provenance=provenance,
-        evidence_registry=_registry_summary(registry, verified=registry_verified),
+        evidence_registry=registry_summary,
         limitations=limitations,
         legacy=legacy,
     )

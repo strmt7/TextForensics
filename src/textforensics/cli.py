@@ -294,6 +294,50 @@ def _case_scope_statement(
     )
 
 
+def _local_evidence_options(args: argparse.Namespace, *, replay: bool = False) -> dict[str, Any]:
+    from .evidence import load_registry
+
+    creation = (
+        {}
+        if replay
+        else {
+            key: value
+            for key, value in (
+                ("evidence_as_of", args.evidence_as_of),
+                ("trust_max_age_days", args.evidence_max_age_days),
+                ("trust_fpr_ceiling", args.evidence_fpr_ceiling),
+            )
+            if value is not None
+        }
+    )
+    if not args.evidence_registry:
+        if args.evidence_root or args.evidence_split or creation:
+            raise ValueError("Evidence options require --evidence-registry.")
+        return {}
+    options = {**creation, "registry": load_registry(args.evidence_registry)}
+    if args.evidence_root:
+        options["evidence_root"] = args.evidence_root
+        if not replay:
+            options["verify_evidence"] = True
+    if args.evidence_split:
+        proof = prove_disjointness(*args.evidence_split)
+        if proof.status == "unknown":
+            raise ValueError(
+                "Could not check the supplied evidence split: " + "; ".join(proof.errors)
+            )
+        options["disjointness"] = proof
+    return options
+
+
+def _read_declared_conditions(path: str | None) -> dict[str, Any] | None:
+    if path is None:
+        return None
+    data = bounded_json_loads(Path(path).read_bytes())
+    if not isinstance(data, dict):
+        raise ValueError("--declared-conditions requires a JSON object.")
+    return data
+
+
 def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
     """``case verify``: bare case file or sealed bundle.
 
@@ -322,6 +366,7 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
             preserve_newlines=args.replay_local,
         )
 
+    evidence = _local_evidence_options(args, replay=True)
     if data[:4] == b"PK\x03\x04":
         if args.timestamp_token is not None:
             raise ValueError(
@@ -334,6 +379,7 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
             public_key=public_key,
             text=replay_text,
             replay_local=args.replay_local,
+            **evidence,
         )
         _write_json(None, report)
         return report["exit_code"]
@@ -372,13 +418,15 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
 
     replay_status = "not requested"
     replay_outcome: str | None = None
-    replay_requested = replay_text is not None or args.replay_local
+    replay_requested = replay_text is not None or args.replay_local or bool(evidence)
     warnings = (result.get("primary") or {}).get("warnings") or []
     incomplete = any(
         str(w).startswith("signature_present_public_key_not_supplied") for w in warnings
     )
     if replay_requested and result["valid"] and not (args.replay_local and incomplete):
-        replay = replay_case_file(case, text=replay_text, replay_local=args.replay_local)
+        replay = replay_case_file(
+            case, text=replay_text, replay_local=args.replay_local, **evidence
+        )
         result["replay"] = replay
         replay_outcome = replay.get("replay_outcome")
         scope = replay["scope"]
@@ -1274,6 +1322,42 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override the sentinel path (defaults to $TEXTFORENSICS_EMERGENCY_STOP).",
     )
 
+    for command in (report, case_export, case_verify):
+        command.add_argument(
+            "--evidence-registry", metavar="FILE", help="Local validation evidence registry."
+        )
+        command.add_argument(
+            "--evidence-root", metavar="DIR", help="Verify the registry's referenced files here."
+        )
+        command.add_argument(
+            "--evidence-split",
+            nargs=2,
+            metavar=("FIT", "EVALUATION"),
+            help="Compute the split proof from these two JSONL files.",
+        )
+    for command in (report, case_export):
+        command.add_argument(
+            "--declared-conditions",
+            metavar="FILE",
+            help="JSON object describing the input language, domain or editing regime.",
+        )
+        command.add_argument(
+            "--evidence-as-of",
+            metavar="TIME",
+            help="Assess registered evidence at this ISO-8601 time.",
+        )
+        command.add_argument(
+            "--evidence-max-age-days",
+            type=int,
+            metavar="DAYS",
+            help="Maximum age of a supporting evaluation.",
+        )
+        command.add_argument(
+            "--evidence-fpr-ceiling",
+            type=float,
+            metavar="RATE",
+            help="Maximum supported human false-positive upper bound.",
+        )
     return parser
 
 
@@ -1454,6 +1538,13 @@ def _render_saved_report(args: argparse.Namespace) -> int:
         args.fixed_timestamp,
         args.remote_detector,
         args.analysis_profile,
+        args.evidence_registry,
+        args.evidence_root,
+        args.evidence_split,
+        args.evidence_as_of,
+        args.evidence_max_age_days,
+        args.evidence_fpr_ceiling,
+        args.declared_conditions,
     )
     if (
         args.rich
@@ -1972,6 +2063,8 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             fixed_timestamp=args.fixed_timestamp,
             execution_policy=_policy_for_cli(args, settings),
             analysis_profile=args.analysis_profile,
+            declared_conditions=_read_declared_conditions(args.declared_conditions),
+            **_local_evidence_options(args),
         )
         data = bundle.to_dict()
         if args.deterministic:
@@ -2008,6 +2101,8 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 fixed_timestamp=args.fixed_timestamp,
                 execution_policy=_policy_for_cli(args, settings),
                 analysis_profile=args.analysis_profile,
+                declared_conditions=_read_declared_conditions(args.declared_conditions),
+                **_local_evidence_options(args),
             )
             bundle_dict = bundle.to_dict()
             if args.deterministic:

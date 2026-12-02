@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- Local reports and cases accept an evidence registry, declared conditions,
+  an assessment time and files for split and artifact checks. Replaying a
+  registry-backed case uses its recorded policy and checks the holder's inputs.
 - Reproducible package builds verify the source revision embedded in the
   wheel and source archive. Container candidates install that wheel and
   check its digest and installed revision.

@@ -1082,6 +1082,70 @@ class DisjointnessProof:
         )
 
 
+EvidenceProofs = DisjointnessProof | Mapping[str, DisjointnessProof]
+
+
+def split_proof_digest(proofs: EvidenceProofs | None) -> str | None:
+    """Identify the supplied split checks without copying local input details into cases."""
+    if proofs is None:
+        return None
+    if isinstance(proofs, DisjointnessProof):
+        return _sha256_payload(proofs.to_dict())
+    if not isinstance(proofs, Mapping) or not all(
+        isinstance(key, str) and isinstance(proof, DisjointnessProof)
+        for key, proof in proofs.items()
+    ):
+        raise EvidenceError("Expected a split proof or a mapping of evidence IDs to split proofs.")
+    return _sha256_payload({key: proof.to_dict() for key, proof in proofs.items()})
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceAssessment:
+    """Portable inputs to an assessment of an EvidenceRegistry snapshot."""
+
+    assessed_at_utc: str
+    max_age_days: int
+    fpr_ceiling: float
+    requires_artifact_verification: bool
+    split_proof_sha256: str | None
+
+    def __post_init__(self) -> None:
+        instant = _parse_iso8601(self.assessed_at_utc, "assessed_at_utc")
+        object.__setattr__(self, "assessed_at_utc", instant.isoformat())
+        _require_int(self.max_age_days, "max_age_days", minimum=1)
+        if not 0 < _require_number(self.fpr_ceiling, "fpr_ceiling") <= 1:
+            raise EvidenceError("fpr_ceiling must be in (0, 1].")
+        if not isinstance(self.requires_artifact_verification, bool):
+            raise EvidenceError("requires_artifact_verification must be a boolean.")
+        if self.split_proof_sha256 is not None:
+            _require_hex(self.split_proof_sha256, "split_proof_sha256")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema": "textforensics.evidence-assessment/v1",
+            "assessed_at_utc": self.assessed_at_utc,
+            "max_age_days": self.max_age_days,
+            "fpr_ceiling": self.fpr_ceiling,
+            "requires_artifact_verification": self.requires_artifact_verification,
+            "split_proof_sha256": self.split_proof_sha256,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> EvidenceAssessment:
+        if (
+            not isinstance(payload, Mapping)
+            or payload.get("schema") != "textforensics.evidence-assessment/v1"
+        ):
+            raise EvidenceError("Unsupported evidence assessment.")
+        return cls(
+            assessed_at_utc=payload["assessed_at_utc"],
+            max_age_days=payload["max_age_days"],
+            fpr_ceiling=payload["fpr_ceiling"],
+            requires_artifact_verification=payload["requires_artifact_verification"],
+            split_proof_sha256=payload["split_proof_sha256"],
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class EligibilityVerdict:
     """Result of :func:`check_record_eligibility`.
@@ -1132,7 +1196,7 @@ def _verification_row_ok(
         ok = row
         detail = None
     elif isinstance(row, Mapping):
-        ok = bool(row.get("ok", False))
+        ok = row.get("ok") is True
         errors = row.get("errors")
         detail = "; ".join(errors) if isinstance(errors, list) and errors else None
     else:
@@ -1870,7 +1934,7 @@ def assess_detector_coverage(
     max_age_days: int = DEFAULT_MAX_AGE_DAYS,
     fpr_ceiling: float = DEFAULT_FPR_CEILING,
     identity: InferenceIdentity | None = None,
-    disjointness: DisjointnessProof | None = None,
+    disjointness: EvidenceProofs | None = None,
     artifact_verification: RegistryVerification | Mapping[str, Any] | None = None,
 ) -> DetectorCoverage:
     """Assess one detector's evidence coverage for an input condition set.
@@ -1947,7 +2011,11 @@ def assess_detector_coverage(
             verdict = check_record_eligibility(
                 record,
                 identity=effective_identity,
-                disjointness=disjointness,
+                disjointness=(
+                    disjointness.get(record.evidence_id)
+                    if isinstance(disjointness, Mapping)
+                    else disjointness
+                ),
                 artifact_verification=artifact_verification,
                 now=current,
                 max_age_days=max_age_days,
@@ -2273,7 +2341,7 @@ def coverage_for_predictions(
     now: datetime | str | None = None,
     max_age_days: int = DEFAULT_MAX_AGE_DAYS,
     fpr_ceiling: float = DEFAULT_FPR_CEILING,
-    disjointness: DisjointnessProof | None = None,
+    disjointness: EvidenceProofs | None = None,
     artifact_verification: RegistryVerification | Mapping[str, Any] | None = None,
 ) -> tuple[DetectorCoverage, ...]:
     """Assess coverage for detector predictions or protocol-like objects.
@@ -2375,7 +2443,9 @@ __all__ = [
     "DimensionCoverage",
     "DisjointnessProof",
     "EligibilityVerdict",
+    "EvidenceAssessment",
     "EvidenceError",
+    "EvidenceProofs",
     "EvidenceRecord",
     "EvidenceRegistry",
     "InferenceIdentity",
@@ -2395,4 +2465,5 @@ __all__ = [
     "fresh_until",
     "load_registry",
     "sha256_file",
+    "split_proof_digest",
 ]

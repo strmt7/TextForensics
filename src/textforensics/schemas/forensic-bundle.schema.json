@@ -90,7 +90,23 @@
     "legacy": {"type": ["object", "null"]},
     "robustness": {"type": "object"},
     "provenance": {"type": ["object", "null"]},
-    "evidence_registry": {"type": ["object", "null"]},
+    "evidence_registry": {
+      "type": ["object", "null"],
+      "properties": {
+        "assessment": {
+          "type": "object",
+          "required": ["schema", "assessed_at_utc", "max_age_days", "fpr_ceiling", "requires_artifact_verification", "split_proof_sha256"],
+          "properties": {
+            "schema": {"const": "textforensics.evidence-assessment/v1"},
+            "assessed_at_utc": {"type": "string", "format": "date-time"},
+            "max_age_days": {"type": "integer", "minimum": 1},
+            "fpr_ceiling": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "requires_artifact_verification": {"type": "boolean"},
+            "split_proof_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"}
+          }
+        }
+      }
+    },
     "limitations": {"type": "array", "items": {"type": "string"}}
   },
   "additionalProperties": false,

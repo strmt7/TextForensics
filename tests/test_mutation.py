@@ -151,7 +151,7 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         casefile = self.runner.test_command_for(["textforensics.casefile"], self.project_root)
         self.assertEqual(
             casefile,
-            "python -m pytest tests/test_casefile.py "
+            "python -m pytest tests/test_casefile.py tests/test_evidence_assessment.py "
             "tests/test_w1_worker_d.py::TestIF11DefaultRedaction "
             "tests/test_w1_worker_d.py::TestIF11ExplicitOptIn "
             "tests/test_w1_worker_d.py::TestC03WholeCasePrivacy "
@@ -212,13 +212,13 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         validation = self.runner.test_command_for(["textforensics.validation"], self.project_root)
         self.assertEqual(
             validation,
-            "python -m pytest tests/test_validation.py "
+            "python -m pytest tests/test_validation.py tests/test_audit_w2_worker_a.py::Core02V3Tests "
             "tests/test_audit_w2_worker_f_validation.py -x -q",
         )
         report = self.runner.test_command_for(["textforensics.report"], self.project_root)
         self.assertEqual(
             report,
-            "python -m pytest tests/test_report.py tests/test_audit_w2_worker_f_report.py "
+            "python -m pytest tests/test_report.py tests/test_evidence_assessment.py tests/test_audit_w2_worker_f_report.py "
             "tests/test_audit_w5_worker_f_report.py -x -q",
         )
         mixed_origin = self.runner.test_command_for(
@@ -294,7 +294,7 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         cli = self.runner.test_command_for(["textforensics.cli"], self.project_root)
         self.assertEqual(
             cli,
-            "python -m pytest tests/test_cli.py tests/test_audit_w4_worker_f_cli.py "
+            "python -m pytest tests/test_cli.py tests/test_evidence_assessment.py tests/test_audit_w4_worker_f_cli.py "
             "tests/test_audit_w5_worker_f_cli.py -x -q",
         )
         detection_cache = self.runner.test_command_for(
@@ -353,7 +353,7 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(
             sealed_bundle,
-            "python -m pytest tests/test_sealed_bundle.py "
+            "python -m pytest tests/test_sealed_bundle.py tests/test_evidence_assessment.py "
             "tests/test_audit_w3_worker_c.py "
             "tests/test_audit_w3_worker_f_sealed_bundle.py "
             "tests/test_audit_w6_worker_f_sealed_bundle.py -x -q",
@@ -930,11 +930,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             98,
-            "c91f0f8864135c7f4418d908b1812435fc0ba42ee60c54539ce404d22c71ec56",
+            "d023271ea44dbd41c5cb5812f6b141085f39a71afa17ba99d44f2b78d5cd1715",
         ),
         "textforensics.cli": (
             10,
-            "2b0f0a2ac1d785d67ee4bf6a05ec493e6c8f66c109bc8b52b5474b3ebb13c898",
+            "be47732d6d474face7fe7d8e5db1d7b4768936cbd244fc822f5a2f0fc3024eb5",
         ),
         "textforensics.consensus": (
             28,
@@ -974,7 +974,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "f49f57cd593db0cdb552203366dfe6b0b70a6a9bc5001905efc42543d1acdb3f",
+            "53104c38510f62e075d821543a736452dff776b715c5035ddbd1fa52fd8187b3",
         ),
         "textforensics.execution_policy": (
             24,
@@ -1018,7 +1018,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "c56eef1daf422fe3e5964600144baf2d7dd4ba42fc1bd95abb3f42404d789dc5",
+            "a09e59939fd393ab75a6f93ad95341f3731b7d3df1d4732f3f3ac4413d36b7a2",
         ),
         "textforensics.result_codec": (
             25,
@@ -1038,7 +1038,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.sealed_bundle": (
             34,
-            "09c3477a5ee988f3b4a0311d706d301c3910a726440db163736a4f60f7645a63",
+            "6e095e59bc0e8709d53b85f523df4385e359064b0a636af611cb841d186079a2",
         ),
         "textforensics.sealing": (
             30,
@@ -1660,10 +1660,10 @@ class EquivalentBaselineTests(unittest.TestCase):
                 73,
                 80,
                 81,
-                88,
                 89,
                 94,
                 95,
+                97,
                 100,
                 105,
                 130,
@@ -1969,14 +1969,14 @@ class EquivalentBaselineTests(unittest.TestCase):
         # re-appended as the same unobservable-value entry.)
         casefile_unobs = [e for e in unobservable if e["module"] == "textforensics.casefile"]
         self.assertEqual(len(casefile_unobs), 6)
-        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 28, 30, 31, 56, 89})
+        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 29, 31, 32, 56, 89})
         self.assertEqual(
             {e["function"] for e in casefile_unobs},
             {"_compare_scores", "_replay_trust_map_v3", "replay_case_file", "write_case_file"},
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in casefile_unobs},
-            {(1815, 73), (1876, 24), (2024, 25), (2024, 56), (2499, 16), (2501, 63)},
+            {(1825, 73), (1886, 24), (2034, 25), (2034, 56), (2588, 16), (2590, 63)},
         )
         self.assertEqual(
             {e["source_text"] for e in casefile_unobs},
@@ -2449,7 +2449,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(casefile_domain), 27)
         self.assertEqual(
             {e["occurrence"] for e in casefile_domain},
-            {1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22},
+            {1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23},
             "occurrences must match the casefile re-derived survivor list "
             "(2118-item session, 1330 killed / 788 surviving) plus the "
             "W2 proof and F2 re-proof appends",

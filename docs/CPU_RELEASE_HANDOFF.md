@@ -299,15 +299,19 @@ Check [input hashing](../src/textforensics/ledger.py),
 
 ### 3. Share a verified evidence context across report interfaces
 
-**Current gap.** The Python report builder accepts evidence inputs. Standard
-CLI, HTTP, browser and MCP reports typically operate without supplied evidence.
-Replaying a Trust Map also needs the original applicable records, policy,
-and reference time. An archived source record may qualify under a different
-operating point or editing regime.
+The Python report builder and the local CLI share the registry assessment.
+New registry-backed cases record the clock, age limit, FPR ceiling, split
+proof digest and requirement to recheck the original artifact bytes. JSON
+and ZIP replay accept the holder's inputs. The CLI recomputes split checks
+from two local files. Python callers can provide distinct proofs by record
+ID. Historic cases retain their existing reader. The HTTP service, browser
+and MCP still need a configured evidence source.
+[Local evidence replay](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
-1. Define a shared typed report input that carries declared conditions,
-   per-record evaluation proofs, verified artifact references, applicability
-   policy and an assessment time.
+1. Connect the server transports to a locally configured registry and
+   artifact store. Resolve the service owner's dataset inputs at startup.
+   Pass the resulting proofs and policy to the common report builder.
+   Keep local paths out of request parameters and portable reports.
 2. Require both dataset roles, hashes, row counts and a full group check for
    current evidence. Make incomplete legacy records readable and retain their
    recorded historical status for inspection.
@@ -318,8 +322,9 @@ operating point or editing regime.
 4. Timestamped and calendar-date registries now withhold future runs from
    an earlier assessment. Boundary tests exercise microseconds, UTC date
    changes, expiry and a later evaluation that would veto an earlier FPR
-   result. Persist the original assessment clock and its other inputs
-   through report creation, deterministic case export and replay.
+   result. A deterministic case export also preserves the assessment
+   instant of a registry-backed v3 Trust Map. Extend v3 replay to identify
+   custom ceilings and externally supplied longitudinal summaries.
 5. Wire CLI, HTTP and MCP options through the common builder. Run a case
    containing matching evidence, a mismatched threshold, an inapplicable
    editing regime, and a missing proof through every supported transport.

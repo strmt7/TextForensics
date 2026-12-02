@@ -635,7 +635,7 @@ def test_command_for(modules: list[str], project_root: Path) -> str:
                 file=sys.stderr,
             )
             return "python -m pytest tests/ -x -q --tb=short"
-    joined = " ".join(test_files)
+    joined = " ".join(dict.fromkeys(test_files))
     return f"python -m pytest {joined} -x -q"
 
 
@@ -709,6 +709,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # alongside the dedicated file.
     "textforensics.validation": [
         "tests/test_validation.py",
+        "tests/test_audit_w2_worker_a.py::Core02V3Tests",
         "tests/test_audit_w2_worker_f_validation.py",
     ],
     # W2 kill tests live in test_audit_w2_worker_f_report.py
@@ -716,6 +717,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # test_audit_w5_worker_f_report.py.
     "textforensics.report": [
         "tests/test_report.py",
+        "tests/test_evidence_assessment.py",
         "tests/test_audit_w2_worker_f_report.py",
         "tests/test_audit_w5_worker_f_report.py",
     ],
@@ -794,6 +796,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # exceed the case-file mutation timeout.
     "textforensics.casefile": [
         "tests/test_casefile.py",
+        "tests/test_evidence_assessment.py",
         "tests/test_w1_worker_d.py::TestIF11DefaultRedaction",
         "tests/test_w1_worker_d.py::TestIF11ExplicitOptIn",
         "tests/test_w1_worker_d.py::TestC03WholeCasePrivacy",
@@ -891,6 +894,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # 3 tests killing 5 of the 5 sealed_bundle runtime survivors).
     "textforensics.sealed_bundle": [
         "tests/test_sealed_bundle.py",
+        "tests/test_evidence_assessment.py",
         "tests/test_audit_w3_worker_c.py",
         "tests/test_audit_w3_worker_f_sealed_bundle.py",
         "tests/test_audit_w6_worker_f_sealed_bundle.py",
@@ -966,6 +970,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # runtime survivors).
     "textforensics.cli": [
         "tests/test_cli.py",
+        "tests/test_evidence_assessment.py",
         "tests/test_audit_w4_worker_f_cli.py",
         "tests/test_audit_w5_worker_f_cli.py",
     ],

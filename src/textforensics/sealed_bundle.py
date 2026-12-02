@@ -59,7 +59,7 @@ from .casefile import (
     replay_case_file,
 )
 from .dsse import sign_envelope
-from .evidence import EvidenceRegistry
+from .evidence import EvidenceProofs, EvidenceRegistry
 from .sealing import fingerprint as _key_fingerprint
 from .sealing import public_key_from_seed
 from .timestamp import verify_timestamp_token
@@ -368,6 +368,8 @@ def verify_sealed_bundle(
     validation_registry: Any | None = None,
     replay_local: bool = False,
     registry: EvidenceRegistry | None = None,
+    evidence_root: str | Path | None = None,
+    disjointness: EvidenceProofs | None = None,
 ) -> dict[str, Any]:
     """Verify a sealed bundle, with optional seal-record cross-check and replay.
 
@@ -560,6 +562,8 @@ def verify_sealed_bundle(
                 detectors=detectors,
                 registry=registry,
                 validation_registry=validation_registry,
+                evidence_root=evidence_root,
+                disjointness=disjointness,
                 replay_local=replay_local,
             )
             report["replay"] = replay

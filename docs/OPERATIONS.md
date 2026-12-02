@@ -69,6 +69,42 @@ input stops detector execution and exits 1. Partial runs report the
 compared count and each unavailable observation. Reproducing a detector
 reading establishes how that instrument behaved on the supplied input.
 
+### Replay with a local evidence registry
+
+The report, case export and case verification commands accept a local
+evidence registry. Pass the original files to recheck the assessment.
+
+```bash
+textforensics case export --file essay.txt -o case.json --seal \
+  --declared-conditions conditions.json --evidence-registry registry.json \
+  --evidence-root artifacts --evidence-split fit.jsonl evaluation.jsonl \
+  --evidence-as-of 2026-11-06T00:00:00Z --evidence-max-age-days 90 --evidence-fpr-ceiling 0.05
+textforensics case verify case.sealed.zip --replay-local --text-file essay.txt \
+  --evidence-registry registry.json --evidence-root artifacts --evidence-split fit.jsonl evaluation.jsonl
+```
+
+`conditions.json` contains caller declarations such as
+`{"language":"en","domain_genre":"general","editing_regime":"human_only"}`.
+The registry identifies the detector evaluation. The artifact root contains
+the benchmark and run files referenced by that registry. The fit and
+evaluation arguments identify the JSONL documents used to compute sample
+and group disjointness. Each file stays on the machine running the command.
+
+The portable `evidence_registry.assessment` records the UTC assessment
+instant, age limit, FPR ceiling, verification requirement and a digest of
+the split proof. By default the assessment uses the report timestamp.
+A deterministic report with modern evidence needs a matching explicit
+`--fixed-timestamp` or `--evidence-as-of`. Resealing a report with a
+different display timestamp preserves the original assessment.
+
+Python callers may supply a single `DisjointnessProof` or a mapping from
+evidence record ID to its proof. Replay checks the same proof digest and
+re-reads the referenced files when the assessment used verification.
+Missing inputs yield `inconclusive`. A different proof or a referenced
+file whose bytes have changed yields `failed`. Earlier cases remain
+readable. Their recorded states may lack enough information to reproduce
+the original assessment policy.
+
 ## 1. Monitoring
 
 ### 1.1 Detector Health
