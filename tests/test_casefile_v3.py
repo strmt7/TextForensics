@@ -163,7 +163,9 @@ def test_v3_replay_binds_ceiling_and_original_probe_summary_across_case_formats(
             == "rederived"
         )
         missing = replay_case_file(case, validation_registry=registry)
+        assert missing["replay_outcome"] == "inconclusive"
         assert missing["scope"]["trust_map_states"] == "not_rederived"
+        assert replay_case_file(case)["replay_outcome"] == "inconclusive"
         assert "validation_longitudinal_not_supplied:trust_map_not_rederived" in missing["warnings"]
         different = {**probe, "corpus_fingerprint": "5" * 64}
         result = replay_case_file(case, validation_registry=registry, longitudinal=different)
@@ -196,6 +198,11 @@ def test_v3_replay_binds_ceiling_and_original_probe_summary_across_case_formats(
             json.loads(capsys.readouterr().out)["replay"]["scope"]["trust_map_states"]
             == "rederived"
         )
+        monkeypatch.setattr(sys, "argv", sys.argv[:-2])
+        assert main() == 2
+        replay = json.loads(capsys.readouterr().out)["replay"]
+        assert replay["replay_outcome"] == "inconclusive"
+        assert replay["scope"]["trust_map_states"] == "not_rederived"
 
 
 def test_v3_malformed_derivation_is_rejected_by_schema_and_reader():

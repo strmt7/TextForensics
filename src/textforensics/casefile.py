@@ -2654,6 +2654,10 @@ def replay_case_file(
                 for row in rows.values()
                 if isinstance(row, dict) and row.get("status") == "not_reproducible"
             )
+    trust_map = bundle.get("trust_map")
+    validation_summary = (
+        trust_map.get("evidence_registry") if isinstance(trust_map, Mapping) else None
+    )
     if errors:
         replay_outcome = "failed"
     elif (
@@ -2663,6 +2667,9 @@ def replay_case_file(
             trust_warnings
             and (
                 replay_local
+                or validation_registry is not None
+                or isinstance(validation_summary, Mapping)
+                and "derivation" in validation_summary
                 or isinstance(bundle.get("evidence_registry"), Mapping)
                 and "assessment" in bundle["evidence_registry"]
             )

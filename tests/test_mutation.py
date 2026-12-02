@@ -1011,7 +1011,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             96,
-            "7c9602d659ab0d527f3a8a9e0aa916fc4d3aa7de6ff22e5d1568d13c11113a33",
+            "451eb1335f55c59ba13001c43794f8b051f218821cca0bdb981924061feea303",
         ),
         "textforensics.cli": (
             10,

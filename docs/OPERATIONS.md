@@ -143,7 +143,8 @@ give all the same dimension states. For an older v3 map it infers the
 detector from the cited records when they identify one detector and
 version. For a newer map it can also rederive states for a detector
 with no registered records. A missing required probe summary leaves
-`scope.trust_map_states` at `not_rederived`. A changed bound summary
+`scope.trust_map_states` at `not_rederived`. Both file formats return
+`inconclusive` and exit code 2 for that check. A changed bound summary
 fails replay even when its clean-run count would give the same states.
 The digest covers the fields consumed by the assessment, including any
 watch. Rechecking upstream probe measurements requires their manifests.
