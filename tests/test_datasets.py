@@ -1851,6 +1851,81 @@ class DetectRLXMapperTests(unittest.TestCase):
         self.assertEqual(refined.regime, "mixed-origin")
         self.assertEqual(refined.source_id, f"detectrl-x:{DETECTRL_X_FILE}:3:refined")
 
+    def test_strategy_variants_share_the_original_source_in_split_checks(self) -> None:
+        import hashlib
+
+        from textforensics.benchmark import prove_disjointness
+
+        fit = map_row(
+            "detectrl_x",
+            dict(self.base, human_written_text="First.\r\nSecond."),
+            "binary",
+            "train",
+            row_index=7,
+        )
+        member = "Ternary/other-strategy.json"
+        variant = dict(
+            self.base,
+            split="test",
+            human_written_text="First.\nSecond.",
+            llm_generated_text="Different model response.",
+            llm_refined_text="Edited passage.",
+        )
+        evaluated = map_row(
+            "detectrl_x",
+            variant,
+            "ternary",
+            "test",
+            row_index=31,
+            source_file=member,
+        )
+        parent = "human-text:" + hashlib.sha256(b"First.\nSecond.").hexdigest()
+        self.assertEqual({row.source_document_id for row in fit + evaluated}, {parent})
+        self.assertEqual(evaluated[-1].source_id, f"detectrl-x:{member}:31:refined")
+        self.assertEqual(evaluated[-1].meta["file"], member)
+        other = map_row(
+            "detectrl_x",
+            dict(variant, human_written_text="Another source."),
+            "ternary",
+            "test",
+            row_index=31,
+            source_file=member,
+        )
+        self.assertNotEqual(other[0].source_document_id, parent)
+        spec = get_spec("detectrl_x")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            train_file, _ = write_sample_cache(spec, "binary", "train", fit[1:], cache_dir=root)
+            test_file, _ = write_sample_cache(
+                spec, "ternary", "test", evaluated[-1:], cache_dir=root
+            )
+            restored = read_sample_cache(spec, "ternary", "test", cache_dir=root)
+            self.assertEqual(restored, evaluated[-1:])
+            proof = prove_disjointness(train_file, test_file)
+            self.assertEqual(
+                (proof.status, proof.overlap_count, proof.group_overlap_count),
+                ("contaminated", 0, 1),
+            )
+
+            old_row = fit[0].to_jsonl()
+            del old_row["source_document_id"]
+            legacy = train_file.with_name("older.jsonl")
+            legacy.write_text(json.dumps(old_row) + "\n", encoding="utf-8")
+            recovered = read_sample_cache(
+                spec, "binary", "train", cache_dir=root, filename=legacy.name
+            )
+            self.assertEqual(recovered[0].to_jsonl(), old_row)
+
+    def test_source_file_requires_a_named_detectrl_x_member(self) -> None:
+        for value in ("", " "):
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(DatasetFetchError, "source_file"),
+            ):
+                map_row("detectrl_x", self.base, "binary", "train", row_index=0, source_file=value)
+        with self.assertRaisesRegex(DatasetFetchError, "only to DetectRL-X"):
+            map_row("beemo", {}, "default", "train", source_file="another.json")
+
     def test_missing_row_index_fails_closed(self) -> None:
         # No id field exists, so an index-less mapping would invent an
         # identity; refuse instead.

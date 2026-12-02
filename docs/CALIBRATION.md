@@ -92,6 +92,17 @@ if proof.status != "verified" or proof.group_overlap_count != 0:
 The proof records hashes of the files it checked. Held-out evaluation
 requires the inputs used for fitting and evaluation to match those hashes.
 
+New DetectRL-X caches carry two identifiers. `source_id` locates the
+specific observation by file, row and text field. `source_document_id`
+groups the human passage with its generated and refined variants using
+the canonical-LF digest of the original human text. Pass the upstream
+member as `source_file` to `map_row` when reading a strategy other than
+the default binary file. Preserve the parent ID when preparing the
+labeled benchmark JSONL. Older caches retain their original bytes and
+per-observation IDs. Rebuild them from the original pairs to recover
+parent groups before qualifying a cross-strategy split.
+[DetectRL-X research and source](RESEARCH.md#detectrl-x)
+
 ### 2.3 Dataset Fingerprinting
 
 `benchmark.py` fingerprints dataset files. The dataset hash covers their

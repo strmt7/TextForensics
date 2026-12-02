@@ -792,7 +792,8 @@ class NormalizedRow:
     human text, and None where the origin is ambiguous (mixed-origin rows
     carry their regime and coverage in ``meta`` instead of a clean label).
     ``text`` is the raw text as served; it lives only in the local cache,
-    never in a run artifact.
+    never in a run artifact. The optional source_document_id groups
+    related observations across rows, files and editing operations.
     """
 
     text: str
@@ -803,10 +804,11 @@ class NormalizedRow:
     source_id: str
     regime: str
     meta: dict[str, Any] = field(default_factory=dict)
+    source_document_id: str | None = None
 
     def to_jsonl(self) -> dict[str, Any]:
         """Serialise for the JSONL cache (benchmark-fingerprint format)."""
-        return {
+        row = {
             "text": self.text,
             "label": self.label,
             "dataset": self.dataset,
@@ -816,6 +818,9 @@ class NormalizedRow:
             "regime": self.regime,
             "meta": self.meta,
         }
+        if self.source_document_id is not None:
+            row["source_document_id"] = self.source_document_id
+        return row
 
 
 SPECS: dict[str, DatasetSpec] = {
@@ -1878,6 +1883,7 @@ def _map_detectrl_x(
         raise DatasetFetchError(f"detectrl_x: row split {row_split!r} != mapped split {split!r}")
     human_text = _require_text(row, "human_written_text", "detectrl_x")
     llm_text = _require_text(row, "llm_generated_text", "detectrl_x")
+    source_document_id = "human-text:" + canonical_text_sha256(human_text)
     meta: dict[str, Any] = {
         "lang": lang,
         "model": model,
@@ -1893,6 +1899,7 @@ def _map_detectrl_x(
             config=config,
             split=split,
             source_id=f"detectrl-x:{file}:{row_index}:human",
+            source_document_id=source_document_id,
             regime=REGIME_RAW,
             meta=dict(meta),
         ),
@@ -1903,6 +1910,7 @@ def _map_detectrl_x(
             config=config,
             split=split,
             source_id=f"detectrl-x:{file}:{row_index}:llm",
+            source_document_id=source_document_id,
             regime=REGIME_RAW,
             meta=dict(meta),
         ),
@@ -1917,6 +1925,7 @@ def _map_detectrl_x(
                 config=config,
                 split=split,
                 source_id=f"detectrl-x:{file}:{row_index}:refined",
+                source_document_id=source_document_id,
                 regime=REGIME_MIXED_ORIGIN,
                 meta=dict(meta),
             )
@@ -2027,6 +2036,7 @@ def map_row(
     split: str,
     *,
     row_index: int | None = None,
+    source_file: str | None = None,
 ) -> list[NormalizedRow]:
     """Normalise one raw server row to TextForensics rows.
 
@@ -2035,12 +2045,20 @@ def map_row(
     enforced here too: mapping is part of fetching, so an unresolved
     licence refuses before any row is normalised. ``row_index`` is the
     row's index in its source file; only DetectRL-X needs it (the file
-    has no id field), and its mapper fails closed without it.
+    has no id field), and its mapper fails closed without it. Supply the
+    upstream file name when reading a different DetectRL-X strategy.
     """
     spec = get_spec(key)
     require_licence(spec)
     if key == "detectrl_x":
-        return _map_detectrl_x(row, config, split, row_index=row_index)
+        file = DETECTRL_X_FILE if source_file is None else source_file
+        if not isinstance(file, str) or not file.strip():
+            raise DatasetFetchError(
+                "detectrl_x: source_file must be a non-empty upstream file name"
+            )
+        return _map_detectrl_x(row, config, split, row_index=row_index, file=file)
+    if source_file is not None:
+        raise DatasetFetchError("source_file applies only to DetectRL-X rows")
     return _MAPPERS[key](row, config, split)
 
 
@@ -2219,6 +2237,7 @@ def read_sample_cache(
                 source_id=data["source_id"],
                 regime=data["regime"],
                 meta=data.get("meta", {}),
+                source_document_id=data.get("source_document_id"),
             )
         )
     if declared_rows is not None and declared_rows != len(rows):

@@ -188,6 +188,13 @@ exact byte limit and rejected the same rows one byte below it. The
 original 879 MB corpus was outside this timing measurement.
 [Reader regressions](../tests/test_datasets.py) · [Benchmark design](RESEARCH.md#detectrl-x)
 
+The mapper now carries the human source digest through every strategy
+variant and the normalized cache round trip. A generated passage in the
+fit file and a different refined passage in the evaluation file produced
+zero exact text overlaps and one shared source. Use the actual upstream
+member name and rebuild older caches before cross-strategy evaluation.
+[Group-aware split checks](CALIBRATION.md#22-disjointness-verification)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
