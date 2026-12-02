@@ -830,3 +830,113 @@ class ValidateDisjointnessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_sample_manifest_rejects_replaced_repeated_and_missing_hashes_for_both_roles(tmp_path):
+    from dataclasses import replace
+
+    left, right = tmp_path / "left.jsonl", tmp_path / "right.jsonl"
+    left.write_text(
+        '{"label":"human","text":"One."}\n{"label":"human","text":"One."}\n{"label":"ai","text":"Two."}\n'
+    )
+    right.write_text('{"label":"ai","text":"Another passage."}\n')
+    right_fp = fingerprint_dataset(right, "right")
+    for include_label in (False, True):
+        original = fingerprint_dataset(left, "left", include_text=include_label)
+        assert verify_fingerprint(
+            left, replace(original, content_hashes=original.content_hashes[::-1])
+        )["valid"]
+        a, b = sorted(set(original.content_hashes), key=original.content_hashes.count)
+        for hashes in ((a, a, b), (), ("0" * 64,) * 3):
+            changed = replace(original, content_hashes=hashes)
+            checked = verify_fingerprint(left, changed)
+            assert not checked["valid"] and "Per-sample" in checked["errors"][0]
+            for first, second in (
+                ((left, changed), (right, right_fp)),
+                ((right, right_fp), (left, changed)),
+            ):
+                split = check_disjointness(*first, *second)
+                assert not split["verified"] and not split["disjoint"]
+                assert split["proof"]["status"] == "unknown"
+
+
+def test_label_inclusive_v1_manifest_matches_unlabelled_rows_and_exposes_relabelled_overlap(
+    tmp_path,
+):
+    first, second = tmp_path / "first.jsonl", tmp_path / "second.jsonl"
+    first.write_bytes(b'{"text":"Same\\r\\npassage."}\r\n')
+    second.write_bytes(b'{"text":"Same\\npassage.","label":"ai"}\n')
+    first_fp = fingerprint_dataset(first, "first", include_text=True)
+    second_fp = fingerprint_dataset(second, "second", include_text=True)
+    assert first_fp.sample_count == second_fp.sample_count == 1
+    assert first_fp.content_hashes != second_fp.content_hashes
+    assert verify_fingerprint(first, first_fp)["valid"]
+    result = check_disjointness(first, first_fp, second, second_fp)
+    assert result["verified"] and not result["disjoint"]
+    assert result["shared_samples"] == 1
+    assert result["shared_hashes"] == [_compute_content_hash("Same\npassage.")]
+
+
+def test_fingerprint_rejects_changed_bytes_during_legacy_mode_check(tmp_path, monkeypatch):
+    from textforensics import benchmark
+
+    path = tmp_path / "source.jsonl"
+    path.write_text('{"label":"human","text":"Original."}\n')
+    fp = fingerprint_dataset(path, "example", include_text=True)
+    compute = benchmark._compute_sample_hashes
+
+    def change_file_on_fallback(*args, **kwargs):
+        if kwargs.get("include_text"):
+            path.write_text('{"label":"ai","text":"Replacement."}\n')
+        return compute(*args, **kwargs)
+
+    monkeypatch.setattr(benchmark, "_compute_sample_hashes", change_file_on_fallback)
+    checked = verify_fingerprint(path, fp)
+    assert not checked["valid"] and any("changed" in error for error in checked["errors"])
+
+
+def test_archived_raw_cr_fingerprints_compare_with_canonical_text_across_encodings(tmp_path):
+    import hashlib
+    from dataclasses import replace
+
+    left, right = tmp_path / "windows.jsonl", tmp_path / "unix.jsonl"
+    text = "One\r\nTwo\rThree."
+    left.write_bytes((json.dumps({"label": "human", "text": text}) + "\r\n").encode())
+    right.write_text(json.dumps({"label": "ai", "text": "One\nTwo\nThree."}) + "\n")
+    current = fingerprint_dataset(left, "left")
+    right_fp = fingerprint_dataset(right, "right", include_text=True)
+    for fields in ({"text": text}, {"text": text, "label": "human"}):
+        raw = json.dumps(fields, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+        historic = replace(current, content_hashes=(hashlib.sha256(raw).hexdigest(),))
+        assert historic.content_hashes != current.content_hashes
+        assert verify_fingerprint(left, historic)["valid"]
+        compared = check_disjointness(left, historic, right, right_fp)
+        assert compared["verified"] and compared["shared_samples"] == 1
+        assert compared["shared_hashes"] == list(current.content_hashes)
+
+
+def test_fingerprint_reader_preserves_schema_and_sample_types(tmp_path):
+    from dataclasses import replace
+
+    import pytest
+
+    f = tmp_path / "file.jsonl"
+    f.write_text('{"label":"human","text":"One."}\n')
+    fp = fingerprint_dataset(f, "sample")
+    payload = fp.to_dict()
+    unversioned = dict(payload)
+    del unversioned["schema"]
+    assert DatasetFingerprint.from_dict(unversioned) == fp
+    for field, value in (
+        ("schema", "unrecognized"),
+        ("content_hashes", payload["content_hashes"][0]),
+        ("content_hashes", [1]),
+        ("sample_count", True),
+        ("sample_count", -1),
+    ):
+        with pytest.raises(ValueError):
+            DatasetFingerprint.from_dict({**payload, field: value})
+    source = list(fp.content_hashes)
+    authored = replace(fp, content_hashes=source)
+    source.clear()
+    assert authored.content_hashes == fp.content_hashes

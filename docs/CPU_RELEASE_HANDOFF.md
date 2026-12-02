@@ -32,7 +32,8 @@ AI-edited endpoints from OpAI-Bench. The built-in detector flagged zero
 in **both** groups. It abstained on 59 human and 57 edited documents.
 The six installs reproduced the complete aggregate artifact byte for
 byte. Each also preserved 120 historical diagnostic results and agreed
-with an independent graph traversal on 1,000 split comparisons.
+with an independent graph traversal on 1,000 split comparisons. A clean
+CPython 3.12 run passed 7,500 tests and 8,672 subtests with five skips.
 [Reproduction, source selection and counts](CALIBRATION.md#opai-bench-endpoint-pilot)
 
 1. Keep each source's revisions together when preparing new evidence.
@@ -439,6 +440,16 @@ The independent verifier handles both releases of the contract, and the
 benchmark defaults to v1 for existing consumers. An AI-only held-out
 test exercises the new result through the CLI and verifier.
 [Calibration guide](CALIBRATION.md)
+
+The v1 dataset fingerprint reader checks per-sample hash multiplicities
+as well as the file hash and row count. The old verifier accepted a
+replacement hash vector on an unchanged file. Replaying a historical
+manifest now matches one complete sample encoding, including label-aware
+and pre-canonical-LF archives. The overlap diagnostic compares canonical
+text even when the two manifests used different writers. Exercise
+duplicates, relabelled documents, unlabeled development rows and a file
+change between reads when maintaining this contract.
+[Manifest verification](CALIBRATION.md#24-benchmark-fingerprint-schema)
 
 The threshold solvers share cutoff enumeration and score counting. They
 retain their documented tie policies and saved artifact formats. A scored

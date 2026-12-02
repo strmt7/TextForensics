@@ -995,7 +995,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.benchmark": (
             45,
-            "444b6b18bee74b3ab4718912288cc6b61adf42bb8c80589019b764f09b51e4c4",
+            "485bac096e75980c169ac6ffe65b0d906c0b41d8e2c09a69658a41e814a21ade",
         ),
         "textforensics.bundle": (
             18,
@@ -1955,10 +1955,10 @@ class EquivalentBaselineTests(unittest.TestCase):
         # domain-equivalent; all seven positions moved +2 lines).
         bench = [e for e in unobservable if e["module"] == "textforensics.benchmark"]
         self.assertEqual(len(bench), 7)
-        self.assertEqual({e["occurrence"] for e in bench}, {0, 1, 2, 3, 9, 11, 12})
+        self.assertEqual({e["occurrence"] for e in bench}, {0, 1, 2, 3, 9, 12, 13})
         self.assertEqual(
             {tuple(e["start_pos"]) for e in bench},
-            {(41, 46), (41, 53), (720, 18), (788, 30), (796, 30)},
+            {(43, 46), (43, 53), (733, 18), (803, 30), (811, 30)},
         )
         self.assertEqual({e["source_text"] for e in bench}, {"1024", "True"})
         self.assertEqual(len({e["source_fingerprint"] for e in bench}), 3)
@@ -2251,7 +2251,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(bench_domain), 32)
         self.assertEqual(
             {e["occurrence"] for e in bench_domain},
-            {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13},
+            {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16},
             "occurrences must match the benchmark full-session dump "
             "(13 round-1 + 14 round-2 genuinely-equivalent survivors) "
             "plus the W2 proof and F2 re-proof appends, as re-derived "
@@ -2279,28 +2279,28 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {tuple(e["start_pos"]) for e in bench_domain},
             {
-                (41, 51),
-                (54, 54),
-                (110, 34),
-                (114, 18),
-                (121, 32),
-                (122, 32),
+                (43, 51),
+                (56, 54),
+                (112, 34),
+                (116, 18),
                 (123, 32),
-                (124, 40),
-                (125, 38),
-                (176, 54),
-                (177, 51),
-                (184, 36),
-                (185, 41),
-                (312, 35),
-                (313, 50),
-                (332, 35),
-                (434, 4),
-                (481, 34),
-                (524, 4),
-                (613, 19),
-                (613, 38),
-                (912, 44),
+                (124, 32),
+                (125, 32),
+                (126, 40),
+                (127, 38),
+                (178, 54),
+                (179, 51),
+                (186, 36),
+                (187, 41),
+                (314, 35),
+                (315, 50),
+                (334, 35),
+                (436, 4),
+                (483, 34),
+                (526, 4),
+                (615, 19),
+                (615, 38),
+                (971, 44),
             },
         )
         # The six chunk-size Mul entries share one position and function
@@ -2311,7 +2311,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             e for e in bench_domain if e["operator"].startswith("core/ReplaceBinaryOperator_Mul_")
         ]
         self.assertEqual(len(mul), 6)
-        self.assertEqual({tuple(e["start_pos"]) for e in mul}, {(41, 51), (434, 4), (524, 4)})
+        self.assertEqual({tuple(e["start_pos"]) for e in mul}, {(43, 51), (436, 4), (526, 4)})
         self.assertEqual({e["source_text"] for e in mul}, {"*"})
         self.assertEqual(len({e["source_fingerprint"] for e in mul}), 3)
         # The ten _metrics denominator-guard entries (Add_LShift / Add_BitOr
@@ -2325,7 +2325,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(guard), 10)
         self.assertEqual(
             {tuple(e["start_pos"]) for e in guard},
-            {(121, 32), (122, 32), (123, 32), (124, 40), (125, 38)},
+            {(123, 32), (124, 32), (125, 32), (126, 40), (127, 38)},
         )
         self.assertEqual({e["source_text"] for e in guard}, {"+"})
         self.assertEqual(len({e["source_fingerprint"] for e in guard}), 1)

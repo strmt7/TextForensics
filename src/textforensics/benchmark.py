@@ -14,6 +14,7 @@ import bisect
 import hashlib
 import json
 import math
+from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -29,6 +30,7 @@ from .ledger import canonical_text
 from .probe_metrics import wilson_ci
 
 CALIBRATION_SCHEMA = "textforensics.calibration/v1"
+FINGERPRINT_SCHEMA = "textforensics.dataset-fingerprint/v1"
 
 
 class DatasetFormatError(ValueError):
@@ -668,14 +670,21 @@ class DatasetFingerprint:
     created_at: str = ""
 
     def __post_init__(self) -> None:
-        """Set creation timestamp if not provided."""
+        """Snapshot sample hashes and set the creation time when omitted."""
+        if type(self.sample_count) is not int or self.sample_count < 0:
+            raise ValueError("sample_count must be a non-negative integer.")
+        if not isinstance(self.content_hashes, (list, tuple)) or not all(
+            isinstance(h, str) for h in self.content_hashes
+        ):
+            raise ValueError("content_hashes must be an array of strings.")
+        object.__setattr__(self, "content_hashes", tuple(self.content_hashes))
         if not self.created_at:
             object.__setattr__(self, "created_at", datetime.now(UTC).isoformat())
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize fingerprint to a dictionary."""
         return {
-            "schema": "textforensics.dataset-fingerprint/v1",
+            "schema": FINGERPRINT_SCHEMA,
             "name": self.name,
             "version": self.version,
             "split": self.split,
@@ -689,6 +698,10 @@ class DatasetFingerprint:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> DatasetFingerprint:
         """Deserialize fingerprint from a dictionary."""
+        if not isinstance(data, dict):
+            raise ValueError("Dataset fingerprint must be a JSON object.")
+        if data.get("schema", FINGERPRINT_SCHEMA) != FINGERPRINT_SCHEMA:
+            raise ValueError("Unsupported dataset fingerprint schema.")
         required = {"name", "version", "split", "dataset_hash"}
         missing = required - set(data.keys())
         if missing:
@@ -700,7 +713,7 @@ class DatasetFingerprint:
             split=data["split"],
             filters=data.get("filters", {}),
             sample_count=data.get("sample_count", 0),
-            content_hashes=tuple(data.get("content_hashes", [])),
+            content_hashes=data.get("content_hashes", ()),
             dataset_hash=data["dataset_hash"],
             created_at=data.get("created_at", ""),
         )
@@ -743,6 +756,8 @@ def _compute_sample_hashes(
     strict: bool = True,
     include_text: bool = False,
     update_digest: Callable[[bytes], None] | None = None,
+    text_projection: list[str] | None = None,
+    canonical_lf: bool = True,
 ) -> tuple[list[str], int]:
     """Compute sample hashes, optionally feeding the original bytes into a file digest.
 
@@ -775,7 +790,7 @@ def _compute_sample_hashes(
                 continue
 
             text = row.get("text", "")
-            if isinstance(text, str):
+            if canonical_lf and isinstance(text, str):
                 # Canonical LF before hashing (audit W6/ENG-08): the
                 # same logical text hashes identically whether the
                 # file stores it with CRLF or LF newlines. The stored
@@ -800,7 +815,13 @@ def _compute_sample_hashes(
             else:
                 continue
 
-            hashes.append(hashlib.sha256(content.encode("utf-8")).hexdigest())
+            sample_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+            hashes.append(sample_hash)
+            if text_projection is not None:
+                # Overlap always compares text independently of its reference label.
+                text_projection.append(
+                    _compute_content_hash(text) if isinstance(text, str) else sample_hash
+                )
             count += 1
 
     return hashes, count
@@ -856,6 +877,33 @@ def fingerprint_dataset(
     return DatasetFingerprint(**fingerprint_args)
 
 
+def _matching_sample_hashes(
+    path: Path, fingerprint: DatasetFingerprint, text_hashes: list[str], *, strict: bool
+) -> list[str] | None:
+    """Return comparable text hashes if one v1 writer reproduces the complete manifest."""
+    expected = Counter(fingerprint.content_hashes)
+    if Counter(text_hashes) == expected:
+        return text_hashes
+    # V1 omitted the label option and older writers preserved CR in text.
+    # Every alternate reading must still describe the identical file bytes.
+    for include_label, canonical_lf in ((True, True), (False, False), (True, False)):
+        digest = hashlib.sha256()
+        projection: list[str] = []
+        alternate, _ = _compute_sample_hashes(
+            path,
+            strict=strict,
+            include_text=include_label,
+            canonical_lf=canonical_lf,
+            update_digest=digest.update,
+            text_projection=projection,
+        )
+        if digest.hexdigest() != fingerprint.dataset_hash:
+            raise DatasetFormatError("Dataset changed while checking historical sample hashes.")
+        if Counter(alternate) == expected:
+            return projection
+    return None
+
+
 def verify_fingerprint(
     path: str | Path,
     fingerprint: DatasetFingerprint,
@@ -896,13 +944,24 @@ def verify_fingerprint(
     # Check sample count against the same bytes as the file hash.
     digest = hashlib.sha256()
     try:
-        _, count = _compute_sample_hashes(path, strict=strict, update_digest=digest.update)
+        hashes, count = _compute_sample_hashes(path, strict=strict, update_digest=digest.update)
     except Exception as exc:
         result["errors"].append(f"Failed to count samples: {exc}")
         return result
 
     if digest.hexdigest() != current_hash:
         result["errors"].append("Dataset changed between fingerprinting and sample verification.")
+
+    if not result["errors"]:
+        try:
+            matched = _matching_sample_hashes(path, fingerprint, hashes, strict=strict)
+        except (OSError, ValueError, TypeError) as exc:
+            result["errors"].append(f"Failed to verify per-sample content hashes: {exc}")
+        else:
+            if matched is not None:
+                count = len(matched)
+            elif count == fingerprint.sample_count:
+                result["errors"].append("Per-sample content hashes do not match the dataset.")
 
     if count != fingerprint.sample_count:
         result["errors"].append(
@@ -1002,12 +1061,23 @@ def check_disjointness(
 
     training_hash = digest1.hexdigest()
     evaluation_hash = digest2.hexdigest()
-    for role, fingerprint, actual_hash, count in (
-        ("path1", fp1, training_hash, count1),
-        ("path2", fp2, evaluation_hash, count2),
+    for role, fingerprint, actual_hash, count, path, hashes in (
+        ("path1", fp1, training_hash, count1, path1, hashes1_raw),
+        ("path2", fp2, evaluation_hash, count2, path2, hashes2_raw),
     ):
         if actual_hash != fingerprint.dataset_hash:
             result["errors"].append(f"File hash mismatch for {role}.")
+        else:
+            try:
+                matched = _matching_sample_hashes(path, fingerprint, hashes, strict=strict)
+            except (OSError, ValueError, TypeError) as exc:
+                result["errors"].append(f"Could not verify sample hashes for {role}: {exc}")
+            else:
+                if matched is None and count == fingerprint.sample_count:
+                    result["errors"].append(f"Per-sample content hash mismatch for {role}.")
+                elif matched is not None and matched is not hashes:
+                    hashes[:] = matched
+                    count = len(hashes)
         if count != fingerprint.sample_count:
             result["errors"].append(f"Sample count mismatch for {role}.")
     if result["errors"]:
@@ -1017,8 +1087,8 @@ def check_disjointness(
         result["proof"] = DisjointnessProof(
             status="unknown",
             overlap_count=-1,
-            training_count=count1,
-            evaluation_count=count2,
+            training_count=len(hashes1_raw),
+            evaluation_count=len(hashes2_raw),
             training_hash=training_hash,
             evaluation_hash=evaluation_hash,
             group_overlap_count=-1,

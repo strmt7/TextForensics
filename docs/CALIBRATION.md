@@ -151,6 +151,16 @@ Use a full `prove_disjointness` proof for held-out evaluation. The
 `name`, `version`, `split` and `filters`. The observed evidence fields
 are `sample_count`, `content_hashes`, `dataset_hash` and `created_at`.
 
+Verification checks every per-sample hash, including duplicate
+multiplicities. V1 writers could hash text alone or include its
+reference label, and writers predating canonical LF preserved carriage
+returns in the decoded text. The verifier accepts a complete manifest
+when one historical encoding reproduces it from the file identified
+by `dataset_hash`. It checks that digest on every additional read.
+The sample overlap diagnostic compares canonical text across the
+matched manifests, including when their writers used different encodings.
+A missing hash vector on a nonempty scored sample cannot pass verification.
+
 ---
 
 ## 3. Operating Point Selection
