@@ -788,10 +788,22 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # tested trust/policy, not casefile.) The v4 tests live in
     # test_casefile_v4.py; W3 Worker B tests live in
     # test_audit_w3_worker_b.py; the W3 kill tests live in
-    # test_audit_w3_worker_f_casefile.py.
+    # test_audit_w3_worker_f_casefile.py. Select the non-dataset groups
+    # from the shared W1 file. Its multi-buffer dataset test alone can
+    # exceed the case-file mutation timeout.
     "textforensics.casefile": [
         "tests/test_casefile.py",
-        "tests/test_w1_worker_d.py",
+        "tests/test_w1_worker_d.py::TestIF11DefaultRedaction",
+        "tests/test_w1_worker_d.py::TestIF11ExplicitOptIn",
+        "tests/test_w1_worker_d.py::TestC03WholeCasePrivacy",
+        "tests/test_w1_worker_d.py::TestC06SealRecordAfterRejection",
+        "tests/test_w1_worker_d.py::TestC12MalformedShapes",
+        "tests/test_w1_worker_d.py::TestCore07TrustCompleteness",
+        "tests/test_w1_worker_d.py::TestCasefileReplayMalformedRobustness",
+        "tests/test_w1_worker_d.py::TestObservatoryCallTimeRegistry",
+        "tests/test_analysis_profile.py::test_canonical_profile_matches_lf_in_reports_and_case_replay",
+        "tests/test_analysis_profile.py::test_legacy_replay_preserves_bare_cr_even_when_lf_matches_the_hash",
+        "tests/test_analysis_profile.py::test_explicit_invalid_profile_is_rejected_by_both_case_verifiers",
         "tests/test_casefile_v3.py",
         "tests/test_casefile_v4.py",
         "tests/test_audit_w2_worker_f_casefile.py",

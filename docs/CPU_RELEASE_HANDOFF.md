@@ -86,6 +86,19 @@ scores and avoids scanning all already-scored rows for each cutoff.
 
 ### Serial changes following the reference checkpoint
 
+- The mutation tests keep a position count and digest for each of the 46
+  modules. The 1,337 module-position pairs matched the earlier fixture
+  during conversion. Each of the 7,023 proofs still validates against its
+  source operator, span and occurrence. The test file went from 52,691 to
+  43,779 tokens with the `o200k_base` encoding.
+  [Mutation tests](../tests/test_mutation.py)
+- The case-file mutation scope includes the portable-profile regressions.
+  Dataset grammar cases in the shared test file run in the dataset and
+  full suites. The case-file baseline took 24.20 seconds on local Python
+  3.11 after the change. The earlier scope took 66.84 seconds, including
+  43.50 seconds for the dataset multi-buffer fixture, and hit the hosted
+  30-second limit.
+  [Mutation runner](../scripts/run_mutation.py)
 - Threshold fitting records the live built-in scorer. A requested detector ID
   or version that differs from that scorer is rejected before the dataset is
   read or a threshold artifact is written. The two CLI flags still let
@@ -283,6 +296,10 @@ See [installation profiles](INSTALLATION.md) and
 2. Reproduce each bug with synthetic or permitted input. Update the focused
    tests, then run the affected files and compare historical fixtures.
    Revalidate mutation proofs by operator and occurrence after source edits.
+   The baseline inventory test reports each changed module's position count
+   and digest. Refresh the tuple after reviewing the coordinates against
+   source and passing the live proof checks. The digest covers the sorted
+   unique `[line, column]` pairs as compact ASCII JSON.
 3. Run the full suite with temporary outputs outside the repository.
    Check all fourteen schemas and build the docs with warnings treated as
    errors. Retain test counts and explain skips. If the CI workflow changes,
