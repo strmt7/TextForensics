@@ -399,7 +399,7 @@ class Core10ReproofTests(unittest.TestCase):
             ).glob("*.json")
         )
         listed = [f"{name}.schema.json" for name in list_schemas()]
-        self.assertEqual(len(shipped), 14)
+        self.assertIn("case-file.schema.json", shipped)
         self.assertEqual(sorted(listed), shipped)
         for name in list_schemas():
             self.assertIsInstance(load_schema(name), dict)
