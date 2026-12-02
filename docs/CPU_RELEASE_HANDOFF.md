@@ -103,8 +103,15 @@ verified on fresh wheels from Python 3.11 through 3.15 and on the 3.12
 source install. Both distributions reproduced at the default epoch and
 at epoch zero. A shallow GitHub checkout reproduced the tested package
 bytes. The hosted benchmark passed 12 same-runner comparisons and nine
-end-to-end assertions.
-[Code checkpoint](https://github.com/strmt7/TextForensics/commit/e0522c9) · [Benchmark](https://github.com/strmt7/TextForensics/actions/runs/46861073725)
+end-to-end assertions. All 19 hosted CI jobs and 33 claims passed, and the
+mutation run caught 196 changes and validated four existing equivalents
+with zero unexplained survivors.
+[Code checkpoint](https://github.com/strmt7/TextForensics/commit/e0522c9) · [CI](https://github.com/strmt7/TextForensics/actions/runs/46861074798) · [Benchmark](https://github.com/strmt7/TextForensics/actions/runs/46861073725) · [Mutation run](https://github.com/strmt7/TextForensics/actions/runs/46861074474)
+
+The container checkpoint at `057f364` passed the same CPU test suite.
+The local coverage run measured 87.93% of Python statements and 81.90%
+of branches. The hosted container and reproducibility workflows passed.
+[Coverage and review priorities](ARCHITECTURE.md#december-2026-architecture-review) · [Container](https://github.com/strmt7/TextForensics/actions/runs/46864148017) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/46864148065)
 
 ## Completed implementation
 
