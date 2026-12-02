@@ -833,14 +833,14 @@ EXPECTED_PROBE_BM_PROVE_DISJOINTNESS = [
         ("bad-train-lenient",),
         (
             "ok",
-            "DisjointnessProof(status='verified', overlap_count=0, training_count=1, evaluation_count=6, training_hash='ae4fb3ddaf90f63a1713f5e26bf90b78b86743698c15b54d1beeb2d81615a084', evaluation_hash='a45be381ac5b9b3339f3bdea0da1057cb7faeb7033d59a3ec7c35d3633b5adc0', group_overlap_count=0, errors=('Line 2 is not valid JSON; skipped',))",
+            "DisjointnessProof(status='unknown', overlap_count=0, training_count=1, evaluation_count=6, training_hash='ae4fb3ddaf90f63a1713f5e26bf90b78b86743698c15b54d1beeb2d81615a084', evaluation_hash='a45be381ac5b9b3339f3bdea0da1057cb7faeb7033d59a3ec7c35d3633b5adc0', group_overlap_count=0, errors=('Line 2 is not valid JSON; skipped',))",
         ),
     ),
     (
         ("bad-eval-lenient",),
         (
             "ok",
-            "DisjointnessProof(status='verified', overlap_count=0, training_count=6, evaluation_count=1, training_hash='a45be381ac5b9b3339f3bdea0da1057cb7faeb7033d59a3ec7c35d3633b5adc0', evaluation_hash='ae4fb3ddaf90f63a1713f5e26bf90b78b86743698c15b54d1beeb2d81615a084', group_overlap_count=0, errors=('Line 2 is not valid JSON; skipped',))",
+            "DisjointnessProof(status='unknown', overlap_count=0, training_count=6, evaluation_count=1, training_hash='a45be381ac5b9b3339f3bdea0da1057cb7faeb7033d59a3ec7c35d3633b5adc0', evaluation_hash='ae4fb3ddaf90f63a1713f5e26bf90b78b86743698c15b54d1beeb2d81615a084', group_overlap_count=0, errors=('Line 2 is not valid JSON; skipped',))",
         ),
     ),
     (

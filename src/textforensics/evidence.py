@@ -973,6 +973,10 @@ class InferenceIdentity:
         )
 
 
+DISJOINTNESS_PROOF_V1 = "textforensics.disjointness-proof/v1"
+DISJOINTNESS_PROOF_V2 = "textforensics.disjointness-proof/v2"
+
+
 @dataclass(frozen=True, slots=True)
 class DisjointnessProof:
     """Sample/group-level disjointness proof (audit W2, CORE-01/CORE-06).
@@ -1014,8 +1018,9 @@ class DisjointnessProof:
     an unreadable file). Neither is validated here: the constructor
     cannot tell an unreadable file from a missing binding, and the
     eligibility predicate treats a missing or empty training hash as
-    unbound. Serialised form is ``textforensics.disjointness-proof/v1``
-    (see :meth:`to_dict`).
+    unbound. Version 1 uses the primary group and normalized text.
+    Version 2 counts source components linked by any declared identifier
+    or normalized text across the two input files.
     """
 
     status: str
@@ -1026,12 +1031,21 @@ class DisjointnessProof:
     evaluation_hash: str | None
     group_overlap_count: int = 0
     errors: tuple[str, ...] = ()
+    schema: str = field(default=DISJOINTNESS_PROOF_V1, repr=False)
 
     def __post_init__(self) -> None:
+        if self.schema not in (DISJOINTNESS_PROOF_V1, DISJOINTNESS_PROOF_V2):
+            raise EvidenceError("Unsupported disjointness proof schema.")
         if self.status not in ("verified", "unknown", "contaminated"):
             raise EvidenceError(
                 "DisjointnessProof status must be 'verified', 'unknown' or 'contaminated'."
             )
+        if (
+            self.schema == DISJOINTNESS_PROOF_V2
+            and self.status == "verified"
+            and (self.errors or self.group_overlap_count == -1)
+        ):
+            raise EvidenceError("A verified v2 split proof must check source groups for all rows.")
         for field_name in ("overlap_count", "group_overlap_count"):
             value = getattr(self, field_name)
             if isinstance(value, bool) or not isinstance(value, int) or value < -1:
@@ -1059,7 +1073,7 @@ class DisjointnessProof:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema": "textforensics.disjointness-proof/v1",
+            "schema": self.schema,
             "status": self.status,
             "overlap_count": self.overlap_count,
             "group_overlap_count": self.group_overlap_count,
@@ -1085,24 +1099,36 @@ class DisjointnessProof:
             evaluation_hash=payload.get("evaluation_hash"),
             group_overlap_count=payload.get("group_overlap_count", -1),
             errors=tuple(payload.get("errors", ())),
+            schema=payload.get("schema", DISJOINTNESS_PROOF_V1),
         )
 
 
 EvidenceProofs = DisjointnessProof | Mapping[str, DisjointnessProof]
 
 
-def split_proof_digest(proofs: EvidenceProofs | None) -> str | None:
-    """Identify the supplied split checks without copying local input details into cases."""
+def split_proof_digest(proofs: EvidenceProofs | None, *, legacy_form: bool = False) -> str | None:
+    """Identify the supplied split checks without copying local input details into cases.
+
+    For archived cases, the legacy representation preserves every measured
+    count, status and file hash when comparing a stronger proof with a v1 digest.
+    """
+
+    def payload(proof: DisjointnessProof) -> dict[str, Any]:
+        data = proof.to_dict()
+        if legacy_form:
+            data["schema"] = DISJOINTNESS_PROOF_V1
+        return data
+
     if proofs is None:
         return None
     if isinstance(proofs, DisjointnessProof):
-        return _sha256_payload(proofs.to_dict())
+        return _sha256_payload(payload(proofs))
     if not isinstance(proofs, Mapping) or not all(
         isinstance(key, str) and isinstance(proof, DisjointnessProof)
         for key, proof in proofs.items()
     ):
         raise EvidenceError("Expected a split proof or a mapping of evidence IDs to split proofs.")
-    return _sha256_payload({key: proof.to_dict() for key, proof in proofs.items()})
+    return _sha256_payload({key: payload(proof) for key, proof in proofs.items()})
 
 
 def validate_assessment_policy(max_age_days: int, fpr_ceiling: float) -> None:

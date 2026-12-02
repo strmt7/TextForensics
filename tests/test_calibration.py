@@ -2685,8 +2685,7 @@ class TestCalibrationMutationKillTestsRemainder:
 
     def test_contamination_invalid_line_skipped_cal(self):
         # Mutant [1583] (strict=False -> True) on the calibration
-        # side: one invalid-JSON line must be skipped, leaving the
-        # disjoint files valid; the mutant treats it as fatal.
+        # side: the readable rows still receive an overlap check.
         with tempfile.TemporaryDirectory() as tmp:
             cal_path = Path(tmp) / "calibration.jsonl"
             eval_path = Path(tmp) / "evaluation.jsonl"
@@ -2695,7 +2694,10 @@ class TestCalibrationMutationKillTestsRemainder:
                 _write_scored_rows_to(handle, "observation", "sample")
             _write_scored_rows(eval_path, "eval", "check")
             result = validate_no_contamination(cal_path, eval_path)
-            assert result["valid"] is True
+            assert result["valid"] is False
+            assert result["disjointness_status"] == "unknown"
+            assert result["proof"]["training_count"] == 8
+            assert result["group_overlap_count"] == 0
 
     def test_contamination_invalid_line_skipped_eval(self):
         # Mutant [1585] (strict=False -> True) on the test side:
@@ -2708,7 +2710,10 @@ class TestCalibrationMutationKillTestsRemainder:
             with eval_path.open("a", encoding="utf-8") as handle:
                 _write_scored_rows_to(handle, "eval", "check")
             result = validate_no_contamination(cal_path, eval_path)
-            assert result["valid"] is True
+            assert result["valid"] is False
+            assert result["disjointness_status"] == "unknown"
+            assert result["proof"]["evaluation_count"] == 8
+            assert result["group_overlap_count"] == 0
 
     def test_evaluate_threshold_hash_order(self):
         # Mutant [1244] (`==` -> `<=`) in the same-dataset guard:
@@ -3824,6 +3829,23 @@ class TestHeldOutDisjointnessAuditW2:
         assert result["evaluation_result"]["evaluation_mode"] == "diagnostic"
         assert result["evaluation_result"]["disjointness_status"] == "contaminated"
         assert result["evaluation_result"]["overlap_count"] == 2
+
+    def test_partial_evaluation_can_only_score_readable_rows_as_diagnostic(self, tmp_path):
+        cal_path = tmp_path / "fit.jsonl"
+        eval_path = tmp_path / "evaluation.jsonl"
+        _write_jsonl_rows(cal_path, [_AUDIT_HUMAN, _AUDIT_AI])
+        _write_jsonl_rows(eval_path, [{"label": "human", "text": "A separate field report."}])
+        with eval_path.open("a", encoding="utf-8") as handle:
+            handle.write("{\n")
+
+        with pytest.raises(ValueError, match="Disjointness could not be verified"):
+            run_calibration_evaluation(cal_path, eval_path, strict=False)
+        result = run_calibration_evaluation(cal_path, eval_path, strict=False, diagnostic=True)
+        evaluation = result["evaluation_result"]
+        assert evaluation["evaluation_mode"] == "diagnostic"
+        assert evaluation["disjointness_status"] == "unknown"
+        assert evaluation["evaluated"] == 1
+        assert result["validation"]["proof"]["errors"] == ["Line 2 is not valid JSON; skipped"]
 
     def test_validate_no_contamination_carries_proof(self, tmp_path):
         cal_path = tmp_path / "cal.jsonl"

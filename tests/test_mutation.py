@@ -932,7 +932,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.benchmark": (
             45,
-            "ce2cd583e51d0d16894759037c53f0f8384edb8b8d2776008eafcd60947bb24a",
+            "0c13213f819843a702958fa5766a65b733a4ef8d83d38e6f46ce90dc42149a31",
         ),
         "textforensics.bundle": (
             18,
@@ -944,11 +944,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "e1abc39c2361bcc51f3ae019c7ba871d3553efda2949b507bacade3f419a1e1a",
+            "59400f5f3f165f7b6051b8a3fa8882fdb79baa8620118a501080104a599943d1",
         ),
         "textforensics.casefile": (
             98,
-            "3f8e3bdca113ac085a356d606d9abaa3844a9cb7b5f7a43a8a40bf699820be87",
+            "0e8e30585c4586d3044273f260c2abbb48f6e6e002061a75b57f425c439d8aa0",
         ),
         "textforensics.cli": (
             10,
@@ -992,7 +992,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "3fe55e8432bded2dc3327296f98e3e74c050a7250ca7a1a8402de03419cd42c9",
+            "b040d05c45329628cd875300ac60de10775c8bef22131d81eeca5f891e31c363",
         ),
         "textforensics.execution_policy": (
             24,
@@ -1893,7 +1893,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual({e["occurrence"] for e in bench}, {0, 1, 2, 3, 10, 12, 13})
         self.assertEqual(
             {tuple(e["start_pos"]) for e in bench},
-            {(41, 46), (41, 53), (676, 18), (744, 30), (752, 30)},
+            {(41, 46), (41, 53), (706, 18), (774, 30), (782, 30)},
         )
         self.assertEqual({e["source_text"] for e in bench}, {"1024", "True"})
         self.assertEqual(len({e["source_fingerprint"] for e in bench}), 3)
@@ -1926,15 +1926,17 @@ class EquivalentBaselineTests(unittest.TestCase):
             },
         )
         # The two calibration entries share one position and function.
-        isotonic = [
+        beta_defaults = [
             e
             for e in unobservable
-            if e["module"] == "textforensics.calibration" and tuple(e["start_pos"]) == (457, 47)
+            if e["module"] == "textforensics.calibration"
+            and e["function"] == "CalibrationCurve._validate_parameters"
         ]
-        self.assertEqual(len(isotonic), 2)
-        self.assertEqual({e["occurrence"] for e in isotonic}, {36, 37})
-        self.assertEqual({e["source_text"] for e in isotonic}, {"0.0"})
-        self.assertEqual(len({e["source_fingerprint"] for e in isotonic}), 1)
+        self.assertEqual(len(beta_defaults), 2)
+        self.assertEqual(len({tuple(e["start_pos"]) for e in beta_defaults}), 1)
+        self.assertEqual({e["occurrence"] for e in beta_defaults}, {36, 37})
+        self.assertEqual({e["source_text"] for e in beta_defaults}, {"0.0"})
+        self.assertEqual(len({e["source_fingerprint"] for e in beta_defaults}), 1)
         # The calibration _coerce_label False entry (remainder wave).
         coerce_false = [
             e
@@ -1944,7 +1946,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(coerce_false), 1)
         self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1524, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1531, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False
@@ -1991,7 +1993,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in casefile_unobs},
-            {(1825, 73), (1886, 24), (2034, 25), (2034, 56), (2589, 16), (2591, 63)},
+            {(1825, 73), (1886, 24), (2034, 25), (2034, 56), (2592, 16), (2594, 63)},
         )
         self.assertEqual(
             {e["source_text"] for e in casefile_unobs},
@@ -2230,10 +2232,10 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (332, 35),
                 (414, 4),
                 (467, 34),
-                (483, 4),
-                (570, 19),
-                (570, 38),
-                (868, 44),
+                (510, 4),
+                (599, 19),
+                (599, 38),
+                (898, 44),
             },
         )
         # The six chunk-size Mul entries share one position and function
@@ -2244,7 +2246,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             e for e in bench_domain if e["operator"].startswith("core/ReplaceBinaryOperator_Mul_")
         ]
         self.assertEqual(len(mul), 6)
-        self.assertEqual({tuple(e["start_pos"]) for e in mul}, {(41, 51), (414, 4), (483, 4)})
+        self.assertEqual({tuple(e["start_pos"]) for e in mul}, {(41, 51), (414, 4), (510, 4)})
         self.assertEqual({e["source_text"] for e in mul}, {"*"})
         self.assertEqual(len({e["source_fingerprint"] for e in mul}), 3)
         # The ten _metrics denominator-guard entries (Add_LShift / Add_BitOr

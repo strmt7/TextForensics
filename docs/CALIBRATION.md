@@ -75,11 +75,14 @@ uses the middle and right columns of this diagram.
 `prove_disjointness` checks for shared text and shared source-document
 groups. Give excerpts and revisions of one source the same
 `source_document_id` and keep that group within one split. The accepted
-identifiers also include `document_id`, `source_id` and `group_id`. Use the
-same identifier field in both splits. The field name is part of the group key.
-Group matching compares whitespace- and case-normalized text across all
-rows, including rows with different or missing IDs. When the same group
-matches that text in both splits, the proof counts the overlap once.
+identifiers also include `document_id`, `source_id` and `group_id`. Use
+the same field and identifier namespace across splits. A matching value
+in the same field links the rows. Matching whitespace- and case-normalized
+text links rows even when IDs differ or are absent. Version 2 follows all
+these links transitively and counts each connected group spanning both
+files once. A unique per-row `source_id` can therefore coexist with a
+shared family `group_id`. The available identifiers determine which
+relationships the check can see.
 
 ```python
 from textforensics import prove_disjointness
@@ -91,6 +94,15 @@ if proof.status != "verified" or proof.group_overlap_count != 0:
 
 The proof records hashes of the files it checked. Held-out evaluation
 requires the inputs used for fitting and evaluation to match those hashes.
+With lenient parsing, readable rows can establish contamination. Skipped
+malformed rows leave disjointness unknown when no overlap is found.
+Select diagnostic mode explicitly to score the remaining valid rows.
+
+Archived v1 file proofs used the first available identifier per row
+alongside normalized text. A sealed v1 proof digest can replay with a
+v2 proof when every recorded measurement, status and file hash agrees.
+A newly discovered link or changed group count fails that comparison.
+Cases created with v2 require the v2 proof.
 
 New DetectRL-X caches carry two identifiers. `source_id` locates the
 specific observation by file, row and text field. `source_document_id`

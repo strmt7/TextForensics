@@ -69,7 +69,12 @@ from .benchmark import (
     prove_disjointness,
 )
 from .detectors import BuiltinHeuristicDetector
-from .evidence import DisjointnessProof, InferenceIdentity
+from .evidence import (
+    DISJOINTNESS_PROOF_V1,
+    DISJOINTNESS_PROOF_V2,
+    DisjointnessProof,
+    InferenceIdentity,
+)
 
 __all__ = [
     "CALIBRATION_SCHEMA",
@@ -121,7 +126,6 @@ THRESHOLD_CALIBRATION_SCHEMA = "textforensics.calibration/v1"
 #: Schema of the evaluation results produced by ``evaluate_threshold``.
 EVALUATION_RESULT_SCHEMA = "textforensics.evaluation-result/v1"
 EVALUATION_RESULT_V2_SCHEMA = "textforensics.evaluation-result/v2"
-_DISJOINTNESS_PROOF_SCHEMA = "textforensics.disjointness-proof/v1"
 #: Current calibration-curve contract (v3): temperature input semantics
 #: are explicit (``"probability"`` or ``"logit"``).  See module docstring.
 CURVE_SCHEMA = "textforensics.calibration-curve/v3"
@@ -1057,7 +1061,10 @@ class CalibrationArtifact:
     def _structured_disjointness_issues(self, payload: Any) -> list[str]:
         if not isinstance(payload, Mapping):
             return ["disjointness proof must be a mapping"]
-        if payload.get("schema", _DISJOINTNESS_PROOF_SCHEMA) != _DISJOINTNESS_PROOF_SCHEMA:
+        if payload.get("schema", DISJOINTNESS_PROOF_V1) not in (
+            DISJOINTNESS_PROOF_V1,
+            DISJOINTNESS_PROOF_V2,
+        ):
             return ["disjointness proof has an unsupported schema"]
         if "group_overlap_count" not in payload:
             return ["disjointness proof must record group_overlap_count"]
@@ -2264,6 +2271,8 @@ def run_calibration_evaluation(
                 "Calibration and evaluation datasets must be disjoint."
             )
     elif not validation["valid"] and not diagnostic:
+        if strict and proof.group_overlap_count >= 0 and proof.errors:
+            raise DatasetFormatError(proof.errors[0].removesuffix("; skipped") + ".")
         raise ValueError(
             "Disjointness could not be verified for calibration and "
             "evaluation datasets: "

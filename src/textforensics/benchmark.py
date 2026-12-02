@@ -24,7 +24,7 @@ from .analysis_input import CANONICAL_LF, AnalysisProfile, prepare_analysis_text
 from .atomic_io import atomic_write_bytes
 from .detectors import BuiltinHeuristicDetector, Detector, execute_detector, is_remote_detector
 from .engine import analyze_text
-from .evidence import DisjointnessProof
+from .evidence import DISJOINTNESS_PROOF_V2, DisjointnessProof
 from .ledger import canonical_text
 from .probe_metrics import wilson_ci
 
@@ -422,8 +422,9 @@ def _sample_and_group_hashes(
     does not hide it. The primary group uses the source identifier
     (``source_document_id`` / ``document_id`` /
     ``source_id`` / ``group_id``) when present and normalized text otherwise.
-    When supplied, ``group_pairs`` collects each primary group hash paired
-    with its whitespace/case-normalized text hash.
+    When supplied, ``group_pairs`` links every declared group identifier
+    to the row's whitespace/case-normalized text hash. The returned list
+    retains one primary hash per row for existing fingerprint callers.
     In strict mode an unparseable line raises. In lenient mode it is skipped
     and recorded in ``errors``.
     """
@@ -454,13 +455,12 @@ def _sample_and_group_hashes(
                 text = json.dumps(text, sort_keys=True, ensure_ascii=False)
             sample_hashes.append(_compute_content_hash(text))
             normalized = _normalize_text_for_group(text)
-            group_key = f"text:{normalized}"
+            group_keys = []
             for field_name in _GROUP_ID_FIELDS:
                 value = row.get(field_name)
                 if isinstance(value, str) and value.strip():
-                    group_key = f"id:{field_name}:{value.strip()}"
-                    break
-            group_hashes.append(
+                    group_keys.append(f"id:{field_name}:{value.strip()}")
+            row_groups = [
                 hashlib.sha256(
                     json.dumps(
                         {"group": group_key},
@@ -469,12 +469,39 @@ def _sample_and_group_hashes(
                         ensure_ascii=False,
                     ).encode("utf-8")
                 ).hexdigest()
-            )
+                for group_key in group_keys or [f"text:{normalized}"]
+            ]
+            group_hashes.append(row_groups[0])
             if group_pairs is not None:
                 normalized_hash = hashlib.sha256(normalized.encode("utf-8")).digest()
-                group_pairs.add((group_hashes[-1], normalized_hash))
+                group_pairs.update((group, normalized_hash) for group in row_groups)
             count += 1
     return sample_hashes, group_hashes, count, errors, digest.hexdigest()
+
+
+def _shared_source_components(
+    training: set[tuple[str, bytes]], evaluation: set[tuple[str, bytes]]
+) -> int:
+    """Count connected source groups that contain text from both splits."""
+    first_text: dict[str, bytes] = {}
+    parents: dict[bytes, bytes] = {}
+
+    def root(text: bytes) -> bytes:
+        while text in parents:
+            parent = parents[text]
+            if parent in parents:
+                parents[text] = parents[parent]
+            text = parent
+        return text
+
+    for pairs in (training, evaluation):
+        for group, text in pairs:
+            previous = first_text.setdefault(group, text)
+            if previous != text:
+                left, right = root(previous), root(text)
+                if left != right:
+                    parents[right] = left
+    return len({root(text) for _, text in training} & {root(text) for _, text in evaluation})
 
 
 def prove_disjointness(
@@ -486,15 +513,13 @@ def prove_disjointness(
     """Prove (or fail to prove) that two JSONL datasets are disjoint.
 
     Sample-level overlap catches reordered, relabelled and duplicated
-    rows. Group-level overlap catches repeated source IDs with changed text
-    and whitespace/case variants of the same text regardless of source ID.
-    A normalized-text match counts separately only when no shared group
-    already matches that text on both sides.
-    Any read/parse failure, or an empty side, yields status
-    ``"unknown"`` — never ``"verified"``.  With ``strict=False``
-    unparseable lines are skipped and recorded in ``errors``; the
-    proof then covers only the readable rows, which callers must weigh
-    (release-quality entry points use the strict default).
+    rows. Each declared source identifier links rows with the same value
+    in the same field. Normalized text also links rows across different
+    or absent identifiers. Version 2 counts each connected group that
+    spans both files once.
+    A read failure or empty side leaves the result unknown. With
+    ``strict=False``, readable rows can establish contamination. Skipped
+    malformed rows prevent a verified result even when those rows show no overlap.
     """
     training_path = Path(training_path)
     evaluation_path = Path(evaluation_path)
@@ -504,6 +529,7 @@ def prove_disjointness(
         training_hash = dataset_sha256(training_path)
     except OSError as exc:
         return DisjointnessProof(
+            schema=DISJOINTNESS_PROOF_V2,
             status="unknown",
             overlap_count=-1,
             training_count=0,
@@ -517,6 +543,7 @@ def prove_disjointness(
         evaluation_hash = dataset_sha256(evaluation_path)
     except OSError as exc:
         return DisjointnessProof(
+            schema=DISJOINTNESS_PROOF_V2,
             status="unknown",
             overlap_count=-1,
             training_count=0,
@@ -529,8 +556,8 @@ def prove_disjointness(
     train_group_pairs: set[tuple[str, bytes]] = set()
     eval_group_pairs: set[tuple[str, bytes]] = set()
     try:
-        train_samples, train_groups, train_count, train_errors, sampled_sha = (
-            _sample_and_group_hashes(training_path, strict=strict, group_pairs=train_group_pairs)
+        train_samples, _, train_count, train_errors, sampled_sha = _sample_and_group_hashes(
+            training_path, strict=strict, group_pairs=train_group_pairs
         )
         if sampled_sha != training_hash:
             raise DatasetFormatError(
@@ -538,6 +565,7 @@ def prove_disjointness(
             )
     except Exception as exc:
         return DisjointnessProof(
+            schema=DISJOINTNESS_PROOF_V2,
             status="unknown",
             overlap_count=-1,
             training_count=0,
@@ -548,7 +576,7 @@ def prove_disjointness(
             errors=(f"Could not read training samples: {exc}",),
         )
     try:
-        eval_samples, eval_groups, eval_count, eval_errors, sampled_sha = _sample_and_group_hashes(
+        eval_samples, _, eval_count, eval_errors, sampled_sha = _sample_and_group_hashes(
             evaluation_path, strict=strict, group_pairs=eval_group_pairs
         )
         if sampled_sha != evaluation_hash:
@@ -557,6 +585,7 @@ def prove_disjointness(
             )
     except Exception as exc:
         return DisjointnessProof(
+            schema=DISJOINTNESS_PROOF_V2,
             status="unknown",
             overlap_count=-1,
             training_count=train_count,
@@ -569,6 +598,7 @@ def prove_disjointness(
     errors = tuple(train_errors + eval_errors)
     if train_count == 0 or eval_count == 0:
         return DisjointnessProof(
+            schema=DISJOINTNESS_PROOF_V2,
             status="unknown",
             overlap_count=-1,
             training_count=train_count,
@@ -579,12 +609,12 @@ def prove_disjointness(
             errors=errors + ("An empty dataset cannot prove disjointness.",),
         )
     overlap = len(set(train_samples) & set(eval_samples))
-    shared_groups = set(train_groups) & set(eval_groups)
-    shared_texts = {text for _, text in train_group_pairs} & {text for _, text in eval_group_pairs}
-    texts_in_shared_groups = {text for _, text in train_group_pairs & eval_group_pairs}
-    group_overlap = len(shared_groups) + len(shared_texts - texts_in_shared_groups)
-    status = "contaminated" if (overlap or group_overlap) else "verified"
+    group_overlap = _shared_source_components(train_group_pairs, eval_group_pairs)
+    status = "unknown" if errors else "verified"
+    if overlap or group_overlap:
+        status = "contaminated"
     return DisjointnessProof(
+        schema=DISJOINTNESS_PROOF_V2,
         status=status,
         overlap_count=overlap,
         training_count=train_count,

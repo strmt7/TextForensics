@@ -17,6 +17,7 @@ from textforensics.detectors import BuiltinHeuristicDetector
 from textforensics.evidence import (
     ASSESSMENT_V1,
     ASSESSMENT_V2,
+    DISJOINTNESS_PROOF_V1,
     EvidenceRegistry,
     split_proof_digest,
 )
@@ -135,6 +136,41 @@ def test_resealed_case_uses_original_clock_policy_and_rechecks_local_inputs(evid
         changed["replay"]["checks"]["trust_map"]["trust_map"]["reason"]
         == "evidence_artifact_verification_failed"
     )
+
+
+@pytest.mark.parametrize("per_record", [False, True])
+def test_archived_split_proof_accepts_matching_new_measurements_only(
+    evidence, tmp_path, per_record
+):
+    registry, current = evidence
+    legacy = replace(current, schema=DISJOINTNESS_PROOF_V1)
+
+    def supplied(proof):
+        return {registry.records[0].evidence_id: proof} if per_record else proof
+
+    def sealed(proof):
+        bundle = build_forensic_bundle(
+            TEXT,
+            registry=registry,
+            disjointness=supplied(proof),
+            evidence_as_of=WHEN,
+            declared_conditions=CONDITIONS,
+            verify_evidence=True,
+            evidence_root=str(tmp_path),
+        )
+        return seal_case_file(bundle.to_dict())
+
+    archived = sealed(legacy)
+    options = {"registry": registry, "evidence_root": tmp_path}
+    assert (
+        replay_case_file(archived, disjointness=supplied(current), **options)["replay_outcome"]
+        == "reproduced"
+    )
+    contaminated = replace(current, status="contaminated", group_overlap_count=1)
+    for case, proof in ((archived, contaminated), (sealed(current), legacy)):
+        result = replay_case_file(case, disjointness=supplied(proof), **options)
+        assert result["replay_outcome"] == "failed"
+        assert result["checks"]["trust_map"]["trust_map"]["reason"] == "split_proof_digest_mismatch"
 
 
 def test_registry_only_cli_replay_and_selection_of_original_inputs(evidence, tmp_path):

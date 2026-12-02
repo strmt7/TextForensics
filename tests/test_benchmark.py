@@ -1801,6 +1801,76 @@ def test_normalized_text_overlap_with_different_source_ids(tmp_path, training_id
         benchmark_with_calibration_jsonl(evaluation, fitted, disjointness_proof=proof)
 
 
+def test_split_links_all_source_identifiers_and_counts_each_connected_group_once(tmp_path):
+    fit, evaluation = tmp_path / "fit.jsonl", tmp_path / "eval.jsonl"
+    _write_proof_rows(
+        fit,
+        [
+            {"label": "human", "text": "First draft.", "source_id": "r1", "group_id": "family-a"},
+            {
+                "label": "ai",
+                "text": "Another draft.",
+                "source_document_id": "a",
+                "group_id": "family-a",
+            },
+            {"label": "human", "text": "A different book.", "source_document_id": "b"},
+        ],
+    )
+    _write_proof_rows(
+        evaluation,
+        [
+            {
+                "label": "ai",
+                "text": "Edited first draft.",
+                "source_id": "r2",
+                "group_id": "family-a",
+            },
+            {"label": "human", "text": "Continuation.", "source_document_id": "a"},
+            {"label": "human", "text": "Another edition.", "source_document_id": "b"},
+        ],
+    )
+    for left, right in ((fit, evaluation), (evaluation, fit)):
+        proof = benchmark.prove_disjointness(left, right)
+        assert proof.to_dict()["schema"] == "textforensics.disjointness-proof/v2"
+        assert (proof.status, proof.overlap_count, proof.group_overlap_count) == (
+            "contaminated",
+            0,
+            2,
+        )
+    with pytest.raises(ValueError, match="source-group overlap"):
+        benchmark_with_calibration_jsonl(
+            evaluation,
+            calibrate_threshold_jsonl(fit),
+            disjointness_proof=benchmark.prove_disjointness(fit, evaluation),
+        )
+
+
+def test_secondary_group_cannot_be_hidden_by_distinct_source_ids(tmp_path):
+    fit, evaluation = tmp_path / "fit.jsonl", tmp_path / "eval.jsonl"
+    _write_proof_rows(fit, [{"text": "Draft entry.", "source_id": "one", "group_id": "family"}])
+    _write_proof_rows(
+        evaluation, [{"text": "Final copy.", "source_id": "two", "group_id": "family"}]
+    )
+    proof = benchmark.prove_disjointness(fit, evaluation)
+    assert (proof.status, proof.overlap_count, proof.group_overlap_count) == ("contaminated", 0, 1)
+    _write_proof_rows(evaluation, [{"text": "Unrelated.", "source_id": "family"}])
+    assert benchmark.prove_disjointness(fit, evaluation).status == "verified"
+
+
+def test_unreadable_rows_cannot_verify_a_file_split(tmp_path):
+    fit, evaluation = tmp_path / "fit.jsonl", tmp_path / "eval.jsonl"
+    _write_proof_rows(fit, [{"label": "human", "text": "A separate text."}])
+    evaluation.write_text('{"label":"human","text":"Different text."}\ninvalid\n', encoding="utf-8")
+    proof = benchmark.prove_disjointness(fit, evaluation, strict=False)
+    assert proof.status == "unknown" and proof.group_overlap_count == 0
+    assert proof.evaluation_count == 1 and proof.errors
+    assert calibration.validate_no_contamination(fit, evaluation)["valid"] is False
+    with pytest.raises(ValueError, match="all rows"):
+        replace(proof, status="verified")
+    with pytest.raises(ValueError, match="all rows"):
+        replace(proof, status="verified", errors=(), group_overlap_count=-1)
+
+
 def test_normalized_text_adds_only_overlap_unaccounted_for_by_shared_group(tmp_path):
     training = tmp_path / "training.jsonl"
     evaluation = tmp_path / "evaluation.jsonl"

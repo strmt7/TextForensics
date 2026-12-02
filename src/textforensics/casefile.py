@@ -2158,7 +2158,10 @@ def _replay_evidence_inputs(
     if assessment.split_proof_sha256 is not None:
         if disjointness is None:
             missing.append("split_proof")
-        elif split_proof_digest(disjointness) != assessment.split_proof_sha256:
+        elif (
+            split_proof_digest(disjointness) != assessment.split_proof_sha256
+            and split_proof_digest(disjointness, legacy_form=True) != assessment.split_proof_sha256
+        ):
             raise ValueError("split_proof_digest_mismatch")
         else:
             inputs["disjointness"] = disjointness

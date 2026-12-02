@@ -19,6 +19,15 @@ performance claims require its own versioned runs.
 
 ### Operating-point evidence
 
+Scikit-learn's grouped cross-validation guidance treats repeated
+observations from a subject as a unit when the evaluation targets unseen
+subjects. In a text corpus, excerpts and rewrites can share a source even
+when each row has a distinct locator. TextForensics now follows supplied
+source identifiers and normalized-text matches across the fit and
+evaluation files. Its overlap count measures linked source groups. An
+interval for a population still needs a justified sampling unit.
+[Scikit-learn grouped evaluation](https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-iterators-for-grouped-data) · [DetectRL-X authors' matched designs](https://aclanthology.org/2026.acl-long.1773/)
+
 The scikit-learn threshold guide describes how post-training cutoff
 selection changes decisions on a fixed score scale and why it requires its
 own validation data. TextForensics records the fitted rule and tie policy,

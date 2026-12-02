@@ -25,14 +25,26 @@ The case records the policy, assessment instant and proof digest. A holder
 with the same inputs can reproduce its Trust Map on another installation.
 [Configuration and replay](OPERATIONS.md#configuring-evidence-for-a-service)
 
-The source census at `b7010d6` parsed and tokenized 63 package Python
-files (57,620 lines), 51 engineering scripts (36,941 lines), and 266 Python
-test files (169,931 lines). It also parsed the tracked JSON and TOML
-records in the source and documentation scope, checked 25 YAML files and
-six JavaScript files, and parsed the browser template. The packaged
-schemas, executable checks and generated evidence inventories have their
-own validation paths. The detailed findings below focus on execution
-paths and cross-interface contracts.
+At `2a70262` the source census parsed, tokenized and compiled all 387
+tracked Python files (268,094 lines). These include 64 package files
+(58,920 lines), 51 engineering scripts (37,021), 270 test files (171,753),
+the build entry point (392) and the documentation configuration (8).
+All 106 JSON files, the JSONL fixture, seven TOML files, 25 YAML files,
+six JavaScript files and the browser template passed their syntax checks.
+The installed browser tests exercised the template and stylesheet at
+desktop and mobile widths. These checks cover file structure. The
+execution and compatibility checks below cover individual behaviors.
+[Source checkpoint](https://github.com/strmt7/TextForensics/commit/2a70262)
+
+The package has 174 distinct internal import edges at module or class
+scope, including conditional imports, with no cycle. Including imports
+inside functions gives 220 edges and one mutually reachable group of 11
+modules spanning analysis input, benchmarking, calibration, cases,
+detectors, the ledger, policy, schemas, trust, validation and verification.
+Keep that dependency direction visible when moving code between layers.
+The CLI parser (846 lines), web app factory (804) and CLI dispatcher
+(705) are the largest user-facing entry points. An operation with known
+inputs, outputs and exit codes can be extracted and checked independently.
 
 A clean CPython 3.12 coverage run on `2b4bdc9` exercised 20,903 of
 23,637 Python statements (88.43%) and 7,903 of 9,574 branches (82.55%)

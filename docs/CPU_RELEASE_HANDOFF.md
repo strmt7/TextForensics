@@ -229,6 +229,14 @@ invalid language tag, correction of the error message and horizontal
 fit. The form takes its options from the service's accepted vocabularies.
 [Browser workspace](INSTALLATION.md#using-the-browser-workspace) · [Interaction regressions](../tests/web_ui_interactions_harness.js)
 
+On the committed browser revision `2a70262` the clean CPU suite passed
+7,409 tests and 8,664 subtests with seven skips. Both distributions
+reproduced byte for byte, and Chromium repeated the desktop and mobile
+scenarios using the installed wheel. Installing the optional Prometheus
+parser separately exercised two of the skips and passed all 23 tests in
+that metrics module.
+[Browser checkpoint](https://github.com/strmt7/TextForensics/commit/2a70262) · [Source census](ARCHITECTURE.md#december-2026-architecture-review)
+
 ## Completed implementation
 
 | Phase | Delivered behavior | Evidence or code to inspect |
@@ -312,6 +320,16 @@ eligibility. Update the writers, readers, and independent checks together
 whenever a public result gains a version.
 
 ### 1. Version the benchmark metric and operating-point contracts
+
+The v2 file split proof follows every declared source identifier and
+normalized text. Previously, a distinct row locator could hide a shared
+`group_id` and mark excerpts from the same source as held out. The
+stronger check counts a connected source once, even when several links
+match. A separate row-by-row graph traversal agreed on 1,000 split
+comparisons on each of CPython 3.11 through 3.15. Two-sided case replay
+fixtures cover legacy and current proof digests. A lenient parse with
+unreadable rows can document observed overlap and cannot certify a
+disjoint file. [Split proof](CALIBRATION.md#22-disjointness-verification)
 
 Benchmark v2 is available through `--result-version 2`. It records the
 class and decision denominators and reports undefined rates as `null`.

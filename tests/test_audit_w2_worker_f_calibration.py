@@ -804,7 +804,14 @@ EXPECTED_PROBE_CAL_PIPELINE = [
     ("same-file-diag", ("ok", "diagnostic", True, 8, False, True)),
     ("bad-cal", ("raise", "DatasetFormatError", "Line 2 is not valid JSON.")),
     ("bad-cal-diag", ("raise", "DatasetFormatError", "Line 2 is not valid JSON.")),
-    ("bad-cal-nostrict", ("ok", "held_out", False, 0, True, False)),
+    (
+        "bad-cal-nostrict",
+        (
+            "raise",
+            "ValueError",
+            "Disjointness could not be verified for calibration and evaluation datasets: Line 2 is not valid JSON; skipped. Refusing to treat unverifiable datasets as held out.",
+        ),
+    ),
     ("bad-eval", ("raise", "DatasetFormatError", "Line 2 is not valid JSON.")),
     ("bad-eval-diag", ("raise", "DatasetFormatError", "Line 2 is not valid JSON.")),
     (
@@ -2615,49 +2622,49 @@ EXPECTED_PROBE_CAL_VALIDATE_NO_CONTAMINATION = [
         ("identical",),
         (
             "ok",
-            "{'valid': False, 'contamination_detected': True, 'calibration_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'test_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'shared_samples': -1, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v1', 'status': 'contaminated', 'overlap_count': 8, 'group_overlap_count': 8, 'training_count': 8, 'evaluation_count': 8, 'training_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'evaluation_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'errors': []}, 'disjointness_status': 'contaminated', 'group_overlap_count': 8, 'warning': 'Files are identical; all samples overlap'}",
+            "{'valid': False, 'contamination_detected': True, 'calibration_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'test_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'shared_samples': -1, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v2', 'status': 'contaminated', 'overlap_count': 8, 'group_overlap_count': 8, 'training_count': 8, 'evaluation_count': 8, 'training_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'evaluation_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'errors': []}, 'disjointness_status': 'contaminated', 'group_overlap_count': 8, 'warning': 'Files are identical; all samples overlap'}",
         ),
     ),
     (
         ("same-content",),
         (
             "ok",
-            "{'valid': False, 'contamination_detected': True, 'calibration_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'test_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'shared_samples': -1, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v1', 'status': 'contaminated', 'overlap_count': 8, 'group_overlap_count': 8, 'training_count': 8, 'evaluation_count': 8, 'training_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'evaluation_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'errors': []}, 'disjointness_status': 'contaminated', 'group_overlap_count': 8, 'warning': 'Files are identical; all samples overlap'}",
+            "{'valid': False, 'contamination_detected': True, 'calibration_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'test_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'shared_samples': -1, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v2', 'status': 'contaminated', 'overlap_count': 8, 'group_overlap_count': 8, 'training_count': 8, 'evaluation_count': 8, 'training_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'evaluation_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'errors': []}, 'disjointness_status': 'contaminated', 'group_overlap_count': 8, 'warning': 'Files are identical; all samples overlap'}",
         ),
     ),
     (
         ("extra-row",),
         (
             "ok",
-            "{'valid': False, 'contamination_detected': True, 'calibration_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'test_hash': 'daae14551d0359dfc71712a1575959637e8f8f91abeea9bfab2cc59b790686de', 'shared_samples': 8, 'shared_hashes': ['0d82533602249eb0607cbeb311f60df098d68c26e896deb67a880d7c5e0442cc', '1500500d9e5651566b6486fd77075bd8160738117b263f0d5f2a17264d105e9c', '2436b4b385742db954b839aa883525debb3727e6c81c60029102ca5890521dd3', '48264bc53bc9e7fa4f2f41bc0102f1b3312c41de4310ef467d187003e93ff9b8', '53f9ba950ebec904d2689db232133dd89c2064ede5dbfb8586628ef33022279c', '58e64065d774e725c0ac4c6067f4608c669af8960a025ed4cc00a15c40a885c4', '70f8f9f0870a500506acb5851d8195dcdcb8c338ed351687fa4ed9a97817408e', 'cf0b64e53a99989e55817f2a2915a44e22b9e6c06e21687ee251a89de09263a1'], 'proof': {'schema': 'textforensics.disjointness-proof/v1', 'status': 'contaminated', 'overlap_count': 8, 'group_overlap_count': 8, 'training_count': 8, 'evaluation_count': 9, 'training_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'evaluation_hash': 'daae14551d0359dfc71712a1575959637e8f8f91abeea9bfab2cc59b790686de', 'errors': []}, 'disjointness_status': 'contaminated', 'group_overlap_count': 8}",
+            "{'valid': False, 'contamination_detected': True, 'calibration_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'test_hash': 'daae14551d0359dfc71712a1575959637e8f8f91abeea9bfab2cc59b790686de', 'shared_samples': 8, 'shared_hashes': ['0d82533602249eb0607cbeb311f60df098d68c26e896deb67a880d7c5e0442cc', '1500500d9e5651566b6486fd77075bd8160738117b263f0d5f2a17264d105e9c', '2436b4b385742db954b839aa883525debb3727e6c81c60029102ca5890521dd3', '48264bc53bc9e7fa4f2f41bc0102f1b3312c41de4310ef467d187003e93ff9b8', '53f9ba950ebec904d2689db232133dd89c2064ede5dbfb8586628ef33022279c', '58e64065d774e725c0ac4c6067f4608c669af8960a025ed4cc00a15c40a885c4', '70f8f9f0870a500506acb5851d8195dcdcb8c338ed351687fa4ed9a97817408e', 'cf0b64e53a99989e55817f2a2915a44e22b9e6c06e21687ee251a89de09263a1'], 'proof': {'schema': 'textforensics.disjointness-proof/v2', 'status': 'contaminated', 'overlap_count': 8, 'group_overlap_count': 8, 'training_count': 8, 'evaluation_count': 9, 'training_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'evaluation_hash': 'daae14551d0359dfc71712a1575959637e8f8f91abeea9bfab2cc59b790686de', 'errors': []}, 'disjointness_status': 'contaminated', 'group_overlap_count': 8}",
         ),
     ),
     (
         ("bad-json-identical",),
         (
             "ok",
-            "{'valid': False, 'contamination_detected': True, 'calibration_hash': '65337391be022bb7e3afd0cb9619e4baaa5ca549a8c1771ae5570c6d1dfd2afb', 'test_hash': '65337391be022bb7e3afd0cb9619e4baaa5ca549a8c1771ae5570c6d1dfd2afb', 'shared_samples': -1, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v1', 'status': 'contaminated', 'overlap_count': 2, 'group_overlap_count': 2, 'training_count': 2, 'evaluation_count': 2, 'training_hash': '65337391be022bb7e3afd0cb9619e4baaa5ca549a8c1771ae5570c6d1dfd2afb', 'evaluation_hash': '65337391be022bb7e3afd0cb9619e4baaa5ca549a8c1771ae5570c6d1dfd2afb', 'errors': ['Line 3 is not valid JSON; skipped', 'Line 3 is not valid JSON; skipped']}, 'disjointness_status': 'contaminated', 'group_overlap_count': 2, 'warning': 'Files are identical; all samples overlap'}",
+            "{'valid': False, 'contamination_detected': True, 'calibration_hash': '65337391be022bb7e3afd0cb9619e4baaa5ca549a8c1771ae5570c6d1dfd2afb', 'test_hash': '65337391be022bb7e3afd0cb9619e4baaa5ca549a8c1771ae5570c6d1dfd2afb', 'shared_samples': -1, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v2', 'status': 'contaminated', 'overlap_count': 2, 'group_overlap_count': 2, 'training_count': 2, 'evaluation_count': 2, 'training_hash': '65337391be022bb7e3afd0cb9619e4baaa5ca549a8c1771ae5570c6d1dfd2afb', 'evaluation_hash': '65337391be022bb7e3afd0cb9619e4baaa5ca549a8c1771ae5570c6d1dfd2afb', 'errors': ['Line 3 is not valid JSON; skipped', 'Line 3 is not valid JSON; skipped']}, 'disjointness_status': 'contaminated', 'group_overlap_count': 2, 'warning': 'Files are identical; all samples overlap'}",
         ),
     ),
     (
         ("bad-utf8-identical",),
         (
             "ok",
-            "{'valid': False, 'contamination_detected': False, 'calibration_hash': '52b01b34294e25ca9b7bebc1cec9c7be8162390f26fc8e48551d3d3dd695633a', 'test_hash': '52b01b34294e25ca9b7bebc1cec9c7be8162390f26fc8e48551d3d3dd695633a', 'shared_samples': 0, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v1', 'status': 'unknown', 'overlap_count': -1, 'group_overlap_count': -1, 'training_count': 0, 'evaluation_count': 0, 'training_hash': '52b01b34294e25ca9b7bebc1cec9c7be8162390f26fc8e48551d3d3dd695633a', 'evaluation_hash': '52b01b34294e25ca9b7bebc1cec9c7be8162390f26fc8e48551d3d3dd695633a', 'errors': [\"Could not read training samples: 'utf-8' codec can't decode byte 0xff in position 33: invalid start byte\"]}, 'disjointness_status': 'unknown', 'group_overlap_count': -1, 'warning': \"Could not read training samples: 'utf-8' codec can't decode byte 0xff in position 33: invalid start byte\"}",
+            "{'valid': False, 'contamination_detected': False, 'calibration_hash': '52b01b34294e25ca9b7bebc1cec9c7be8162390f26fc8e48551d3d3dd695633a', 'test_hash': '52b01b34294e25ca9b7bebc1cec9c7be8162390f26fc8e48551d3d3dd695633a', 'shared_samples': 0, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v2', 'status': 'unknown', 'overlap_count': -1, 'group_overlap_count': -1, 'training_count': 0, 'evaluation_count': 0, 'training_hash': '52b01b34294e25ca9b7bebc1cec9c7be8162390f26fc8e48551d3d3dd695633a', 'evaluation_hash': '52b01b34294e25ca9b7bebc1cec9c7be8162390f26fc8e48551d3d3dd695633a', 'errors': [\"Could not read training samples: 'utf-8' codec can't decode byte 0xff in position 33: invalid start byte\"]}, 'disjointness_status': 'unknown', 'group_overlap_count': -1, 'warning': \"Could not read training samples: 'utf-8' codec can't decode byte 0xff in position 33: invalid start byte\"}",
         ),
     ),
     (
         ("partial-overlap-bad-json",),
         (
             "ok",
-            "{'valid': False, 'contamination_detected': True, 'calibration_hash': '2a1a34ef3a5295f62a01f265da98675096d4adac097216a0bb409fb9b758d9c5', 'test_hash': 'fa35c6c722e4a6a14009a2f653aa27b4c8524aabd87bf320ae55cd053064e175', 'shared_samples': 3, 'shared_hashes': ['22cefa64636aa4adbc9cf3ea0b3edca76120dbb95bc66a865542abeb25ee654f', '482f05dd24c14a9297a7e3ff1fae08b9954921521d2044f2ecb7ef7fba3a3c83', '824585fa8bb66cc29071ed5498864ff036e205ab4250089ce8543036f5cab133'], 'proof': {'schema': 'textforensics.disjointness-proof/v1', 'status': 'contaminated', 'overlap_count': 3, 'group_overlap_count': 3, 'training_count': 4, 'evaluation_count': 4, 'training_hash': '2a1a34ef3a5295f62a01f265da98675096d4adac097216a0bb409fb9b758d9c5', 'evaluation_hash': 'fa35c6c722e4a6a14009a2f653aa27b4c8524aabd87bf320ae55cd053064e175', 'errors': ['Line 5 is not valid JSON; skipped', 'Line 5 is not valid JSON; skipped']}, 'disjointness_status': 'contaminated', 'group_overlap_count': 3}",
+            "{'valid': False, 'contamination_detected': True, 'calibration_hash': '2a1a34ef3a5295f62a01f265da98675096d4adac097216a0bb409fb9b758d9c5', 'test_hash': 'fa35c6c722e4a6a14009a2f653aa27b4c8524aabd87bf320ae55cd053064e175', 'shared_samples': 3, 'shared_hashes': ['22cefa64636aa4adbc9cf3ea0b3edca76120dbb95bc66a865542abeb25ee654f', '482f05dd24c14a9297a7e3ff1fae08b9954921521d2044f2ecb7ef7fba3a3c83', '824585fa8bb66cc29071ed5498864ff036e205ab4250089ce8543036f5cab133'], 'proof': {'schema': 'textforensics.disjointness-proof/v2', 'status': 'contaminated', 'overlap_count': 3, 'group_overlap_count': 3, 'training_count': 4, 'evaluation_count': 4, 'training_hash': '2a1a34ef3a5295f62a01f265da98675096d4adac097216a0bb409fb9b758d9c5', 'evaluation_hash': 'fa35c6c722e4a6a14009a2f653aa27b4c8524aabd87bf320ae55cd053064e175', 'errors': ['Line 5 is not valid JSON; skipped', 'Line 5 is not valid JSON; skipped']}, 'disjointness_status': 'contaminated', 'group_overlap_count': 3}",
         ),
     ),
     (
         ("empty-side",),
         (
             "ok",
-            "{'valid': False, 'contamination_detected': False, 'calibration_hash': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'test_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'shared_samples': 0, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v1', 'status': 'unknown', 'overlap_count': -1, 'group_overlap_count': -1, 'training_count': 0, 'evaluation_count': 8, 'training_hash': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'evaluation_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'errors': ['An empty dataset cannot prove disjointness.']}, 'disjointness_status': 'unknown', 'group_overlap_count': -1, 'warning': 'An empty dataset cannot prove disjointness.'}",
+            "{'valid': False, 'contamination_detected': False, 'calibration_hash': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'test_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'shared_samples': 0, 'shared_hashes': [], 'proof': {'schema': 'textforensics.disjointness-proof/v2', 'status': 'unknown', 'overlap_count': -1, 'group_overlap_count': -1, 'training_count': 0, 'evaluation_count': 8, 'training_hash': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'evaluation_hash': 'bd419b45002a2a157afa27b235b8d292078b65f1f4e06f407826fae9fb72cc6f', 'errors': ['An empty dataset cannot prove disjointness.']}, 'disjointness_status': 'unknown', 'group_overlap_count': -1, 'warning': 'An empty dataset cannot prove disjointness.'}",
         ),
     ),
 ]
