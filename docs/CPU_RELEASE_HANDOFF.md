@@ -36,6 +36,15 @@ with an independent graph traversal on 1,000 split comparisons. A clean
 CPython 3.12 run passed 7,500 tests and 8,672 subtests with five skips.
 [Reproduction, source selection and counts](CALIBRATION.md#opai-bench-endpoint-pilot)
 
+The pilot reproduction checkpoint `77cd3c4` passed 7,502 CPU tests and
+8,679 subtests with five skips. All six installs of the dataset verifier
+accepted 180 manifests from each of the two historical fingerprint writers
+and detected changed sample entries. Operator registries now have a
+published structural schema. The runtime reader independently checks their
+content ID and measurement semantics. Registry summaries order active
+evaluations by UTC instant and preserve the original timestamp spelling.
+[Architecture review and coverage](ARCHITECTURE.md#december-2026-architecture-review) · [Registry commands](OPERATIONS.md#replay-with-a-local-evidence-registry)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.

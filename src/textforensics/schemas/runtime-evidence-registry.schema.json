@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/strmt7/TextForensics/schemas/runtime-evidence-registry.schema.json",
+  "title": "TextForensics runtime evidence registry",
+  "description": "Operator evidence for reports and Trust Map v2. The runtime reader also verifies supplied registry IDs, timestamp and path semantics, identifier uniqueness, and relationships between measurements.",
+  "type": "object",
+  "required": ["schema", "records"],
+  "properties": {
+    "schema": {"const": "textforensics.evidence-registry/v1"},
+    "registry_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "created_at_utc": {"$ref": "#/$defs/optionalText"},
+    "records": {"type": "array", "items": {"$ref": "#/$defs/record"}}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "optionalText": {"type": ["string", "null"], "pattern": "\\S"},
+    "notes": {"type": ["string", "null"]},
+    "texts": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+    "digest": {"type": "string", "pattern": "^\\s*[0-9a-f]{64}\\s*$"},
+    "fraction": {"type": "number", "minimum": 0, "maximum": 1},
+    "count": {"type": "integer", "minimum": 0},
+    "metric": {
+      "type": "object",
+      "required": ["value", "n"],
+      "properties": {
+        "value": {"$ref": "#/$defs/fraction"},
+        "n": {"type": "integer", "minimum": 1},
+        "ci_lower": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "ci_upper": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "method": {"$ref": "#/$defs/optionalText"}
+      },
+      "anyOf": [
+        {"properties": {"ci_lower": {"type": "null"}, "ci_upper": {"type": "null"}}},
+        {"required": ["ci_lower", "ci_upper"], "properties": {"ci_lower": {"type": "number"}, "ci_upper": {"type": "number"}}}
+      ],
+      "additionalProperties": false
+    },
+    "conditions": {
+      "type": "object",
+      "required": ["languages", "domains", "editing_regimes"],
+      "properties": {
+        "languages": {"$ref": "#/$defs/texts", "minItems": 1},
+        "domains": {"$ref": "#/$defs/texts", "minItems": 1},
+        "editing_regimes": {"type": "array", "minItems": 1, "items": {"enum": ["*", "human_only", "machine_only", "machine_then_human_edited", "machine_then_machine_paraphrased", "mixed"]}},
+        "min_words": {"type": ["integer", "null"], "minimum": 0},
+        "max_words": {"type": ["integer", "null"], "minimum": 0},
+        "generators": {"$ref": "#/$defs/texts"},
+        "generator_scope": {"enum": ["single", "multi", "representative", "unknown"]},
+        "human_populations": {"$ref": "#/$defs/texts"},
+        "notes": {"$ref": "#/$defs/notes"}
+      },
+      "additionalProperties": false
+    },
+    "slice": {
+      "type": "object",
+      "required": ["slice_id", "conditions", "n_human", "n_ai"],
+      "properties": {
+        "slice_id": {"$ref": "#/$defs/text"},
+        "conditions": {"$ref": "#/$defs/conditions"},
+        "n_human": {"$ref": "#/$defs/count"},
+        "n_ai": {"$ref": "#/$defs/count"},
+        "metrics": {
+          "type": "object",
+          "propertyNames": {"enum": ["accuracy", "auprc", "auroc", "brier", "ece", "fpr", "precision", "specificity", "tpr"]},
+          "additionalProperties": {"$ref": "#/$defs/metric"}
+        },
+        "threshold": {"type": ["number", "null"]},
+        "calibration_id": {"$ref": "#/$defs/optionalText"},
+        "limitations": {"$ref": "#/$defs/texts"}
+      },
+      "anyOf": [{"properties": {"n_human": {"minimum": 1}}}, {"properties": {"n_ai": {"minimum": 1}}}],
+      "if": {"required": ["metrics"], "properties": {"metrics": {"anyOf": [{"required": ["fpr"]}, {"required": ["tpr"]}]}}},
+      "then": {"required": ["threshold"], "properties": {"threshold": {"type": "number"}}},
+      "additionalProperties": false
+    },
+    "benchmark": {
+      "type": "object",
+      "required": ["name", "version", "fingerprint_sha256", "split", "license", "artifact_path", "artifact_sha256", "contamination_controls"],
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "version": {"$ref": "#/$defs/text"},
+        "fingerprint_sha256": {"$ref": "#/$defs/digest"},
+        "split": {"$ref": "#/$defs/text"},
+        "license": {"$ref": "#/$defs/text"},
+        "citation": {"type": "string"},
+        "artifact_path": {"$ref": "#/$defs/text"},
+        "artifact_sha256": {"$ref": "#/$defs/digest"},
+        "contamination_controls": {"$ref": "#/$defs/texts", "minItems": 1},
+        "notes": {"$ref": "#/$defs/notes"}
+      },
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["git_sha", "command", "environment_sha256", "executed_at_utc", "run_artifact_path", "run_artifact_sha256"],
+      "properties": {
+        "git_sha": {"type": "string", "pattern": "^\\s*[0-9a-f]{7,64}\\s*$"},
+        "command": {"$ref": "#/$defs/text"},
+        "environment_sha256": {"$ref": "#/$defs/digest"},
+        "executed_at_utc": {"$ref": "#/$defs/text"},
+        "run_artifact_path": {"$ref": "#/$defs/text"},
+        "run_artifact_sha256": {"$ref": "#/$defs/digest"},
+        "hardware": {"$ref": "#/$defs/notes"},
+        "runtime_seconds": {"type": ["number", "null"], "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "required": ["schema", "evidence_id", "detector_id", "detector_version", "detector_family", "evaluated_at_utc", "benchmark", "slices", "provenance"],
+      "properties": {
+        "schema": {"const": "textforensics.validation-evidence/v1"},
+        "evidence_id": {"$ref": "#/$defs/text"},
+        "detector_id": {"$ref": "#/$defs/text"},
+        "detector_version": {"$ref": "#/$defs/text"},
+        "detector_family": {"$ref": "#/$defs/text"},
+        "evaluated_at_utc": {"$ref": "#/$defs/text"},
+        "benchmark": {"$ref": "#/$defs/benchmark"},
+        "slices": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/slice"}},
+        "calibration_ids": {"$ref": "#/$defs/texts"},
+        "provenance": {"$ref": "#/$defs/provenance"},
+        "limitations": {"$ref": "#/$defs/texts"},
+        "status": {"enum": ["active", "retracted"]},
+        "supersedes": {"$ref": "#/$defs/optionalText"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

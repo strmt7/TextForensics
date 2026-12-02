@@ -469,6 +469,10 @@ def _valid_payloads() -> dict[str, dict]:
 
     return {
         "segment-anomaly-assessment": assess_segment_anomalies("One sentence.", threshold=0),
+        "runtime-evidence-registry": {
+            "schema": "textforensics.evidence-registry/v1",
+            "records": [],
+        },
         "evidence-registry": {
             "schema": "textforensics.evidence-registry/v1",
             "records": [],

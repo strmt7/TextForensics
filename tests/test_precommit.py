@@ -97,6 +97,7 @@ class TestValidateSchemas:
             "mixed-origin-report.schema.json",
             "probe-run.schema.json",
             "run-artifact.schema.json",
+            "runtime-evidence-registry.schema.json",
             "sealed-bundle-manifest.schema.json",
             "segment-anomaly-assessment.schema.json",
             "trust-map.schema.json",

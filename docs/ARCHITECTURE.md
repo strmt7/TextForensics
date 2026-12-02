@@ -25,34 +25,33 @@ The case records the policy, assessment instant and proof digest. A holder
 with the same inputs can reproduce its Trust Map on another installation.
 [Configuration and replay](OPERATIONS.md#configuring-evidence-for-a-service)
 
-At `2a70262` the source census parsed, tokenized and compiled all 387
-tracked Python files (268,094 lines). These include 64 package files
-(58,920 lines), 51 engineering scripts (37,021), 270 test files (171,753),
+At `77cd3c4` the source census parsed, tokenized and compiled all 388
+tracked Python files (269,510 lines). These include 64 package files
+(59,343 lines), 52 engineering scripts (37,117), 270 test files (172,650),
 the build entry point (392) and the documentation configuration (8).
-All 106 JSON files, the JSONL fixture, seven TOML files, 25 YAML files,
+All 107 JSON files, the JSONL fixture, seven TOML files, 25 YAML files,
 six JavaScript files and the browser template passed their syntax checks.
 The installed browser tests exercised the template and stylesheet at
-desktop and mobile widths. These checks cover file structure. The
-execution and compatibility checks below cover individual behaviors.
-[Source checkpoint](https://github.com/strmt7/TextForensics/commit/2a70262)
+desktop and mobile widths. The census covers file structure. Runtime
+and compatibility checks exercise particular paths through those files.
+[Source checkpoint](https://github.com/strmt7/TextForensics/commit/77cd3c416462e87d296b32601b3c4372179fbc0a)
 
-The package has 174 distinct internal import edges at module or class
+The package has 175 distinct internal import edges at module or class
 scope, including conditional imports, with no cycle. Including imports
-inside functions gives 220 edges and one mutually reachable group of 11
+inside functions gives 222 edges and one mutually reachable group of 11
 modules spanning analysis input, benchmarking, calibration, cases,
 detectors, the ledger, policy, schemas, trust, validation and verification.
-Keep that dependency direction visible when moving code between layers.
-The CLI parser (846 lines), web app factory (804) and CLI dispatcher
-(705) are the largest user-facing entry points. An operation with known
-inputs, outputs and exit codes can be extracted and checked independently.
+The CLI parser (866 lines), web app factory (804) and CLI dispatcher
+(573) are substantial user-facing entry points. Keep command inputs,
+outputs and exit codes covered when extracting behavior from them.
 
-A clean CPython 3.12 coverage run on `2b4bdc9` exercised 20,903 of
-23,637 Python statements (88.43%) and 7,903 of 9,574 branches (82.55%)
-across 64 package modules. The CLI had 201 uncovered statements. The
-report builder covered 293 of 298, the service evidence configuration
-64 of 66, and the in-process verifier 499 of 508. The standalone
-verifier runs in subprocesses and needs a separate coverage measurement.
-[Runtime checkpoint](https://github.com/strmt7/TextForensics/commit/2b4bdc9)
+The clean CPython 3.12.3 suite on that checkpoint passed 7,502 tests
+and 8,679 subtests with five skips. Parent-process coverage exercised
+21,175 of 23,878 package statements (88.68%) and 8,057 of 9,710 branches
+(82.98%). The CLI had 173 uncovered statements. The report builder
+covered 293 of 298, and the in-process verifier covered 532 of 543.
+The standalone verifier executes in subprocesses outside this measurement.
+[CPU verification and limitations](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 
 | Area | Finding and next implementation check |
 |---|---|

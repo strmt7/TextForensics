@@ -71,6 +71,7 @@ _SCHEMA_NAMES = {
     "mixed-origin-report": "mixed-origin-report.schema.json",
     "probe-run": "probe-run.schema.json",
     "run-artifact": "run-artifact.schema.json",
+    "runtime-evidence-registry": "runtime-evidence-registry.schema.json",
     "sealed-bundle-manifest": "sealed-bundle-manifest.schema.json",
     "segment-anomaly-assessment": "segment-anomaly-assessment.schema.json",
     "trust-map": "trust-map.schema.json",

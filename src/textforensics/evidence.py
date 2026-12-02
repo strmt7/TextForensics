@@ -2316,7 +2316,9 @@ class EvidenceRegistry:
     def summary(self) -> dict[str, Any]:
         detectors = self.detector_ids()
         active = [record for record in self._records if record.status == "active"]
-        dates = sorted(record.evaluated_at_utc for record in active)
+        by_evaluation = sorted(
+            active, key=lambda record: (record.evaluated_at, record.evaluated_at_utc)
+        )
         return {
             "schema": REGISTRY_SCHEMA,
             "registry_id": self._registry_id,
@@ -2326,8 +2328,8 @@ class EvidenceRegistry:
             "detector_ids": list(detectors),
             "detector_count": len(detectors),
             "slice_count": sum(len(record.slices) for record in self._records),
-            "earliest_evaluation": dates[0] if dates else None,
-            "latest_evaluation": dates[-1] if dates else None,
+            "earliest_evaluation": by_evaluation[0].evaluated_at_utc if by_evaluation else None,
+            "latest_evaluation": by_evaluation[-1].evaluated_at_utc if by_evaluation else None,
         }
 
     def to_dict(self) -> dict[str, Any]:

@@ -15,6 +15,9 @@ from textforensics.benchmark import prove_disjointness
 from textforensics.casefile import replay_case_file, seal_case_file
 from textforensics.detectors import BuiltinHeuristicDetector
 from textforensics.evidence import (
+    ALLOWED_EDITING_REGIMES,
+    ALLOWED_GENERATOR_SCOPES,
+    ALLOWED_METRICS,
     ASSESSMENT_V1,
     ASSESSMENT_V2,
     DISJOINTNESS_PROOF_V1,
@@ -25,7 +28,7 @@ from textforensics.evidence import (
     split_proof_digest,
 )
 from textforensics.report import build_forensic_bundle
-from textforensics.schema import validate_forensic_bundle
+from textforensics.schema import load_schema, validate, validate_forensic_bundle
 from textforensics.sealed_bundle import pack_sealed_bundle, verify_sealed_bundle
 
 TEXT = "We counted the samples again before writing the measurements in the station notebook. " * 12
@@ -89,6 +92,86 @@ def test_malformed_record_cannot_establish_coverage_or_provenance(path, value):
     parent[path[-1]] = value
     with pytest.raises(EvidenceError):
         EvidenceRegistry.from_dict(registry)
+
+
+def test_runtime_registry_schema_accepts_the_writer_and_distinguishes_other_registry_types():
+    pytest.importorskip("jsonschema")
+    runtime = EvidenceRegistry([_v2_record()]).to_dict()
+    name = "runtime-evidence-registry"
+    assert validate(runtime, name) == []
+    assert EvidenceRegistry.from_dict(runtime).to_dict() == runtime
+    assert validate(runtime, "evidence-registry")
+    assert validate(runtime, "validation-registry")
+
+    index = {
+        "schema": runtime["schema"],
+        "records": [
+            {
+                "evidence_record_id": "EV-20261106-demo",
+                "run_artifact": "runs/demo.json",
+                "run_artifact_sha256": "a" * 64,
+            }
+        ],
+    }
+    assert validate(index, "evidence-registry") == []
+    assert validate(index, name)
+    empty = {"schema": runtime["schema"], "records": []}
+    assert validate(empty, name) == validate(empty, "evidence-registry") == []
+
+    fields = load_schema(name)["$defs"]
+    assert set(fields["slice"]["properties"]["metrics"]["propertyNames"]["enum"]) == ALLOWED_METRICS
+    conditions = fields["conditions"]["properties"]
+    assert set(conditions["editing_regimes"]["items"]["enum"]) == ALLOWED_EDITING_REGIMES
+    assert set(conditions["generator_scope"]["enum"]) == ALLOWED_GENERATOR_SCOPES
+    runtime["registry_id"] = "0" * 64
+    assert validate(runtime, name) == []
+    with pytest.raises(EvidenceError, match="hash"):
+        EvidenceRegistry.from_dict(runtime)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("conditions", "languages"), "*en"),
+        (("conditions",), None),
+        (("metrics", "fpr", "ci_upper"), None),
+        (("threshold",), None),
+        (("n_human",), -1),
+    ],
+)
+def test_runtime_registry_schema_rejects_malformed_measurements(path, value):
+    pytest.importorskip("jsonschema")
+    payload = EvidenceRegistry([_v2_record()]).to_dict()
+    del payload["registry_id"]
+    field = payload["records"][0]["slices"][0]
+    for key in path[:-1]:
+        field = field[key]
+    field[path[-1]] = value
+    assert validate(payload, "runtime-evidence-registry")
+    with pytest.raises(EvidenceError):
+        EvidenceRegistry.from_dict(payload)
+
+
+def test_registry_summary_orders_active_evaluations_by_instant_and_preserves_spelling():
+    times = (
+        "2026-03-01T00:15:00+02:00",
+        "2026-02-28T23:15:00Z",
+        "2026-02-28T23:15:00.500Z",
+        "2026-02-28T18:15:00.500-05:00",
+    )
+    base = _v2_record()
+    records = [replace(base, evidence_id=str(i), evaluated_at_utc=t) for i, t in enumerate(times)]
+    records.append(
+        replace(
+            base, evidence_id="retired", evaluated_at_utc="2020-01-01T00:00:00Z", status="retracted"
+        )
+    )
+    for order in (records, reversed(records)):
+        summary = EvidenceRegistry(order).summary()
+        assert summary["earliest_evaluation"] == times[0]
+        assert summary["latest_evaluation"] == times[2]
+    no_active = EvidenceRegistry([records[-1]]).summary()
+    assert no_active["earliest_evaluation"] is no_active["latest_evaluation"] is None
 
 
 def test_registry_snapshot_owns_slice_metrics_and_declared_sequences():

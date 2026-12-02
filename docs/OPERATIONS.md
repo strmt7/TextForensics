@@ -83,6 +83,22 @@ textforensics case verify case.sealed.zip --replay-local --text-file essay.txt \
   --evidence-registry registry.json --evidence-root artifacts --evidence-split fit.jsonl evaluation.jsonl
 ```
 
+To check the registry structure before an export, install the optional
+`jsonschema` dependency and run the matching command. The first two
+formats use the same historical outer `schema` value. Their populated
+records describe different things.
+
+| Input file | Command | What the records describe |
+|---|---|---|
+| Operator registry for `--evidence-registry` | `textforensics schema validate --type runtime-evidence-registry registry.json` | Detector evaluations, slices, measurements and run provenance |
+| Publication index | `textforensics schema validate --type evidence-registry docs/evidence/registry.json` | Claim artifact paths and digests |
+| Validation registry from the validation API | `textforensics schema validate --type validation-registry validation.json` | Records produced by `ValidationRegistry` |
+
+A successful schema check establishes the JSON structure. Loading the
+operator registry also checks its supplied content ID, timestamp values,
+unique record and slice IDs, and measurement relationships. Case replay
+can then check the original evidence files and split.
+
 `conditions.json` contains caller declarations such as
 `{"language":"en","domain_genre":"general","editing_regime":"human_only"}`.
 The registry identifies the detector evaluation. The artifact root contains
