@@ -213,6 +213,22 @@ Options: `--detector-id` (default `textforensics/builtin-heuristic`),
 `--allow-remote` (off by default; core is local-first),
 `--dry-run`.
 
+### Saving drift output
+
+Use a separate output file when saving a snapshot or a report. `snapshot`,
+`compare` and `report` protect the selected probe corpus, including the
+bundled default. `compare` and `report` also protect both input snapshots.
+
+For `drift run`, the manifest, probe text file, holdback file and selected
+registry are reserved inputs. The command reserves names matching
+`run-*.json` directly inside the selected history directory for its
+append-only publisher. A normal run writes its own history entry and can
+also export a copy with `--output`. A dry run can export to a separate file
+with `--output` without adding a history entry or changing registry status.
+
+An output path that resolves to an input or a reserved history entry
+returns exit code 3. This includes symbolic links to such files.
+
 ## Run manifest fields (`textforensics.probe-run/v1`)
 
 `run_id`, `run_at_utc`, `scope`, `corpus_version`,

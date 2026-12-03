@@ -1261,16 +1261,45 @@ and six affected equivalent mutants passed the targeted suite. The clean
 CPU suite passed 7,591 tests and 8,727 subtests with five Windows or
 optional-tool skips.
 
-The next output-path checks cover the drift observatory. Temporary
-fixtures confirmed that `snapshot` can replace its custom corpus and
-that `compare` and `report` can replace their corpus or either snapshot.
-`drift run --dry-run` can also replace its manifest, probe text file or
-holdback file when they are supplied as the explicit output. A separate
-fixture reproduced replacement of an existing history file with a
-different run identity. Check input paths before running probes and
-reserve history manifest names for the append-only publisher. Exercise
-stdout, a separate output and normal run-history publication in the
-installed compatibility tests.
+##### Drift input files and run history
+
+The drift dispatcher checks explicit output paths before writing snapshots
+or reports. `snapshot` protects the packaged or custom corpus. `compare`
+and `report` protect the corpus and both snapshots. `drift run` checks the
+manifest, probe text file, holdback file and selected registry before
+reading corpus data. It reserves the history loader's `run-*.json`
+namespace before detector discovery or scoring, including symbolic links
+to the directory or a history entry. A normal run can still write its
+append-only entry and export the same bytes to a separate file. A dry run
+can export using an ordinary name without adding history.
+[CLI revision](https://github.com/strmt7/TextForensics/commit/31f6de894d65b40a1dab3bd0fcc303ba01dfeabb) · [Output guidance](OBSERVATORY.md#saving-drift-output) · [Python path matching](https://docs.python.org/3/library/pathlib.html#pathlib.Path.glob)
+
+Clean wheels on Python 3.11–3.15 and a source install on 3.12 matched the
+previous release candidate across ten valid output cases per install.
+Each used the same 400 synthetic probe items and verified that a published
+run created exactly one history entry, that the exported copy was byte
+identical, and that dry-run export left history empty. Each rejected 16
+collisions and preserved the original bytes. The comparison accounted for
+timestamps and generated run IDs. All ten CLI mutation coordinates
+validated, and six affected equivalent mutants passed the targeted suite.
+The clean CPU suite passed 7,595 tests and 8,734 subtests with five Windows
+or optional-tool skips. Two clean builds produced identical wheels and
+source archives, and both artifacts passed strict package metadata checks.
+
+##### Probe-run source revision
+
+An installed wheel running from a disposable unrelated Git checkout
+recorded that checkout's `HEAD` in the probe manifest's `code_sha` field.
+The same wheel outside Git recorded `unknown` despite carrying verified
+build metadata. Reuse the installed build identity for `code_sha` and
+retain `unknown` when the runtime source revision cannot be verified.
+Exercise a clean source checkout, a wheel, a source-archive install and
+an installed package invoked from an unrelated checkout. Confirm that
+the change is confined to new manifest provenance and that existing
+run manifests remain readable. The Python Packaging specification
+provides an exact VCS commit only for VCS-direct installs. TextForensics'
+embedded build identity also covers ordinary wheel and source-archive
+installs. [Git revision lookup](https://git-scm.com/docs/git-rev-parse) · [Python Packaging direct URL origin](https://packaging.python.org/en/latest/specifications/direct-url/) · [Direct URL fields](https://packaging.python.org/en/latest/specifications/direct-url-data-structure/)
 
 ##### Measuring the reviewer workflow
 

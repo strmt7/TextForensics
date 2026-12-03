@@ -158,6 +158,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - Reports and benchmark tools reject output paths that resolve to an
   input. This also protects configured report evidence, both datasets in
   `check`, and the optional development dataset in `benchmark-native`.
+- Drift commands reject output paths that resolve to a probe corpus,
+  input snapshot, frozen corpus file or validation registry. `drift run`
+  reserves `run-*.json` in its history directory for the append-only publisher.
 
 - Input condition extraction v2 matches domain cues on word boundaries.
   Archived conditions retain their recorded extraction version.
