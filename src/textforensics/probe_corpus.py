@@ -26,7 +26,7 @@ import hashlib
 import json
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +44,8 @@ PROBE_CORPUS_DIR_NAME = "probe-corpus"
 CORPUS_FILE_NAME = "corpus.jsonl"
 HOLDBACK_FILE_NAME = "holdback.jsonl"
 MANIFEST_FILE_NAME = "manifest.json"
+VIEWER_SOURCE_INPUT_FORMAT = "viewer-jsonl"
+DATASET_FILE_SOURCE_INPUT_FORMAT = "dataset-file"
 
 # The 8 slices shipped in v1.0.0, in manifest order. The ninth
 # prescribed slice (human-non-native/esl) is cut — see the module
@@ -275,7 +277,7 @@ class ProbeCorpusItem:
         """Parse one item from a stored corpus manifest.
 
         Args:
-            data: Item metadata from the v1 manifest object.
+            data: Item metadata from a frozen manifest object.
 
         Returns:
             A record with normalized strings and integer counts.
@@ -283,8 +285,11 @@ class ProbeCorpusItem:
         Raises:
             KeyError: Required item metadata is missing.
             TypeError: A count cannot be converted to an integer.
-            ValueError: A field is unknown or a numeric value is invalid.
+            ValueError: The item is not an object, a field is unknown, or a
+                numeric value is invalid.
         """
+        if not isinstance(data, dict):
+            raise ValueError("probe corpus item must be a JSON object")
         known = {
             "item_id",
             "slice",
@@ -344,8 +349,8 @@ class ProbeCorpusManifest:
     SHA-256 of the holdback file bytes; ``corpus_file_sha256`` the
     SHA-256 of the corpus file bytes. ``sources`` records, per slice,
     the dataset, licence, sampling plan and filter that produced the
-    items, so a rebuild from this manifest reproduces identical
-    hashes.
+    items. V2 sources can also record a digest and an upstream commit
+    for the input used by the builder.
     """
 
     version: str
@@ -420,8 +425,11 @@ class ProbeCorpusManifest:
         Raises:
             KeyError: Required manifest or item metadata is missing.
             TypeError: A field has a type that cannot be converted.
-            ValueError: The format, a field name, or a numeric value is invalid.
+            ValueError: The manifest is not an object, or its format, a
+                field name, or a numeric value is invalid.
         """
+        if not isinstance(data, dict):
+            raise ValueError("probe corpus manifest must be a JSON object")
         known = {
             "version",
             "created_at_utc",
@@ -515,6 +523,52 @@ def build_manifest(
     )
 
 
+def _verify_source_inputs(manifest: ProbeCorpusManifest) -> list[str]:
+    """Check the shape and slice assignments of optional v2 source records.
+
+    Args:
+        manifest: Grouped corpus metadata and selected items.
+
+    Returns:
+        Diagnostics for invalid source input records or item assignments.
+    """
+    locations: dict[str, set[tuple[str, str, str]]] = {}
+    for item in manifest.items:
+        locations.setdefault(item.slice, set()).add(
+            (item.source_dataset, item.source_config, item.source_split)
+        )
+    problems: list[str] = []
+    for slice_name, source in manifest.sources.items():
+        if not isinstance(source, dict) or "source_input" not in source:
+            continue
+        prefix = f"slice {slice_name!r} source_input"
+        receipt = source["source_input"]
+        if (
+            not isinstance(receipt, dict)
+            or not {"format", "sha256", "upstream_revision"} <= receipt.keys()
+        ):
+            problems.append(f"{prefix} requires format, sha256, and upstream_revision")
+            continue
+        if receipt["format"] not in (VIEWER_SOURCE_INPUT_FORMAT, DATASET_FILE_SOURCE_INPUT_FORMAT):
+            problems.append(f"{prefix} has an unsupported format")
+        digest = receipt["sha256"]
+        if not isinstance(digest, str) or len(digest) != 64 or not set(digest) <= _HEX_64:
+            problems.append(f"{prefix} sha256 must be a 64-char lowercase hex digest")
+        revision = receipt["upstream_revision"]
+        if revision is not None and (
+            not isinstance(revision, str) or len(revision) != 40 or not set(revision) <= _HEX_64
+        ):
+            problems.append(
+                f"{prefix} upstream_revision must be null or a full lowercase commit ID"
+            )
+        location = (source.get("dataset"), source.get("config"), source.get("split"))
+        if not all(isinstance(part, str) and part.strip() for part in location):
+            problems.append(f"{prefix} requires non-empty dataset, config, and split fields")
+        elif locations.get(slice_name) != {location}:
+            problems.append(f"{prefix} source does not match the slice's items")
+    return problems
+
+
 def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
     """Check a manifest without opening its original corpus files.
 
@@ -522,8 +576,8 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
         manifest: Frozen corpus metadata to validate.
 
     Returns:
-        Problems with version, fingerprints, slice counts, or item metadata,
-        or an empty list when the manifest passes.
+        Problems with version, fingerprints, slice counts, item metadata,
+        or v2 source input records. An empty list means the manifest passes.
     """
     problems: list[str] = []
     groups = manifest.source_document_groups
@@ -577,6 +631,7 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
                 not isinstance(digest, str) or len(digest) != 64 or not set(digest) <= _HEX_64
             ):
                 problems.append(f"item {item_key} has an invalid source-document group digest")
+        problems.extend(_verify_source_inputs(manifest))
     return problems
 
 
@@ -617,14 +672,13 @@ def _parse_corpus_texts(document: str) -> dict[str, str]:
         Exact text keyed by probe item ID.
     """
     texts: dict[str, str] = {}
-    for line in document.split("\n"):
-        if not line.strip():
-            continue
-        record = json.loads(line)
-        item = str(record["item_id"])
+    for item, record in _probe_records(document):
         if item in texts:
             raise ValueError(f"corpus file has duplicate item_id: {item}")
-        texts[item] = str(record["text"])
+        value = record["text"]
+        if not isinstance(value, str):
+            raise ValueError(f"corpus entry {item} requires string text")
+        texts[item] = value
     return texts
 
 
@@ -661,18 +715,39 @@ def _parse_holdback(document: str) -> dict[str, dict[str, Any]]:
         Holdback records keyed by probe item ID.
     """
     labels: dict[str, dict[str, Any]] = {}
-    for line in document.split("\n"):
-        if not line.strip():
-            continue
-        record = json.loads(line)
-        item = str(record["item_id"])
+    for item, record in _probe_records(document):
         if item in labels:
             raise ValueError(f"holdback file has duplicate item_id: {item}")
         label = record["label"]
-        if label is not None and label not in (0, 1):
+        if label is not None and (type(label) is not int or label not in (0, 1)):
             raise ValueError(f"holdback entry {item} has bad label {label!r}")
         labels[item] = record
     return labels
+
+
+def _probe_records(document: str) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Read probe rows with string IDs from newline-delimited JSON.
+
+    Args:
+        document: UTF-8-decoded JSONL with LF or CRLF record endings.
+
+    Yields:
+        Each item ID with its original record, in file order.
+
+    Raises:
+        KeyError: A record has no item ID.
+        ValueError: A record is malformed or has an invalid item ID.
+    """
+    for number, line in enumerate(document.split("\n"), start=1):
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        if not isinstance(record, dict):
+            raise ValueError(f"line {number} requires a JSON object")
+        item = record["item_id"]
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError(f"line {number} requires a non-empty string item_id")
+        yield item, record
 
 
 def verify_corpus_files(
@@ -740,6 +815,7 @@ def load_manifest(path: Path) -> ProbeCorpusManifest:
         OSError: The manifest could not be read.
         ValueError: Its JSON or manifest format is invalid.
         KeyError: Required manifest metadata is missing.
+        TypeError: A field cannot be converted to its expected type.
     """
     return ProbeCorpusManifest.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
 

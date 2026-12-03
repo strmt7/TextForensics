@@ -1940,7 +1940,10 @@ def _drift_run(args: argparse.Namespace) -> int:
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes.decode("utf-8"))
     corpus_manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
-    parsed = probe_corpus.ProbeCorpusManifest.from_dict(manifest)
+    try:
+        parsed = probe_corpus.ProbeCorpusManifest.from_dict(manifest)
+    except (KeyError, TypeError) as exc:
+        raise ValueError(f"invalid probe corpus manifest: {exc}") from exc
     problems = probe_corpus.verify_corpus_files(Path(args.texts), Path(args.holdback), parsed)
     if problems:
         print("error: probe corpus verification failed:", file=sys.stderr)

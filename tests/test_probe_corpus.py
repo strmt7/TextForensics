@@ -196,6 +196,49 @@ def test_grouped_manifest_requires_one_valid_entry_per_item():
         pc.ProbeCorpusManifest.from_dict(raw)
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("source_input", None, "requires format, sha256, and upstream_revision"),
+        ("format", "unknown", "unsupported format"),
+        ("sha256", "A" * 64, "sha256 must be"),
+        ("upstream_revision", "abcdef", "upstream_revision must be"),
+        ("upstream_revision", 123, "upstream_revision must be"),
+        ("config", None, "requires non-empty dataset, config, and split"),
+        ("dataset", "another-dataset", "source does not match"),
+        ("split", "another-split", "source does not match"),
+    ],
+)
+def test_grouped_manifest_validates_optional_source_inputs(field, value, message):
+    items = list(_full_manifest().items)
+    source = {
+        "dataset": "mage",
+        "config": "default",
+        "split": "validation",
+        "source_input": {
+            "format": pc.VIEWER_SOURCE_INPUT_FORMAT,
+            "sha256": pc.content_sha256("source sample"),
+            "upstream_revision": "a" * 40,
+        },
+    }
+    manifest = _manifest(
+        items,
+        version=pc.GROUPED_PROBE_CORPUS_VERSION,
+        source_document_groups={item.item_id: None for item in items},
+        sources={"human-native": source},
+    )
+    assert pc.verify_manifest(manifest) == []
+
+    payload = manifest.to_dict()
+    target = payload["sources"]["human-native"]
+    if field in target["source_input"]:
+        target = target["source_input"]
+    target[field] = value
+    changed = pc.ProbeCorpusManifest.from_dict(payload)
+    assert changed.compute_items_sha256() == manifest.compute_items_sha256()
+    assert any(message in issue for issue in pc.verify_manifest(changed))
+
+
 def test_verify_manifest_catches_tamper():
     manifest = _full_manifest()
     tampered = pc.ProbeCorpusManifest(
@@ -303,6 +346,24 @@ def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str):
     assert pc.verify_corpus_files(corpus_path, holdback_path, manifest) != []
 
 
+@pytest.mark.parametrize(
+    ("loader", "record", "message"),
+    [
+        (pc.load_corpus_texts, [], "requires a JSON object"),
+        (pc.load_corpus_texts, {"item_id": 1, "text": "example"}, "string item_id"),
+        (pc.load_corpus_texts, {"item_id": "test", "text": None}, "requires string text"),
+        (pc.load_holdback, {"item_id": " ", "label": 0}, "string item_id"),
+        (pc.load_holdback, {"item_id": "test", "label": True}, "has bad label"),
+        (pc.load_holdback, {"item_id": "test", "label": 1.0}, "has bad label"),
+    ],
+)
+def test_probe_file_loaders_reject_invalid_record_types(tmp_path, loader, record, message):
+    path = tmp_path / "records.jsonl"
+    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        loader(path)
+
+
 def test_holdback_labels_are_separate_from_corpus(tmp_path: Path):
     corpus_path = tmp_path / pc.CORPUS_FILE_NAME
     corpus_path.write_text(
@@ -340,12 +401,13 @@ def synthetic_probe_builder(tmp_path: Path, monkeypatch):
     from textforensics.datasets import NormalizedRow
 
     def row(dataset, index, label, *, parent=None, **meta):
+        _, config, split, _, _ = builder.FETCH_PLAN[dataset]
         return NormalizedRow(
             text=f"{dataset} example {index}. " + "A sample passage for local evaluation.  " * 14,
             label=label,
             dataset=dataset,
-            config="default",
-            split="test",
+            config=config,
+            split=split,
             source_id=str(index),
             regime="test",
             meta=meta,
@@ -452,6 +514,7 @@ def test_grouped_corpus_drift_run_binds_both_manifest_digests(
 ):
     from textforensics.cli import _run, build_parser
     from textforensics.config import Settings
+    from textforensics.constants import EXIT_ERROR
 
     builder, _, v2 = synthetic_probe_builder
     revision = "a" * 40
@@ -493,6 +556,14 @@ def test_grouped_corpus_drift_run_binds_both_manifest_digests(
     assert result["corpus_version"] == pc.GROUPED_PROBE_CORPUS_VERSION
     assert result["corpus_fingerprint"] == grouped.items_sha256
     assert result["corpus_manifest_sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert not runs.exists()
+
+    published = result_path.read_bytes()
+    changed = grouped.to_dict()
+    changed["sources"]["human-native"]["source_input"]["sha256"] = "invalid"
+    manifest.write_text(json.dumps(changed), encoding="utf-8")
+    assert _run(args, Settings()) == EXIT_ERROR
+    assert result_path.read_bytes() == published
     assert not runs.exists()
 
 

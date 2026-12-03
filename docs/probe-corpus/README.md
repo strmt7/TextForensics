@@ -187,5 +187,8 @@ dataset file. The run's manifest-file digest identifies the source
 records along with the rest of the manifest. The corpus fingerprint
 continues to identify the selected items and their groups.
 The offline `--verify-only` command checks the published manifest,
-corpus, and holdback together. Retain the local input records if you
-need to audit the recorded source digests later.
+corpus, and holdback together. It checks the format of each declared
+v2 source input and compares the dataset, configuration, and split to
+the items in that slice. Earlier grouped manifests can omit these
+records. Retain the local input records to audit the recorded source
+digests and revision claims.

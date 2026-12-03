@@ -479,7 +479,7 @@ def build(
         )
         if grouped:
             inputs[key] = {
-                "format": "viewer-jsonl",
+                "format": pc.VIEWER_SOURCE_INPUT_FORMAT,
                 "sha256": digest,
                 "upstream_revision": revision,
             }
@@ -584,7 +584,7 @@ def build(
     _, test_rows, counts = sample_detectrl_x_rows(dx_path, [], sample_offsets(total, n))
     if grouped:
         inputs["detectrl_x"] = {
-            "format": "dataset-file",
+            "format": pc.DATASET_FILE_SOURCE_INPUT_FORMAT,
             "sha256": DETECTRL_X_SHA256,
             "upstream_revision": None,
         }
@@ -844,12 +844,14 @@ def verify_only(*, version: str = pc.PROBE_CORPUS_VERSION) -> None:
 
     Raises:
         ValueError: The manifest is malformed or its version differs.
-        KeyError: The manifest lacks a required field.
         RuntimeError: Corpus verification fails.
         OSError: A cache file cannot be read.
     """
     out_dir = _corpus_directory(version)
-    manifest = pc.load_manifest(out_dir / pc.MANIFEST_FILE_NAME)
+    try:
+        manifest = pc.load_manifest(out_dir / pc.MANIFEST_FILE_NAME)
+    except (KeyError, TypeError) as exc:
+        raise ValueError(f"invalid probe corpus manifest: {exc}") from exc
     if manifest.version != version:
         raise ValueError(f"Expected corpus {version}, found {manifest.version}.")
     problems = pc.verify_corpus_files(

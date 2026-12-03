@@ -40,8 +40,11 @@ items across eight slices. The [corpus guide](probe-corpus/README.md) lists
 the source datasets and use restrictions. An operator keeps the manifest,
 `corpus.jsonl`, and `holdback.jsonl` together on the corpus host. The last
 two files carry text and labels and are separate from portable run results.
-Both use UTF-8 JSON Lines. End each record with LF or CRLF. Unicode line
-and paragraph separators inside string values remain part of the saved text.
+Both use UTF-8 JSON Lines with one object per record. Each `item_id`
+is a non-empty string. The corpus has string `text` values, and the
+holdback has integer labels `0` and `1` or `null` for mixed-origin
+items. End each record with LF or CRLF. Unicode line and paragraph
+separators inside string values remain part of the saved text.
 [JSON Lines format](https://jsonlines.org/) · [JSON string grammar](https://www.rfc-editor.org/rfc/rfc8259#section-7)
 
 In v1, the manifest's `items_sha256` fingerprints the sorted item

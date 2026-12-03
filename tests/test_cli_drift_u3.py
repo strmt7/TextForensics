@@ -39,6 +39,7 @@ from tests.test_probe_runs import (
 from tests.test_probe_runs_e2e import StubDetector, _build_corpus
 from textforensics.cli import _run, build_parser, main
 from textforensics.config import Settings
+from textforensics.constants import EXIT_ERROR
 from textforensics.probe_corpus import load_corpus_texts, load_holdback
 from textforensics.validation import ValidationRegistry
 
@@ -139,6 +140,47 @@ def fake_modules(monkeypatch):
 def _cli(argv: list[str]) -> int:
     args = build_parser().parse_args(argv)
     return _run(args, Settings())
+
+
+@pytest.mark.parametrize("invalid", ["manifest-array", "item-null", "missing-digest", "null-count"])
+def test_drift_run_reports_malformed_manifest(tmp_path, monkeypatch, capsys, invalid):
+    manifest, manifest_path, texts, holdback = _write_fixture_files(tmp_path)
+    if invalid == "manifest-array":
+        manifest = []
+    elif invalid == "item-null":
+        manifest["items"][0] = None
+    elif invalid == "missing-digest":
+        del manifest["items_sha256"]
+    else:
+        manifest["items"][0]["word_count"] = None
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = tmp_path / "result.json"
+    history = tmp_path / "runs"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "textforensics",
+            "drift",
+            "run",
+            "--manifest",
+            str(manifest_path),
+            "--texts",
+            str(texts),
+            "--holdback",
+            str(holdback),
+            "--output",
+            str(result),
+            "--runs-dir",
+            str(history),
+        ],
+    )
+
+    assert main() == EXIT_ERROR
+    expected = "probe corpus item" if invalid == "item-null" else "probe corpus manifest"
+    assert expected in capsys.readouterr().err
+    assert not result.exists()
+    assert not history.exists()
 
 
 def _registry_file(tmp_path: Path, detector_id: str = BUILTIN_ID) -> Path:
