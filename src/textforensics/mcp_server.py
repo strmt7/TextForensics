@@ -135,7 +135,9 @@ def _server():
             declared_conditions=declared_conditions,
             **evidence,
         ).to_dict()
-        return dumped(seal_case_file(bundle))
+        return dumped(
+            seal_case_file(bundle, validation_registry=evidence.get("validation_registry"))
+        )
 
     @mcp.tool()
     def detector_health() -> str:

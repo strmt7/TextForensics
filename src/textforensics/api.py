@@ -246,7 +246,9 @@ def create_app(settings: Settings | None = None):
 
     @app.post("/v1/case")
     def case(req: ReportRequest):
-        return seal_case_file(report_for_request(req))
+        return seal_case_file(
+            report_for_request(req), validation_registry=evidence.get("validation_registry")
+        )
 
     @app.post("/v1/audit")
     def audit(req: TextRequest):

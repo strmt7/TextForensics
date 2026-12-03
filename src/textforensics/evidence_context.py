@@ -5,8 +5,9 @@ from __future__ import annotations
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from ._bounded_json import bounded_json_loads
 from .benchmark import prove_disjointness
 from .evidence import (
     DEFAULT_FPR_CEILING,
@@ -17,6 +18,9 @@ from .evidence import (
     require_verified_artifacts,
     validate_assessment_policy,
 )
+
+if TYPE_CHECKING:
+    from .validation import ValidationRegistry
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,31 +47,96 @@ class LocalEvidenceContext:
         }
 
 
-def load_evidence_context(path: str | Path) -> LocalEvidenceContext:
+@dataclass(frozen=True, slots=True)
+class LocalValidationContext:
+    registry: ValidationRegistry
+    detector_id: str | None
+    longitudinal: dict[str, Any] | None
+    fpr_ceiling: float
+
+    def replay_options(self) -> dict[str, Any]:
+        return {"validation_registry": self.registry, "longitudinal": self.longitudinal}
+
+    def report_options(self) -> dict[str, Any]:
+        return {
+            **self.replay_options(),
+            "validation_detector_id": self.detector_id,
+            "trust_fpr_ceiling": self.fpr_ceiling,
+        }
+
+
+def _local_path(directory: Path, value: Any, name: str) -> Path:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Evidence configuration requires a path for {name}.")
+    return (directory / value).resolve()
+
+
+def _load_validation_context(settings: dict[str, Any], directory: Path) -> LocalValidationContext:
+    from .validation import _validate_longitudinal, load_validation_registry
+
+    unknown = settings.keys() - {
+        "version",
+        "validation_registry",
+        "detector_id",
+        "longitudinal",
+        "fpr_ceiling",
+    }
+    if unknown:
+        raise ValueError("Unknown validation configuration fields: " + ", ".join(sorted(unknown)))
+    registry = load_validation_registry(
+        _local_path(directory, settings.get("validation_registry"), "validation_registry")
+    )
+    detector_id = settings.get("detector_id")
+    if detector_id is not None and (not isinstance(detector_id, str) or not detector_id.strip()):
+        raise ValueError("Validation configuration requires a non-empty detector_id when supplied.")
+    ceiling = settings.get("fpr_ceiling", DEFAULT_FPR_CEILING)
+    if type(ceiling) not in (int, float) or not 0 <= ceiling <= 1:
+        raise ValueError("Validation fpr_ceiling must be between 0 and 1.")
+    longitudinal = None
+    if "longitudinal" in settings:
+        longitudinal = bounded_json_loads(
+            _local_path(directory, settings["longitudinal"], "longitudinal").read_bytes()
+        )
+        if not isinstance(longitudinal, dict):
+            raise ValueError("Validation longitudinal evidence must be a JSON object.")
+        summary_id, version = longitudinal.get("detector_id"), longitudinal.get("detector_version")
+        if (
+            not isinstance(summary_id, str)
+            or not summary_id.strip()
+            or not isinstance(version, str)
+            or not version.strip()
+        ):
+            raise ValueError("Validation probe summary requires its detector ID and version.")
+        _validate_longitudinal(
+            longitudinal,
+            detector_id=summary_id if detector_id is None else detector_id,
+            detector_version=version,
+        )
+    return LocalValidationContext(registry, detector_id, longitudinal, ceiling)
+
+
+def load_evidence_context(path: str | Path) -> LocalEvidenceContext | LocalValidationContext:
     """Resolve the owner's TOML file and compute each distinct fit/evaluation proof."""
     config = Path(path).resolve()
     with config.open("rb") as stream:
         settings = tomllib.load(stream)
-    if type(settings.get("version")) is not int or settings["version"] != 1:
-        raise ValueError("Evidence configuration requires version = 1.")
+    if type(settings.get("version")) is not int or settings["version"] not in (1, 2):
+        raise ValueError("Evidence configuration requires version = 1 or 2.")
+    if settings["version"] == 2:
+        return _load_validation_context(settings, config.parent)
     allowed = {"version", "registry", "artifact_root", "splits", "max_age_days", "fpr_ceiling"}
     unknown = settings.keys() - allowed
     if unknown:
         raise ValueError("Unknown evidence configuration fields: " + ", ".join(sorted(unknown)))
 
-    def local_path(value: Any, name: str) -> Path:
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"Evidence configuration requires a path for {name}.")
-        return (config.parent / value).resolve()
-
     max_age = settings.get("max_age_days", DEFAULT_MAX_AGE_DAYS)
     ceiling = settings.get("fpr_ceiling", DEFAULT_FPR_CEILING)
     validate_assessment_policy(max_age, ceiling)
-    registry = load_registry(local_path(settings.get("registry"), "registry"))
+    registry = load_registry(_local_path(config.parent, settings.get("registry"), "registry"))
     issues = registry.validate()
     if issues:
         raise ValueError("Invalid evidence registry: " + "; ".join(issues))
-    root = local_path(settings.get("artifact_root"), "artifact_root")
+    root = _local_path(config.parent, settings.get("artifact_root"), "artifact_root")
     if not root.is_dir():
         raise ValueError("The evidence artifact_root must be an existing directory.")
     declared = settings.get("splits", {})
@@ -80,7 +149,10 @@ def load_evidence_context(path: str | Path) -> LocalEvidenceContext:
             raise ValueError(f"Unknown evidence record in splits: {record_id}")
         if not isinstance(paths, dict) or paths.keys() != {"fit", "evaluation"}:
             raise ValueError(f"Evidence split {record_id} requires fit and evaluation paths.")
-        pair = local_path(paths["fit"], "fit"), local_path(paths["evaluation"], "evaluation")
+        pair = (
+            _local_path(config.parent, paths["fit"], "fit"),
+            _local_path(config.parent, paths["evaluation"], "evaluation"),
+        )
         if pair not in checked:
             proof = prove_disjointness(*pair)
             if proof.status == "unknown":
@@ -97,5 +169,6 @@ def service_evidence_options(path: str | Path | None) -> dict[str, Any]:
     if path is None:
         return {}
     context = load_evidence_context(path)
-    require_verified_artifacts(context.registry, context.artifact_root)
+    if isinstance(context, LocalEvidenceContext):
+        require_verified_artifacts(context.registry, context.artifact_root)
     return context.report_options()

@@ -435,7 +435,12 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
             preserve_newlines=args.replay_local,
         )
 
-    evidence = {**_local_evidence_options(args, replay=True), **_validation_options(args)}
+    evidence = _local_evidence_options(args, replay=True)
+    if "validation_registry" in evidence and (
+        args.validation_registry or args.longitudinal_evidence
+    ):
+        raise ValueError("Choose --evidence-config or individual validation paths.")
+    evidence.update(_validation_options(args))
     if data[:4] == b"PK\x03\x04":
         if args.timestamp_token is not None:
             raise ValueError(

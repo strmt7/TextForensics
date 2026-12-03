@@ -273,6 +273,26 @@ Individual evidence paths and a configuration file are mutually exclusive.
 On creation, explicit CLI assessment time or policy options take precedence.
 Replay uses the policy recorded by the case.
 
+Use `version = 2` for a U1 validation registry and v3 Trust Maps. HTTP
+reports and cases, both browser report routes, streaming and the MCP tools
+use this operator configuration. The CLI accepts the same file through
+`--evidence-config`.
+
+```toml
+version = 2
+validation_registry = "validation.json"
+detector_id = "textforensics/builtin-heuristic"
+fpr_ceiling = 0.05
+longitudinal = "probe-summary.json"
+```
+
+Omit `longitudinal` when no probe summary is available. `detector_id`
+can be omitted when exactly one configured detector can run. The service
+reads the registry and optional probe summary at startup. Restart when
+those files change. HTTP and MCP case exports include matching evidence
+references. Case verification loads the configuration's registry and
+summary and uses the assessment time and policy recorded by the case.
+
 ## Locating a mixed-origin report's source spans
 
 `mixed-origin` hashes the exact UTF-8 input from a file, an argument

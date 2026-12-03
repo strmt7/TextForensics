@@ -240,3 +240,118 @@ def test_shared_inputs_are_read_once_per_check_and_rechecked_later(configured, m
     assert all(
         r["checks"]["run_artifact"]["reason"] == "unreadable" for r in verification.records.values()
     )
+
+
+def test_v3_service_context_matches_http_browser_mcp_and_cli(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("mcp")
+    from fastapi.testclient import TestClient
+
+    from tests.test_validation_trustmap import compute_signature, make_record_dict, registry_of
+    from textforensics.api import create_app
+    from textforensics.cli import main
+    from textforensics.config import Settings
+    from textforensics.mcp_server import _server
+    from textforensics.web_ui.main import create_web_app
+
+    record = make_record_dict(domain=("general",), fpr_value=0, fpr_ci=(0, 0), due="2099-12-31")
+    record["run"]["run_date"] = "2026-01-01"
+    record["signature"] = compute_signature(record)
+    registry = registry_of(record)
+    registry_path = tmp_path / "validation.json"
+    registry.save(registry_path)
+    probes_path = tmp_path / "probes.json"
+    detector_id = record["detector_id"]
+    probes_path.write_text(
+        json.dumps(
+            {
+                "detector_id": detector_id,
+                "detector_version": record["detector_version"],
+                "corpus_fingerprint": "a" * 64,
+                "consecutive_clean_full_runs": 2,
+                "clean_full_run_ids": ["full-1", "full-2"],
+            }
+        )
+    )
+    config = tmp_path / "settings" / "evidence.toml"
+    config.parent.mkdir()
+    contents = f'version = 2\nvalidation_registry = "../validation.json"\ndetector_id = "{detector_id}"\nlongitudinal = "../probes.json"\nfpr_ceiling = 0.01\n'
+    config.write_text(contents)
+    monkeypatch.setenv("TEXTFORENSICS_EVIDENCE_CONFIG", str(config))
+    payload = {"text": TEXT, "declared_conditions": CONDITIONS}
+
+    def check(bundle):
+        trust = bundle["trust_map"]
+        assert trust["schema"] == "textforensics.trust-map/v3"
+        assert trust["evidence_registry"]["registry_id"] == registry.registry_id
+        assert trust["evidence_registry"]["derivation"]["fpr_ceiling"] == 0.01
+        assert trust["evidence_registry"]["derivation"]["longitudinal_sha256"]
+        assert (
+            next(
+                row
+                for row in trust["dimensions"]
+                if row["dimension"] == "human_false_positive_evidence"
+            )["state"]
+            == "partial"
+        )
+        assert (
+            next(
+                row
+                for row in trust["dimensions"]
+                if row["dimension"] == "temporal_version_stability"
+            )["state"]
+            == "supported"
+        )
+        assert TEXT not in json.dumps(bundle)
+
+    cases = []
+    with TestClient(create_app(Settings(evidence_config=str(config)))) as api:
+        check(api.post("/v1/report", json=payload).json())
+        case = api.post("/v1/case", json=payload).json()
+        cases.append(case)
+    with TestClient(create_web_app()) as browser:
+        check(browser.post("/api/report", json=payload).json())
+        check(browser.post("/api/analyze", json=payload).json()["data"])
+        with browser.websocket_connect("/ws/analyze") as ws:
+            ws.send_json({"type": "analyze", **payload})
+            assert ws.receive_json()["type"] == "started"
+            frame = ws.receive_json()
+            while frame["type"] == "detector_result":
+                frame = ws.receive_json()
+            assert frame["type"] == "complete"
+            check(frame["data"])
+    server = _server()
+    result = asyncio.run(server.call_tool("build_forensic_report", payload))
+    check(json.loads(result.content[0].text))
+    result = asyncio.run(server.call_tool("build_case_file", payload))
+    cases.append(json.loads(result.content[0].text))
+    for i, case in enumerate(cases):
+        check(case["forensic_bundle"])
+        assert case["validation_refs"][0]["registry_id"] == registry.registry_id
+        path = tmp_path / f"case-{i}.json"
+        path.write_text(json.dumps(case))
+        args = [
+            "textforensics",
+            "case",
+            "verify",
+            str(path),
+            "--evidence-config",
+            str(config),
+            "--text",
+            TEXT,
+            "--replay-local",
+        ]
+        monkeypatch.setattr(sys, "argv", args)
+        assert main() == 0
+        replay = json.loads(capsys.readouterr().out)["replay"]
+        assert replay["scope"]["trust_map_states"] == "rederived"
+        assert replay["scope"]["compared_observations"] == 1
+    for changed in (
+        contents.replace("0.01", "nan"),
+        contents.replace("0.01", "true"),
+        contents.replace(detector_id, "unknown-detection"),
+        contents + "max_age_days = 7\n",
+    ):
+        config.write_text(changed)
+        with pytest.raises(ValueError):
+            load_evidence_context(config)

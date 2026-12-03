@@ -88,6 +88,18 @@ The CLI tests exercise both JSON and ZIP case formats, with the original
 probe summary and with that summary missing.
 [Creating and replaying v3 cases](OPERATIONS.md#creating-a-v3-trust-map)
 
+The false-positive checkpoint `a4f8607` passed 7,526 tests and 8,686
+subtests with five skips. All six tested installations replayed both
+qualification versions from original JSON and ZIP cases. Each compared
+10,000 zero-event upper limits with an independent Decimal calculation.
+
+Version 2 of the local evidence configuration exposes the same U1 registry
+and optional probe summary to HTTP, browser and MCP reports. The HTTP
+and MCP case writers include the original record references. Integration
+tests replay those cases from the CLI with the same configuration. The
+service loads the caller's registry and probe summary during startup.
+[Service configuration](OPERATIONS.md#configuring-evidence-for-a-service)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.
