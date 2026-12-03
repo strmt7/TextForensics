@@ -31,6 +31,7 @@ from textforensics.sentence_boundaries import LEGACY_SENTENCE_PROFILE, iter_sent
 from textforensics.span_evaluation import DEFAULT_IOU_THRESHOLDS, Span, measure_span_offsets
 
 WINDOW_WIDTHS = (1, 2, 4)
+CONTEXT_RADII = (0, 1, 2)
 
 
 def window_spans(sentences: list[Span], width: int) -> list[Span]:
@@ -39,6 +40,27 @@ def window_spans(sentences: list[Span], width: int) -> list[Span]:
         (sentences[index][0], sentences[min(index + width, len(sentences)) - 1][1])
         for index in range(0, len(sentences), width)
     ]
+
+
+def matching_counts(
+    name: str, reference: list[Span], candidates: list[Span], length: int
+) -> dict[str, int]:
+    metrics = measure_span_offsets(reference, candidates, char_count=length)
+    return {
+        f"{name}_reference_overlap": metrics["overlapping_characters"],
+        **{
+            f"{name}_matches_at_{threshold}": match["matched"]
+            for threshold, match in metrics["matches"].items()
+        },
+    }
+
+
+def document_state(flagged: list[Span], human_like: int) -> str:
+    if flagged:
+        return "flagged"
+    if human_like:
+        return "decided_without_flag"
+    return "abstained"
 
 
 def observe_windows(text: str, reference: list[Span], windows: list[Span]) -> tuple[str, Counter]:
@@ -69,19 +91,60 @@ def observe_windows(text: str, reference: list[Span], windows: list[Span]) -> tu
         ("length_eligible", eligible),
         ("flagged", flagged),
     ):
-        metrics = measure_span_offsets(reference, candidates, char_count=len(text))
-        counts[f"{name}_reference_overlap"] = metrics["overlapping_characters"]
-        for threshold, match in metrics["matches"].items():
-            counts[f"{name}_matches_at_{threshold}"] = match["matched"]
+        counts.update(matching_counts(name, reference, candidates, len(text)))
 
-    if flagged:
-        return "flagged", counts
-    if counts["windows_human_like"]:
-        return "decided_without_flag", counts
-    return "abstained", counts
+    return document_state(flagged, counts["windows_human_like"]), counts
 
 
-def compare_windows(validation: Path, test: Path) -> dict:
+def observe_fixed_targets(text: str, reference: list[Span], sentences: list[Span]) -> dict:
+    """Change scoring context while keeping the emitted ranges and length gate fixed."""
+    targets = []
+    for index, (start, end) in enumerate(sentences):
+        words = len(WORD_RE.findall(text[start:end]))
+        if words >= MIN_WORDS_FOR_VERDICT:
+            targets.append((index, words))
+
+    scores: dict[Span, float] = {}
+    baseline: list[str] = []
+    results: dict[int, tuple[str, Counter]] = {}
+    common = Counter(
+        document_characters=len(text),
+        reference_intervals=len(reference),
+        reference_characters=sum(end - start for start, end in reference),
+        targets_too_short=len(sentences) - len(targets),
+    )
+    for radius in CONTEXT_RADII:
+        counts = common.copy()
+        flagged = []
+        current = []
+        for index, words in targets:
+            context = (
+                sentences[max(0, index - radius)][0],
+                sentences[min(index + radius, len(sentences) - 1)][1],
+            )
+            if context not in scores:
+                scores[context] = analyze_text(
+                    text[slice(*context)], include_robustness=False
+                ).score
+            verdict = segment_verdict(scores[context], words)
+            current.append(verdict)
+            counts[f"targets_{verdict}"] += 1
+            start, end = sentences[index]
+            if verdict != "abstain":
+                counts["decided_characters"] += end - start
+            if verdict == "ai_like":
+                flagged.append((start, end))
+
+        if radius == 0:
+            baseline = current
+        for before, after in zip(baseline, current, strict=True):
+            counts[f"targets_{before}_to_{after}"] += 1
+        counts.update(matching_counts("flagged", reference, flagged, len(text)))
+        results[radius] = document_state(flagged, counts["targets_human_like"]), counts
+    return results
+
+
+def compare_windows(validation: Path, test: Path, *, fixed_targets: bool = False) -> dict:
     validation_topics, test_topics = verify_splits(validation, test)
     comparisons = defaultdict(lambda: defaultdict(Counter))
     human_topics = defaultdict(lambda: defaultdict(set))
@@ -101,16 +164,26 @@ def compare_windows(validation: Path, test: Path) -> dict:
         sentences = list(iter_sentence_spans(text, sentence_profile=LEGACY_SENTENCE_PROFILE))
         label = row["label"]
         genre = row.get("data_type") or "unknown"
-        for width in WINDOW_WIDTHS:
-            state, counts = observe_windows(text, reference, window_spans(sentences, width))
+        if fixed_targets:
+            observations = observe_fixed_targets(text, reference, sentences)
+        else:
+            observations = {
+                width: observe_windows(text, reference, window_spans(sentences, width))
+                for width in WINDOW_WIDTHS
+            }
+        for size, (state, counts) in observations.items():
             counts[f"documents_{state}"] += 1
             for group in (label, f"{label}/{genre}"):
-                comparisons[width][group].update(counts)
+                comparisons[size][group].update(counts)
             if label == "human":
-                human_topics[width][row["topic_id"]].add(state)
+                human_topics[size][row["topic_id"]].add(state)
 
-    return {
-        "schema": "textforensics.llmtrace-window-diagnostic/v1",
+    output = {
+        "schema": (
+            "textforensics.llmtrace-fixed-target-context/v1"
+            if fixed_targets
+            else "textforensics.llmtrace-window-diagnostic/v1"
+        ),
         "dataset_revision": REVISION,
         "validation_sha256": VALIDATION_SHA256,
         "test_sha256": TEST_SHA256,
@@ -129,22 +202,28 @@ def compare_windows(validation: Path, test: Path) -> dict:
         "max_input_bytes": MAX_INPUT_BYTES,
         "iou_thresholds": [str(threshold) for threshold in DEFAULT_IOU_THRESHOLDS],
         "excluded_validation_rows": dict(exclusions),
-        "widths": {
-            str(width): {
-                "slices": dict(comparisons[width]),
-                "human_sources": summarize_human_topics(human_topics[width]),
-            }
-            for width in WINDOW_WIDTHS
-        },
     }
+    key, sizes = ("radii", CONTEXT_RADII) if fixed_targets else ("widths", WINDOW_WIDTHS)
+    output[key] = {
+        str(size): {
+            "slices": dict(comparisons[size]),
+            "human_sources": summarize_human_topics(human_topics[size]),
+        }
+        for size in sizes
+    }
+    return output
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("validation", type=Path, help="Pinned valid.jsonl")
     parser.add_argument("test", type=Path, help="Pinned test.jsonl, checked for split overlap")
+    parser.add_argument(
+        "--fixed-targets", action="store_true", help="Vary context around fixed sentences"
+    )
     args = parser.parse_args()
-    print(json.dumps(compare_windows(args.validation, args.test), indent=2, sort_keys=True))
+    result = compare_windows(args.validation, args.test, fixed_targets=args.fixed_targets)
+    print(json.dumps(result, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

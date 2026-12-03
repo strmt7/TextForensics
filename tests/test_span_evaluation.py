@@ -127,3 +127,30 @@ def test_window_diagnostic_separates_geometry_length_and_score(monkeypatch):
     assert counts["flagged_matches_at_1/2"] == 1
     assert counts["windows_too_short"] == 2
     assert counts["windows_human_like"] == counts["windows_ai_like"] == 1
+
+
+def test_context_diagnostic_holds_target_offsets_and_length_rule(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    study = importlib.import_module("reproduce_llmtrace_window_diagnostic")
+    target = " ".join(["Word"] * 20) + "."
+    text = "Context.\r\n" + target + "\nAfter."
+    spans = list(study.iter_sentence_spans(text, sentence_profile=study.LEGACY_SENTENCE_PROFILE))
+    calls = []
+
+    def score(snippet, *, include_robustness):
+        assert not include_robustness
+        calls.append(snippet)
+        return SimpleNamespace(score=0.1 if snippet == target else 0.9)
+
+    monkeypatch.setattr(study, "analyze_text", score)
+    results = study.observe_fixed_targets(text, [spans[1]], spans)
+
+    assert calls == [target, text]
+    assert results[0][0] == "decided_without_flag"
+    assert results[0][1]["targets_human_like_to_human_like"] == 1
+    assert results[1] == results[2]
+    state, counts = results[1]
+    assert state == "flagged"
+    assert counts["targets_too_short"] == 2
+    assert counts["targets_human_like_to_ai_like"] == counts["flagged_matches_at_9/10"] == 1
+    assert counts["decided_characters"] == counts["flagged_reference_overlap"] == len(target)
