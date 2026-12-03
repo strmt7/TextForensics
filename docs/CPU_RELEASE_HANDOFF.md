@@ -1089,6 +1089,26 @@ platform or tool skips. Independent builds produced byte-identical wheels
 and source archives.
 [Boundary map code revision](https://github.com/strmt7/TextForensics/commit/9ca94b8b5e58a25175b52a60a58fa518b44fb870)
 
+The interval evaluator now implements one-to-one matching at 0.50,
+0.75 and 0.90 intersection over union. It also reports source-topic
+false flags, abstentions, and failures with unresolved reference ranges.
+Across the English LLMTrace evaluation, the existing rule matched none
+of 6,037 mixed-origin intervals. It matched one of 1,746 fully AI
+intervals with exact boundaries. The 2,604 human topics had zero flags
+and 572 abstentions. Qualification still requires adequate recall on
+independent sources.
+[Interval protocol and reproduction](RESEARCH.md#fixed-threshold-interval-matching)
+
+An independent exhaustive matcher agreed with 72,000 seeded comparisons.
+All 30 class and genre slices and 10 human-topic summaries reconciled
+with the archived diagnostic. Clean wheels on Python 3.11–3.15 and a
+source install on 3.12 reproduced the interval, span and boundary
+artifacts byte for byte. Repeated builds produced identical wheels and
+source archives. The clean Linux CPU suite passed 7,582 tests and 8,713
+subtests. Two tests required Windows and three required an unavailable
+optional tool. All 18 named schemas passed validation.
+[Interval evaluation code revision](https://github.com/strmt7/TextForensics/commit/1f88d2754ff82bdd8fc114e6f504552f08ee711d)
+
 1. Compare the ICU and pure-Python prototypes in size and latency on
    independent annotated text that includes abbreviations, quotes and
    line breaks. Keep the source code point offsets and check their
@@ -1109,6 +1129,15 @@ and source archives.
    from the document or sentence decisions. For the human false-positive
    criterion, count one outcome per original source and record whether
    any range was flagged. Retain abstentions in the denominator.
+4. On development sources, measure where references and predictions
+   diverge. Summarize misses by original character length, genre and
+   whether the annotation starts or ends inside a candidate sentence.
+   Record the geometry, detector version and thresholds for each run.
+   Use these results to choose a candidate rule and freeze it for the
+   unseen evaluation. Keep related variants together when computing
+   uncertainty. Report the resulting recall, false flags and decision
+   coverage with their denominators before enabling the candidate in
+   reports.
 
 ##### Measuring the reviewer workflow
 

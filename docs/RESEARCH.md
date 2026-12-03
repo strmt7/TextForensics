@@ -320,6 +320,48 @@ python scripts/reproduce_llmtrace_spans.py /path/to/valid.jsonl /path/to/test.js
 cmp diagnostic.json docs/validation/llmtrace-span-diagnostic.json
 ```
 
+#### Fixed-threshold interval matching
+
+The interval evaluation matches the report's AI-consistent sentence
+ranges to annotated ranges at intersection-over-union thresholds of
+0.50, 0.75 and 0.90. It compares exact half-open code point ranges using
+inclusive thresholds. Each reference range and each predicted range can
+take part in one match at a given threshold. The evaluator selects the
+earliest eligible pair to maximize the number of matches among ordered,
+disjoint ranges. This also fixes the tie rule for boundary error sums.
+
+For eligible English test rows, the document outcome counts a flag when
+any range is AI-consistent. It counts a decision without a flag when a
+human-consistent range is present and an abstention when every range is
+insufficient. Abstentions contribute unmatched reference intervals.
+A failed observation leaves its reference intervals unmeasured and makes
+the study incomplete. The human summary counts one outcome per original
+topic. A known flag takes priority over a failed variant. A failure
+leaves an otherwise unflagged topic unresolved.
+
+| Reference class | Eligible documents | Abstained documents | Annotated intervals | Matched intervals at each threshold |
+|---|---:|---:|---:|---:|
+| Human | 2,604 | 572 | 0 | 0 |
+| Mixed | 2,662 | 591 | 6,037 | 0 |
+| AI | 1,746 | 337 | 1,746 | 1 |
+
+All 7,012 eligible documents completed. The evaluator excluded three
+English mixed rows with invalid offsets and 6,573 Russian rows under the
+declared language rule. The one AI match had exact boundaries. Boundary
+error means require a matched interval. The 2,604 human topics included
+572 abstentions and zero topics with an AI indication. These observations
+describe the fixed rule on this cohort. Average precision requires ranked
+predictions evaluated across confidence thresholds.
+[Aggregate interval evaluation](validation/llmtrace-interval-evaluation.json) · [Measured revision](https://github.com/strmt7/TextForensics/commit/1f88d2754ff82bdd8fc114e6f504552f08ee711d) · [Average precision definition](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html)
+
+Use the same pinned `valid.jsonl` and `test.jsonl` files from the boundary
+diagnostic to reproduce these counts.
+
+```bash
+python scripts/reproduce_llmtrace_interval_metrics.py /path/to/valid.jsonl /path/to/test.jsonl > intervals.json
+cmp intervals.json docs/validation/llmtrace-interval-evaluation.json
+```
+
 ### Reproducible installed artifacts
 
 The Python packaging specification defines the source archive's root by

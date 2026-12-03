@@ -2,6 +2,11 @@
 
 The roadmap is organized around TextForensics' differentiator: **auditing the reliability of AI-text detector evidence**, not merely aggregating detectors.
 
+The December 2026 CPU handoff records current implementation status,
+verification results and the remaining work for release. The v0.x
+sections below describe the original product milestones.
+[CPU release handoff](docs/CPU_RELEASE_HANDOFF.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+
 ## v0.1 — foundation
 - [x] zero-dependency local heuristic baseline
 - [x] basic disagreement/confidence diagnostics
@@ -100,7 +105,7 @@ No numeric Trust Map percentage unless later validated.
 
 ## Revamp track
 
-How the v0.x items above map to the revamp phases (2026-11-06–07).
+The November 2026 snapshot maps the original v0.x items to the revamp phases.
 Detail lives in `~/workspace/goals/textforensics-complete-revamp/hidden_files/`
 (the goal working notes, not in this repo) and in
 `docs/VERIFICATION.md`.
@@ -152,7 +157,8 @@ Detail lives in `~/workspace/goals/textforensics-complete-revamp/hidden_files/`
 - **Docs wave: in progress.** This file, README / CHANGELOG /
   SECURITY / RELEASE / SPEC / CLAIMS / VERIFICATION consistency
   against current main.
-- **Remaining release-gate items:** plain `docker run` of the container on this VM (still blocked by
+- **Release-gate items recorded in November 2026:** plain `docker run`
+  of the container on the test VM (blocked at the time by
   the host netns bind-mount EPERM — the container run itself was
   proven via crun-direct, 15/15 checks — and in-container
   HEALTHCHECK execution is unverified), and the coverage gate (now
