@@ -194,6 +194,19 @@ assert (len(items), len(row_keys), len(hashes), len(bases)) == (400, 400, 400, 5
 assert not hashes & bases
 ```
 
+### Agreement with abstentions
+
+Fleiss' original multi-rater statistic assumes the same number of ratings
+per item. TextForensics' agreement helper accepts detector abstentions.
+It gives each usable text equal weight in observed agreement and pools
+the available verdicts when estimating chance agreement. Pairwise
+comparisons report their own complete-pair counts, which can differ
+across detector pairs. Comparisons across cohorts should report verdict
+availability alongside agreement so that changes in coverage are visible.
+Multilevel methods can account for related texts when agreement intervals
+are needed and the source groups are known.
+[Fleiss, 1971](https://doi.org/10.1037/h0031619) · [Vanbelle, 2019](https://doi.org/10.1177/0962280218794733) · [Agreement API example](PYTHON_API.md#inspect-detector-agreement-on-shared-texts)
+
 ### Within-document localization
 
 The NIST handbook gives an upper bound of `(k - 1) / sqrt(k)` for a

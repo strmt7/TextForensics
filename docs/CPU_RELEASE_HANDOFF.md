@@ -40,6 +40,14 @@ for the December 3 terminal-report revision was queued at the last check.
 
 ## Current CPU result and next implementation steps
 
+The December 3 terminal-report and provenance revision passed 7,741 CPU
+tests and 8,699 subtests with five Windows or optional-tool skips.
+Its 24 consecutive batches covered all 7,746 collected items across 252
+files. The subsequent evidence and handoff updates are documentation
+changes. The installed-package matrix exercised the wheel on CPython
+3.11–3.15 and the source archive on CPython 3.12.
+[Verified terminal and provenance revision](https://github.com/strmt7/TextForensics/commit/9d4048684179dbb565a87461e5394c00448002f5)
+
 The December 3 agreement, corpus statistics, and drift-alert revision
 passed 7,737 CPU tests and 8,699 subtests with five Windows or optional-tool
 skips. Its 24 consecutive batches covered all 7,742 collected items across
@@ -446,9 +454,10 @@ academic-domain declaration through `report --rich`. Existing console
 reports without input context kept their exact output. The Rich,
 workspace, and mutation suites passed 186 tests and 8,117 subtests,
 including all 13 Rich mutation proof positions.
-Fresh CPython 3.15.2 installs from the reproducible wheel and source
-archive printed the declared domain and language and wrote the same
-analysis context to JSON.
+Fresh wheel installs on CPython 3.11–3.15 and a CPython 3.12 source
+install each ran all 25 Python examples, printed the declared input
+conditions, wrote the same context to JSON, and replayed the frozen
+manifest byte for byte. Both distributions reproduced across clean builds.
 [Terminal report context](OPERATIONS.md#portable-analysis-input) · [Verified terminal revision](https://github.com/strmt7/TextForensics/commit/9d4048684179dbb565a87461e5394c00448002f5)
 
 ### Runnable Python documentation

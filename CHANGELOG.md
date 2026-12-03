@@ -116,8 +116,13 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - HTML reports show the full input SHA-256, native score direction
   and declared range. HTML reports and the browser Trust Map show
   evidence references and limitations alongside each covered dimension.
+- HTML, browser CSV and terminal reports show the stored analysis profile
+  and caller-declared input conditions. CSV exports include native score
+  direction and bounds.
 - Drift reports show paired probe coverage and failures on both sides
   of a comparison.
+- Fleiss' agreement calculation processes one text at a time, retaining
+  the same statistics while reducing temporary allocations.
 - Terminal reports show the consensus verdict, family counts, and warnings.
   The Trust Map renders once.
 - Threshold sweeps reuse sorted scores when counting outcomes. Dataset
@@ -173,6 +178,15 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - Drift runs verify the corpus and holdback bytes used for scoring and
   evaluation. A mismatched digest on either read stops the run before it
   updates the history or validation registry.
+- Drift alerts include calibration artifact and supported-condition changes.
+  Critical probability-shift and human false-positive alerts honor the
+  caller's severity label.
+- JSON Lines dataset readers preserve Unicode line separators within
+  text. Checkpoint repair retains complete rows while recovering a partial
+  final write.
+- Saved health reports and corpus statistics reject nonfinite JSON
+  measurements. Failed regular-file saves preserve the previous report.
+  Structured exports copy mutable metadata and counts.
 - Scheduled observatory jobs resolve their local cache paths and report
   only the manifests they actually produced. Probe publication removes
   its temporary file name from history.
