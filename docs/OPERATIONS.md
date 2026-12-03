@@ -361,10 +361,11 @@ the pair, run verification again after the writer finishes.
 
 If companion publication fails, the pack command restores the previous
 archive or removes its newly created archive. A restoration error reports
-the location of the saved archive. After an abrupt process exit, verify
-the pair before using it. Repacking the original input publishes a
-fresh pair, and an interrupted writer can leave a recovery copy in the
-archive directory.
+the location of the saved archive. After an abrupt process exit, the
+next pack to the same resolved archive and companion recovers the
+interrupted publication before writing new outputs. Use the original
+companion path when retrying a pack through an archive symlink. Verify
+the resulting pair before using it.
 
 ```bash
 textforensics case export --file draft.txt --output case.json

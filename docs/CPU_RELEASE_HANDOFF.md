@@ -28,10 +28,10 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 runtime checkpoint passed 7,620 CPU tests and 8,739
+The December 3 runtime checkpoint passed 7,621 CPU tests and 8,743
 subtests with five Windows or optional-tool skips. The installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/ca7e16b423c801b3242fa0d78dad2d96a3bd6a3b)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/b0605d770fc6a8c5317313adf74a845018dc30bb)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
@@ -1545,25 +1545,31 @@ verified the package revision in a read-only container, reported 18
 schemas, and recovered from staged-write errors in both archive formats.
 [Candidate image procedure](INSTALLATION.md#docker)
 
-Abrupt exits were simulated after each replacement in both formats.
-The previous archive copy survived all four exits. The pair verified
-immediately after the manifest replacement and verified after a fresh
-pack in all four cases. For automatic recovery on retry, follow these
-implementation steps.
+The original writer retained the previous archive after an abrupt exit.
+A later pack now uses stable staging paths and the archive lock to
+resolve the preceding publication first. When neither output was
+replaced, it clears the unused stage. When the archive alone was replaced,
+it restores the previous archive or removes the newly created file.
+When both outputs were replaced, it preserves the completed pair.
+[Retry revision](https://github.com/strmt7/TextForensics/commit/b0605d770fc6a8c5317313adf74a845018dc30bb)
 
-1. Give each destination pair a stable staging location under its
-   existing writer lock. Record when both staged files and any recovery
-   copy are ready. Keep staging on the target filesystem for each file.
-2. On retry, inspect only the staging state that belongs to the same
-   resolved archive and manifest. Clear a stage that never started
-   publication. Restore the previous archive when the first replacement
-   completed and the companion is still staged. Keep a completed pair
-   when both staged files have been published.
-3. Exercise abrupt exit before either replacement, after the archive
-   replacement, and after the companion replacement. Include an absent
-   first export, an existing pair, cross-directory path aliases, and a
-   retry from a second process. Run the existing CLI and installed
-   replay checks on every supported interpreter.
+The installed matrix covered twelve abrupt exits per installation across
+ZIP and tar.gz, first and replacement packs, and three interruption
+points. The retry check injected an error before staging fresh outputs
+to establish the previous pair's state independently of the new pack.
+A separate installed Python 3.12 probe confirmed that a different
+companion path preserves the pending publication for a retry at the
+original destination. The read-only verification path reports the file
+state it observes. The clean CPU run passed 7,621 tests and 8,743
+subtests with five skips. Two clean builds reproduced both package
+formats and strict metadata checks passed.
+
+For further platform qualification, reproduce process exits and
+concurrent packs on Windows and macOS with real filesystem links. Record
+the behavior on filesystems without hard-link or directory
+synchronization support. A simulated process exit exercises recovery
+from termination, while power-loss testing requires a filesystem
+durability fixture.
 
 ##### Measuring the reviewer workflow
 
