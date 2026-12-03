@@ -271,13 +271,20 @@ detector-result v2, and Trust Map v3 by default. It accepts all three
 registered Trust Map versions while preserving their labels. Use the case
 verification path for legacy case files.
 
-### 1.8 Drift Observatory (`src/textforensics/observatory.py`)
+### 1.8 Drift observatory
 
-Longitudinal detector reliability tracking:
-- `DriftObservatory` loads a probe corpus (`textforensics.drift-corpus/v1`)
-- `take_snapshot()` runs all detectors against the probe corpus
-- `compare_snapshots(baseline, current)` produces a per-detector drift report
-- Metrics: score distribution shift, verdict flips, threshold changes, calibration drift, human-slice FPR, provider metadata changes, supported regime changes
+`DriftObservatory` in `observatory.py` runs and compares snapshots over
+the compact `textforensics.drift-corpus/v1` input. Snapshot comparisons
+report changes in detector scores, verdicts, calibration identity, and
+input conditions.
+
+`drift run` uses `probe_corpus.py` and `probe_runs.py` for the versioned
+frozen corpus, holdback labels, and run history. The runner binds each
+result to the corpus fingerprint and exact manifest digest. V2 corpus
+metadata also records source groups and the input digests used by the
+builder. The runner applies the configured score-shift, calibration,
+verdict, human-FPR, and provider change rules to the measured cohort.
+[Observatory operator guide](OBSERVATORY.md) · [Frozen corpus formats](probe-corpus/README.md)
 
 ### 1.9 Capability Ledger (`src/textforensics/policy.py`)
 
@@ -295,6 +302,8 @@ coverage state for the requested capability prefix.
 and one evidence workflow. It prepares the input and resolves detector
 observations. The streaming route supplies its existing predictions and
 failures to this same builder. Each detector ID can have one base outcome.
+`ForensicBundle.to_dict()` exports a snapshot with independent nested
+values for CLI, HTTP, and Python consumers.
 
 The builder records benign-variant measurements, categorical consensus,
 the Trust Map, provenance, and limitations in a `ForensicBundle`. It uses

@@ -15,6 +15,7 @@ probability without detector-local calibration provenance.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -107,7 +108,13 @@ class ForensicBundle:
         return self.legacy.get("verdict_integrity")
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        """Export the bundle in its documented wire format.
+
+        Returns:
+            Report fields and nested data that can be edited independently
+            of the bundle and any other export.
+        """
+        payload = {
             "schema": self.schema,
             "generated_at_utc": self.generated_at_utc,
             "content_sha256": self.content_sha256,
@@ -125,6 +132,7 @@ class ForensicBundle:
             "limitations": self.limitations,
             "legacy": self.legacy,
         }
+        return deepcopy(payload)
 
 
 def _robustness_for_detector(

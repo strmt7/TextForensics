@@ -42,6 +42,17 @@ class BundleContractTests(unittest.TestCase):
         self.assertNotIn("verdict_integrity", serialized)
         self.assertIsNone(data["legacy"])
 
+    def test_bundle_exports_independent_nested_data(self):
+        bundle = build_forensic_bundle(TEXT, include_legacy=True)
+        expected = bundle.to_dict()
+        edited = bundle.to_dict()
+        edited["trust_map"]["dimensions"][0]["reason"] = "Edited export"
+        edited["legacy"]["verdict_integrity"]["factors"].clear()
+        edited["limitations"].append("Local export note.")
+
+        self.assertNotEqual(edited, expected)
+        self.assertEqual(bundle.to_dict(), expected)
+
     def test_bundle_includes_legacy_when_requested(self):
         data = build_forensic_bundle(TEXT, include_legacy=True).to_dict()
         self.assertIsNotNone(data["legacy"])

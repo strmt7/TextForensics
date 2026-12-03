@@ -101,6 +101,11 @@ class TrustDimension:
             raise ValueError("Trust Map dimension reason must be non-empty.")
 
     def to_dict(self) -> dict[str, Any]:
+        """Export this dimension and its evidence.
+
+        Returns:
+            A dictionary of the dimension fields with independent nested values.
+        """
         return asdict(self)
 
 
@@ -140,9 +145,23 @@ class TrustMap:
                 raise ValueError(f"coverage for {self.schema} has {'; '.join(details)}.")
 
     def dimension(self, name: str) -> TrustDimension | None:
+        """Find the first dimension with the requested name.
+
+        Args:
+            name: Exact name stored on the dimension.
+
+        Returns:
+            The dimension held by this map, or None when it is absent.
+        """
         return next((item for item in self.dimensions if item.dimension == name), None)
 
     def to_dict(self) -> dict[str, Any]:
+        """Export the versioned Trust Map and its coverage.
+
+        Returns:
+            A dictionary with independent dimension, conditions, and
+            evidence values. Optional fields retain None when absent.
+        """
         return asdict(self)
 
 

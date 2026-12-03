@@ -37,6 +37,8 @@ assert result.valid, result.errors
 assert read_bundle(archive_path) == read_bundle(case_path)
 ```
 
+`report.to_dict()` returns an independent snapshot. You can edit its
+nested fields without changing the report or another export.
 `write_case_file` creates the case and any missing parent directories.
 `pack_bundle` writes the archive, its `.manifest.json` companion, and a
 writer lock. Use a separate output location when packaging a directory.

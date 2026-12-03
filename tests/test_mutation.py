@@ -1099,7 +1099,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "c2eb37ac3fc711e1b7ce4b625dc960e1816adc607addb73c53d7c38fd9c0a6de",
+            "9dd3541b989d641fbee3d1e2f1be752befdaf0692c8d756f0ba504db5452e288",
         ),
         "textforensics.result_codec": (
             25,
@@ -1135,7 +1135,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.trust": (
             38,
-            "3a4a1f11a9264e22bf13484ebd150ef53bc2a7a01bd4e1ac83cf172243d30a93",
+            "87ef6a51a8adf66a137058e0d92ed8b079aec14bb258953b3b35124bee1341c5",
         ),
         "textforensics.validation": (
             27,
@@ -2739,23 +2739,23 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {tuple(e["start_pos"]) for e in trust_domain},
             {
-                (213, 4),
-                (381, 24),
-                (392, 20),
-                (392, 67),
-                (396, 17),
-                (396, 34),
-                (398, 17),
-                (421, 4),
-                (504, 25),
-                (522, 37),
-                (524, 37),
-                (543, 4),
-                (681, 32),
-                (684, 32),
-                (711, 39),
-                (712, 44),
-                (713, 39),
+                (232, 4),
+                (400, 24),
+                (411, 20),
+                (411, 67),
+                (415, 17),
+                (415, 34),
+                (417, 17),
+                (440, 4),
+                (523, 25),
+                (541, 37),
+                (543, 37),
+                (562, 4),
+                (700, 32),
+                (703, 32),
+                (730, 39),
+                (731, 44),
+                (732, 39),
             },
         )
         self.assertEqual({e["source_text"] for e in trust_domain}, {"*", "==", "is"})
@@ -3074,9 +3074,16 @@ class EquivalentBaselineTests(unittest.TestCase):
         import copy
 
         entry = copy.deepcopy(self.baseline["entries"][0])
-        # Move the entry onto runtime code (L311 is `if excluded_incomplete:`).
-        entry["start_pos"] = [311, 20]
-        entry["end_pos"] = [311, 21]
+        # Move the entry onto the runtime condition in the current source.
+        source = self.runner.module_path(entry["module"], self.project_root).read_text()
+        line_number, line = next(
+            (index, line)
+            for index, line in enumerate(source.splitlines(), 1)
+            if line.strip() == "if excluded_incomplete:"
+        )
+        column = line.index("excluded_incomplete")
+        entry["start_pos"] = [line_number, column]
+        entry["end_pos"] = [line_number, column + 1]
         ok, reason = self.runner.validate_baseline_entry(entry, self.project_root)
         self.assertFalse(ok, "moved entry must not validate")
         self.assertIn("no longer holds `|`", reason)

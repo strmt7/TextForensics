@@ -175,6 +175,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Editing a dictionary returned by `ForensicBundle.to_dict()` leaves the
+  original report and other exports intact.
 - Local diagnostics expire old latency and event samples during idle reads.
   Request rates account for configured windows shorter than one minute.
 - Updating a metric series leaves one latest-value sample in Prometheus

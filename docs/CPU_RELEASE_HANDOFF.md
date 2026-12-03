@@ -44,6 +44,34 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+Report export now copies nested values before returning the serialized
+dictionary. A caller can edit that snapshot without changing the
+ForensicBundle or another export. The Trust Map docstrings describe
+the snapshot return values and the attached dimension returned by a
+lookup. Twenty deterministic comparisons with the previous report
+builder preserved the JSON bytes, including short inputs, multilingual
+text, alternate line endings, and optional legacy fields.
+
+The source provenance revision records the input digest for every v2
+slice and accepts expected commits for the four viewer sources. Live
+viewer metadata on December 3 reported the planned split totals for
+MAGE, RAID, Beemo, and OpAI-Bench and a revision header for each.
+A synthetic viewer exercised a revision change between row responses,
+offline reuse from the revision-specific cache, and rejection of a
+cached sample whose digest changed. The previous and current builders
+produced identical v1 corpus, holdback, and manifest bytes from the
+same synthetic inputs and timestamp.
+
+The exact source passed 7,768 CPU tests and 8,699 subtests across 24
+batches. It collected 7,773 items from 253 files and recorded five
+Windows or optional-tool skips.
+Both packages reproduced byte for byte in two builds. The package
+comparison confirmed identical runtime code across the two source
+revisions. Installed smoke checks verified grouped manifests on
+CPython 3.15, and all 18 packaged schemas and the strict docs build
+passed. The hosted jobs were queued at the December 3 check.
+[Source provenance revision](https://github.com/strmt7/TextForensics/commit/57e2db7f91d62fabedfc263a73abc55e93050227) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47221483970) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47221484142) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47221484065)
+
 The grouped probe-corpus revision adds a local v2 builder and verification
 through the regular CLI. The exact CPU suite passed 7,767 tests and 8,699
 subtests. Its 24 consecutive batches covered all 7,772 collected items
@@ -2304,6 +2332,16 @@ See [installation profiles](INSTALLATION.md) and
 | Release scope | The owner approves the version, claim scope, and publication. The staged plan assigns multivariate detector validation and broader provenance to later milestones. |
 
 ## Python API and documentation review
+
+The December 3 signature inventory checked 77 top-level Python export
+functions and 138 public methods declared on exported classes for
+structured argument and return descriptions. The next core docstring
+pass covers `get_version()`, the remaining calibration and registry
+return descriptions. The report and Trust Map interfaces now describe
+their serialized snapshots and the Trust Map lookup's attached result.
+For each remaining API, check the returned objects, missing-value
+behavior, and mutable references against the implementation.
+[Contributor docstring format](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md) · [Python API guide](PYTHON_API.md)
 
 The first documentation pass reviews the active contributor guide, plain
 bundle workflow, atomic outputs, and benchmark fingerprint APIs. The
