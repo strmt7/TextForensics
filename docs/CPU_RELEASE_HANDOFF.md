@@ -2186,7 +2186,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 497 function contracts across the recorded
+The documentation work covers 505 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
@@ -2227,7 +2227,16 @@ counts, the skipped-robustness default, and the legacy reliability field.
 Executable syntax trees for the engine, features, and result types are
 unchanged. The focused suites passed 152 tests and 8,130 subtests, and
 all 38 engine proof entries retained their live operators and source text.
-[Built-in diagnostics example](PYTHON_API.md#read-built-in-analysis-diagnostics)
+At that revision, clean builds produced identical archives. All 21 guide
+examples passed on wheels for Python 3.11–3.15 and a Python 3.12 source
+installation.
+[Built-in diagnostics example](PYTHON_API.md#read-built-in-analysis-diagnostics) · [Verified diagnostics revision](https://github.com/strmt7/TextForensics/commit/562e756085c2ecb62faea4fae3556092463db2f7)
+
+The analyzer pass documents eight function contracts for feature validation,
+weight bounds, interpolation, and the three native observations. The
+executable syntax tree matches the preceding revision. All four analyzer
+mutation entries retain their operators and occurrences. The focused suites
+passed 168 tests and 8,112 subtests.
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented

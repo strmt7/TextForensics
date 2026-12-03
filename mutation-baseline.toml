@@ -13253,12 +13253,12 @@ id = "textforensics.analyzers:core/ReplaceComparisonOperator_LtE_Lt:0"
 module = "textforensics.analyzers"
 operator = "core/ReplaceComparisonOperator_LtE_Lt"
 occurrence = 0
-start_pos = [32, 13]
-end_pos = [32, 15]
+start_pos = [60, 13]
+end_pos = [60, 15]
 function = "_high_when_low"
 kind = "domain-equivalent"
 source_text = "<="
-source_fingerprint = "3dec0e2d9f65e5b802456af3439b6b056122d9e5e2e9afa28d14d9621cd17943"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "c456e7f6aa29ee4e45a25e845ff28267b1de82e21611ac0e8a3726399fe86091"
 reason = "Domain-equivalent mutant (_high_when_low): `value <= low` -> `value < low`. At value == low the fall-through interpolation returns 1.0 - (low - low) / (high - low) = 1.0, exactly the branch value, so the two coincide for every input — provided low < high (else division by zero); all 9 production call sites have low < high (0.22/0.65, 0.18/0.80, 0.05/0.30, 0.25/2.0, 0.10/1.20, 0.01/0.10, 0.34/0.58, 0.42/0.72, 2.0/6.0). Verified 2026-11-08 against main dd8bd83: full 516-item session, 512 killed / 4 surviving / 0 unexplained; hand-applied mutant via cosmic-ray mutate_code, 0 diffs across the differential battery (9 (low, high) pairs x 14 values incl. +/-1e-12 and +/-1e-9 around both boundaries, full-analyzer sweeps at exact boundaries) and all 15 tests/test_analyzers.py tests pass under the mutant."
 
 [[equivalent]]
@@ -13266,12 +13266,12 @@ id = "textforensics.analyzers:core/ReplaceComparisonOperator_GtE_Gt:0"
 module = "textforensics.analyzers"
 operator = "core/ReplaceComparisonOperator_GtE_Gt"
 occurrence = 0
-start_pos = [34, 13]
-end_pos = [34, 15]
+start_pos = [62, 13]
+end_pos = [62, 15]
 function = "_high_when_low"
 kind = "domain-equivalent"
 source_text = ">="
-source_fingerprint = "3dec0e2d9f65e5b802456af3439b6b056122d9e5e2e9afa28d14d9621cd17943"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "c456e7f6aa29ee4e45a25e845ff28267b1de82e21611ac0e8a3726399fe86091"
 reason = "Domain-equivalent mutant (_high_when_low): `value >= high` -> `value > high`. At value == high the fall-through interpolation returns 1.0 - (high - low) / (high - low) = 0.0, exactly the branch value, so the two coincide for every input — provided low < high (else division by zero); all 9 production call sites have low < high (0.22/0.65, 0.18/0.80, 0.05/0.30, 0.25/2.0, 0.10/1.20, 0.01/0.10, 0.34/0.58, 0.42/0.72, 2.0/6.0). Verified 2026-11-08 against main dd8bd83: full 516-item session, 512 killed / 4 surviving / 0 unexplained; hand-applied mutant via cosmic-ray mutate_code, 0 diffs across the differential battery (9 (low, high) pairs x 14 values incl. +/-1e-12 and +/-1e-9 around both boundaries, full-analyzer sweeps at exact boundaries) and all 15 tests/test_analyzers.py tests pass under the mutant."
 
 [[equivalent]]
@@ -13279,12 +13279,12 @@ id = "textforensics.analyzers:core/ReplaceComparisonOperator_LtE_Lt:1"
 module = "textforensics.analyzers"
 operator = "core/ReplaceComparisonOperator_LtE_Lt"
 occurrence = 1
-start_pos = [41, 13]
-end_pos = [41, 15]
+start_pos = [80, 13]
+end_pos = [80, 15]
 function = "_high_when_high"
 kind = "domain-equivalent"
 source_text = "<="
-source_fingerprint = "f5e8872913ff9a3486241b455c128f7079c1ff40aac36b9374bb16060b078f00"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "d0a33c129491d6345ac0962de4a03ea736ad5b9c195e7241a0ae452ce6582da8"
 reason = "Domain-equivalent mutant (_high_when_high): `value <= low` -> `value < low`. At value == low the fall-through interpolation returns (low - low) / (high - low) = 0.0, exactly the branch value, so the two coincide for every input — provided low < high (else division by zero); all 9 production call sites have low < high (0.22/0.65, 0.18/0.80, 0.05/0.30, 0.25/2.0, 0.10/1.20, 0.01/0.10, 0.34/0.58, 0.42/0.72, 2.0/6.0). Verified 2026-11-08 against main dd8bd83: full 516-item session, 512 killed / 4 surviving / 0 unexplained; hand-applied mutant via cosmic-ray mutate_code, 0 diffs across the differential battery (9 (low, high) pairs x 14 values incl. +/-1e-12 and +/-1e-9 around both boundaries, full-analyzer sweeps at exact boundaries) and all 15 tests/test_analyzers.py tests pass under the mutant."
 
 [[equivalent]]
@@ -13292,12 +13292,12 @@ id = "textforensics.analyzers:core/ReplaceComparisonOperator_GtE_Gt:1"
 module = "textforensics.analyzers"
 operator = "core/ReplaceComparisonOperator_GtE_Gt"
 occurrence = 1
-start_pos = [43, 13]
-end_pos = [43, 15]
+start_pos = [82, 13]
+end_pos = [82, 15]
 function = "_high_when_high"
 kind = "domain-equivalent"
 source_text = ">="
-source_fingerprint = "f5e8872913ff9a3486241b455c128f7079c1ff40aac36b9374bb16060b078f00"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "d0a33c129491d6345ac0962de4a03ea736ad5b9c195e7241a0ae452ce6582da8"
 reason = "Domain-equivalent mutant (_high_when_high): `value >= high` -> `value > high`. At value == high the fall-through interpolation returns (high - low) / (high - low) = 1.0, exactly the branch value, so the two coincide for every input — provided low < high (else division by zero); all 9 production call sites have low < high (0.22/0.65, 0.18/0.80, 0.05/0.30, 0.25/2.0, 0.10/1.20, 0.01/0.10, 0.34/0.58, 0.42/0.72, 2.0/6.0). Verified 2026-11-08 against main dd8bd83: full 516-item session, 512 killed / 4 surviving / 0 unexplained; hand-applied mutant via cosmic-ray mutate_code, 0 diffs across the differential battery (9 (low, high) pairs x 14 values incl. +/-1e-12 and +/-1e-9 around both boundaries, full-analyzer sweeps at exact boundaries) and all 15 tests/test_analyzers.py tests pass under the mutant."
 [[equivalent]]
 id = "textforensics.engine:core/NumberReplacer:3"
