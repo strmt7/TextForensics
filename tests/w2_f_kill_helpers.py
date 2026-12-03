@@ -8940,10 +8940,11 @@ def probe_val_common_blockers():
         ("duck-ci-true-upper-none", SimpleNamespace(has_ci=True, ci_upper=None)),
         ("duck-ci-false-upper-set", SimpleNamespace(has_ci=False, ci_upper=0.04)),
     ]:
-        # duck-typed metric (bypasses the MetricEstimate __post_init__ that
-        # forbids inconsistent has_ci / ci_upper shapes)
-        duck_metric = SimpleNamespace(slice_id="s1", fpr_native=fpr)
-        rec2 = dataclasses.replace(base, metrics=(duck_metric,))
+        # Bypass the MetricEstimate check only for the deliberately
+        # inconsistent FPR bounds, keeping the other slice fields valid.
+        metric = dataclasses.replace(base.metrics[0])
+        object.__setattr__(metric, "fpr_native", fpr)
+        rec2 = dataclasses.replace(base, metrics=(metric,))
         rows.append((name + "-worst", outcome(worst_fpr_upper, rec2)))
         rows.append((name + "-blockers", outcome(_fpr_blockers, rec2, 0.05)))
     return rows
