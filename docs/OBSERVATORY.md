@@ -126,6 +126,34 @@ A clean supported `full` run can clear a demotion applied by this
 observatory. Retain the saved evidence for each decision.
 [Metric and alert implementation](../src/textforensics/probe_runs.py)
 
+### Interpret score-shift and verdict intervals
+
+The KS distance measures the largest gap between the two cumulative score
+distributions. The observatory's approximate KS p-value uses the independent
+two-sample calculation. Treat it as a screening diagnostic because repeat
+scores for the same item are paired. Holm–Bonferroni adjusts the raw p-values
+for multiple slice comparisons. The Wilson intervals reported with observed
+verdict rates assume independent trials; related source items can reduce the
+effective sample size.
+[Two-sample KS](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html) · [Wilson intervals](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats._result_classes.BinomTestResult.proportion_ci.html) · [Holm adjustment](https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html)
+
+```python
+from textforensics.probe_metrics import flip_summary, ks_statistic
+
+distance = ks_statistic([0.1, 0.3, 0.5], [0.2, 0.6, 0.7])
+assert 0.0 <= distance <= 1.0
+flips = flip_summary(
+    ["human_like", "abstain", "ai_like"],
+    ["ai_like", "human_like", "ai_like"],
+)
+assert flips["n"] == 3
+assert flips["human_to_ai"] == 1
+assert flips["from_abstain"] == 1
+```
+
+In the example, `human_to_ai` describes a verdict transition. It can count
+toward a human false-positive result when the item's held-back label is human.
+
 ## Monitor live detector health
 
 `DetectorHealthMonitor` records latency, error flags for individual calls,

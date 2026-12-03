@@ -101,11 +101,17 @@ not a per-module tuning.
 
 
 def normalize_score_direction(value: Any) -> str:
-    """Canonicalise a TFDP native-score direction (S09 shared contract).
+    """Normalize a detector's declared native score direction.
 
-    ``None`` (a legacy record that never declared a direction) maps to
-    ``"unknown"`` — it is never guessed. Any other value outside the
-    TFDP vocabulary raises ``ValueError``.
+    Args:
+        value: A supported score direction, or None for a legacy observation
+            without a direction.
+
+    Returns:
+        The supplied direction, or "unknown" for a missing direction.
+
+    Raises:
+        ValueError: The declared direction is outside the vocabulary.
     """
     if value is None:
         return "unknown"
@@ -117,11 +123,18 @@ def normalize_score_direction(value: Any) -> str:
 
 
 def require_finite_number(value: Any, name: str) -> float:
-    """Return ``float(value)`` or raise ``ValueError`` (S10 shared contract).
+    """Check a numeric input before comparing or sorting it.
 
-    Rejects booleans, non-numbers, NaN and ±Infinity. This is the
-    choke point every numeric input in this module passes through
-    *before* any sorting or comparison.
+    Args:
+        value: Finite integer or float.
+        name: Field name used in diagnostics.
+
+    Returns:
+        The value as a float.
+
+    Raises:
+        ValueError: The value is nonfinite, Boolean, or outside the numeric types.
+        OverflowError: An integer is too large to convert to a float.
     """
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number, got {value!r}.")
@@ -134,11 +147,19 @@ def require_finite_number(value: Any, name: str) -> float:
 def require_integer(
     value: Any, name: str, *, minimum: int | None = None, maximum: int | None = None
 ) -> int:
-    """Return ``value`` as an ``int`` count or raise ``ValueError``.
+    """Check a count and its optional bounds.
 
-    Counts and cardinalities are integers: booleans and floats (even
-    integral ones such as ``50.0``) are rejected, so a miscounted or
-    mistyped denominator cannot silently pass as a valid ``n``.
+    Args:
+        value: Integer count, excluding booleans and floats.
+        name: Field name used in diagnostics.
+        minimum: Inclusive lower bound when supplied.
+        maximum: Inclusive upper bound when supplied.
+
+    Returns:
+        The validated count.
+
+    Raises:
+        ValueError: The value is outside the integer count contract.
     """
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{name} must be an integer, got {value!r}.")
@@ -304,13 +325,19 @@ def strict_json_dumps(value: Any, **kwargs: Any) -> str:
 
 
 def is_ai_like(score: float, threshold: float, *, direction: str = "higher_means_ai") -> bool:
-    """The ONE score-direction decision predicate (S09 shared contract).
+    """Compare a native score to the declared AI decision threshold.
 
-    ``higher_means_ai``: AI iff ``score >= threshold``.
-    ``lower_means_ai``: AI iff ``score <= threshold``.
-    ``unknown`` / ``not_applicable``: the decision is undefined and
-    raises ``ValueError`` — callers must report the metric as
-    ``unavailable``, never guess an orientation.
+    Args:
+        score: Finite detector score.
+        threshold: Finite threshold on the same native scale.
+        direction: Use "higher_means_ai" for an inclusive upper tail or
+            "lower_means_ai" for an inclusive lower tail.
+
+    Returns:
+        Whether the score falls in the declared AI decision tail.
+
+    Raises:
+        ValueError: A number or the declared score direction is invalid.
     """
     score = require_finite_number(score, "score")
     threshold = require_finite_number(threshold, "threshold")
@@ -326,12 +353,18 @@ def is_ai_like(score: float, threshold: float, *, direction: str = "higher_means
 
 
 def oriented_scores(scores: list[float], *, direction: str = "higher_means_ai") -> list[float]:
-    """Map scores onto the canonical higher-means-AI orientation (S09).
+    """Express native scores on a higher-means-AI scale.
 
-    ``lower_means_ai`` scores are negated — an affine-equivalent
-    transform, so empirical TPR/FPR are identical to the higher-tail
-    computation on the original scores. ``unknown`` /
-    ``not_applicable`` raise ``ValueError`` (unavailable, not guessed).
+    Args:
+        scores: Finite detector scores in observation order.
+        direction: "higher_means_ai" keeps the values. "lower_means_ai"
+            reverses their signs.
+
+    Returns:
+        A new list of oriented floats in observation order.
+
+    Raises:
+        ValueError: A score is invalid or the direction has no usable orientation.
     """
     direction = normalize_score_direction(direction)
     checked = [require_finite_number(s, "score") for s in scores]
@@ -346,11 +379,19 @@ def oriented_scores(scores: list[float], *, direction: str = "higher_means_ai") 
 
 
 def wilson_ci(k: int, n: int, *, z: float = DEFAULT_Z) -> tuple[float, float]:
-    """Wilson score interval for ``k`` successes in ``n`` trials.
+    """Calculate a Wilson score interval for a proportion.
 
-    Returns ``(lo, hi)`` clamped to [0, 1]. The Wilson interval (not
-    Wald) is used throughout: it behaves at the boundaries (k=0, k=n)
-    where the FPR slices live.
+    Args:
+        k: Nonnegative number of observed events, including zero.
+        n: Positive number of trials, at least as large as k.
+        z: Positive normal quantile. The default 1.96 gives an approximately
+            95% two-sided interval.
+
+    Returns:
+        The lower and upper bounds in [0, 1] without continuity correction.
+
+    Raises:
+        ValueError: The count, denominator, or quantile is invalid.
     """
     k = require_integer(k, "k", minimum=0)
     n = require_integer(n, "n", minimum=1)
@@ -367,13 +408,18 @@ def wilson_ci(k: int, n: int, *, z: float = DEFAULT_Z) -> tuple[float, float]:
 
 
 def ks_statistic(sample_a: list[float], sample_b: list[float]) -> float:
-    """Two-sample Kolmogorov–Smirnov statistic (max CDF gap).
+    """Calculate the two-sample Kolmogorov–Smirnov distance.
 
-    Nonfinite inputs are rejected *before* sorting: with a NaN in
-    either sample both ordered comparisons and NaN equality are
-    false, so the tie branch advances neither cursor and the scan
-    never terminates (audit S10). Rejection is bounded and emits no
-    finite statistic for undefined input.
+    Args:
+        sample_a: Nonempty reference sample of finite scores.
+        sample_b: Nonempty comparison sample of finite scores.
+
+    Returns:
+        The largest absolute gap between the empirical cumulative
+        distributions. Both distributions advance together at tied values.
+
+    Raises:
+        ValueError: A sample is empty or contains an invalid score.
     """
     if not sample_a or not sample_b:
         raise ValueError("ks_statistic needs two non-empty samples")
@@ -403,14 +449,21 @@ def ks_statistic(sample_a: list[float], sample_b: list[float]) -> float:
 
 
 def ks_pvalue(d: float, n: int, m: int) -> float:
-    """Asymptotic two-sample KS p-value (Kolmogorov distribution).
+    """Approximate a two-sided KS p-value for independent samples.
 
-    Uses the standard series ``Q(\\u03bb) = 2 * sum_j (-1)^(j-1)
-    exp(-2 j^2 \\u03bb^2)`` with ``\\u03bb = (sqrt(ne) + 0.12 + 0.11 /
-    sqrt(ne)) * d`` and ``ne = n*m/(n+m)`` (Numerical Recipes
-    ``probks``). Valid for the probe scale (n, m in the tens to
-    hundreds); for very small samples the asymptotic p-value is
-    approximate and the statistic itself is the reported quantity.
+    Args:
+        d: Empirical KS distance in [0, 1].
+        n: Positive reference sample size.
+        m: Positive comparison sample size.
+
+    Returns:
+        The asymptotic p-value in [0, 1], using effective sample size
+        n * m / (n + m). The approximation assumes independent samples
+        from continuous distributions. The observatory uses it as a
+        screening diagnostic for repeated probe measurements.
+
+    Raises:
+        ValueError: The distance or a sample size is invalid.
     """
     d = require_finite_number(d, "d")
     if not 0.0 <= d <= 1.0:
@@ -433,14 +486,20 @@ def ks_pvalue(d: float, n: int, m: int) -> float:
 
 
 def psi(expected: list[float], actual: list[float], *, bins: int = 10) -> float:
-    """Population Stability Index between two score samples.
+    """Calculate the population stability index for two score samples.
 
-    Bins are the quantiles of ``expected`` (the reference run);
-    ``actual`` is binned on the same edges. Returns
-    ``sum (actual% - expected%) * ln(actual% / expected%)`` with
-    ``1e-4`` smoothing for empty bins. Thresholds (Evidently
-    convention, research §7.2): <0.1 stable, 0.1–0.2 watch, >0.2
-    investigate. Identical samples give exactly 0.
+    Args:
+        expected: Nonempty reference sample of finite scores. Its quantiles
+            determine the bin edges.
+        actual: Nonempty current sample of finite scores.
+        bins: Positive number of bins.
+
+    Returns:
+        The sum of each bin's difference in fractions times the log of their
+        ratio, using a minimum fraction of 0.0001. Identical samples yield zero.
+
+    Raises:
+        ValueError: A sample is empty or invalid, or the bin count is invalid.
     """
     if not expected or not actual:
         raise ValueError("psi needs two non-empty samples")
@@ -479,15 +538,19 @@ def _check_verdicts(verdicts: list[str]) -> None:
 def flip_summary(
     previous: list[str], current: list[str]
 ) -> dict[str, int | float | tuple[float, float]]:
-    """Verdict-flip rate between two runs on the same items.
+    """Measure verdict changes between runs on the same items.
 
-    ``previous`` / ``current`` are verdicts in run order (same items,
-    same order). Returns the flip count and rate with Wilson CI, plus
-    the direction breakdown: ``human_to_ai`` (prev ``human_like``,
-    now ``ai_like`` — an FPR event on human slices),
-    ``ai_to_human``, ``to_abstain`` and ``from_abstain``. A flip
-    toward AI on a human slice is an FPR event, not a symmetric
-    disagreement — direction is the reported quantity.
+    Args:
+        previous: Reference verdicts in item order.
+        current: Current verdicts in the same item order.
+
+    Returns:
+        The number of compared items, flip count and rate, its Wilson
+        interval, and counts of human-to-AI, AI-to-human, to-abstain, and
+        from-abstain transitions.
+
+    Raises:
+        ValueError: The lists are empty, differ in length, or use invalid verdicts.
     """
     if len(previous) != len(current):
         raise ValueError("flip_summary needs equal-length verdict lists")
@@ -522,11 +585,19 @@ def flip_summary(
 
 
 def ece(probs: list[float], labels: list[int], *, n_bins: int = 10) -> float:
-    """Expected Calibration Error over probability/label pairs.
+    """Calculate expected calibration error using equal-width bins.
 
-    ``probs`` must be calibrated probabilities in [0, 1] (rule 2:
-    never pass a native uncalibrated score here); ``labels`` are
-    0/1. ECE = sum over bins of |mean prob - mean label| * bin weight.
+    Args:
+        probs: AI-authorship probabilities in [0, 1] from a calibrated artifact.
+        labels: Corresponding class labels, with 1 for AI and 0 for human.
+        n_bins: Positive number of bins. The final bin includes probability 1.
+
+    Returns:
+        The sample-weighted mean absolute gap between bin confidence and
+        observed AI frequency.
+
+    Raises:
+        ValueError: The probabilities, labels, bin count, or input sizes are invalid.
     """
     if len(probs) != len(labels):
         raise ValueError("ece needs equal-length probs and labels")
@@ -557,7 +628,18 @@ def ece(probs: list[float], labels: list[int], *, n_bins: int = 10) -> float:
 
 
 def brier(probs: list[float], labels: list[int]) -> float:
-    """Brier score (mean squared error) over probability/label pairs."""
+    """Measure the Brier score over probability and label pairs.
+
+    Args:
+        probs: AI-authorship probabilities in [0, 1] from a calibrated artifact.
+        labels: Corresponding class labels, with 1 for AI and 0 for human.
+
+    Returns:
+        The mean squared difference between each probability and label.
+
+    Raises:
+        ValueError: The probabilities, labels, or input sizes are invalid.
+    """
     if len(probs) != len(labels):
         raise ValueError("brier needs equal-length probs and labels")
     if not probs:
@@ -573,13 +655,18 @@ def brier(probs: list[float], labels: list[int]) -> float:
 
 
 def set_coverage(prediction_sets: list[set[int]], true_labels: list[int]) -> dict[str, int | float]:
-    """Empirical conformal coverage: fraction of true labels in their set.
+    """Measure how often prediction sets contain the true class.
 
-    ``prediction_sets`` are the per-item prediction sets (e.g. from a
-    conformal predictor); a set containing the true label counts as
-    covered. Returns covered count, n, and rate. Where no conformal
-    machinery exists for a detector, the caller records coverage as
-    ``unavailable`` — never as 0.
+    Args:
+        prediction_sets: One set of predicted labels per observation.
+        true_labels: Corresponding integer labels. Select this metric when the
+            detector supplies prediction sets.
+
+    Returns:
+        The covered count, total count, and covered fraction.
+
+    Raises:
+        ValueError: The inputs are empty, differ in length, or use invalid labels.
     """
     if len(prediction_sets) != len(true_labels):
         raise ValueError("set_coverage needs equal-length sets and labels")
@@ -593,7 +680,19 @@ def set_coverage(prediction_sets: list[set[int]], true_labels: list[int]) -> dic
 
 
 def coverage_shortfall_pp(empirical_rate: float, nominal_rate: float) -> float:
-    """Conformal coverage shortfall in percentage points (nominal - empirical)."""
+    """Measure the shortfall from nominal prediction-set coverage.
+
+    Args:
+        empirical_rate: Measured coverage fraction in [0, 1].
+        nominal_rate: Target coverage fraction in [0, 1].
+
+    Returns:
+        The target minus the measured rate, in percentage points. Negative
+        values indicate coverage above the target.
+
+    Raises:
+        ValueError: A rate is invalid.
+    """
     empirical_rate = require_finite_number(empirical_rate, "empirical_rate")
     nominal_rate = require_finite_number(nominal_rate, "nominal_rate")
     if not 0.0 <= empirical_rate <= 1.0:
@@ -606,15 +705,21 @@ def coverage_shortfall_pp(empirical_rate: float, nominal_rate: float) -> float:
 def fpr_at_threshold(
     scores: list[float], labels: list[int], threshold: float, *, direction: str = "higher_means_ai"
 ) -> dict[str, int | float | tuple[float, float]]:
-    """Human-slice FPR at a declared operating point + Wilson CI.
+    """Measure human false positives at a fixed score threshold.
 
-    ``labels`` are 0 (human) / 1 (machine). The decision follows the
-    shared score-direction contract (S09): ``higher_means_ai`` counts
-    a human false positive at ``score >= threshold``;
-    ``lower_means_ai`` at ``score <= threshold``; ``unknown`` /
-    ``not_applicable`` raise ``ValueError`` (unavailable, never a
-    fabricated 0.0 — a NaN threshold previously produced FPR 0.0).
-    The declared threshold is an input, never fitted here.
+    Args:
+        scores: Finite native scores in observation order.
+        labels: Corresponding class labels, with 1 for AI and 0 for human.
+        threshold: Finite cutoff on the native score scale.
+        direction: "higher_means_ai" or "lower_means_ai". Scores exactly at
+            the threshold are flagged on either tail.
+
+    Returns:
+        The human count, false-positive count, rate, and Wilson interval.
+
+    Raises:
+        ValueError: The scores, cutoff, labels, or direction are invalid,
+            or the cohort has no human labels.
     """
     if len(scores) != len(labels):
         raise ValueError("fpr_at_threshold needs equal-length scores and labels")
@@ -641,10 +746,18 @@ def fpr_at_threshold(
 def worst_slice_fpr(
     per_slice: dict[str, dict[str, int | float | tuple[float, float]]],
 ) -> dict[str, str | float | tuple[float, float]]:
-    """Worst human-slice FPR: the maximum, never the mean.
+    """Identify the slice with the highest observed human false-positive rate.
 
-    ``per_slice`` maps slice name -> ``fpr_at_threshold`` result.
-    Ties break toward the first slice in dict order (deterministic).
+    Args:
+        per_slice: A mapping from slice names to fpr_at_threshold results.
+
+    Returns:
+        The slice name, rate, interval, and human sample count. Ties use the
+        first slice in mapping order.
+
+    Raises:
+        ValueError: The mapping is empty.
+        KeyError: A result lacks a required field.
     """
     if not per_slice:
         raise ValueError("worst_slice_fpr needs at least one slice")
@@ -668,23 +781,23 @@ def tpr_at_fpr(
     target_fpr: float = 0.01,
     direction: str = "higher_means_ai",
 ) -> dict[str, float]:
-    """TPR at a target FPR, from empirical scores (no fitting).
+    """Find the highest empirical recall under a false-positive target.
 
-    Same convention as ``benchmark.calibrate_threshold_jsonl``:
-    candidate thresholds are the observed scores plus just above the
-    maximum; among candidates with empirical FPR <= ``target_fpr``,
-    the one with the highest TPR wins (ties: lower FPR, then lower
-    threshold). The just-above-max candidate always satisfies the
-    FPR bound (FPR 0, TPR 0), so a result always exists. Returns the
-    threshold, the achieved FPR (always <= target), and the TPR.
+    Args:
+        scores: Finite native scores in observation order.
+        labels: Corresponding class labels, with at least one 1 (AI) and one 0 (human).
+        target_fpr: Maximum empirical FPR, strictly between zero and one.
+        direction: "higher_means_ai" or "lower_means_ai".
 
-    Score direction (S09) is applied through the shared contract:
-    ``lower_means_ai`` scores are oriented onto the higher tail
-    (negation — affine-equivalent, so TPR/FPR are identical to the
-    higher-tail computation), and the returned threshold is mapped
-    back to native score units. ``unknown`` / ``not_applicable``
-    raise ``ValueError``: the ROC is unavailable, never computed
-    under a guessed orientation.
+    Returns:
+        The threshold in native units, its achieved FPR, its recall, and the
+        score direction. The comparison considers observed scores and the
+        next value beyond the AI end of the range. Ties favor a lower FPR,
+        then a lower cutoff on the higher-means-AI scale.
+
+    Raises:
+        ValueError: A score, label, direction, or target is invalid, or either
+            class has no observations.
     """
     if len(scores) != len(labels):
         raise ValueError("tpr_at_fpr needs equal-length scores and labels")
@@ -726,7 +839,17 @@ def tpr_at_fpr(
 
 
 def abstention_rate(verdicts: list[str]) -> dict[str, int | float]:
-    """Fraction of verdicts that abstained (a rising rate is itself drift)."""
+    """Measure the share of verdicts that abstain.
+
+    Args:
+        verdicts: Nonempty sequence of supported categorical verdicts.
+
+    Returns:
+        The total count, abstention count, and abstention fraction.
+
+    Raises:
+        ValueError: The input is empty or contains an invalid verdict.
+    """
     if not verdicts:
         raise ValueError("abstention_rate needs a non-empty verdict list")
     _check_verdicts(verdicts)
@@ -735,13 +858,15 @@ def abstention_rate(verdicts: list[str]) -> dict[str, int | float]:
 
 
 def metadata_diff(previous: dict[str, Any], current: dict[str, Any]) -> dict[str, tuple[Any, Any]]:
-    """Provider/version metadata diff between two runs.
+    """Compare recorded detector metadata between runs.
 
-    Any key whose value changed (or appeared/disappeared) is
-    reported as ``key -> (previous, current)`` with ``None`` for a
-    missing side. A detector/provider version change is itself a
-    reportable event (measurement drift) — the caller decides the
-    consequence; this function only reports the diff.
+    Args:
+        previous: Recorded metadata for the reference run.
+        current: Recorded metadata for the comparison run.
+
+    Returns:
+        Changed values as pairs in previous, current order, keyed by field
+        name. An absent key has value None for the comparison.
     """
     diff: dict[str, tuple[Any, Any]] = {}
     for key in sorted(set(previous) | set(current)):
@@ -752,12 +877,16 @@ def metadata_diff(previous: dict[str, Any], current: dict[str, Any]) -> dict[str
 
 
 def holm_adjusted(p_values: list[float]) -> list[float]:
-    """Holm-Bonferroni adjusted p-values, in the input order.
+    """Apply Holm–Bonferroni correction across a comparison family.
 
-    Pre-registered per-run alpha with Holm correction is the
-    multiple-testing control for a run's slices/metrics (research
-    §7.5): watching dozens of metrics at alpha=0.05 without it
-    guarantees false alarms.
+    Args:
+        p_values: Nonempty list of raw p-values in [0, 1] for the family.
+
+    Returns:
+        Adjusted p-values in the original input order.
+
+    Raises:
+        ValueError: The input is empty or contains an invalid p-value.
     """
     if not p_values:
         raise ValueError("holm_adjusted needs a non-empty p-value list")

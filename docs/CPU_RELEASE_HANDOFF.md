@@ -230,6 +230,37 @@ regressions on Linux, macOS, and Windows with Python 3.11 and 3.15.
 [OS smoke workflow](../.github/workflows/ci.yml)
 [Registry Python example](PYTHON_API.md#load-and-inspect-evidence-registries) · [Python text streams](https://docs.python.org/3.14/library/io.html#io.TextIOWrapper) · [Python file replacement](https://docs.python.org/3.14/library/os.html#os.replace)
 
+### Qualify score-shift alerts for paired probes
+
+The current score-shift rule combines a KS distance with an approximate
+two-sample p-value. That calculation assumes independent samples, while
+the probe runner compares repeat scores for the same items. Holm
+adjustment addresses multiple comparisons across slices. The underlying
+paired design still needs its own null distribution.
+
+A synthetic example with 20 pairs moved eight scores above the reference
+range and repeated the remaining twelve. The observed distance was 0.4.
+The current approximation gave 0.0591423. Swapping the two run labels
+within each of the eight changed pairs yielded two distances at least
+as large as observed in 256 assignments, for an exact paired tail of
+0.0078125 under pairwise exchangeability. The example is below the
+observatory's 50-pair alert floor and illustrates the difference between
+the two calculations.
+
+1. Define the paired null and show when exchanging run labels within an
+   item is valid. When related items share a source group, plan assignment
+   at that level and record how unknown grouping limits the analysis.
+2. Compare exact assignments for small cohorts with deterministic sampled
+   assignments for larger ones. Record the seed, computation budget,
+   effective count, effect size, and raw and adjusted tail probabilities.
+3. Check false-alert frequencies on stationary synthetic and frozen
+   cohorts, and compare sensitivity on prespecified drift scenarios.
+   Include ties, repeated sources, missing pairs, and zero movement.
+4. Version a revised inferential method and its saved output fields
+   before changing alert decisions. Verify historical runs against their
+   original rule and qualify the revised rule on held-out evidence.
+[Operator interpretation](OBSERVATORY.md#interpret-score-shift-and-verdict-intervals) · [Current runner](../src/textforensics/probe_runs.py) · [Two-sample KS assumptions](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html) · [Paired permutation methods](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html)
+
 ### Detector catalog and HTTP API
 
 The CLI, HTTP and browser routes, and MCP tool now build each detector
@@ -1982,25 +2013,25 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 318 local links and headings. The
+The active Markdown audit checked 320 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 404 tracked
-Python files with 278,099 lines. It also checked 121 JSON files, one JSONL
+Python files with 278,228 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 336 function contracts across the recorded
+The documentation work covers 356 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
 definitions across 67 modules, including nested helpers, with 169 missing
-docstrings. Use the same contract format next for the probe metrics and
-diagnostics interfaces, then check their behavior and examples through the
-CLI and service entry points.
+docstrings. Use the same contract format next for the diagnostics
+interfaces and check their behavior and examples through the CLI and
+service entry points.
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented
@@ -2024,6 +2055,13 @@ metadata passed and the archives were reproducible. All six installed
 variants ran the 15 guide examples, including artifact reload and
 exact-identity selection for a diagnostic curve.
 [Calibration artifact example](PYTHON_API.md#apply-a-calibration-artifact)
+
+The probe metrics pass covers 20 contracts for score orientation, drift
+statistics, verdict transitions, calibration error, and observed rates.
+The executable syntax tree is unchanged, and 178 mutation entries retain
+their original operators and source text. The focused suites passed 111
+tests and 8,121 subtests. All six local installations ran the three
+observatory examples.
 
 The capability-ledger and text-editing review documents 13 contracts,
 including date handling, effective-claim lookup, registration history,
