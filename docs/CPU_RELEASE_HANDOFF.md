@@ -135,6 +135,12 @@ from 0.08409 seconds to 0.02431 seconds on CPython 3.12.3.
 The focused checks passed 153 tests and 8,171 subtests.
 [Prometheus text format](https://prometheus.io/docs/instrumenting/exposition_formats/) · [Prometheus names and labels](https://prometheus.io/docs/concepts/data_model/)
 
+All six installations of the later diagnostics revision reproduced each
+of the four OpAI-Bench assessment files byte for byte. The held-out
+benchmark had 128 source pairs per slice and retained `criteria_not_met`
+in all four.
+[Installed diagnostics revision](https://github.com/strmt7/TextForensics/commit/9c69f8d1ebaa0b45a9500b042652f17d9ebf6263)
+
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
@@ -1872,7 +1878,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 302 local links and headings. The
+The active Markdown audit checked 304 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
@@ -1916,6 +1922,14 @@ guide distinguishes the zero-flag lower bound for each family size from a
 powered sample design. All six table values were checked at the boundary
 using both the implementation and a high-precision decimal calculation.
 [Operating-point example](PYTHON_API.md#replay-a-paired-operating-point-assessment) · [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
+
+The calibration guide also gives six fixed-size planning examples for
+nonzero human false-positive rates. Each uses the production test's
+per-criterion significance level and an 80% lower bound for every
+prespecified slice to clear the FPR check. A high-precision binomial
+calculation independently verified the accepted count and minimal sample
+size in each row. Recall and decision coverage require their own power
+analysis. [Planning examples](CALIBRATION.md#planning-for-nonzero-false-positives)
 
 1. For each package export, read the implementation and its accepted
    inputs, errors, and effects. Start with report building, analysis,

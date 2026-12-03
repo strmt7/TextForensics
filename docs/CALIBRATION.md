@@ -411,6 +411,36 @@ all four criteria and the family size fixed before reviewing the holdout.
 The Trust Map's own [native false-positive evidence requirements](#36-qualifying-native-false-positive-evidence)
 also apply to registry records, including the 100-human-outcome minimum.
 
+#### Planning for nonzero false positives
+
+For a fixed sample size, find the largest flag count `x` whose exact
+binomial lower tail at the ceiling meets `alpha / (4 * K)`. At an assumed
+true false-positive rate `p`, the probability of observing at most `x`
+flags gives the power of that check. To make the probability that every
+slice clears the false-positive check at least 80%, target per-slice
+power of `1 - 0.20 / K`. This lower bound follows from the union bound
+and allows dependence between slices. The binomial model still requires
+independent human sources within each slice.
+
+These fixed-size examples use a 1% ceiling and familywise alpha of 0.05.
+The assumed rates are inputs for planning a study.
+
+| Slices | Assumed human FPR | Human sources per slice | Most flags that pass | Rounded lower bound for every slice to pass |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.3% | 1,273 | 5 | 81.3% |
+| 1 | 0.5% | 3,002 | 18 | 81.9% |
+| 4 | 0.3% | 2,495 | 12 | 83.3% |
+| 4 | 0.5% | 5,692 | 37 | 80.2% |
+| 20 | 0.3% | 3,888 | 20 | 82.8% |
+| 20 | 0.5% | 9,164 | 62 | 81.9% |
+
+Choose a fixed sample size and a plan for unavailable observations
+before scoring. For recall and both decision-coverage checks, apply the
+corresponding upper binomial tails and allocate power across every
+criterion the study requires. A detector failure leaves the native
+assessment incomplete. The table covers only the human false-positive
+checks. [Exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm) · [Binomial distribution reference](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binom.html)
+
 #### Recording native-verdict evidence
 
 Use `textforensics.evidence-record/v2` when the evaluation measures a
