@@ -193,6 +193,14 @@ a proof, the result is `diagnostic`. A proof with unknown group overlap,
 contamination, or an unspecified fit fingerprint requires
 `diagnostic=True` to produce metrics.
 
+Both fitted-threshold evaluators check the row count in a verified
+sample-and-group proof against the file they scored. A held-out result
+requires a score for every evaluation row. The Python APIs accept
+`strict=False, diagnostic=True` to inspect a file with skipped rows.
+Read `skipped` in the benchmark result or the version 2 threshold
+evaluation to see those exclusions. A count that disagrees with the
+verified proof raises an error, including in diagnostic mode.
+
 | Metric | Formula | Description |
 |---|---|---|
 | Accuracy | (TP + TN) / total | Overall correctness |

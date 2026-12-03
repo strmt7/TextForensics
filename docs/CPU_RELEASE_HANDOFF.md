@@ -28,16 +28,17 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 runtime checkpoint passed 7,613 CPU tests and 8,737
+The December 3 runtime checkpoint passed 7,614 CPU tests and 8,737
 subtests with five Windows or optional-tool skips. The installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/500fcd63303612a1d3d3cfd1f6f0db2d5292bb1e)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/23900024294824adbd336444442bd9a6d044bcbd)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
-[MCP response size](#mcp-response-size), and
-[installed drift registry selection](#installed-drift-runs-without-a-registry).
+[MCP response size](#mcp-response-size),
+[installed drift registry selection](#installed-drift-runs-without-a-registry),
+and [held-out threshold cohort counts](#held-out-threshold-cohort-counts).
 
 The published case-replay code at `854276c` passed 7,496 tests and 8,670
 subtests with five skips. It reproduced its wheel and source archive and
@@ -1408,6 +1409,28 @@ case, archive and MCP compatibility checks. All ten CLI mutation sites
 validated at the new coordinates. Six affected equivalent CLI mutants
 passed the targeted suite. Two clean builds produced identical wheels and
 source archives, and both passed strict package metadata checks.
+
+##### Held-out threshold cohort counts
+
+The two fitted-threshold evaluators now check the number of scored and
+skipped rows against the verified evaluation count. A skipped row requires
+an explicitly diagnostic evaluation. Previously both evaluators could
+describe a lenient run as held out after scoring two rows of a three-row
+split. The same label was possible with a two-row file and a proof that
+claimed 30 rows, even when both file fingerprints matched. The count check
+aligns fitted-threshold evaluations with the cohort accounting used by
+native benchmarks. Documenting entries omitted for unavailable outcomes
+is also part of TRIPOD+AI's evaluation reporting checklist.
+[Threshold revision](https://github.com/strmt7/TextForensics/commit/23900024294824adbd336444442bd9a6d044bcbd) · [Evaluation guide](CALIBRATION.md#33-evaluation) · [TRIPOD+AI checklist](https://pmc.ncbi.nlm.nih.gov/articles/PMC11019967/)
+
+Each wheel on Python 3.11–3.15 and a source install on Python 3.12
+matched 96 version 1 and version 2 results from valid labelled cohorts.
+The comparison verified the evaluation timestamps separately. Each
+installation also rejected an inconsistent proof count and required
+explicit diagnostic mode for skipped rows. The focused benchmark and
+calibration suite passed 506 tests. All 825 benchmark and calibration
+mutation sites validated against the new source coordinates. Repeated
+clean builds reproduced the wheel and source archive byte for byte.
 
 ##### Measuring the reviewer workflow
 

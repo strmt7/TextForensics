@@ -155,6 +155,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Fitted-threshold evaluations require the scored file to match the verified
+  cohort count. A lenient evaluation with skipped rows can produce diagnostic
+  results when explicitly requested.
 - `localize diff`, `segments` and `anomalies` reject output paths that
   resolve to an input file. A diff protects both inputs.
 - Reports and benchmark tools reject output paths that resolve to an
