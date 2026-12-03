@@ -219,6 +219,81 @@ English tag selects the English text checks. A population-specific
 false-positive claim still requires its own observations.
 [TESOL Quarterly, May 2026](https://doi.org/10.1002/tesq.70154) · [W3C language tag guidance](https://www.w3.org/International/articles/language-tags/index.en)
 
+#### Mixed-origin report diagnostic
+
+The reproduction feeds the original English test documents to the
+mixed-origin report and intersects its AI-consistent ranges with the
+annotated character intervals. The report uses its shipped sentence
+partition, minimum of 20 words for a segment decision and score cutoffs
+of 0.68 and 0.32. The study excludes the whole row when an annotation
+range is invalid. The aggregate records counts by language, reference
+class and genre, including distinct source topics and insufficient
+segment decisions.
+
+| English reference class | Documents scored | Documents with an AI-consistent range | Annotated AI code points overlapped / annotated |
+|---|---:|---:|---:|
+| Human | 2,604 | 0 | Undefined without annotated AI code points |
+| Mixed | 2,662 | 0 | 0 / 1,227,474 |
+| AI | 1,746 | 1 | 1,407 / 2,076,301 |
+
+The report gave a directional indication to 49.5% of the code points
+in the English mixed documents. Every such indication was human-consistent.
+
+On the English mixed validation rows, 546,490 of 924,824 annotated AI
+code points fell in sentences shorter than 20 words. The remaining
+code points fell in longer human-consistent sentences (291,941),
+longer insufficient sentences (81,460), or whitespace outside the report's
+sentence ranges (4,933). A follow-up should compare larger context
+windows and report the resulting boundary errors and false flags.
+
+The same input splits compare the current `A–Z` and `0–9` lookahead
+with a candidate that also accepts Unicode uppercase letters and decimal
+digits. Both accept the same opening punctuation. The comparison asks
+whether each annotated start or end falls on a sentence start or end
+respectively.
+
+| Mixed reference class | Intervals | Starts, current / candidate | Ends, current / candidate |
+|---|---:|---:|---:|
+| Russian validation | 5,319 | 787 / 4,892 | 687 / 4,602 |
+| Russian test | 6,246 | 913 / 5,681 | 816 / 5,425 |
+| English test | 6,037 | 5,608 / 5,608 | 5,541 / 5,541 |
+
+Both rules matched every range on 469 of 512 Unicode 18.0 sentence
+test vectors after whitespace trimming. The LLMTrace alignment checks
+only the annotated origin boundaries. Russian detector performance
+remains unmeasured, and such measurements require a separately scoped
+method and operating point.
+[Aggregate diagnostic](validation/llmtrace-span-diagnostic.json) · [Measured revision](https://github.com/strmt7/TextForensics/commit/a40259e3acdc5bcb7debc73263939a1d2a25cde7)
+
+An exploratory comparison on the same validation rows used the `en` and
+`ru` locale sentence iterators from Node 24.22.3 with ICU 78.3, and
+`uniseg` 0.10.1 in Python. The ICU output was converted from UTF-16 to
+code point ranges before applying the same whitespace trimming in both
+implementations. Each matched all 512 Unicode 18.0 test vectors in this
+check.
+
+| Validation language | Intervals | ICU aligned starts / ends | uniseg aligned starts / ends |
+|---|---:|---:|---:|
+| English | 4,725 | 4,543 / 4,422 | 4,545 / 4,455 |
+| Russian | 5,319 | 4,956 / 4,691 | 4,956 / 4,695 |
+
+The pure-Python validation pass took about 140 seconds on the local CPU,
+including input verification and counting. Measure latency independently
+on representative documents before choosing how to expose a versioned
+partition in the product.
+[ICU boundary analysis](https://unicode-org.github.io/icu/userguide/boundaryanalysis/) · [uniseg sentence boundary API](https://uniseg-py.readthedocs.io/en/latest/sentencebreak.html)
+
+To reproduce the diagnostic locally, download the pinned `valid.jsonl`
+and `test.jsonl` files from the split manifest and run the script from
+a checkout with TextForensics installed. Compare the output with the
+tracked aggregate. The script verifies both input hashes and checks
+topic IDs and normalized text across the splits.
+
+```bash
+python scripts/reproduce_llmtrace_spans.py /path/to/valid.jsonl /path/to/test.jsonl > diagnostic.json
+cmp diagnostic.json docs/validation/llmtrace-span-diagnostic.json
+```
+
 ### Reproducible installed artifacts
 
 The Python packaging specification defines the source archive's root by

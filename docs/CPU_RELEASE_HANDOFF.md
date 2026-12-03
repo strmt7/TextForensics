@@ -1050,22 +1050,38 @@ registry that selected the expected evidence for each editing direction.
 
 ##### Planning a span evaluation
 
-Use the pinned LLMTrace detection release for a span diagnostic after
-confirming the intended use of its underlying sources. Group variants by
-`topic_id` and keep original text for span indexing. The validation and
-test files passed the topic and normalized-text overlap checks. Their
-out-of-bounds or reversed annotations require an explicit exclusion
-policy before reporting localization accuracy.
+The pinned LLMTrace diagnostic checks the original code point ranges
+and groups related variants by `topic_id`. Its validation and test files
+passed the overlap checks. It excluded 18 test rows with invalid ranges.
+The mixed-origin report emitted zero AI-consistent ranges on 2,662 English
+mixed test documents. The Unicode boundary candidate aligned 5,681 of
+6,246 Russian test starts and 5,425 ends. Existing report rules aligned
+913 starts and 816 ends on those documents. The measured candidate
+changes how a sentence boundary is found. The report continues to use
+its original geometry and scoring method.
+[Diagnostic and reproduction command](RESEARCH.md#mixed-origin-report-diagnostic)
 
-1. Freeze the corpus revision, allowed domains, split hashes and invalid
-   annotation rule. Record the excluded row counts by language and class.
-2. Measure the overlap of predicted and annotated intervals, start and
-   end boundary error, and false flags on human references. Report the
-   fraction of texts the method can analyze and retain topic-level counts.
-3. Keep the current anomaly indications in the report. Treat measured
-   interval performance as a separate outcome before proposing any
-   change to the meaning of those indications.
-[Corpus audit and paper](RESEARCH.md#within-document-localization)
+The clean CPU suite at `a40259e` passed 7,568 tests and 8,706 subtests
+with the same five platform and tool skips. Wheels installed on Python
+3.11–3.15 and a source install on 3.12 reproduced the diagnostic byte
+for byte. The installed wheel also replayed an archived sealed ZIP case.
+[Verified span diagnostic revision](https://github.com/strmt7/TextForensics/commit/a40259e3acdc5bcb7debc73263939a1d2a25cde7)
+
+1. Compare the ICU and pure-Python prototypes in size and latency on
+   independent annotated text that includes abbreviations, quotes and
+   line breaks. Keep the source code point offsets and check their
+   rendering through installed CLI and browser reports.
+2. Select a versioned sentence partition only after boundary checks.
+   Expose its identity and offset unit in the mixed-origin report
+   schema. Route the CLI and Python entry points through the same
+   partition method. Preserve the old partition for archived reports
+   and include CRLF, supplementary characters and repeated text in replay
+   fixtures. Qualify segment scores independently for each partition,
+   target language, genre and segment length.
+3. Before any performance claim, confirm the applicable source terms,
+   choose the operating point on a separate development split and record
+   uncertainty by source topic on an unseen cohort. Report abstentions,
+   human false flags, interval overlap and boundary errors separately.
 
 ##### Measuring the reviewer workflow
 
