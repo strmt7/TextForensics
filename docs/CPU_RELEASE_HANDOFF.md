@@ -1689,6 +1689,13 @@ without requiring a network service. It records source identifiers and
 the distinction between raw sample rows and evaluation labels.
 [Dataset example](PYTHON_API.md#prepare-a-dataset-row-for-a-local-benchmark)
 
+The detector pass documents 19 protocol, discovery, execution, and
+serialization contracts. The Python guide executes the built-in adapter
+and shows how to handle the returned prediction or failure. It keeps
+this operation separate from attaching the Trust Map and validation
+evidence in a forensic report.
+[Local detector example](PYTHON_API.md#run-one-local-detector)
+
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style
 names. Of those definitions, 270 had no docstring. The package root

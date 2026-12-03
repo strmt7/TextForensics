@@ -161,3 +161,29 @@ Record the source dataset licence and revision when building a real
 benchmark. Keep shared source identifiers when splitting samples for fit
 and final evaluation.
 [Benchmark datasets and split discipline](BENCHMARKING.md)
+
+## Run one local detector
+
+Use the execution helper when you need one adapter observation. It
+returns the validated prediction or the recorded failure. The built-in
+adapter uses a native heuristic score and supplies its score direction
+and range with the observation.
+
+```python
+from textforensics import BuiltinHeuristicDetector, execute_detector
+
+prediction, failure = execute_detector(
+    BuiltinHeuristicDetector(),
+    "The committee reviewed the updated maintenance schedule and recorded its decision.",
+)
+if failure is not None:
+    raise RuntimeError(failure.message)
+assert prediction is not None
+
+observation = prediction.to_dict()
+print(observation["detector_id"], observation["verdict"], observation["native_score_direction"])
+```
+
+Use `build_forensic_bundle` when you also need the applicable validation
+evidence, Trust Map, and report provenance.
+[Adapter result metadata](PROVIDERS.md#adapter-result-metadata)

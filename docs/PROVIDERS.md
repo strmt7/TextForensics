@@ -15,6 +15,11 @@ External detector providers can be useful evidence sources, but they are changin
 9. Treat provider output as an observation, not ground truth.
 10. Revalidate assumptions when provider behavior/version changes.
 
+The same Python execution interface serves local and configured
+provider adapters. It returns an observation or a failure record and
+makes the adapter identity available to report construction.
+[Local adapter example](PYTHON_API.md#run-one-local-detector)
+
 ## Adapter result metadata
 
 Where available, capture:

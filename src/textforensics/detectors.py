@@ -40,8 +40,36 @@ class DetectorPrediction:
     predictions remain accepted and are normalized by
     :func:`normalize_prediction`.
 
-    `score` is an instrument output, not automatically a probability.
-    `calibrated_ai_probability` may only be populated with a calibration ID.
+    Attributes:
+        schema: Serialized detector-result schema version.
+        detector_id: Stable identifier declared by the adapter.
+        detector_version: Version of the detector that ran.
+        detector_family: Method family used for categorical consensus.
+        execution: Declared mode of this observation.
+        score: Native instrument score, when available.
+        score_semantics: Meaning of the score on the adapter's scale.
+        verdict: Categorical result or abstention.
+        threshold: Native decision cutoff, when reported.
+        calibrated_ai_probability: Probability from the applicable
+            calibration artifact, when available.
+        calibration_id: Identifier for the supplied calibrated probability.
+        reliability: Optional adapter-specific diagnostic reliability.
+        supported_languages: Language tags declared by the adapter.
+        min_words: Legacy minimum text length.
+        evidence: Structured analyzer evidence for this observation.
+        warnings: Human-readable output limitations.
+        runtime_ms: Elapsed execution time in milliseconds.
+        native_score_direction: Orientation of higher native scores.
+        score_range: Declared lower and upper bounds of the native scale.
+        supported_length: Declared minimum and maximum word counts.
+        supported_domains: Domains declared by the adapter.
+        supported_editing_regimes: Editing regimes declared by the adapter.
+        supported_generators: Generators declared by the adapter.
+        calibration: Structured calibration provenance.
+        runtime: Structured execution and provider provenance.
+        evidence_schema: Version of the structured evidence contract.
+        protocol_version: Version of the detector protocol used by the adapter.
+        normalized_from: Earlier schema used to create a normalized result.
     """
 
     schema: str
@@ -74,15 +102,45 @@ class DetectorPrediction:
     normalized_from: str | None = None
 
     def validate(self, *, detector: Detector | None = None) -> DetectorPrediction:
+        """Validate and normalize this prediction in place.
+
+        Args:
+            detector: The adapter whose identity the prediction must match,
+                when supplied.
+
+        Returns:
+            This prediction after contract validation.
+
+        Raises:
+            DetectorContractError: The prediction violates the detector
+                protocol or the supplied adapter identity.
+        """
         validate_prediction(self, detector=detector)
         return self
 
     def to_dict(self) -> dict[str, Any]:
+        """Convert the prediction fields to a serializable dictionary.
+
+        Returns:
+            A copy of the observation, including its provenance and
+            limitations.
+        """
         return asdict(self)
 
 
 @dataclass(slots=True)
 class DetectorFailure:
+    """Record a detector execution failure.
+
+    Attributes:
+        detector_id: Identifier of the adapter that failed.
+        detector_version: Version declared by that adapter.
+        detector_family: Method family declared by that adapter.
+        error_type: Category of the failure.
+        message: Human-readable failure summary.
+        runtime_ms: Elapsed execution time in milliseconds.
+    """
+
     detector_id: str
     detector_version: str
     detector_family: str
@@ -91,6 +149,12 @@ class DetectorFailure:
     runtime_ms: float
 
     def to_dict(self) -> dict[str, Any]:
+        """Convert a detector failure to a serializable dictionary.
+
+        Returns:
+            The detector identity, failure category and message, and
+            elapsed time.
+        """
         return asdict(self)
 
 
@@ -103,11 +167,23 @@ class PluginHealth:
     message: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Convert adapter discovery status to a dictionary.
+
+        Returns:
+            The entry point's status and any detector or failure metadata.
+        """
         return asdict(self)
 
 
 @dataclass(slots=True)
 class DetectorRegistry:
+    """Hold discovered detector instances and their discovery results.
+
+    Attributes:
+        detectors: Usable detector adapters indexed by ID.
+        plugin_health: Discovery status for built-in and plugin entries.
+    """
+
     detectors: dict[str, Detector] = field(default_factory=dict)
     plugin_health: list[PluginHealth] = field(default_factory=list)
 
@@ -138,19 +214,31 @@ class Detector(Protocol):
     detector_version: str
     detector_family: str
 
-    def detect(self, text: str) -> DetectorPrediction: ...
+    def detect(self, text: str) -> DetectorPrediction:
+        """Measure detector signals for one input.
+
+        Args:
+            text: The text submitted to the adapter.
+
+        Returns:
+            The detector observation in the TextForensics Detector Protocol.
+        """
+        ...
 
 
 DETERMINISM_VALUES = frozenset({"deterministic", "non_deterministic", "unknown"})
 
 
 def detector_determinism(detector: Any) -> tuple[str, str | None]:
-    """Return a detector's ``(determinism, reason)`` declaration.
+    """Read the determinism declaration of a detector adapter.
 
-    Reads the optional ``deterministic`` / ``determinism_reason``
-    attributes (see :class:`Detector`).  A detector that declares
-    nothing is ``"unknown"`` with no reason; a non-boolean
-    declaration is treated as unknown rather than trusted.
+    Args:
+        detector: Adapter that may declare ``deterministic`` and
+            ``determinism_reason`` attributes.
+
+    Returns:
+        The declared determinism state and optional reason. A missing or
+        invalid flag yields ``unknown``.
     """
     declared = getattr(detector, "deterministic", None)
     if declared is True:
@@ -238,11 +326,18 @@ def _validate_no_source_echo(prediction: DetectorPrediction, source_text: str) -
 
 
 def normalize_prediction(prediction: DetectorPrediction) -> DetectorPrediction:
-    """Normalize TFDP/1 predictions to TFDP/2 without inventing evidence.
+    """Normalize a TFDP/1 observation to the TFDP/2 fields in place.
 
-    The normalization is recorded on the prediction so a report can state
-    exactly what was upgraded.  Missing TFDP/2 metadata remains ``unknown``;
-    it is never guessed from the detector's name or output.
+    Args:
+        prediction: Detector observation in TFDP/1 or TFDP/2.
+
+    Returns:
+        The original prediction object. Legacy observations record the
+        originating version, and undeclared score direction stays unknown.
+
+    Raises:
+        DetectorContractError: The prediction type or protocol schema is
+            unsupported.
     """
     if not isinstance(prediction, DetectorPrediction):
         raise DetectorContractError("Detector must return DetectorPrediction.")
@@ -365,6 +460,19 @@ def validate_prediction(
     *,
     detector: Detector | None = None,
 ) -> None:
+    """Check a detector observation against the protocol.
+
+    Legacy predictions are normalized in place before validation.
+
+    Args:
+        prediction: The observation to validate.
+        detector: Optional adapter whose identifier, family, and version
+            must agree with the observation.
+
+    Raises:
+        DetectorContractError: The observation violates the protocol or
+            the supplied detector identity.
+    """
     if not isinstance(prediction, DetectorPrediction):
         raise DetectorContractError("Detector must return DetectorPrediction.")
 
@@ -486,6 +594,18 @@ class BuiltinHeuristicDetector:
     determinism_reason = None
 
     def detect(self, text: str) -> DetectorPrediction:
+        """Run the built-in pattern detector on local text.
+
+        Args:
+            text: Non-empty input to analyze.
+
+        Returns:
+            A native heuristic score, categorical verdict, and supporting
+            analyzer summaries and warnings.
+
+        Raises:
+            ValueError: The input is invalid for analysis.
+        """
         started = time.perf_counter()
         result = analyze_text(text)
         if result.verdict == "machine_like_patterns":
@@ -565,6 +685,12 @@ def _entry_points() -> list[Any]:
 
 
 def discover_detector_registry() -> DetectorRegistry:
+    """Discover the built-in and installed detector adapters.
+
+    Returns:
+        A registry of usable detector instances indexed by ID, with
+        discovery diagnostics for the built-in and plugin entries.
+    """
     found: dict[str, Detector] = {}
     health: list[PluginHealth] = []
 
@@ -613,10 +739,21 @@ def discover_detector_registry() -> DetectorRegistry:
 
 
 def discover_detectors() -> dict[str, Detector]:
+    """Discover the available detector instances.
+
+    Returns:
+        A mapping of detector IDs to instances.
+    """
     return discover_detector_registry().detectors
 
 
 def list_detector_metadata() -> list[dict[str, str]]:
+    """List the identities of discovered detectors.
+
+    Returns:
+        Detector ID, detector version, and method family for each usable
+        adapter, ordered by detector ID.
+    """
     registry = discover_detector_registry()
     return [
         {
@@ -629,19 +766,24 @@ def list_detector_metadata() -> list[dict[str, str]]:
 
 
 def list_detector_health() -> list[dict[str, Any]]:
+    """List the recorded discovery status of detector adapters.
+
+    Returns:
+        Serialized health rows for the built-in and plugin entries.
+    """
     return [row.to_dict() for row in discover_detector_registry().plugin_health]
 
 
 def detector_execution(detector: Any) -> str:
-    """Return a detector's declared execution mode.
+    """Read the execution mode declared by an adapter.
 
-    Reads the optional ``execution`` (``"local"`` / ``"remote"``) or
-    ``remote`` (bool) attributes. Adapters that declare neither — like
-    the builtin heuristic detector, which only states execution in its
-    predictions — report ``"unknown"``. Unknown is treated as local
-    before the call and is re-checked against the returned prediction
-    after the call (see :func:`execute_detector`); it is never assumed
-    to be remote, and never assumed to be local after the fact.
+    Args:
+        detector: Adapter that may supply an ``execution`` mode or a
+            boolean ``remote`` flag.
+
+    Returns:
+        The declared ``local`` or ``remote`` mode, or ``unknown`` when the
+        metadata is unavailable.
     """
     declared = getattr(detector, "execution", None)
     if declared in {"local", "remote"}:
@@ -655,10 +797,13 @@ def detector_execution(detector: Any) -> str:
 
 
 def is_remote_detector(detector: Any) -> bool:
-    """Return ``True`` iff the detector declares remote execution.
+    """Check whether an adapter declares remote execution.
 
-    This is the shared pre-call classification used by the execution
-    policy. It never imports or runs the adapter.
+    Args:
+        detector: Adapter to inspect.
+
+    Returns:
+        Whether the declared mode is remote.
     """
     return detector_execution(detector) == "remote"
 
@@ -667,12 +812,16 @@ def filter_detectors_by_policy(
     detectors: list[Detector],
     policy: ExecutionPolicy,
 ) -> tuple[list[Detector], list[dict[str, str]]]:
-    """Split detectors into (allowed, skipped) under ``policy``.
+    """Select adapters allowed by the caller's execution policy.
 
-    Skipped entries are ``{"detector_id": ..., "reason":
-    "remote_not_consented"}`` records for provenance. Detectors with
-    undeclared execution pass through here; a remote prediction from
-    one is refused by :func:`execute_detector` instead.
+    Args:
+        detectors: Candidate adapters in execution order.
+        policy: Policy governing which adapters can run.
+
+    Returns:
+        The allowed adapters in their original order and a list of skipped
+        detector IDs with reasons. The returned observations are checked
+        again by the execution boundary.
     """
     allowed: list[Detector] = []
     skipped: list[dict[str, str]] = []
@@ -707,25 +856,26 @@ def execute_detector(
     policy: ExecutionPolicy | None = None,
     cancellation: CancellationToken | None = None,
 ) -> tuple[DetectorPrediction | None, DetectorFailure | None]:
-    """Execute one detector under the shared execution policy.
+    """Execute one detector under the caller's execution policy.
 
-    Enforcement lives here — in the detector loop — not only in
-    transport middleware:
+    A stop or cancellation interrupts the operation before or after a
+    detector call. The default policy uses local execution. Remote
+    observations require explicit consent for the detector ID.
 
-    * the shared stop/cancellation check runs before the call and
-      again after it returns (a stop that activates mid-call discards
-      the result; the error propagates, it is never converted into an
-      ordinary detector failure);
-    * a detector that declares remote execution runs only when
-      ``policy`` explicitly consents to its ID — otherwise it is not
-      called at all and a ``RemoteNotConsented`` failure is returned;
-    * a detector that only reveals remote execution in its returned
-      prediction has that prediction discarded with the same failure;
-    * a configured ``max_input_bytes`` bound is enforced before the
-      call.
+    Args:
+        detector: Adapter to execute.
+        text: Input prepared for the detector.
+        policy: Execution permissions and any input byte limit.
+        cancellation: Optional caller-provided cancellation token.
 
-    With no policy given, the default local-only policy applies, so
-    every pre-existing caller is fail-closed by default.
+    Returns:
+        A pair containing the validated prediction or the recorded failure,
+        with the other element set to ``None``.
+
+    Raises:
+        ValueError: The input is larger than the configured byte limit.
+        ExecutionCancelled: The caller cancels the operation.
+        EmergencyStopError: The shared execution stop is active.
     """
     effective_policy = policy or ExecutionPolicy.default_local_only()
     assert_execution_allowed(effective_policy, cancellation=cancellation)
@@ -770,6 +920,14 @@ def execute_detector(
 
 
 def text_sha256(text: str) -> str:
+    """Hash the UTF-8 bytes of input text.
+
+    Args:
+        text: Text in the representation to hash.
+
+    Returns:
+        The hexadecimal SHA-256 digest.
+    """
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -779,14 +937,23 @@ def run_all_detectors(
     policy: ExecutionPolicy | None = None,
     cancellation: CancellationToken | None = None,
 ) -> list[dict[str, Any]]:
-    """Run all discovered detectors on the given text and return their predictions as dicts.
+    """Run the discovered detector adapters and collect their observations.
 
-    Enforced under ``policy`` (default local-only): remote detectors
-    without explicit consent are not called and appear as
-    ``RemoteNotConsented`` failure rows. The shared stop check runs
-    before the run and before each detector; an active stop raises
-    :class:`textforensics.emergency_stop.EmergencyStopError` instead
-    of returning partial results.
+    Args:
+        text: Input prepared for analysis.
+        policy: Optional detector execution policy. The default uses
+            local execution.
+        cancellation: Optional caller-provided cancellation token.
+
+    Returns:
+        Prediction or failure mappings in detector order. Failure
+        mappings set ``failed`` to true. A stop or cancellation terminates
+        the operation.
+
+    Raises:
+        ValueError: The input is larger than the configured byte limit.
+        ExecutionCancelled: The caller cancels the operation.
+        EmergencyStopError: The shared execution stop is active.
     """
     effective_policy = policy or ExecutionPolicy.default_local_only()
     assert_execution_allowed(effective_policy, cancellation=cancellation)
