@@ -80,6 +80,12 @@ EVIDENCE_RECORD_SCHEMA = "textforensics.evidence-record/v1"
 VALIDATION_REGISTRY_SCHEMA = "textforensics.validation-registry/v1"
 VALIDATION_DERIVATION_V1 = "textforensics.validation-derivation/v1"
 VALIDATION_DERIVATION_SCHEMA = "textforensics.validation-derivation/v2"
+VALIDATION_DERIVATION_V3 = "textforensics.validation-derivation/v3"
+_VALIDATION_DERIVATION_SCHEMAS = (
+    VALIDATION_DERIVATION_V1,
+    VALIDATION_DERIVATION_SCHEMA,
+    VALIDATION_DERIVATION_V3,
+)
 
 VALIDATION_STATUSES = ("supported", "partial", "unknown", "stale", "contested")
 CONTAMINATION_FLAGS = ("yes", "no", "unknown")
@@ -2188,6 +2194,35 @@ def _validate_longitudinal(
     }
 
 
+def _bind_longitudinal_time(
+    normalized: dict[str, Any],
+    latest_run: Any,
+    assessed_at: datetime | None,
+) -> None:
+    """Record the latest included UTC instant and check the chronology of a probe summary."""
+    if assessed_at is None:
+        raise ValidationError("Dated probe evidence needs a valid assessment timestamp.")
+    watch = normalized["watch"]
+    if latest_run is None:
+        if normalized["clean_full_run_ids"] or watch is not None:
+            raise ValidationError(
+                "A probe summary with recorded outcomes requires last_run_at_utc."
+            )
+        normalized["last_run_at_utc"] = None
+        return
+    latest = _parse_iso8601(latest_run, "longitudinal last_run_at_utc")
+    if latest > assessed_at:
+        raise ValidationError(
+            "The probe summary contains a run after the evidence assessment time."
+        )
+    if watch is not None:
+        watch_at = _parse_iso8601(watch.get("run_at_utc"), "longitudinal watch.run_at_utc")
+        if watch_at > latest:
+            raise ValidationError("The probe watch is later than the summary's last run.")
+        watch["run_at_utc"] = watch_at.isoformat()
+    normalized["last_run_at_utc"] = latest.isoformat()
+
+
 @dataclass(frozen=True, slots=True)
 class ValidationDerivation:
     """Inputs that determine how a v3 Trust Map uses its validation registry."""
@@ -2201,7 +2236,7 @@ class ValidationDerivation:
     def __post_init__(self) -> None:
         _require_nonempty_string(self.detector_id, "detector_id")
         _require_nonempty_string(self.detector_version, "detector_version")
-        if self.schema not in (VALIDATION_DERIVATION_V1, VALIDATION_DERIVATION_SCHEMA):
+        if self.schema not in _VALIDATION_DERIVATION_SCHEMAS:
             raise ValidationError("Unsupported validation derivation.")
         if _require_number(self.fpr_ceiling, "fpr_ceiling", minimum=0) > 1:
             raise ValidationError("fpr_ceiling must be between 0 and 1.")
@@ -2221,7 +2256,7 @@ class ValidationDerivation:
     def from_dict(cls, data: Any) -> ValidationDerivation:
         if (
             not isinstance(data, Mapping)
-            or data.get("schema") not in (VALIDATION_DERIVATION_V1, VALIDATION_DERIVATION_SCHEMA)
+            or data.get("schema") not in _VALIDATION_DERIVATION_SCHEMAS
             or set(data)
             != {"schema", "detector_id", "detector_version", "fpr_ceiling", "longitudinal_sha256"}
         ):
@@ -2615,8 +2650,9 @@ def derive_trust_map(
         raise TypeError("registry must be a ValidationRegistry instance.")
     detector_id = _require_nonempty_string(detector_id, "detector_id")
     detector_version = _require_nonempty_string(detector_version, "detector_version")
+    probe_summary = longitudinal
     longitudinal = _validate_longitudinal(
-        longitudinal, detector_id=detector_id, detector_version=detector_version
+        probe_summary, detector_id=detector_id, detector_version=detector_version
     )
     if isinstance(fpr_ceiling, bool) or not isinstance(fpr_ceiling, (int, float)):
         raise TypeError("fpr_ceiling must be a number.")
@@ -2634,6 +2670,12 @@ def derive_trust_map(
         assessment_time = _coerce_now(now)
     except ValidationError:
         assessment_time = None
+    if (
+        derivation_schema == VALIDATION_DERIVATION_V3
+        and probe_summary is not None
+        and longitudinal is not None
+    ):
+        _bind_longitudinal_time(longitudinal, probe_summary.get("last_run_at_utc"), assessment_time)
     future_ids: set[str] = set()
     if assessment_time is not None:
         now = assessment_time

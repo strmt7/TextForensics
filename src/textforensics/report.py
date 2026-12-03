@@ -643,7 +643,11 @@ def build_forensic_bundle(
             **trust_kwargs,
         )
     else:
-        from .validation import derive_trust_map
+        from .validation import (
+            VALIDATION_DERIVATION_SCHEMA,
+            VALIDATION_DERIVATION_V3,
+            derive_trust_map,
+        )
 
         trust_map = derive_trust_map(
             conditions,
@@ -656,6 +660,11 @@ def build_forensic_bundle(
             robustness=robustness,
             failure_count=len(failures),
             longitudinal=longitudinal,
+            derivation_schema=(
+                VALIDATION_DERIVATION_V3
+                if longitudinal is not None and "last_run_at_utc" in longitudinal
+                else VALIDATION_DERIVATION_SCHEMA
+            ),
         )
         registry_summary = dict(trust_map.evidence_registry or {})
 

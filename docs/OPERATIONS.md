@@ -167,6 +167,13 @@ such as the false-positive ceiling. Use the record's own revalidation
 date for this registry type. The `--evidence-max-age-days` and split
 artifact switches belong to the runtime evidence registry.
 
+When a probe summary carries `last_run_at_utc`, the report records
+`textforensics.validation-derivation/v3`. The digest includes the
+normalized timestamp. The report rejects a run after the assessment
+instant, and replay checks that the original probe timestamp agrees.
+Summaries produced by `drift status` carry this field. Historical summaries
+without it use the v2 derivation and preserve their original replay.
+
 ### Replaying a v3 Trust Map
 
 For a case whose Trust Map uses `textforensics.trust-map/v3`, supply its
@@ -176,7 +183,8 @@ the assessed detector, version, false-positive ceiling and optional
 longitudinal evidence digest. A map with a bound digest also needs the
 original probe summary from `summarize_longitudinal`.
 
-New Trust Maps record `textforensics.validation-derivation/v2`. To support
+Validation derivation v2 introduced the finite-sample policy, which also
+applies to v3. To support
 native human false-positive evidence, each required slice must include
 at least 100 measured human outcomes and meet the specified ceiling.
 When there are zero flags, the qualification also requires a positive

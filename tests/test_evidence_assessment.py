@@ -577,6 +577,7 @@ def test_cli_exports_v3_report_and_replays_both_case_formats_at_the_assessment_t
                 "corpus_fingerprint": "a" * 64,
                 "consecutive_clean_full_runs": 2,
                 "clean_full_run_ids": ["full-1", "full-2"],
+                "last_run_at_utc": "2026-11-07T00:00:00Z",
             }
         )
     )
@@ -608,6 +609,10 @@ def test_cli_exports_v3_report_and_replays_both_case_formats_at_the_assessment_t
     assert trust["generated_at_utc"] == "2026-11-07T00:00:00+00:00"
     assert trust["evidence_registry"]["registry_id"] == registry.registry_id
     assert trust["evidence_registry"]["derivation"]["fpr_ceiling"] == 0.01
+    assert (
+        trust["evidence_registry"]["derivation"]["schema"]
+        == "textforensics.validation-derivation/v3"
+    )
     assert report["evidence_registry"] == trust["evidence_registry"]
     assert TEXT not in report_path.read_text()
     subprocess.run(
@@ -641,6 +646,30 @@ def test_cli_exports_v3_report_and_replays_both_case_formats_at_the_assessment_t
         replay = json.loads(verified.stdout)["replay"]
         assert replay["scope"]["trust_map_states"] == "rederived"
         assert replay["scope"]["compared_observations"] == 1
+    original = report_path.read_bytes()
+    probes = json.loads(probes_path.read_bytes())
+    probes["last_run_at_utc"] = "2026-11-06T23:59:59Z"
+    probes_path.write_text(json.dumps(probes))
+    changed = subprocess.run(
+        [
+            *cli,
+            "case",
+            "verify",
+            str(cases_path),
+            "--validation-registry",
+            str(registry_path),
+            "--longitudinal-evidence",
+            str(probes_path),
+        ],
+        capture_output=True,
+    )
+    assert changed.returncode == 1
+    assert "validation_derivation_mismatch" in json.loads(changed.stdout)["replay"]["errors"]
+    probes["last_run_at_utc"] = "2026-11-07T00:00:00.000001Z"
+    probes_path.write_text(json.dumps(probes))
+    future = subprocess.run([*cli, "report", *options, "-o", str(report_path)], capture_output=True)
+    assert future.returncode and b"after the evidence assessment time" in future.stderr
+    assert report_path.read_bytes() == original
     for flag in ("--evidence-registry", "--evidence-config", "--evidence-max-age-days"):
         conflict = subprocess.run([*cli, "report", *options, flag, "90"], capture_output=True)
         assert conflict.returncode and b"own validation options" in conflict.stderr

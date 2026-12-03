@@ -47,7 +47,7 @@
           "additionalProperties": false,
           "required": ["schema", "detector_id", "detector_version", "fpr_ceiling", "longitudinal_sha256"],
           "properties": {
-            "schema": {"enum": ["textforensics.validation-derivation/v1", "textforensics.validation-derivation/v2"]},
+            "schema": {"enum": ["textforensics.validation-derivation/v1", "textforensics.validation-derivation/v2", "textforensics.validation-derivation/v3"]},
             "detector_id": {"type": "string", "minLength": 1},
             "detector_version": {"type": "string", "minLength": 1},
             "fpr_ceiling": {"type": "number", "minimum": 0, "maximum": 1},

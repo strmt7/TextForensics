@@ -123,6 +123,15 @@ outcome matrix. The study is a baseline for planning the next detector
 experiment. Reproduce it from the pinned Parquet shards.
 [Follow-up sampling, measurements and reproduction](CALIBRATION.md#follow-up-on-512-previously-unused-sources)
 
+The clean service checkpoint `7032b3b` passed 7,531 tests and 8,692
+subtests with five skips. Reports that use dated probe summaries now
+bind the latest run's UTC instant. A future run cannot establish
+stability for an earlier case. Replay tests verify exact-time inclusion,
+a changed timestamp with the same run IDs and a future run one
+microsecond beyond the assessment. The reader retains v1 and v2
+historical derivation rules.
+[Dated probe evidence](OPERATIONS.md#creating-a-v3-trust-map)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.

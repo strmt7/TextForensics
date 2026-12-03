@@ -270,6 +270,7 @@ def test_v3_service_context_matches_http_browser_mcp_and_cli(tmp_path, monkeypat
                 "corpus_fingerprint": "a" * 64,
                 "consecutive_clean_full_runs": 2,
                 "clean_full_run_ids": ["full-1", "full-2"],
+                "last_run_at_utc": "2026-01-02T00:00:00Z",
             }
         )
     )
@@ -285,6 +286,10 @@ def test_v3_service_context_matches_http_browser_mcp_and_cli(tmp_path, monkeypat
         assert trust["schema"] == "textforensics.trust-map/v3"
         assert trust["evidence_registry"]["registry_id"] == registry.registry_id
         assert trust["evidence_registry"]["derivation"]["fpr_ceiling"] == 0.01
+        assert (
+            trust["evidence_registry"]["derivation"]["schema"]
+            == "textforensics.validation-derivation/v3"
+        )
         assert trust["evidence_registry"]["derivation"]["longitudinal_sha256"]
         assert (
             next(
