@@ -46,6 +46,27 @@ class TestMetricsSnapshot:
         prom = snapshot.to_prometheus_format()
         assert "cpu_percent" in prom
 
+    def test_prometheus_series_update_matches_json_snapshot(self):
+        snapshot = MetricsSnapshot()
+        snapshot.add_metric("queue_size", 1, {"route": "summary", "worker": "main"})
+        snapshot.add_metric("active_jobs", 2)
+        snapshot.add_metric("queue_size", 3, {"route": "detail"})
+        snapshot.add_metric("queue_size", 4, {"worker": "main", "route": "summary"})
+        snapshot.add_metric("active_jobs", 5)
+
+        assert snapshot.to_dict()["metrics"] == {
+            'queue_size{route="summary",worker="main"}': 4.0,
+            "active_jobs": 5.0,
+            'queue_size{route="detail"}': 3.0,
+        }
+        assert snapshot.to_prometheus_format().splitlines() == [
+            "# TYPE queue_size gauge",
+            'queue_size{route="summary",worker="main"} 4.0',
+            'queue_size{route="detail"} 3.0',
+            "# TYPE active_jobs gauge",
+            "active_jobs 5.0",
+        ]
+
 
 class TestReadinessState:
     def test_state_values(self):

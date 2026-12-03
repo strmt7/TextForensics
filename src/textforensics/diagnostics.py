@@ -228,10 +228,8 @@ class MetricsSnapshot:
         # Privacy-safe aggregated metrics only
         self.metrics: dict[str, float] = {}
         self.labels: dict[str, dict[str, str]] = {}
-        # Ordered samples: (metric name, labels, value). The dict
-        # above is the serialized view; this list is what exposition
-        # is rendered from, so families are declared exactly once.
-        self._samples: list[tuple[str, dict[str, str], float]] = []
+        # Preserve exposition order and update each series by its wire key.
+        self._samples: dict[str, tuple[str, dict[str, str], float]] = {}
 
     @staticmethod
     def _escape_label_value(value: str) -> str:
@@ -253,7 +251,16 @@ class MetricsSnapshot:
         return repr(float(value))
 
     def add_metric(self, name: str, value: float, labels: dict[str, str] | None = None) -> None:
-        """Add a metric value."""
+        """Set the current value for a metric series.
+
+        Args:
+            name: Prometheus metric family name.
+            value: Numeric sample value.
+            labels: Optional labels that identify the series.
+
+        Raises:
+            ValueError: A metric name, label name, or sample value is invalid.
+        """
         self._check_name(name, "metric")
         clean_labels = {str(k): str(v) for k, v in dict(labels or {}).items()}
         for label_name in clean_labels:
@@ -268,13 +275,17 @@ class MetricsSnapshot:
         numeric = float(value)
         self.metrics[key] = numeric
         self.labels[key] = dict(clean_labels)
-        self._samples.append((name, dict(clean_labels), numeric))
+        self._samples[key] = (name, clean_labels, numeric)
 
     def to_prometheus_format(self) -> str:
-        """Export in Prometheus/OpenMetrics format."""
+        """Export the current metric series as Prometheus text.
+
+        Returns:
+            One declaration per metric family and one sample per label set.
+        """
         lines: list[str] = []
         families: dict[str, list[tuple[dict[str, str], float]]] = {}
-        for name, labels, value in self._samples:
+        for name, labels, value in self._samples.values():
             families.setdefault(name, []).append((labels, value))
         for name, samples in families.items():
             lines.append(f"# TYPE {name} gauge")

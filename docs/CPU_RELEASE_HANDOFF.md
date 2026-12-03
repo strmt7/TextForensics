@@ -79,6 +79,13 @@ fell from 3.32 seconds to 0.00745 seconds across three interleaved runs
 per revision. The benchmark times event recording with a fixed clock.
 [Metrics contract and regressions](../tests/test_diagnostics.py)
 
+The Prometheus exporter now shares the JSON snapshot's update behavior.
+Adding a sample with the same metric name and labels updates its value
+without emitting a second series. Distinct label sets retain separate
+samples. The focused diagnostics and mutation checks passed 150 tests
+and 8,171 subtests with the Prometheus parser installed.
+[Prometheus text exposition specification](https://prometheus.io/docs/instrumenting/exposition_formats/)
+
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
@@ -1828,7 +1835,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from existing test fixtures that deliberately compare
 string identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 169 function contracts across the recorded
+The documentation work covers 171 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 61 have an explicit `Args` section after the replay
 and verification pass. The wider inventory includes 957 public-named
