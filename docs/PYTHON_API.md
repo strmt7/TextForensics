@@ -404,3 +404,46 @@ current date. Use `today` at lookup time for an as-of review. A document
 reference at the `READABLE` tier can support a `partial` dimension. A
 `supported` dimension requires an effective `VALIDATED` claim backed by
 executed evidence.
+
+## Load and inspect evidence registries
+
+Choose the loader that matches the saved record format.
+
+| Registry | Loader | Report option |
+| --- | --- | --- |
+| Runtime evidence records with detector measurements and validation slices | `load_registry` | `registry` for Trust Map v2 |
+| Validation records with a declared regime and slice metrics | `load_validation_registry` | `validation_registry` for Trust Map v3 |
+
+Both loaders check any supplied registry ID against the loaded content.
+Exact record lookup returns `None` for an absent ID. Use `records_for()`
+to inspect one detector and optionally one exact version. Record lookups
+include historical and inactive entries. The report builder evaluates
+what evidence applies to the submitted text. For Trust Map v3, supply
+`validation_detector_id` when the analysis runs several detectors.
+
+```python
+from pathlib import Path
+
+from textforensics import (
+    empty_registry,
+    empty_validation_registry,
+    load_registry,
+    load_validation_registry,
+)
+
+root = Path("artifacts/registries")
+for filename, original, load in (
+    ("runtime-evidence.json", empty_registry(), load_registry),
+    ("validation.json", empty_validation_registry(), load_validation_registry),
+):
+    path = root / filename
+    original.save(path)
+    loaded = load(path)
+    assert loaded.registry_id == original.registry_id
+    assert loaded.records_for("example/local-review") == ()
+```
+
+The empty registries are suitable for testing the file workflow and
+produce no supported coverage. See the operator guide for replaying a
+case with its original populated registry and evidence files.
+[Replay with a local evidence registry](OPERATIONS.md#replay-with-a-local-evidence-registry)

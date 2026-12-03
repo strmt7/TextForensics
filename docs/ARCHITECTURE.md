@@ -109,6 +109,7 @@ controls.
 | Evaluation | Bind a dataset or split to reproducible measurements and match eligible records to the current input. | `datasets`, `benchmark`, `calibration`, `evidence`, `validation`, `trust` |
 | Review | Join observations, applicability and limitations in a forensic bundle. On request, analyze score sensitivity or inspect boundaries. | `report`, `explain`, `semantic`, `mixed_origin`, `sentence_boundaries` |
 | Longitudinal monitoring | Compare paired snapshots and track versioned probe runs. | `observatory`, `probe_runs`, `probe_metrics` |
+| Runtime diagnostics | Sample host readiness and application measurements for local monitoring. | `diagnostics` |
 | Case portability | Export the report and its replay context, and check JSON or archives on another installation. | `casefile`, `bundle`, `verify` |
 | Interfaces | Connect Python, command-line, HTTP, MCP and browser workflows to the same analysis and evidence layers. | `cli`, `api`, `mcp_tools`, `mcp_server`, `web_ui` |
 
@@ -279,12 +280,13 @@ Longitudinal detector reliability tracking:
 
 ### 1.9 Capability Ledger (`src/textforensics/policy.py`)
 
-Mechanical claim gating for detector capabilities:
-- Three evidence tiers: `READABLE`, `TOOL_BACKED`, `VALIDATED`
-- Four evidence labels: `REPORTED`, `CALCULATED`, `PROPOSED`, `EXECUTED`
-- `CapabilityLedger` stores claims per detector, with expiration dates
-- `validate_claim(claim)` enforces: every claim needs evidence; VALIDATED needs EXECUTED label
-- `ledger_to_trust_dimension(ledger, detector_id, prefix)` maps claims to Trust Map dimensions
+`CapabilityLedger` keeps registration history by detector and capability.
+`validate_claim` reports evidence and expiry issues. An effective lookup
+uses the latest registration and the as-of date. A `VALIDATED` claim needs
+an `EXECUTED` reference that resolves when the ledger has an evidence
+resolver. `ledger_to_trust_dimension` maps these effective claims to a
+coverage state for the requested capability prefix.
+[Capability-ledger example](PYTHON_API.md#inspect-registered-capability-claims)
 
 ### 1.10 Report Builder (`src/textforensics/report.py`)
 
@@ -309,6 +311,17 @@ indices, hashes, and character counts when the original sentences are
 excluded. `SemanticConsistencyChecker` records English-text variation and
 surfaces its support status and failed checks. These are standalone review
 operations with their own outputs. [Explanation API example](PYTHON_API.md#review-a-detector-explanation)
+
+### 1.12 Runtime diagnostics (`src/textforensics/diagnostics.py`)
+
+Integrations supply request, error, and latency events to a rolling
+collector. It retains bounded samples using a monotonic clock. The
+optional diagnostics engine runs readiness checks, samples host resources,
+and builds a report whose metrics and operational indicators share a
+sample. Standalone metrics calls take a fresh sample and can export JSON
+or Prometheus text. Detector coverage and scientific operating points
+come from the evidence and calibration layers.
+[Runtime diagnostics example](PYTHON_API.md#record-local-diagnostics-and-export-metrics)
 
 ## 2. Data Flow
 

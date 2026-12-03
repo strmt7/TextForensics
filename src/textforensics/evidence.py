@@ -747,6 +747,7 @@ class EvidenceRecord:
 
     @property
     def evaluated_at(self) -> datetime:
+        """Return the recorded evaluation instant in UTC."""
         return _parse_iso8601(self.evaluated_at_utc, "evaluated_at_utc")
 
     @property
@@ -756,10 +757,36 @@ class EvidenceRecord:
         return max(self.evaluated_at, executed)
 
     def age_days(self, now: datetime | str | None = None) -> float:
+        """Measure the time elapsed since evaluation.
+
+        Args:
+            now: Comparison datetime or ISO-8601 timestamp. Defaults to
+                the current UTC time. Naive values are interpreted as UTC.
+
+        Returns:
+            Elapsed days, with zero used before the evaluation instant.
+
+        Raises:
+            EvidenceError: The supplied timestamp is invalid.
+        """
         current = _coerce_now(now)
         return max(0.0, (current - self.evaluated_at).total_seconds() / 86400.0)
 
     def is_fresh(self, now: datetime | str | None = None, *, max_age_days: int) -> bool:
+        """Check whether evidence was available and recent at a given instant.
+
+        Args:
+            now: Comparison datetime or ISO-8601 timestamp. Defaults to
+                the current UTC time. Naive values are interpreted as UTC.
+            max_age_days: Inclusive maximum age since evaluation in days.
+
+        Returns:
+            Whether the run and evaluation had occurred by the comparison
+            instant and the evaluation's age is within the limit.
+
+        Raises:
+            EvidenceError: The supplied timestamp is invalid.
+        """
         current = _coerce_now(now)
         return self.available_at <= current and self.age_days(current) <= max_age_days
 
@@ -2264,6 +2291,16 @@ class EvidenceRegistry:
         *,
         created_at_utc: str | None = None,
     ) -> None:
+        """Create a registry from evaluated detector evidence.
+
+        Args:
+            records: Evidence records with unique IDs. Defaults to empty.
+            created_at_utc: ISO-8601 creation timestamp. Defaults to the
+                current UTC time.
+
+        Raises:
+            EvidenceError: A record ID is repeated or the timestamp is invalid.
+        """
         self._records: tuple[EvidenceRecord, ...] = tuple(records)
         ids = [record.evidence_id for record in self._records]
         if len(set(ids)) != len(ids):
@@ -2284,14 +2321,17 @@ class EvidenceRegistry:
 
     @property
     def registry_id(self) -> str:
+        """Return the content ID computed from the schema and records."""
         return self._registry_id
 
     @property
     def created_at_utc(self) -> str:
+        """Return the recorded creation timestamp."""
         return self._created_at_utc
 
     @property
     def records(self) -> tuple[EvidenceRecord, ...]:
+        """Return all records ordered by evidence ID."""
         return self._ordered_records()
 
     def records_for(
@@ -2299,6 +2339,19 @@ class EvidenceRegistry:
         detector_id: str,
         detector_version: str | None = None,
     ) -> tuple[EvidenceRecord, ...]:
+        """Find evidence records for a detector.
+
+        Args:
+            detector_id: Nonempty detector identifier to match exactly.
+            detector_version: Exact version to match. Omit to inspect all
+                versions, including any stored wildcard-version records.
+
+        Returns:
+            Matching records ordered by evidence ID, including retracted records.
+
+        Raises:
+            EvidenceError: The detector identifier is empty or invalid.
+        """
         _require_nonempty_string(detector_id, "detector_id")
         selected = [record for record in self._records if record.detector_id == detector_id]
         if detector_version is not None:
@@ -2311,15 +2364,30 @@ class EvidenceRegistry:
         return tuple(sorted(selected, key=lambda record: record.evidence_id))
 
     def detector_ids(self) -> tuple[str, ...]:
+        """Return the sorted, distinct detector IDs in the registry."""
         return tuple(sorted({record.detector_id for record in self._records}))
 
     def record(self, evidence_id: str) -> EvidenceRecord | None:
+        """Find one evidence record by identifier.
+
+        Args:
+            evidence_id: Exact record identifier.
+
+        Returns:
+            The record, or ``None`` if the identifier is absent.
+        """
         for record in self._records:
             if record.evidence_id == evidence_id:
                 return record
         return None
 
     def summary(self) -> dict[str, Any]:
+        """Summarize evaluated evidence in the registry.
+
+        Returns:
+            Registry identity, detector and record counts, and the earliest
+            and latest active evaluation timestamps in their recorded form.
+        """
         detectors = self.detector_ids()
         active = [record for record in self._records if record.status == "active"]
         by_evaluation = sorted(
@@ -2339,6 +2407,12 @@ class EvidenceRegistry:
         }
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the registry to its runtime evidence format.
+
+        Returns:
+            A JSON-compatible mapping with the registry ID and records
+            ordered by evidence ID.
+        """
         return {
             "schema": REGISTRY_SCHEMA,
             "registry_id": self._registry_id,
@@ -2353,6 +2427,20 @@ class EvidenceRegistry:
         *,
         verify_id: bool = True,
     ) -> EvidenceRegistry:
+        """Load runtime evidence from a decoded mapping.
+
+        Args:
+            payload: Mapping with the runtime registry schema and records.
+            verify_id: Check a supplied registry ID against the loaded
+                contents. Defaults to ``True``.
+
+        Returns:
+            A registry with a computed content ID.
+
+        Raises:
+            EvidenceError: The schema or a record is invalid, or the supplied
+                ID fails verification.
+        """
         _require_object(payload, "Evidence registry")
         if payload.get("schema") != REGISTRY_SCHEMA:
             raise EvidenceError("Unsupported evidence-registry schema.")
@@ -2393,6 +2481,21 @@ class EvidenceRegistry:
 
     @classmethod
     def load(cls, path: str | Path, *, verify_id: bool = True) -> EvidenceRegistry:
+        """Read a runtime evidence registry from a local JSON file.
+
+        Args:
+            path: Path to the UTF-8 registry file.
+            verify_id: Verify a supplied registry ID against the loaded records.
+
+        Returns:
+            The decoded registry.
+
+        Raises:
+            OSError: The registry file could not be read.
+            UnicodeDecodeError: The file is not valid UTF-8.
+            json.JSONDecodeError: The file is not valid JSON.
+            EvidenceError: The decoded registry or its supplied ID is invalid.
+        """
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
             raise EvidenceError("Evidence registry must be a JSON object.")

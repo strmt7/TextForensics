@@ -1679,6 +1679,16 @@ class ValidationRegistry:
         *,
         created_at_utc: str | None = None,
     ) -> None:
+        """Create a registry from validation records.
+
+        Args:
+            records: Records with unique IDs. Defaults to empty.
+            created_at_utc: ISO-8601 creation timestamp. An omitted or empty
+                timestamp uses the current UTC time.
+
+        Raises:
+            ValidationError: A record ID is repeated or the timestamp is invalid.
+        """
         self._records: tuple[ValidationRecord, ...] = tuple(records)
         ids = [record.record_id for record in self._records]
         if len(set(ids)) != len(ids):
@@ -1699,14 +1709,17 @@ class ValidationRegistry:
 
     @property
     def registry_id(self) -> str:
+        """Return the content ID computed from the schema and records."""
         return self._registry_id
 
     @property
     def created_at_utc(self) -> str:
+        """Return the recorded creation timestamp."""
         return self._created_at_utc
 
     @property
     def records(self) -> tuple[ValidationRecord, ...]:
+        """Return all records ordered by record ID."""
         return self._ordered_records()
 
     def records_for(
@@ -1714,6 +1727,19 @@ class ValidationRegistry:
         detector_id: str,
         detector_version: str | None = None,
     ) -> tuple[ValidationRecord, ...]:
+        """Find validation records for a detector.
+
+        Args:
+            detector_id: Nonempty detector identifier to match exactly.
+            detector_version: Exact version to match. Omit to inspect all
+                versions.
+
+        Returns:
+            Matching records ordered by record ID, regardless of status.
+
+        Raises:
+            ValidationError: The detector identifier is empty or invalid.
+        """
         _require_nonempty_string(detector_id, "detector_id")
         selected = [record for record in self._records if record.detector_id == detector_id]
         if detector_version is not None:
@@ -1723,12 +1749,21 @@ class ValidationRegistry:
         return tuple(sorted(selected, key=lambda record: record.record_id))
 
     def record(self, record_id: str) -> ValidationRecord | None:
+        """Find one validation record by identifier.
+
+        Args:
+            record_id: Exact record identifier.
+
+        Returns:
+            The record, or ``None`` if the identifier is absent.
+        """
         for record in self._records:
             if record.record_id == record_id:
                 return record
         return None
 
     def detector_ids(self) -> tuple[str, ...]:
+        """Return the sorted, distinct detector IDs in the registry."""
         return tuple(sorted({record.detector_id for record in self._records}))
 
     def matching(
@@ -1742,15 +1777,27 @@ class ValidationRegistry:
         detector_id: str | None = None,
         detector_version: str | None = None,
     ) -> tuple[ValidationRecord, ...]:
-        """Return records whose declared regime covers the query.
+        """Find validation records whose declared regime covers the query.
 
-        Language matches exactly; word count must be at or above the
-        record's length floor and at or below its maximum when one is set;
-        domain must be in the record's domain list; editing regime matches
-        exactly; generator family must be in the record's families. Any
-        argument left as None is not filtered on. The caller applies the
-        input-conditions-to-regime mapping (for example the editing-regime
-        vocabulary mapping); this method compares record values only.
+        Omit any filter to match all values of that field. Use the record's
+        vocabulary when mapping input conditions to regime names.
+
+        Args:
+            language: Exact language code.
+            word_count: Text length in words. The record's lower and optional
+                upper bounds are inclusive.
+            domain: Entry in the record's domain list.
+            editing_regime: Exact recorded editing regime.
+            generator_family: Entry in the record's generator family list.
+            detector_id: Exact detector identifier.
+            detector_version: Exact detector version.
+
+        Returns:
+            Matching records ordered by ID. Status and freshness can be
+            checked on the returned records.
+
+        Raises:
+            ValidationError: The supplied word count has an invalid type or is negative.
         """
         if word_count is not None:
             _require_int(word_count, "word_count")
@@ -1782,6 +1829,12 @@ class ValidationRegistry:
         return tuple(sorted(matched, key=lambda record: record.record_id))
 
     def summary(self) -> dict[str, Any]:
+        """Summarize records and their declared validation statuses.
+
+        Returns:
+            Registry identity, detector and record counts, record IDs, and
+            the number of records at each declared status.
+        """
         statuses: dict[str, int] = {}
         for record in self._records:
             statuses[record.status] = statuses.get(record.status, 0) + 1
@@ -1797,6 +1850,12 @@ class ValidationRegistry:
         }
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the registry to its validation format.
+
+        Returns:
+            A JSON-compatible mapping with the registry ID and records
+            ordered by record ID.
+        """
         return {
             "schema": VALIDATION_REGISTRY_SCHEMA,
             "registry_id": self._registry_id,
@@ -1811,6 +1870,20 @@ class ValidationRegistry:
         *,
         verify_id: bool = True,
     ) -> ValidationRegistry:
+        """Load validation records from a decoded mapping.
+
+        Args:
+            payload: Mapping with the validation registry schema and records.
+            verify_id: Check a supplied registry ID against the loaded
+                contents. Record validation runs for either setting.
+
+        Returns:
+            A validation registry with a computed content ID.
+
+        Raises:
+            ValidationError: The registry schema, a record, or the supplied
+                registry ID fails validation.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("Validation registry must be a JSON object.")
         if payload.get("schema") != VALIDATION_REGISTRY_SCHEMA:
@@ -1862,6 +1935,21 @@ class ValidationRegistry:
 
     @classmethod
     def load(cls, path: str | Path, *, verify_id: bool = True) -> ValidationRegistry:
+        """Read a validation registry from a local JSON file.
+
+        Args:
+            path: Path to the UTF-8 registry file.
+            verify_id: Verify a supplied registry ID against the loaded records.
+
+        Returns:
+            The decoded validation registry.
+
+        Raises:
+            OSError: The registry file could not be read.
+            UnicodeDecodeError: The file is not valid UTF-8.
+            json.JSONDecodeError: The file is not valid JSON.
+            ValidationError: The decoded registry, its ID, or a record is invalid.
+        """
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
             raise ValidationError("Validation registry must be a JSON object.")

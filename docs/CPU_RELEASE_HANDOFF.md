@@ -123,8 +123,8 @@ verified that the report sections share a sample and standalone exports
 take fresh measurements.
 [Blocking CPU sampling behavior](https://psutil.io/api/#psutil.cpu_percent) · [Diagnostics regression](../tests/test_diagnostics.py)
 
-Prometheus export now writes newline-terminated lines and spells missing
-numeric samples `NaN`. Unquoted label names follow the label-name grammar,
+Prometheus export now writes newline-terminated lines and uses the
+canonical `NaN` spelling. Unquoted label names follow the label-name grammar,
 which excludes the colon allowed in metric family names. The exporter
 reuses the escaped series key already built when recording a sample.
 A comparison recorded 10,000 updates with 5,359 distinct series and
@@ -1872,25 +1872,25 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 285 local links and headings. The
+The active Markdown audit checked 302 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
-The frozen-input checkpoint's December 3 source census tokenized, parsed,
-and compiled 404 tracked Python files with 276,419 lines. It also checked
-120 JSON files, one JSONL
+The December 3 source census tokenized, parsed, and compiled 404 tracked
+Python files with 276,940 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
-compile warnings came from existing test fixtures that deliberately compare
-string identity. This pass records syntax and inventory coverage.
+compile warnings came from test fixtures that deliberately compare string
+identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 187 function contracts across the recorded
+The documentation work covers 213 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 64 have an explicit `Args` section. The remaining
 four are case sealing, case verification, and validation-record signature
-helpers. The earlier wider inventory counted 957 public-named definitions
-across 67 modules, including nested helpers, with 283 missing docstrings.
-Prioritize published interfaces for the next review.
+helpers. The wider inventory counted 957 public-named definitions across
+67 modules, including nested helpers, with 259 missing docstrings. The
+next review should start with observatory and service methods, then the
+remaining record types and serializers in evidence and validation.
 
 The capability-ledger and text-editing review documents 13 contracts,
 including date handling, effective-claim lookup, registration history,
@@ -1901,6 +1901,14 @@ focused suites passed 177 tests and 8,171 subtests. The 544 re-anchored
 mutation entries retain their original operators and source text, and
 both source modules have identical executable syntax trees.
 [Capability-ledger example](PYTHON_API.md#inspect-registered-capability-claims)
+
+The registry review documents 26 contracts for record lookup, freshness,
+serialization, and loading. The Python guide round-trips both registry
+formats. The executable syntax trees match the previous revision. The
+focused suites passed 261 tests and 8,191 subtests, and all 505 affected
+mutation entries re-validated at their live sites. All six installed
+variants ran the 13 guide examples.
+[Registry Python example](PYTHON_API.md#load-and-inspect-evidence-registries)
 
 The paired operating-point guide now runs the same benchmark verification
 and native CPU replay through Python as through the CLI. The calibration

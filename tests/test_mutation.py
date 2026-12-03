@@ -1055,7 +1055,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "15ac6d8c856e48f7c4a9f8cb706b1e9299742145e4f4a6dcc4948bd611f294f9",
+            "21c7013a788cd81737493fa46e9c11f9a0c15df960c2adfdd77050b8e5f1675c",
         ),
         "textforensics.execution_policy": (
             24,
@@ -1139,7 +1139,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.validation": (
             27,
-            "e3772b606b44968e3804af7777d40ee56b3ece4a8d2567088d55c8e56cf8b6bb",
+            "769718d22b2a5d0db08e996451a6c4a873c39383424479f4f8f88594e91a3561",
         ),
         "textforensics.verify": (
             32,
