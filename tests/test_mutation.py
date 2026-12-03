@@ -1015,7 +1015,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "7d2ce6d9ec8e4de4270232a077a49ac39040ee8e1e80f94aa179ee840866a4b3",
+            "a2cc47d4933832d5194a49cd2ecf91412fee7a447d82c3614eb90f1af3b9e370",
         ),
         "textforensics.consensus": (
             28,
@@ -1750,8 +1750,8 @@ class EquivalentBaselineTests(unittest.TestCase):
                 95,
                 100,
                 105,
-                118,
                 130,
+                134,
                 192,
                 193,
                 210,
@@ -1822,7 +1822,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "the only new occurrence); the W7 F re-proof append added 11 "
             "unobservable-value entries (1 dsse _b64decode_strict "
             "validate flag, 2 _x_recover %, 1 _scalar_mult [2:], 2 "
-            "sign challenge %, 5 verify length-guard/or))",
+            "sign challenge %, 5 verify length-guard/or); extracting localize "
+            "moved the CLI scan AddNot occurrence from 118 to 134)",
         )
         self.assertEqual(
             {e["function"] for e in unobservable},
@@ -1854,6 +1855,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 "_register_capability",
                 "_restrict_to_owner_windows",
                 "_run",
+                "_run_localize",
                 "_scalar_mult",
                 "_slice_metrics",
                 "_validate_entry_dict",

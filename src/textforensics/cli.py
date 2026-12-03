@@ -2073,6 +2073,89 @@ def _drift_status(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _check_localize_output(
+    output: str | None, *sources: str | None, label: str = "localize"
+) -> None:
+    paths = [Path(source) for source in sources if source]
+    if not output or not paths:
+        return
+    destination = Path(output).resolve()
+    if any(path.resolve() == destination for path in paths):
+        raise ValueError(f"Choose a {label} output path distinct from the input file.")
+
+
+def _run_localize(args: argparse.Namespace, settings: Settings) -> int:
+    subcommand = args.subcommand
+    if subcommand is None:
+        subcommand = "diff" if not args.file and args.file1 and args.file2 else "segments"
+
+    if args.include_reference and subcommand != "anomalies":
+        raise ValueError("--include-reference requires localize anomalies.")
+    if subcommand != "boundaries" and (args.sentence_profile or args.analysis_profile):
+        raise ValueError("Sentence and analysis profiles require localize boundaries.")
+    if subcommand == "boundaries":
+        if args.file2 or (args.file and args.file1):
+            raise ValueError("Choose one input file for localize boundaries.")
+        source = args.file or args.file1
+        _check_localize_output(args.output, source, label="boundary-map")
+        result = build_sentence_boundary_map(
+            _read_text(source, settings, preserve_newlines=True),
+            sentence_profile=args.sentence_profile or UNICODE_SENTENCE_PROFILE,
+            analysis_profile=args.analysis_profile,
+        )
+        _write_json(args.output, result, compact=True)
+    elif subcommand == "diff":
+        if not args.file1 or not args.file2:
+            raise ValueError("diff requires file1 and file2 arguments")
+        _check_localize_output(args.output, args.file1, args.file2)
+        text1 = _read_file_text(args.file1, settings)
+        text2 = _read_file_text(args.file2, settings)
+        if not args.output and getattr(args, "rich", False):
+            from .rich_output import HAS_RICH as _has_rich
+            from .rich_output import print_diff
+
+            if _has_rich:
+                print_diff(text1, text2, style=args.style)
+                return EXIT_OK
+            print(
+                "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]"
+            )
+        diff_text = visual_diff(text1, text2, style=args.style)
+        if args.output:
+            write_text_output(args.output, diff_text)
+            print(args.output)
+        else:
+            print(diff_text)
+    elif subcommand == "anomalies":
+        # Use --file or positional file
+        file_arg = args.file or args.file1
+        if not file_arg:
+            raise ValueError("anomalies requires --file or positional file argument")
+        _check_localize_output(args.output, file_arg)
+        text = _read_text(file_arg, settings)
+        assessment = assess_segment_anomalies(
+            text, threshold=args.threshold, sentences_per_segment=args.sentences
+        )
+        _write_json(
+            args.output,
+            assessment if args.include_reference else assessment["flagged_segments"],
+        )
+    elif subcommand == "segments":
+        sentences = 4 if args.sentences is None else args.sentences
+        if sentences < 1:
+            raise ValueError("--sentences must be at least 1.")
+        source = args.file or args.file1
+        _check_localize_output(args.output, source)
+        result = [
+            segment_to_dict(row)
+            for row in localize_text(_read_text(source, settings), sentences_per_segment=sentences)
+        ]
+        _write_json(args.output, result)
+    else:
+        raise ValueError(f"Unknown localize command: {subcommand}")
+    return EXIT_OK
+
+
 def _policy_for_cli(args: argparse.Namespace, settings: Settings) -> ExecutionPolicy:
     """Build the execution policy for a CLI report/case command (IF-01).
 
@@ -2137,83 +2220,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(None, result)
 
     elif args.command == "localize":
-        # Determine which subcommand to run
-        # Check if subcommand is explicitly given
-        subcommand = args.subcommand
-
-        # Backward compatibility: if --file is provided without subcommand, use segments
-        if subcommand is None and args.file:
-            subcommand = "segments"
-        # If file1 and file2 are provided without subcommand, use diff
-        elif subcommand is None and args.file1 and args.file2:
-            subcommand = "diff"
-        # Default to segments
-        elif subcommand is None:
-            subcommand = "segments"
-
-        if args.include_reference and subcommand != "anomalies":
-            raise ValueError("--include-reference requires localize anomalies.")
-        if subcommand != "boundaries" and (args.sentence_profile or args.analysis_profile):
-            raise ValueError("Sentence and analysis profiles require localize boundaries.")
-        if subcommand == "boundaries":
-            if args.file2 or (args.file and args.file1):
-                raise ValueError("Choose one input file for localize boundaries.")
-            source = args.file or args.file1
-            if source and args.output and Path(source).resolve() == Path(args.output).resolve():
-                raise ValueError("Choose a boundary-map output path distinct from the input file.")
-            result = build_sentence_boundary_map(
-                _read_text(source, settings, preserve_newlines=True),
-                sentence_profile=args.sentence_profile or UNICODE_SENTENCE_PROFILE,
-                analysis_profile=args.analysis_profile,
-            )
-            _write_json(args.output, result, compact=True)
-        elif subcommand == "diff":
-            if not args.file1 or not args.file2:
-                raise ValueError("diff requires file1 and file2 arguments")
-            text1 = _read_file_text(args.file1, settings)
-            text2 = _read_file_text(args.file2, settings)
-            if not args.output and getattr(args, "rich", False):
-                from .rich_output import HAS_RICH as _has_rich
-                from .rich_output import print_diff
-
-                if _has_rich:
-                    print_diff(text1, text2, style=args.style)
-                    return EXIT_OK
-                print(
-                    "Warning: Rich is not installed. Install with: pip install textforensics[cli-rich]"
-                )
-            diff_text = visual_diff(text1, text2, style=args.style)
-            if args.output:
-                write_text_output(args.output, diff_text)
-                print(args.output)
-            else:
-                print(diff_text)
-        elif subcommand == "anomalies":
-            # Use --file or positional file
-            file_arg = args.file or args.file1
-            if not file_arg:
-                raise ValueError("anomalies requires --file or positional file argument")
-            text = _read_text(file_arg, settings)
-            assessment = assess_segment_anomalies(
-                text, threshold=args.threshold, sentences_per_segment=args.sentences
-            )
-            _write_json(
-                args.output,
-                assessment if args.include_reference else assessment["flagged_segments"],
-            )
-        elif subcommand == "segments":
-            sentences = 4 if args.sentences is None else args.sentences
-            if sentences < 1:
-                raise ValueError("--sentences must be at least 1.")
-            result = [
-                segment_to_dict(row)
-                for row in localize_text(
-                    _read_text(args.file or args.file1, settings), sentences_per_segment=sentences
-                )
-            ]
-            _write_json(args.output, result)
-        else:
-            raise ValueError(f"Unknown localize command: {subcommand}")
+        return _run_localize(args, settings)
 
     elif args.command == "compare":
         result = compare_texts(

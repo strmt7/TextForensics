@@ -90,6 +90,41 @@ class CliTests(unittest.TestCase):
         self.assertIn("diagnostic_reliability", payload)
         self.assertIn("confidence_semantics", payload)
 
+    def test_localize_reports_refuse_to_replace_either_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            before, after = Path(tmp) / "before.txt", Path(tmp) / "after.txt"
+            originals = (TEXT.encode(), (TEXT + " The revised version ends here.").encode())
+            for path, data in zip((before, after), originals, strict=True):
+                path.write_bytes(data)
+            cases = [
+                (["diff", str(before), str(after)], before),
+                (["diff", str(before), str(after)], after),
+                (["segments", str(before)], before),
+                (["--file", str(before)], before),
+                (["anomalies", "--file", str(before), "--include-reference"], before),
+            ]
+            for args, destination in cases:
+                with self.subTest(args=args, destination=destination):
+                    result = self.run_cli("localize", *args, "-o", str(destination))
+                    self.assertEqual(result.returncode, EXIT_ERROR, result.stderr)
+                    self.assertIn("output path distinct from the input file", result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual((before.read_bytes(), after.read_bytes()), originals)
+
+    def test_localize_rejects_an_output_symlink_to_the_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, alias = Path(tmp) / "source.txt", Path(tmp) / "alias.json"
+            source.write_bytes(TEXT.encode())
+            try:
+                alias.symlink_to(source.name)
+            except (OSError, NotImplementedError):
+                self.skipTest("This environment cannot create file symlinks.")
+            result = self.run_cli("localize", "segments", str(source), "-o", str(alias))
+            self.assertEqual(result.returncode, EXIT_ERROR, result.stderr)
+            self.assertIn("output path distinct from the input file", result.stderr)
+            self.assertTrue(alias.is_symlink())
+            self.assertEqual(source.read_bytes(), TEXT.encode())
+
     def test_exact_stdin_counts_utf8_bytes_before_decoding(self):
         text = "é\r\n"
         settings = Settings(max_input_bytes=4)
