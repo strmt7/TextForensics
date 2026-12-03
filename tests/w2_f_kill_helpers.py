@@ -7719,6 +7719,15 @@ def probe_bm_sample_hashes():
 
     from textforensics.benchmark import _sample_and_group_hashes
 
+    def snapshot(path, **options):
+        split = _sample_and_group_hashes(path, **options)
+        return (
+            sorted(sample.hex() for sample in split.samples),
+            split.count,
+            split.errors,
+            split.digest,
+        )
+
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -7741,15 +7750,15 @@ def probe_bm_sample_hashes():
         for name, data in files.items():
             p = tmp / f"{name}.jsonl"
             p.write_text("".join(json.dumps(r) + "\n" for r in data), encoding="utf-8")
-            rows.append((name, outcome(_sample_and_group_hashes, p)))
+            rows.append((name, outcome(snapshot, p)))
         # malformed lines (strict True/False), non-dict rows, blank lines
         bad = tmp / "bad.jsonl"
         bad.write_text(
             '{"label": "human", "text": "Good one."}\nNOT JSON\n[1, 2]\n{"label": "ai", "text": "After bad."}\n\n',
             encoding="utf-8",
         )
-        rows.append(("bad-strict", outcome(_sample_and_group_hashes, bad, strict=True)))
-        rows.append(("bad-lenient", outcome(_sample_and_group_hashes, bad, strict=False)))
+        rows.append(("bad-strict", outcome(snapshot, bad, strict=True)))
+        rows.append(("bad-lenient", outcome(snapshot, bad, strict=False)))
         missing = tmp / "nope.jsonl"
         try:
             _sample_and_group_hashes(missing)
@@ -7758,7 +7767,7 @@ def probe_bm_sample_hashes():
             rows.append(
                 ("missing", ("raise", type(exc).__name__, str(exc).replace(str(tmp), "TMP")))
             )
-        # group-id precedence: first non-empty group field wins
+        # A declared document ID can follow a blank field.
         prec = tmp / "prec.jsonl"
         prec.write_text(
             json.dumps(
@@ -7767,8 +7776,8 @@ def probe_bm_sample_hashes():
             + "\n",
             encoding="utf-8",
         )
-        rows.append(("group-precedence", outcome(_sample_and_group_hashes, prec)))
-        # same text, different case/whitespace -> same group hash
+        rows.append(("blank-source-id", outcome(snapshot, prec)))
+        # Formatting variants retain distinct sample digests.
         norm = tmp / "norm.jsonl"
         norm.write_text(
             json.dumps({"label": "human", "text": "  Hello   WORLD. "})
@@ -7777,16 +7786,16 @@ def probe_bm_sample_hashes():
             + "\n",
             encoding="utf-8",
         )
-        rows.append(("group-normalized", outcome(_sample_and_group_hashes, norm)))
+        rows.append(("group-normalized", outcome(snapshot, norm)))
         # --- strict default (no strict arg) on a bad file ------------------
-        rows.append(("bad-default-strict", outcome(_sample_and_group_hashes, bad)))
+        rows.append(("bad-default-strict", outcome(snapshot, bad)))
         # --- blank line in the middle (continue vs break) ------------------
         mid_blank = tmp / "midblank.jsonl"
         mid_blank.write_text(
             '{"label": "human", "text": "First."}\n\n{"label": "ai", "text": "Second."}\n',
             encoding="utf-8",
         )
-        rows.append(("blank-middle", outcome(_sample_and_group_hashes, mid_blank)))
+        rows.append(("blank-middle", outcome(snapshot, mid_blank)))
         # --- dict text (sort_keys) + non-ASCII dict text (ensure_ascii) ---
         dicttext = tmp / "dicttext.jsonl"
         dicttext.write_text(
@@ -7796,8 +7805,8 @@ def probe_bm_sample_hashes():
             + "\n",
             encoding="utf-8",
         )
-        rows.append(("dict-text", outcome(_sample_and_group_hashes, dicttext)))
-        # --- two group fields set (break vs continue in the field loop) ---
+        rows.append(("dict-text", outcome(snapshot, dicttext)))
+        # Multiple declared IDs coexist on a row.
         two_groups = tmp / "twogroups.jsonl"
         two_groups.write_text(
             json.dumps(
@@ -7808,7 +7817,7 @@ def probe_bm_sample_hashes():
             + "\n",
             encoding="utf-8",
         )
-        rows.append(("two-group-fields", outcome(_sample_and_group_hashes, two_groups)))
+        rows.append(("two-group-fields", outcome(snapshot, two_groups)))
     return rows
 
 
