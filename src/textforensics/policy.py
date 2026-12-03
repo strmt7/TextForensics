@@ -193,13 +193,16 @@ def _resolver_verifies(resolver: Any | None, ref: EvidenceRef) -> bool:
 
 
 def claim_is_expired(claim: CapabilityClaim, *, today: date | datetime | None = None) -> bool:
-    """Return ``True`` iff the claim's ``valid_until`` has passed.
+    """Check whether a capability claim has expired.
 
-    ``valid_until`` is the last valid day (inclusive). A claim with no
-    ``valid_until`` never expires on this rule; an unparseable
-    ``valid_until`` is treated as expired (fail closed). ``today``
-    accepts a ``date`` or a ``datetime`` (converted to its UTC date);
-    ``None`` uses the real today.
+    Args:
+        claim: Claim whose last valid day is ``valid_until``, inclusive.
+        today: Comparison date or datetime interpreted in UTC. Defaults to
+            the current local date.
+
+    Returns:
+        Whether the comparison date falls after the last valid day or the
+        expiry could not be parsed. An absent expiry never expires.
     """
     if claim.valid_until is None:
         return False
@@ -301,18 +304,26 @@ class CapabilityLedger:
     """
 
     def __init__(self, evidence_resolver: Any | None = None):
+        """Create an empty capability ledger.
+
+        Args:
+            evidence_resolver: Optional callable or mapping from artifact
+                references to verification results for executed evidence.
+        """
         self._claims: dict[str, list[CapabilityClaim]] = {}
         self._evidence_resolver = evidence_resolver
 
     def register(self, claim: CapabilityClaim) -> list[str]:
         """Register a capability claim.
 
-        The claim is validated at ingestion via
-        :func:`validate_claim`; any issues are logged as a warning and
-        returned (the claim is still recorded — the ledger stays an
-        honest record — but an ineffective claim never authorizes
-        anything). A later registration for the same
-        detector+capability replaces the earlier one as current.
+        Registration preserves history and makes the supplied claim current
+        for its detector and capability. Logs any diagnostic issues.
+
+        Args:
+            claim: Claim to store, including claims with diagnostic issues.
+
+        Returns:
+            Issues from :func:`validate_claim`, or an empty list.
         """
         issues = validate_claim(claim)
         if issues:
@@ -328,10 +339,11 @@ class CapabilityLedger:
         return issues
 
     def claims(self) -> dict[str, list[CapabilityClaim]]:
-        """Return a shallow copy of all registered claims, by detector id.
+        """List the complete registration history.
 
-        Callers outside this module must use this accessor instead of
-        reaching into the private ``_claims`` mapping.
+        Returns:
+            A new mapping from detector IDs to new lists containing the
+            original claim objects in registration order.
         """
         return {det_id: list(claims) for det_id, claims in self._claims.items()}
 
@@ -354,13 +366,16 @@ class CapabilityLedger:
         *,
         today: date | datetime | None = None,
     ) -> CapabilityClaim | None:
-        """Get the current claim for a detector+capability.
+        """Retrieve the current effective claim for a capability.
 
-        Returns ``None`` when no claim is registered OR when the
-        registered claim is not currently effective (expired, or a
-        ``VALIDATED`` claim without executed evidence — see
-        :func:`_claim_is_effective`). Use :meth:`claims` to inspect
-        the raw registry, including ineffective claims.
+        Args:
+            detector_id: Registered detector identifier.
+            capability: Exact capability name.
+            today: Optional comparison date or datetime interpreted in UTC.
+
+        Returns:
+            The latest claim if effective, or ``None``. Use :meth:`claims`
+            to inspect the full registration history.
         """
         claim = self._find(detector_id, capability)
         if claim is None or not _claim_is_effective(
@@ -376,11 +391,15 @@ class CapabilityLedger:
         *,
         today: date | datetime | None = None,
     ) -> bool:
-        """Check if a claim has VALIDATED evidence tier.
+        """Check whether the current claim has effective validated evidence.
 
-        Only a currently effective (unexpired, executed-evidence-backed)
-        ``VALIDATED`` claim counts; expired or evidence-less claims
-        return ``False``.
+        Args:
+            detector_id: Registered detector identifier.
+            capability: Exact capability name.
+            today: Optional comparison date or datetime interpreted in UTC.
+
+        Returns:
+            Whether the current effective claim has tier ``VALIDATED``.
         """
         claim = self.get(detector_id, capability, today=today)
         return claim is not None and claim.tier == EvidenceTier.VALIDATED
@@ -392,11 +411,18 @@ class CapabilityLedger:
         *,
         today: date | datetime | None = None,
     ) -> CapabilityClaim:
-        """Get claim or raise if no claim exists.
+        """Require a currently effective claim for a capability.
 
-        Raises :class:`ValueError` when no claim is registered and
-        when the registered claim is not currently effective (expired,
-        or a ``VALIDATED`` claim without executed evidence).
+        Args:
+            detector_id: Registered detector identifier.
+            capability: Exact capability name.
+            today: Optional comparison date or datetime interpreted in UTC.
+
+        Returns:
+            The current effective claim at its registered evidence tier.
+
+        Raises:
+            ValueError: The claim is absent or ineffective.
         """
         claim = self._find(detector_id, capability)
         if claim is None:
@@ -421,7 +447,12 @@ class CapabilityLedger:
         return claim
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize to dict."""
+        """Serialize registered claims.
+
+        Returns:
+            A JSON-compatible ledger v1 mapping with the registration
+            history and a fresh UTC timestamp.
+        """
         return {
             "schema": "textforensics.capability-ledger/v1",
             "generated_at_utc": datetime.now(UTC).isoformat(),
@@ -449,7 +480,19 @@ class CapabilityLedger:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CapabilityLedger:
-        """Deserialize from dict."""
+        """Rebuild a ledger by registering its serialized claims.
+
+        Args:
+            data: Ledger mapping from :meth:`to_dict`. An absent ``claims``
+                field produces an empty ledger.
+
+        Returns:
+            A new ledger without an attached evidence resolver.
+
+        Raises:
+            KeyError: A claim or evidence reference omits a required field.
+            ValueError: An evidence label or tier is unknown.
+        """
         ledger = cls()
         for det_id, claims in data.get("claims", {}).items():
             for c in claims:
@@ -473,13 +516,16 @@ class CapabilityLedger:
 
 
 def validate_claim(claim: CapabilityClaim, *, today: date | datetime | None = None) -> list[str]:
-    """Validate a capability claim. Returns list of issues (empty = valid).
+    """Check a capability claim for diagnostic issues.
 
-    Diagnostic validation at ingestion AND at the decision boundary:
-    empty evidence, a ``VALIDATED`` tier without an ``EXECUTED``
-    reference, and expiry (against the supplied clock) are all
-    reported. This is diagnostic only — effectiveness is decided by
-    :func:`_claim_is_effective`, which agrees with these checks.
+    Args:
+        claim: Capability claim and its evidence references.
+        today: Optional comparison date or datetime interpreted in UTC.
+
+    Returns:
+        Messages for missing evidence, missing executed evidence at tier
+        ``VALIDATED``, or expiry. An empty list means no issues were found.
+        Use :meth:`CapabilityLedger.get` to check effectiveness.
     """
     issues = []
     if not claim.evidence:
@@ -508,24 +554,23 @@ def ledger_to_trust_dimension(
     *,
     today: date | datetime | None = None,
 ) -> TrustDimension:
-    """Map ledger claims for a detector to a TrustDimension for the Trust Map.
+    """Map a detector's capability claims to one Trust Map dimension.
 
-    Claims at VALIDATED tier map to 'supported'; TOOL_BACKED to 'partial';
-    READABLE to 'partial'; no claims to 'unknown'. Only currently
-    effective claims are considered (see :func:`_claim_is_effective`):
-    an expired claim, or a ``VALIDATED`` claim without executed
-    (and, when a resolver is configured, resolving) evidence, cannot
-    lift a dimension to 'supported' — it maps to 'unknown' with the
-    reason stated.
+    Only the latest registration for each capability can contribute. A
+    ``VALIDATED`` claim requires executed evidence, which must resolve when
+    the ledger has an evidence resolver.
 
-    Duplicate registration follows the ledger rule (latest registration
-    per detector+capability is current): a superseded claim — even an
-    effective one — never decides the dimension. Only the latest claim
-    per capability is considered, so this function agrees with
-    :meth:`CapabilityLedger.get` and
-    :meth:`CapabilityPolicyEngine.evaluate` on every claim set (S04).
-    A claim with an unknown tier contributes nothing: it is neither
-    'supported' nor 'partial'.
+    Args:
+        ledger: Registry holding the detector's capability claims.
+        detector_id: Registered detector identifier.
+        capability_prefix: Literal prefix used to select capability names.
+        today: Optional comparison date or datetime interpreted in UTC.
+
+    Returns:
+        A dimension with the evidence references and scope limitations.
+        Effective ``VALIDATED`` claims yield ``supported``. Effective
+        ``TOOL_BACKED`` or ``READABLE`` claims yield ``partial``. Without
+        an effective claim the dimension is ``unknown``.
     """
     claims = ledger._claims.get(detector_id, [])
     relevant = [c for c in claims if c.capability.startswith(capability_prefix)]

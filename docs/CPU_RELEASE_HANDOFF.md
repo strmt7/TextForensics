@@ -1852,12 +1852,23 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from existing test fixtures that deliberately compare
 string identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 171 function contracts across the recorded
+The documentation work covers 184 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
-accept parameters, 61 have an explicit `Args` section after the replay
-and verification pass. The wider inventory includes 957 public-named
-definitions across 67 modules, counting nested helpers. Of those, 283
-have no docstring. Prioritize published interfaces for the next review.
+accept parameters, 64 have an explicit `Args` section. The remaining
+four are case sealing, case verification, and validation-record signature
+helpers. The earlier wider inventory counted 957 public-named definitions
+across 67 modules, including nested helpers, with 283 missing docstrings.
+Prioritize published interfaces for the next review.
+
+The capability-ledger and text-editing review documents 13 contracts,
+including date handling, effective-claim lookup, registration history,
+and the options returned for heuristic coverage. The Python guide uses a
+synthetic claim to check coverage on the last valid day and after expiry.
+All 12 runnable guide examples passed on six local installations. The
+focused suites passed 177 tests and 8,171 subtests. The 544 re-anchored
+mutation entries retain their original operators and source text, and
+both source modules have identical executable syntax trees.
+[Capability-ledger example](PYTHON_API.md#inspect-registered-capability-claims)
 
 The paired operating-point guide now runs the same benchmark verification
 and native CPU replay through Python as through the CLI. The calibration

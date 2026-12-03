@@ -106,9 +106,7 @@ No numeric Trust Map percentage unless later validated.
 ## Revamp track
 
 The November 2026 snapshot maps the original v0.x items to the revamp phases.
-Detail lives in `~/workspace/goals/textforensics-complete-revamp/hidden_files/`
-(the goal working notes, not in this repo) and in
-`docs/VERIFICATION.md`.
+[November verification record](docs/VERIFICATION.md) · [December CPU handoff](docs/CPU_RELEASE_HANDOFF.md)
 
 - **Phase 1 — Make it true: done** (2026-11-06, pushed `42d70e4`).
   The four v0.2 items above; CI-greening fixes.

@@ -355,3 +355,48 @@ Each sample series is identified by its metric name and labels. Updating
 an existing series preserves its latest value in both output formats.
 The optional `diagnostics` extra supports host readiness and resource
 checks through `DiagnosticsEngine`.
+
+## Inspect registered capability claims
+
+Use a `CapabilityLedger` when an integration already records claims about
+a detector. `claims()` returns its registration history. `get()` checks
+the latest claim against the supplied date and evidence rules. This
+example uses a synthetic documented claim whose last valid day is
+June 30, 2026.
+
+```python
+from datetime import date
+
+from textforensics import (
+    CapabilityClaim,
+    CapabilityLedger,
+    EvidenceLabel,
+    EvidenceRef,
+    EvidenceTier,
+    ledger_to_trust_dimension,
+)
+
+ledger = CapabilityLedger()
+claim = CapabilityClaim(
+    detector_id="example/local-review",
+    capability="language_coverage.en",
+    tier=EvidenceTier.READABLE,
+    evidence=[EvidenceRef(EvidenceLabel.REPORTED, EvidenceTier.READABLE, "example/model-card")],
+    valid_until="2026-06-30",
+)
+ledger.register(claim)
+assert ledger.get(claim.detector_id, claim.capability, today=date(2026, 6, 30)) == claim
+assert ledger_to_trust_dimension(
+    ledger, claim.detector_id, "language_coverage", today=date(2026, 6, 30)
+).state == "partial"
+assert ledger_to_trust_dimension(
+    ledger, claim.detector_id, "language_coverage", today=date(2026, 7, 1)
+).state == "unknown"
+assert ledger.claims()[claim.detector_id] == [claim]
+```
+
+`register()` records the claim and reports diagnostic issues against the
+current date. Use `today` at lookup time for an as-of review. A document
+reference at the `READABLE` tier can support a `partial` dimension. A
+`supported` dimension requires an effective `VALIDATED` claim backed by
+executed evidence.

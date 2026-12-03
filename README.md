@@ -421,7 +421,8 @@ A serious detector adapter must document:
 - benchmark and calibration status.
 
 The Python guide includes runnable examples for detector adapters, reports,
-case replay, threshold evaluation, and drift. [Python guide](docs/PYTHON_API.md) · [Contributing](CONTRIBUTING.md) · [Development contract](AGENTS.md)
+case replay, threshold evaluation, drift, diagnostics, and capability
+claims. [Python guide](docs/PYTHON_API.md) · [Contributing](CONTRIBUTING.md) · [Development contract](AGENTS.md)
 
 ## Quality and release engineering
 
@@ -457,18 +458,18 @@ See:
 
 ## Scientific roadmap
 
-Before TextForensics can claim detector-performance parity with major commercial products, the project still needs:
-- serious independent detector-family adapters;
-- grown, held-out validation evidence (RAID measured preliminarily; DetectRL/M4/M4GT-Bench licence-blocked; GhostWriter/DetectRL-X measured preliminarily) and per-slice human-FPR evidence;
-- held-out calibration and final evaluation;
-- human false-positive operating points and confidence intervals;
-- language/domain/length/revision slices;
-- empirical detector-correlation/ablation work;
-- versioned calibration registry;
-- benchmark-backed Trust Map dimensions;
-- detector/provider drift observatory.
+The validation registry, Trust Map, and drift observatory record what was
+measured and where it applies. The evidence report card currently lists the
+worst-slice human false-positive rate as **unknown**. Published figures are
+tied to the detector, corpus, and operating point that produced them.
+[Evidence report card](docs/evidence/report-card.md) · [Drift observatory](docs/OBSERVATORY.md)
 
-See [Roadmap](ROADMAP.md).
+Remaining scientific work includes qualifying independent detector families,
+separating source groups for fitting and held-out evaluation, and measuring
+false-positive and detection rates with confidence intervals across languages,
+genres, text lengths, and revision conditions. Detector correlation and
+ablation need their own measurements before a combined result can be qualified.
+[Calibration](docs/CALIBRATION.md) · [Current implementation steps](docs/CPU_RELEASE_HANDOFF.md) · [Milestone history](ROADMAP.md)
 
 ## What TextForensics will not claim
 

@@ -983,7 +983,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.adversarial": (
             21,
-            "5b8a573ff477fb4fef3428f1d63dbbf6871fd1047fdb0dad2c34ae8605ec027e",
+            "76b4d949a4da2cdfb3688650e7921f6233f06ba0b8cfc175d609541698a1ad78",
         ),
         "textforensics.analyzers": (
             4,
@@ -1087,7 +1087,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.policy": (
             60,
-            "22e5b520bcae4fbb9e92bd8041c03a18d1202a6b68508213f58c9abf12ba6421",
+            "1110923a984da5d5f2b8107f99c6bd0e63f3adedb147fe9867bcf332aba1cd13",
         ),
         "textforensics.probe_metrics": (
             62,
@@ -1952,10 +1952,10 @@ class EquivalentBaselineTests(unittest.TestCase):
         # (W2 moved the decorator L668:19 -> L821:19; W4 moved it
         # L821:19 -> L955:19 and renumbered the pair 22/23 -> 12/13;
         # CI-FIX-2 moved it L955:19 -> L977:19, occurrences unchanged.)
-        at_977_19 = [e for e in unobservable if tuple(e["start_pos"]) == (977, 19)]
-        self.assertEqual(len(at_977_19), 2)
-        self.assertEqual({e["occurrence"] for e in at_977_19}, {12, 13})
-        self.assertEqual(len({e["source_fingerprint"] for e in at_977_19}), 1)
+        at_1022_19 = [e for e in unobservable if tuple(e["start_pos"]) == (1022, 19)]
+        self.assertEqual(len(at_1022_19), 2)
+        self.assertEqual({e["occurrence"] for e in at_1022_19}, {12, 13})
+        self.assertEqual(len({e["source_fingerprint"] for e in at_1022_19}), 1)
         # The seven benchmark unobservable entries: the four chunk-size
         # entries share one function (dataset_sha256) across two positions,
         # plus the three sort_keys entries in _compute_content_hash /
@@ -2632,27 +2632,27 @@ class EquivalentBaselineTests(unittest.TestCase):
             {tuple(e["start_pos"]) for e in policy_domain},
             {
                 (195, 45),
-                (252, 18),
-                (254, 59),
-                (354, 8),
-                (376, 8),
-                (386, 48),
-                (392, 8),
-                (475, 43),
-                (490, 18),
-                (491, 35),
-                (570, 31),
-                (571, 33),
-                (735, 32),
-                (747, 48),
-                (747, 49),
-                (750, 34),
-                (750, 53),
-                (1134, 29),
-                (1344, 40),
-                (1384, 29),
-                (1417, 32),
-                (1620, 15),
+                (255, 18),
+                (257, 59),
+                (366, 8),
+                (391, 8),
+                (405, 48),
+                (411, 8),
+                (518, 43),
+                (536, 18),
+                (537, 35),
+                (615, 31),
+                (616, 33),
+                (780, 32),
+                (792, 48),
+                (792, 49),
+                (795, 34),
+                (795, 53),
+                (1179, 29),
+                (1389, 40),
+                (1429, 29),
+                (1462, 32),
+                (1665, 15),
             },
         )
         self.assertEqual(
@@ -3555,7 +3555,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         The entry is built with the runner's own helpers (enclosing
         function + fingerprint from the current policy.py source) at
         the real position of the `2` in `"validated": 2`
-        (CapabilityPolicyEngine.evaluate, L737:33) — the dispatch for
+        (CapabilityPolicyEngine.evaluate, L782:33) — the dispatch for
         the new runtime kind must accept it exactly like an
         unreachable-condition entry.
         """
@@ -3563,15 +3563,15 @@ class EquivalentBaselineTests(unittest.TestCase):
 
         source = (self.project_root / "src" / "textforensics" / "policy.py").read_text()
         tree = ast.parse(source)
-        name, node = self.runner._enclosing_function(tree, 737, 33)
+        name, node = self.runner._enclosing_function(tree, 782, 33)
         self.assertEqual(name, "CapabilityPolicyEngine.evaluate")
         entry = {
             "id": "test:unobservable-value",
             "module": "textforensics.policy",
             "operator": "core/NumberReplacer",
             "occurrence": 4,
-            "start_pos": [737, 33],
-            "end_pos": [737, 34],
+            "start_pos": [782, 33],
+            "end_pos": [782, 34],
             "function": name,
             "kind": "unobservable-value",
             "reason": "synthetic test entry",
@@ -3586,14 +3586,14 @@ class EquivalentBaselineTests(unittest.TestCase):
 
         Built with the runner's own helpers at the real position of the
         `2` in `"validated": 2` (CapabilityPolicyEngine.evaluate,
-        L737:33); the reason names the proof shape (closed-domain value
+        L782:33); the reason names the proof shape (closed-domain value
         identity), as the kind requires.
         """
         import ast
 
         source = (self.project_root / "src" / "textforensics" / "policy.py").read_text()
         tree = ast.parse(source)
-        name, node = self.runner._enclosing_function(tree, 737, 33)
+        name, node = self.runner._enclosing_function(tree, 782, 33)
         self.assertEqual(name, "CapabilityPolicyEngine.evaluate")
         return {
             "id": "test:domain-equivalent",
@@ -3602,8 +3602,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             # The other NumberReplacer variant at this literal is
             # already in the baseline at occurrence 4.
             "occurrence": 5,
-            "start_pos": [737, 33],
-            "end_pos": [737, 34],
+            "start_pos": [782, 33],
+            "end_pos": [782, 34],
             "function": name,
             "kind": "domain-equivalent",
             "reason": (
@@ -3849,7 +3849,7 @@ class EquivalentBaselineTests(unittest.TestCase):
     def test_decorator_position_entry_validates(self):
         """A runtime entry on a decorator line re-validates.
 
-        The `4` in `@lru_cache(maxsize=4)` (L977:19) sits on the
+        The `4` in `@lru_cache(maxsize=4)` (L1022:19) sits on the
         decorator line, above the `def` line: the enclosing-function
         lookup and the function fingerprint must both cover the
         decorator, or the entry for it could never validate.
@@ -3858,15 +3858,15 @@ class EquivalentBaselineTests(unittest.TestCase):
 
         source = (self.project_root / "src" / "textforensics" / "policy.py").read_text()
         tree = ast.parse(source)
-        name, node = self.runner._enclosing_function(tree, 977, 19)
+        name, node = self.runner._enclosing_function(tree, 1022, 19)
         self.assertEqual(name, "_load_enterprise_policy_schema")
         entry = {
             "id": "test:decorator-position",
             "module": "textforensics.policy",
             "operator": "core/NumberReplacer",
             "occurrence": 12,
-            "start_pos": [977, 19],
-            "end_pos": [977, 20],
+            "start_pos": [1022, 19],
+            "end_pos": [1022, 20],
             "function": name,
             "kind": "unobservable-value",
             "reason": "synthetic test entry",
@@ -3879,7 +3879,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # change the fingerprint.
         changed = source.replace("@lru_cache(maxsize=4)", "@lru_cache(maxsize=9)", 1)
         changed_tree = ast.parse(changed)
-        _, changed_node = self.runner._enclosing_function(changed_tree, 977, 19)
+        _, changed_node = self.runner._enclosing_function(changed_tree, 1022, 19)
         self.assertNotEqual(
             self.runner._function_fingerprint(changed, changed_node),
             entry["source_fingerprint"],

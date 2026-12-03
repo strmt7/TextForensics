@@ -149,7 +149,12 @@ class HumanizationReport:
         }
 
     def summary(self) -> dict[str, Any]:
-        """Compact summary for quick assessment."""
+        """Summarize heuristic findings and coverage.
+
+        Returns:
+            A mapping with a shortened text digest, risk and support labels,
+            a null confidence field, finding counts, and pattern failures.
+        """
         severity_counts = Counter(f.severity for f in self.findings)
         return {
             "text_sha256": self.text_sha256[:16] + "...",
@@ -901,6 +906,15 @@ def detect_humanization(
 
 
 def detect_humanization_simple(text: str) -> dict[str, Any]:
-    """Simple one-shot detection returning a summary dict."""
+    """Summarize the default text-editing pattern checks.
+
+    Args:
+        text: Text to analyze with the built-in pattern library and its
+            language and length coverage checks.
+
+    Returns:
+        A summary mapping with heuristic risk, coverage status, and finding
+        counts, as returned by :meth:`HumanizationReport.summary`.
+    """
     report = detect_humanization(text)
     return report.summary()
