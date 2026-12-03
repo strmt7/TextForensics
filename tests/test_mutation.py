@@ -1015,7 +1015,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "2c05d4f433b98c43083d44d511dcda761851f16bd5b1ae13df0f418531eadeb7",
+            "046839e78501dfaaa4966d29b47978d2d476dd4971d809889061cd401060ba15",
         ),
         "textforensics.consensus": (
             28,
@@ -1751,7 +1751,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 100,
                 105,
                 130,
-                145,
+                148,
                 192,
                 193,
                 210,
@@ -1825,7 +1825,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "sign challenge %, 5 verify length-guard/or); extracting localize "
             "moved the CLI scan AddNot occurrence from 118 to 134, and "
             "extracting report and checking input paths moved it to 140, "
-            "and extracting drift moved it to 145. Reusing the build identity "
+            "extracting drift moved it to 145, and choosing its registry moved "
+            "it to 148. Reusing the build identity "
             "in probe runs moved the abstention sites from 80/81 to 76/77.)",
         )
         self.assertEqual(

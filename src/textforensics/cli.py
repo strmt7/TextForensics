@@ -12,6 +12,7 @@ from typing import Any
 
 from ._bounded_json import bounded_json_loads
 from ._build_info import (
+    _source_root,
     get_build_info,
     get_version,
     verify_build_identity,
@@ -1259,7 +1260,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     drift_run.add_argument(
         "--registry",
-        help="U1 validation registry path (default: docs/validation/registry.json).",
+        help="U1 validation registry path (defaults to the source checkout's registry when present).",
     )
     drift_run.add_argument(
         "--output",
@@ -1302,7 +1303,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     drift_status.add_argument(
         "--registry",
-        help="U1 validation registry path (default: docs/validation/registry.json).",
+        help="U1 validation registry path (defaults to the source checkout's registry when present).",
     )
 
     cap = sub.add_parser(
@@ -1899,6 +1900,16 @@ def _check_drift_history_output(output: str, runs_dir: str) -> None:
         raise ValueError("Choose a drift output path outside the run-history manifest namespace.")
 
 
+def _drift_registry_path(configured: str | None) -> Path | None:
+    if configured:
+        return Path(configured)
+    source = _source_root()
+    if source is None:
+        return None
+    registry = source / "docs" / "validation" / "registry.json"
+    return registry if registry.is_file() else None
+
+
 def _drift_run(args: argparse.Namespace) -> int:
     """Run one U3 probe run (``tf drift run``).
 
@@ -1921,8 +1932,7 @@ def _drift_run(args: argparse.Namespace) -> int:
         )
         return EXIT_INCOMPLETE
 
-    repo_root = Path(__file__).resolve().parent.parent.parent
-    registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")
+    registry_path = _drift_registry_path(args.registry)
     _check_output_path(
         args.output, args.manifest, args.texts, args.holdback, registry_path, label="drift"
     )
@@ -2078,9 +2088,8 @@ def _drift_status(args: argparse.Namespace) -> int:
         corpus_fingerprint=corpus_fingerprint,
     )
     demotions: list[dict] = []
-    repo_root = Path(__file__).resolve().parent.parent.parent
-    registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")
-    if Path(registry_path).exists():
+    registry_path = _drift_registry_path(args.registry)
+    if registry_path is not None and registry_path.exists():
         registry = ValidationRegistry.load(registry_path)
         now = as_of if as_of is not None else datetime.now(UTC)
         for record in registry.records:

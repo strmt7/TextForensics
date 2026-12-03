@@ -243,6 +243,75 @@ def test_drift_run_full_succeeds(tmp_path, fake_modules, capsys):
     assert "longitudinal: 0 consecutive clean full run(s)" in captured.out
 
 
+@pytest.mark.parametrize("registry_source", ["installed", "checkout-missing", "checkout-present"])
+def test_complete_drift_run_resolves_its_default_registry(
+    tmp_path, fake_modules, monkeypatch, capsys, registry_source
+):
+    from textforensics.detectors import DetectorRegistry
+
+    _, manifest, texts, holdback = _write_fixture_files(tmp_path)
+    history = tmp_path / "runs"
+    source = tmp_path / "source"
+    path = source / "docs" / "validation" / "registry.json"
+    original = None
+    if registry_source != "installed":
+        source.mkdir()
+    if registry_source == "checkout-present":
+        path.parent.mkdir(parents=True)
+        original = _registry_file(tmp_path, detector_id=StubDetector.detector_id).read_bytes()
+        path.write_bytes(original)
+    monkeypatch.setattr(
+        "textforensics.cli._source_root", lambda: None if registry_source == "installed" else source
+    )
+    monkeypatch.setattr(
+        "textforensics.detectors.discover_detector_registry",
+        lambda: DetectorRegistry(detectors={StubDetector.detector_id: StubDetector()}),
+    )
+    assert (
+        _cli(
+            [
+                "drift",
+                "run",
+                "--manifest",
+                str(manifest),
+                "--texts",
+                str(texts),
+                "--holdback",
+                str(holdback),
+                "--runs-dir",
+                str(history),
+                "--detector-id",
+                StubDetector.detector_id,
+            ]
+        )
+        == 0
+    )
+    (saved,) = history.glob("run-*.json")
+    run = json.loads(saved.read_bytes())
+    assert run["completeness"]["support_eligible"] is True
+    assert run["is_baseline"] is True
+    if registry_source == "checkout-present":
+        assert path.read_bytes() == original
+        assert path.with_name("registry.json.lock").exists()
+    else:
+        assert not path.parent.exists()
+    capsys.readouterr()
+    assert (
+        _cli(
+            [
+                "drift",
+                "status",
+                "--detector-id",
+                StubDetector.detector_id,
+                "--runs-dir",
+                str(history),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["total_runs"] == 1
+
+
 def test_drift_run_protects_inputs_and_history_before_scoring(
     tmp_path, fake_modules, monkeypatch, capsys
 ):
@@ -426,6 +495,39 @@ def test_drift_run_fail_on_tier1(tmp_path, fake_modules, monkeypatch, capsys):
     assert _cli([*base, "--fail-on-tier1"]) == 1
     captured = capsys.readouterr()
     assert "Tier-1" in captured.out
+
+
+def test_drift_run_requires_a_registry_to_apply_a_tier1_alert(tmp_path, fake_modules, monkeypatch):
+    from textforensics.detectors import DetectorRegistry
+    from textforensics.probe_runs import ProbeRunError
+
+    _, manifest, texts, holdback = _write_fixture_files(tmp_path)
+    history = tmp_path / "runs"
+    monkeypatch.setattr("textforensics.cli._source_root", lambda: None)
+    monkeypatch.setattr(
+        "textforensics.detectors.discover_detector_registry",
+        lambda: DetectorRegistry(
+            detectors={StubDetector.detector_id: StubDetector(flip_human=True)}
+        ),
+    )
+    args = [
+        "drift",
+        "run",
+        "--manifest",
+        str(manifest),
+        "--texts",
+        str(texts),
+        "--holdback",
+        str(holdback),
+        "--runs-dir",
+        str(history),
+        "--detector-id",
+        StubDetector.detector_id,
+    ]
+    assert _cli([*args, "--dry-run"]) == 0
+    with pytest.raises(ProbeRunError, match="Tier-1 alert fired but no validation registry path"):
+        _cli(args)
+    assert list(history.glob("run-*.json")) == []
 
 
 def test_drift_status_no_runs(tmp_path, capsys):
