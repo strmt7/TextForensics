@@ -1079,7 +1079,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.observatory": (
             49,
-            "67121cb3d3b97fd21b3720fb2e99c80e65fbeddf4b65a08834ad588f5d020086",
+            "4e2eed4552a8ddfbb6a8af79bc1fa88307df047db84f3fff3128eb8823c142c6",
         ),
         "textforensics.ollama": (
             3,

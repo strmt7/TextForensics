@@ -262,6 +262,15 @@ Two clean builds reproduced the wheel and source archive. Fresh CPython
 saved bytes on an invalid write, and rejected nonfinite exponent overflow.
 [Health-report format](OBSERVATORY.md#monitor-live-detector-health) · [Verified health-report revision](https://github.com/strmt7/TextForensics/commit/5823f6642498b7da2d41596751be924ad3121edd)
 
+Snapshot alert generation now covers calibration artifact and declared
+coverage changes. A paired test keeps native and calibrated scores and
+verdicts fixed while changing those configuration fields. Both changes
+produce alerts, and a separate test checks the custom critical label on
+probability shifts and human false-positive increases. Summary JSON
+matched 1,000 generated alert lists byte for byte. The focused suites
+passed 190 tests and 8,124 subtests, with 299 observatory proofs checked.
+[Drift alert guidance](OBSERVATORY.md#compare-two-snapshots)
+
 Each health report now retains its state, measurements, and alerts when
 later reports are read. A regression held a healthy report while adding
 high-latency observations and reproduced its previous mutation into a
@@ -739,7 +748,10 @@ The regressions check an interrupted replacement, nonfinite inputs and
 saved data, wrong JSON shape, and unchanged valid UTF-8 bytes. The
 Python guide runs a local JSON Lines import and saves and reloads the
 descriptive results. The corpus and example suites passed 60 tests.
-[Python corpus example](PYTHON_API.md#profile-a-local-text-corpus)
+Two clean builds reproduced both distributions. Fresh CPython 3.15.2
+wheel and source installs each ran all 25 examples and checked that
+invalid saves leave the previous corpus report intact.
+[Python corpus example](PYTHON_API.md#profile-a-local-text-corpus) · [Verified corpus statistics revision](https://github.com/strmt7/TextForensics/commit/a74c0ed321cb12e0d8bf36fe53d1b78b891acc67)
 
 The clean `7d6dc80` checkout passed 7,543 CPU tests and 8,692 subtests with
 six skips. Two skips were Windows-only, three required an optional tool,

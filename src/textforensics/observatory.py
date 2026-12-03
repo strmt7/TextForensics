@@ -1862,6 +1862,7 @@ class DriftAlert:
     snapshot_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the alert with its detector and optional snapshot ID."""
         return {
             "detector_id": self.detector_id,
             "severity": self.severity,
@@ -1877,13 +1878,17 @@ def generate_drift_alerts(
     *,
     critical_severity: str = "critical",
 ) -> list[DriftAlert]:
-    """Generate drift alerts from drift comparison reports.
+    """Build alerts from per-detector snapshot comparisons.
 
-    Alerts are generated based on:
-    - Behavioral drift (score shifts, verdict flips)
-    - Configuration drift (threshold changes, calibration ID changes)
-    - Human FPR increases
-    - Provider metadata changes
+    Args:
+        reports: Per-detector comparisons. A report with status
+            ``drift_detected`` can emit alerts for its reported findings.
+        critical_severity: Label used for significant calibrated-probability
+            shifts or human false-positive-rate increases.
+
+    Returns:
+        Drift alerts in report order, including reported changes to
+        thresholds, calibration, provider metadata, and input coverage.
     """
     alerts: list[DriftAlert] = []
 
@@ -1934,10 +1939,21 @@ def generate_drift_alerts(
                 alerts.append(
                     DriftAlert(
                         detector_id=detector_id,
-                        severity="critical",
+                        severity=critical_severity,
                         category="calibration",
                         message=f"Calibration probability shift detected for {detector_id}",
                         recommended_action="Re-calibrate detector immediately.",
+                        snapshot_id=report.get("snapshot_id"),
+                    )
+                )
+            if calibration.get("calibration_id_changed"):
+                alerts.append(
+                    DriftAlert(
+                        detector_id=detector_id,
+                        severity="warning",
+                        category="calibration",
+                        message=f"Calibration artifact changed for {detector_id}",
+                        recommended_action="Confirm the new calibration applies to the current detector.",
                         snapshot_id=report.get("snapshot_id"),
                     )
                 )
@@ -1947,7 +1963,7 @@ def generate_drift_alerts(
                 alerts.append(
                     DriftAlert(
                         detector_id=detector_id,
-                        severity="critical",
+                        severity=critical_severity,
                         category="human_fpr",
                         message=f"Human false positive rate increased for {detector_id}",
                         recommended_action="Investigate false positive triggers.",
@@ -1981,6 +1997,19 @@ def generate_drift_alerts(
                     )
                 )
 
+            regime = report.get("supported_regime", {})
+            if regime.get("supported_regime_changed"):
+                alerts.append(
+                    DriftAlert(
+                        detector_id=detector_id,
+                        severity="warning",
+                        category="configuration",
+                        message=f"Supported input conditions changed for {detector_id}",
+                        recommended_action="Review the current language and minimum-length coverage.",
+                        snapshot_id=report.get("snapshot_id"),
+                    )
+                )
+
     return alerts
 
 
@@ -1991,7 +2020,17 @@ def filter_alerts(
     category: str | None = None,
     detector_id: str | None = None,
 ) -> list[DriftAlert]:
-    """Filter drift alerts by severity, category, or detector ID."""
+    """Select drift alerts matching all supplied filters.
+
+    Args:
+        alerts: Alerts to inspect.
+        severity: Exact severity label to include, or None for any severity.
+        category: Exact category to include, or None for any category.
+        detector_id: Exact detector identifier to include, or None for any ID.
+
+    Returns:
+        Matching alert objects in their original order.
+    """
     filtered = list(alerts)
 
     if severity is not None:
@@ -2007,31 +2046,28 @@ def filter_alerts(
 
 
 def summarize_alerts(alerts: Sequence[DriftAlert]) -> dict[str, Any]:
-    """Summarize drift alerts by severity and category."""
-    summary: dict[str, Any] = {
-        "total": len(alerts),
-        "by_severity": {},
-        "by_category": {},
-        "critical_count": 0,
-        "warning_count": 0,
-        "info_count": 0,
-    }
+    """Count drift alerts by severity and category.
 
+    Args:
+        alerts: Alerts to count, including any custom severity labels.
+
+    Returns:
+        The total, counts by category and severity, and convenience counts
+        for the exact ``critical``, ``warning``, and ``info`` labels.
+    """
+    by_severity: Counter[str] = Counter()
+    by_category: Counter[str] = Counter()
     for alert in alerts:
-        severity = alert.severity
-        category = alert.category
-
-        summary["by_severity"][severity] = summary["by_severity"].get(severity, 0) + 1
-        summary["by_category"][category] = summary["by_category"].get(category, 0) + 1
-
-        if severity == "critical":
-            summary["critical_count"] += 1
-        elif severity == "warning":
-            summary["warning_count"] += 1
-        elif severity == "info":
-            summary["info_count"] += 1
-
-    return summary
+        by_severity[alert.severity] += 1
+        by_category[alert.category] += 1
+    return {
+        "total": len(alerts),
+        "by_severity": dict(by_severity),
+        "by_category": dict(by_category),
+        "critical_count": by_severity["critical"],
+        "warning_count": by_severity["warning"],
+        "info_count": by_severity["info"],
+    }
 
 
 # ---------------------------------------------------------------------------

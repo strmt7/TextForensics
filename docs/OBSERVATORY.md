@@ -24,6 +24,15 @@ interpreting its rates. `drift report --rich` presents a terminal summary
 when Rich is installed. Add `--output FILE` if you also want JSON.
 [Python snapshot example](PYTHON_API.md#compare-two-drift-snapshots)
 
+Python callers can pass the comparison's per-detector results to
+`generate_drift_alerts()`. A detector with sufficient evidence can
+produce an alert for a changed calibration artifact or supported input
+conditions even when the observed scores and verdicts agree. Use
+`filter_alerts()` for exact filters and `summarize_alerts()` to count
+all labels. The optional critical label affects probability-shift and
+human false-positive warnings. The summary records custom labels under
+`by_severity`.
+
 ## Prepare a frozen probe corpus
 
 The [v1.0.0 corpus manifest](probe-corpus/v1.0.0/manifest.json) records 400

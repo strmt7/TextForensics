@@ -717,6 +717,29 @@ class SnapshotComparisonTests(unittest.TestCase):
             len(sample_ids),
         )
 
+    def test_configuration_only_drift_emits_alerts(self):
+        observatory = self._make_obs()
+        samples = list(observatory.samples)
+        baseline = _make_snapshot(
+            samples, calibration_id="cal-v1", calibrated_ai_probability=0.3, min_words=80
+        )
+        changed = _make_snapshot(
+            samples,
+            calibration_id="cal-v2",
+            calibrated_ai_probability=0.3,
+            min_words=100,
+            supported_languages=["en", "fr"],
+        )
+        baseline["corpus_sha256"] = changed["corpus_sha256"] = observatory.corpus_sha256
+        comparison = observatory.compare_snapshots(baseline, changed)
+        [report] = comparison["detectors"]
+        self.assertTrue(report["configuration_drift_detected"])
+        self.assertFalse(report["behavioral_drift_detected"])
+
+        alerts = generate_drift_alerts(comparison["detectors"])
+        self.assertEqual([alert.category for alert in alerts], ["calibration", "configuration"])
+        self.assertEqual([alert.severity for alert in alerts], ["warning", "warning"])
+
     def test_compare_provider_version_missing(self):
         obs = self._make_obs()
         sample_ids = list(obs.samples.keys())
@@ -1041,6 +1064,27 @@ class E2EBuiltinSnapshotTests(unittest.TestCase):
         self.assertEqual(len(alerts), 1)
         self.assertEqual(alerts[0].severity, "critical")
         self.assertEqual(alerts[0].category, "human_fpr")
+
+    def test_critical_alerts_use_the_requested_severity_label(self):
+        reports = [
+            {
+                "detector_id": "test/detector",
+                "status": "drift_detected",
+                "calibration_drift": {"probability_shift_significant": True},
+                "human_slice_fpr": {"significant_increase": True},
+                "threshold_changes": {"threshold_changed": True},
+            }
+        ]
+        alerts = generate_drift_alerts(reports, critical_severity="review")
+
+        self.assertEqual(
+            [a.category for a in filter_alerts(alerts, severity="review")],
+            [
+                "calibration",
+                "human_fpr",
+            ],
+        )
+        self.assertEqual(summarize_alerts(alerts)["by_severity"], {"review": 2, "info": 1})
 
     def test_generate_alerts_for_info_threshold_change(self):
         """generate_drift_alerts should create info alerts for threshold changes."""
