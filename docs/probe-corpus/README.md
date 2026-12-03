@@ -158,9 +158,10 @@ independent digests.
 
 Group metadata can inform a separate paired-score diagnostic. Before
 using it for inference, check the lineage and justify the assignment
-design for the selected probes. The operational score-shift rule is
-described in the operator guide.
-[Paired-score diagnostic](../PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Current alert method](../OBSERVATORY.md#interpret-score-shift-and-verdict-intervals)
+design for the selected probes. The manifest-only `drift corpus-audit`
+command counts known groups, unknown assignments, and overlap between
+slices.
+[Group coverage audit](../OBSERVATORY.md#inspect-source-group-coverage) · [Paired-score diagnostic](../PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Current alert method](../OBSERVATORY.md#interpret-score-shift-and-verdict-intervals)
 
 ### Record and check source revisions
 

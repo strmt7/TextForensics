@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections.abc import Callable
@@ -8,7 +9,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from importlib.resources import as_file, files
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ._bounded_json import bounded_json_loads
 from ._build_info import (
@@ -84,6 +85,9 @@ from .sentence_boundaries import (
     build_sentence_boundary_map,
 )
 from .verify import _decode_case_file_bytes, _verify_loaded_case, verify_all
+
+if TYPE_CHECKING:
+    from .probe_corpus import ProbeCorpusManifest
 
 
 # Lazy imports for enterprise features (dependency optional)
@@ -1220,6 +1224,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--rich", action="store_true", help="Show a terminal summary. Add --output to save JSON."
     )
 
+    corpus_audit = drift_sub.add_parser(
+        "corpus-audit", help="Measure source-group coverage from a frozen manifest."
+    )
+    corpus_audit.add_argument(
+        "--manifest", required=True, help="Frozen probe-corpus manifest JSON."
+    )
+    corpus_audit.add_argument(
+        "--output", "-o", help="Write the source-group audit to this JSON file."
+    )
+
     drift_run = drift_sub.add_parser(
         "run",
         help="Run one U3 probe run over the frozen probe corpus.",
@@ -1910,6 +1924,53 @@ def _drift_registry_path(configured: str | None) -> Path | None:
     return registry if registry.is_file() else None
 
 
+def _read_frozen_probe_manifest(path: str) -> tuple[dict[str, Any], ProbeCorpusManifest, str]:
+    """Read a frozen manifest and fingerprint the exact bytes parsed.
+
+    Args:
+        path: Frozen probe-corpus manifest JSON.
+
+    Returns:
+        Original mapping, parsed manifest, and file SHA-256 digest.
+
+    Raises:
+        OSError: The manifest could not be read.
+        ValueError: The JSON or manifest fields are malformed.
+    """
+    from . import probe_corpus
+
+    manifest_bytes = Path(path).read_bytes()
+    manifest = json.loads(manifest_bytes.decode("utf-8"))
+    try:
+        parsed = probe_corpus.ProbeCorpusManifest.from_dict(manifest)
+    except (KeyError, TypeError) as exc:
+        raise ValueError(f"invalid probe corpus manifest: {exc}") from exc
+    return manifest, parsed, hashlib.sha256(manifest_bytes).hexdigest()
+
+
+def _drift_corpus_audit(args: argparse.Namespace) -> int:
+    """Verify and summarize frozen source-group assignments.
+
+    Args:
+        args: Corpus audit command arguments.
+
+    Returns:
+        Success exit status once the audit has been written.
+
+    Raises:
+        OSError: An input or output file could not be accessed.
+        ValueError: The manifest is invalid or the output would overwrite it.
+    """
+    from .probe_corpus import audit_source_groups
+
+    _check_output_path(args.output, args.manifest, label="corpus audit")
+    _, manifest, digest = _read_frozen_probe_manifest(args.manifest)
+    summary = audit_source_groups(manifest)
+    summary["corpus_manifest_sha256"] = digest
+    _write_json(args.output, summary)
+    return EXIT_OK
+
+
 def _drift_run(args: argparse.Namespace) -> int:
     """Run one U3 probe run (``tf drift run``).
 
@@ -1919,8 +1980,6 @@ def _drift_run(args: argparse.Namespace) -> int:
     (the corpus half merges separately); 3 on input errors (raised
     ValueError/OSError/RuntimeError are converted by ``main``).
     """
-    import hashlib
-
     try:
         from . import probe_corpus
     except ImportError:
@@ -1936,14 +1995,7 @@ def _drift_run(args: argparse.Namespace) -> int:
     _check_output_path(
         args.output, args.manifest, args.texts, args.holdback, registry_path, label="drift"
     )
-    manifest_path = Path(args.manifest)
-    manifest_bytes = manifest_path.read_bytes()
-    manifest = json.loads(manifest_bytes.decode("utf-8"))
-    corpus_manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
-    try:
-        parsed = probe_corpus.ProbeCorpusManifest.from_dict(manifest)
-    except (KeyError, TypeError) as exc:
-        raise ValueError(f"invalid probe corpus manifest: {exc}") from exc
+    manifest, parsed, corpus_manifest_sha256 = _read_frozen_probe_manifest(args.manifest)
     problems = probe_corpus.verify_corpus_files(Path(args.texts), Path(args.holdback), parsed)
     if problems:
         print("error: probe corpus verification failed:", file=sys.stderr)
@@ -2142,6 +2194,8 @@ def _run_drift(args: argparse.Namespace) -> int:
         return _drift_run(args)
     elif args.drift_command == "status":
         return _drift_status(args)
+    elif args.drift_command == "corpus-audit":
+        return _drift_corpus_audit(args)
     else:
         _check_output_path(args.output, args.baseline, args.current, label="drift")
         observatory = _drift_observatory(args.corpus, output=args.output)

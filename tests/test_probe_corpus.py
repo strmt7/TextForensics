@@ -196,6 +196,117 @@ def test_grouped_manifest_requires_one_valid_entry_per_item():
         pc.ProbeCorpusManifest.from_dict(raw)
 
 
+def test_source_group_audit_reports_declared_coverage_and_overlap():
+    legacy = _full_manifest()
+    missing = pc.audit_source_groups(legacy)
+    assert missing["group_assignments_declared"] is False
+    assert missing["overall"] == {
+        "items": len(legacy.items),
+        "known_group_items": 0,
+        "unknown_group_items": len(legacy.items),
+        "known_groups": 0,
+        "group_size_histogram": {},
+    }
+    assert missing["cross_slice_groups"] == 0
+    assert missing["slice_overlaps"] == []
+
+    native, short, mixed = (
+        [item for item in legacy.items if item.slice == name]
+        for name in ("human-native", "human-short", "mixed-origin")
+    )
+    groups = {item.item_id: None for item in legacy.items}
+    first = pc.content_sha256("first source")
+    second = pc.content_sha256("second source")
+    third = pc.content_sha256("third source")
+    for item in (native[0], native[1], short[0], mixed[0]):
+        groups[item.item_id] = first
+    for item in (native[2], short[1]):
+        groups[item.item_id] = second
+    groups[mixed[1].item_id] = third
+    grouped = _manifest(
+        legacy.items,
+        version=pc.GROUPED_PROBE_CORPUS_VERSION,
+        source_document_groups=groups,
+    )
+    audit = pc.audit_source_groups(grouped)
+    assert audit["group_assignments_declared"] is True
+    assert audit["corpus_fingerprint"] == grouped.items_sha256
+    assert audit["overall"] == {
+        "items": len(legacy.items),
+        "known_group_items": 7,
+        "unknown_group_items": len(legacy.items) - 7,
+        "known_groups": 3,
+        "group_size_histogram": {"1": 1, "2": 1, "4": 1},
+    }
+    assert audit["slices"]["human-native"] == {
+        "items": len(native),
+        "known_group_items": 3,
+        "unknown_group_items": len(native) - 3,
+        "known_groups": 2,
+        "group_size_histogram": {"1": 1, "2": 1},
+    }
+    assert audit["cross_slice_groups"] == 2
+    assert audit["slice_overlaps"] == [
+        {"slices": ["human-native", "human-short"], "known_groups": 2},
+        {"slices": ["human-native", "mixed-origin"], "known_groups": 1},
+        {"slices": ["human-short", "mixed-origin"], "known_groups": 1},
+    ]
+    encoded = pc.canonical_json(audit)
+    assert "first source" not in encoded
+    assert first not in encoded
+
+    grouped.source_document_groups.pop(native[0].item_id)
+    with pytest.raises(ValueError, match="cover the manifest items"):
+        pc.audit_source_groups(grouped)
+
+
+def test_source_group_audit_distinguishes_all_unknown_v2_assignments():
+    items = _full_manifest().items
+    grouped = _manifest(
+        items,
+        version=pc.GROUPED_PROBE_CORPUS_VERSION,
+        source_document_groups={item.item_id: None for item in items},
+    )
+    audit = pc.audit_source_groups(grouped)
+    assert audit["group_assignments_declared"] is True
+    assert audit["overall"]["unknown_group_items"] == len(items)
+    assert audit["overall"]["group_size_histogram"] == {}
+    assert audit["cross_slice_groups"] == 0
+
+
+def test_source_group_audit_cli_needs_only_manifest(tmp_path: Path, capsys):
+    from textforensics.cli import _run, build_parser
+    from textforensics.config import Settings
+
+    path = tmp_path / "manifest.json"
+    original = _full_manifest()
+    pc.write_manifest(path, original)
+    raw = path.read_bytes()
+    parser = build_parser()
+    argv = ["drift", "corpus-audit", "--manifest", str(path)]
+    assert _run(parser.parse_args(argv), Settings()) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["corpus_manifest_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert payload["corpus_fingerprint"] == original.items_sha256
+    assert set(entry.name for entry in tmp_path.iterdir()) == {"manifest.json"}
+
+    with pytest.raises(ValueError, match="distinct from the input file"):
+        _run(parser.parse_args([*argv, "--output", str(path)]), Settings())
+    assert path.read_bytes() == raw
+
+    output = tmp_path / "audit.json"
+    assert _run(parser.parse_args([*argv, "--output", str(output)]), Settings()) == 0
+    published = output.read_bytes()
+    assert json.loads(published) == payload
+
+    broken = original.to_dict()
+    broken["items_sha256"] = "0" * 64
+    path.write_text(json.dumps(broken), encoding="utf-8")
+    with pytest.raises(ValueError, match="items_sha256"):
+        _run(parser.parse_args([*argv, "--output", str(output)]), Settings())
+    assert output.read_bytes() == published
+
+
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [

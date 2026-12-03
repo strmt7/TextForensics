@@ -26,9 +26,11 @@ import hashlib
 import json
 import re
 import unicodedata
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
 from copy import deepcopy
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -647,6 +649,82 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
                 problems.append(f"item {item_key} has an invalid source-document group digest")
         problems.extend(_verify_source_inputs(manifest))
     return problems
+
+
+def _group_coverage(total: int, group_counts: Counter[str]) -> dict[str, Any]:
+    """Summarize the known group sizes and unassigned items in a cohort.
+
+    Args:
+        total: Number of items in the cohort.
+        group_counts: Item counts keyed by known source group digest.
+
+    Returns:
+        Item and group counts with a histogram keyed by group size.
+    """
+    known = sum(group_counts.values())
+    sizes = Counter(group_counts.values())
+    return {
+        "items": total,
+        "known_group_items": known,
+        "unknown_group_items": total - known,
+        "known_groups": len(group_counts),
+        "group_size_histogram": {str(size): sizes[size] for size in sorted(sizes)},
+    }
+
+
+def audit_source_groups(manifest: ProbeCorpusManifest) -> dict[str, Any]:
+    """Measure the source-group coverage declared by a frozen manifest.
+
+    Args:
+        manifest: Frozen corpus metadata to verify and summarize.
+
+    Returns:
+        A JSON-compatible audit of corpus and slice coverage, group sizes,
+        and counts of known groups shared across slices. V1 items are all
+        counted as unassigned. Individual group digests are omitted.
+
+    Raises:
+        ValueError: The manifest fails verification.
+    """
+    problems = verify_manifest(manifest)
+    if problems:
+        raise ValueError("Probe corpus validation failed.\n" + "\n".join(problems))
+
+    assignments = manifest.source_document_groups or {}
+    totals: Counter[str] = Counter()
+    all_groups: Counter[str] = Counter()
+    by_slice: dict[str, Counter[str]] = {name: Counter() for name in SLICES}
+    for item in manifest.items:
+        totals[item.slice] += 1
+        group = assignments.get(item.item_id)
+        if group is not None:
+            all_groups[group] += 1
+            by_slice[item.slice][group] += 1
+
+    group_slices: dict[str, list[str]] = defaultdict(list)
+    for name, counts in by_slice.items():
+        for group in counts:
+            group_slices[group].append(name)
+    paired_slices: Counter[tuple[str, str]] = Counter()
+    cross_slice_groups = 0
+    for names in group_slices.values():
+        if len(names) > 1:
+            cross_slice_groups += 1
+            paired_slices.update(combinations(names, 2))
+
+    return {
+        "schema": "textforensics.probe-group-audit/v1",
+        "corpus_version": manifest.version,
+        "corpus_fingerprint": manifest.items_sha256,
+        "group_assignments_declared": manifest.source_document_groups is not None,
+        "overall": _group_coverage(len(manifest.items), all_groups),
+        "slices": {name: _group_coverage(totals[name], by_slice[name]) for name in SLICES},
+        "cross_slice_groups": cross_slice_groups,
+        "slice_overlaps": [
+            {"slices": [left, right], "known_groups": count}
+            for (left, right), count in sorted(paired_slices.items())
+        ],
+    }
 
 
 def _read_probe_file(path: Path, expected_sha256: str | None, kind: str) -> str:

@@ -19,6 +19,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   corpus fingerprint. V2 records the source input digests and can
   require expected dataset viewer revisions. `drift run` verifies
   both manifest versions.
+- `drift corpus-audit` summarizes source-group coverage, group sizes,
+  and slice overlap from a frozen manifest.
 
 - Local reports and cases accept an evidence registry, declared conditions,
   an assessment time and files for split and artifact checks. Replaying a

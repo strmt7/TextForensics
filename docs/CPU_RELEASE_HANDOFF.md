@@ -669,10 +669,12 @@ and 20.547 ms.
    The opt-in v2 builder records dataset-scoped document keys and
    explicit unknowns, carries the base row's identity across supported
    transformations, and includes grouping in the corpus fingerprint.
-   Build v2 on the licensed corpus host and record known and unknown
-   lineage counts by slice, group sizes, shared groups across slices,
-   and the relevant upstream versions. Validate the documented origins
-   before deciding which paired comparisons can support inference. Use
+   Build v2 on the licensed corpus host and save the JSON from
+   `drift corpus-audit --manifest MANIFEST` with the qualification
+   records. Review the known and unknown counts by slice, group sizes,
+   and shared groups across slices. Record the relevant upstream versions
+   and validate the documented origins before choosing which paired
+   comparisons can support inference. Use
    the builder's offline verification and a dry run to record both
    corpus digests. Establish the new baseline through an eligible full
    or event-driven run in the version-specific history.

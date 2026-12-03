@@ -73,6 +73,34 @@ Each retained list must agree with the corresponding count when loaded.
 A run with missing outcomes cannot serve as a baseline or clear a
 registry demotion.
 
+## Inspect source-group coverage
+
+Use the frozen manifest to count group assignments before preparing a
+paired analysis.
+
+```sh
+textforensics drift corpus-audit \
+  --manifest "$HOME/.cache/textforensics/probe-corpus/2.0.0/manifest.json" \
+  --output source-group-audit.json
+```
+
+The audit verifies the manifest and records its file digest and corpus
+fingerprint. It reports items with known and unknown group assignments,
+distinct known groups, and group sizes for the whole corpus and each
+slice. In `group_size_histogram`, the key is the number of items in a
+group and the value counts groups of that size. Slice histograms count
+items within that slice. `cross_slice_groups` counts distinct groups
+appearing in multiple slices. A group can contribute to several entries
+in `slice_overlaps`.
+
+The audit uses only manifest metadata and outputs aggregate counts.
+V1 items are all counted as unassigned. In v2, a null assignment also
+counts as unassigned. Check source lineage and the paired-inference
+assumptions before using the audit to choose an operational comparison.
+Python callers can pass a loaded manifest to `audit_source_groups()`
+in `textforensics.probe_corpus`.
+[Frozen manifest formats](probe-corpus/README.md) · [Paired alert qualification](CPU_RELEASE_HANDOFF.md#qualify-score-shift-alerts-for-paired-probes)
+
 ## CLI reference
 
 Run these commands on a machine that has the verified files in its local
