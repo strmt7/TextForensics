@@ -104,6 +104,55 @@ A held-out mode records how the split was checked. Performance claims
 also need sufficient observations for the cases and regimes being reported.
 [Held-out threshold workflow](CALIBRATION.md) · [Dataset fingerprints](BENCHMARKING.md#dataset-fingerprints)
 
+## Replay a paired operating-point assessment
+
+For a fixed native decision rule, create a paired benchmark and pass the
+original development and evaluation files to the assessment. This
+synthetic example exercises the full CPU path with two source pairs.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from textforensics.benchmark import benchmark_native_jsonl
+from textforensics.native_assessment import assess_native_operating_point
+
+with TemporaryDirectory() as work:
+    development = Path(work) / "development.jsonl"
+    evaluation = Path(work) / "evaluation.jsonl"
+    development.write_text('{"text":"The reserve team catalogued the old maps."}\n', encoding="utf-8")
+    pairs = [
+        ("river", "We measured the river every morning.", "The river level was monitored daily."),
+        ("bells", "I heard two bells from the workshop.", "The workshop's two bells could be heard."),
+    ]
+    with evaluation.open("w", encoding="utf-8") as handle:
+        for source, human, edited in pairs:
+            for label, text in (("human", human), ("ai", edited)):
+                row = {"source_document_id": source, "label": label, "text": text}
+                handle.write(json.dumps(row) + "\n")
+
+    measured = benchmark_native_jsonl(
+        evaluation, development_path=development, pair_by="source_document_id"
+    )
+    assessment = assess_native_operating_point(
+        measured,
+        (development, evaluation),
+        human_fpr_ceiling=0.01,
+        minimum_ai_recall=0.5,
+        minimum_decision_coverage=0.5,
+        family_slices=4,
+        rerun_native=True,
+    )
+    assert assessment["native_observations"] == "reproduced"
+    assert assessment["checks"]["human_false_positive_rate"]["denominator"] == 2
+    assert assessment["outcome"] == "criteria_not_met"
+```
+
+Choose the family size and decision requirements before reviewing the
+held-out outcomes. Keep the assessment and referenced benchmark for each
+prespecified slice. [Operating-point guide](CALIBRATION.md#checking-a-predeclared-operating-point)
+
 ## Compare two drift snapshots
 
 The observatory compares repeated measurements on the same probe corpus.

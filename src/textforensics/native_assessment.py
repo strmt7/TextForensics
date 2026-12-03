@@ -88,10 +88,32 @@ def assess_native_operating_point(
 
     Human false flags and AI recall use all sources in their class, including
     abstentions. Decision coverage is tested separately for each class. The
-    tests assume independent source pairs and divide the familywise error
-    allowance across four checks per slice. The returned assessment does not
-    establish that a dataset's source identifiers are complete or grant Trust
-    Map support.
+    tests assume independent source pairs. Corpus applicability and Trust Map
+    support are decided with the corresponding evidence registry.
+
+    Args:
+        benchmark: Paired native benchmark returned by the measurement step.
+        native_split: Original development and evaluation JSONL paths, in
+            that order.
+        human_fpr_ceiling: Upper limit for the human false-positive rate.
+        minimum_ai_recall: Lower limit for recall on AI reference examples.
+        minimum_decision_coverage: Lower limit for the decision rate in
+            each reference class.
+        alpha: Familywise error allowance, strictly between zero and one.
+        family_slices: Number of prespecified slices in the comparison
+            family. Each slice receives four checks.
+        rerun_native: Reproduce the benchmark observations with the
+            supported installed detector before testing the rates.
+
+    Returns:
+        The assessment, including detector and split identities, counts,
+        p-values, and the overall outcome. Failed detector calls make the
+        outcome incomplete.
+
+    Raises:
+        ValueError: The inputs, benchmarks, split, or source-pair links
+            could not be verified.
+        OSError: An input file could not be read during verification.
     """
     for name, value in (
         ("human_fpr_ceiling", human_fpr_ceiling),

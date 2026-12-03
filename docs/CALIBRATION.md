@@ -391,6 +391,26 @@ Use the statistical assessment with the provenance, scope and sample
 requirements of the validation registry for any Trust Map claim.
 [NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
 
+#### Minimum sample sizes for the false-positive check
+
+At a ceiling of `p`, zero human flags among `n` independent sources have
+p-value `(1 - p) ** n`. For `K` prespecified slices the check can pass at
+zero flags once `(1 - p) ** n <= alpha / (4 * K)`. At familywise alpha
+0.05, the smallest human sample per slice is as follows.
+
+| Slices in the family | 1% ceiling | 5% ceiling |
+| ---: | ---: | ---: |
+| 1 | 437 | 86 |
+| 4 | 574 | 113 |
+| 20 | 735 | 144 |
+
+These are zero-event lower bounds for one criterion. Plan for nonzero
+flags, detector failures, and the power needed for recall and both coverage
+checks. Count independent human sources and paired AI references, and keep
+all four criteria and the family size fixed before reviewing the holdout.
+The Trust Map's own [native false-positive evidence requirements](#36-qualifying-native-false-positive-evidence)
+also apply to registry records, including the 100-human-outcome minimum.
+
 #### Recording native-verdict evidence
 
 Use `textforensics.evidence-record/v2` when the evaluation measures a

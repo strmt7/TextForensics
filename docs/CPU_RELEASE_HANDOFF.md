@@ -930,13 +930,13 @@ records the current gaps in qualified sample counts and confidence intervals.
    from another corpus for transfer. The two OpAI-Bench samples are
    available for development decisions about the next rule.
 3. Set the confidence policy for the scope of the intended claim. With
-   zero flags, one independent human outcome per source and a one-sided
-   95% limit, a single 1% claim needs at least 299 human sources. A
-   simultaneous 95% claim across four predeclared domains needs at least
-   437 human sources per domain under the Bonferroni allocation. Plan
-   additional sources for nonzero events, failures, exclusions and the
-   required precision of recall and coverage. Record the actual analysis
-   when repeated source variants require a different uncertainty method.
+   zero flags, a single one-sided 95% false-positive limit of 1% needs 299
+   independent human sources. The full `assess-native` procedure uses four
+   checks per slice, so four prespecified slices need at least 574 human
+   sources each even at zero flags. Plan additional sources for nonzero
+   events, failures, exclusions, and power for recall and coverage. Record
+   the analysis when repeated variants need a different uncertainty method.
+   [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 4. Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL
    --rerun-native` for the installed built-in adapter. Run `assess-native`
@@ -1813,12 +1813,19 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from existing test fixtures that deliberately compare
 string identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 164 function contracts across the recorded
+The documentation work covers 165 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 61 have an explicit `Args` section after the replay
 and verification pass. The wider inventory includes 957 public-named
 definitions across 67 modules, counting nested helpers. Of those, 283
 have no docstring. Prioritize published interfaces for the next review.
+
+The paired operating-point guide now runs the same benchmark verification
+and native CPU replay through Python as through the CLI. The calibration
+guide distinguishes the zero-flag lower bound for each family size from a
+powered sample design. All six table values were checked at the boundary
+using both the implementation and a high-precision decimal calculation.
+[Operating-point example](PYTHON_API.md#replay-a-paired-operating-point-assessment) · [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 
 1. For each package export, read the implementation and its accepted
    inputs, errors, and effects. Start with report building, analysis,
