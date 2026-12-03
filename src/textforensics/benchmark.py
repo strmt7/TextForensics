@@ -159,6 +159,22 @@ def benchmark_jsonl(
     *,
     strict: bool = True,
 ) -> dict[str, Any]:
+    """Measure built-in heuristic scores at a fixed threshold.
+
+    Args:
+        path: UTF-8 JSONL with human or AI labels and nonempty text.
+        threshold: Finite score cutoff. Equality is counted as AI-like.
+        strict: Raise on malformed rows. When false, skip and count them.
+
+    Returns:
+        A v1 diagnostic with confusion counts, observed rates, skipped count,
+        and the digest of the bytes read.
+
+    Raises:
+        OSError: The dataset could not be read.
+        DatasetFormatError: A row is invalid in strict mode.
+        ValueError: The cutoff is nonfinite.
+    """
     rows, skipped, scored_sha = _load_scores(path, strict=strict)
     result = _metrics(rows, threshold)
     result.update(
@@ -182,6 +198,23 @@ def calibrate_threshold_jsonl(
     *,
     strict: bool = True,
 ) -> dict[str, Any]:
+    """Fit a score threshold to a labeled calibration cohort.
+
+    Args:
+        path: UTF-8 JSONL with at least one valid human and one valid AI row.
+        target_fpr: Maximum observed human FPR in [0, 1].
+        strict: Raise on malformed rows. When false, skip and count them.
+
+    Returns:
+        A fit artifact with the built-in detector identity, selected cutoff,
+        dataset digest, and observed rates. Selection maximizes recall,
+        breaking ties by lower FPR and then lower cutoff.
+
+    Raises:
+        OSError: The dataset could not be read.
+        DatasetFormatError: A row is invalid in strict mode.
+        ValueError: The target FPR is invalid or a class has no usable rows.
+    """
     if not 0 <= target_fpr <= 1:
         raise ValueError("target_fpr must be between 0 and 1.")
 
@@ -228,6 +261,15 @@ def calibrate_threshold_jsonl(
 
 
 def validate_calibration_artifact(artifact: dict[str, Any]) -> None:
+    """Check that a threshold-fit artifact matches the built-in detector.
+
+    Args:
+        artifact: Benchmark calibration record with the detector identity,
+            finite fitted threshold, and calibration dataset digest.
+
+    Raises:
+        ValueError: A field is absent, invalid, or targets another detector.
+    """
     required = {
         "schema",
         "detector_id",
@@ -269,19 +311,30 @@ def benchmark_with_calibration_jsonl(
     disjointness_proof: DisjointnessProof | None = None,
     diagnostic: bool = False,
 ) -> dict[str, Any]:
-    """Evaluate a fitted threshold on evaluation data.
+    """Evaluate a fitted threshold without fitting it again.
 
-    A ``held_out_evaluation`` requires a verified sample-and-group proof
-    for both file fingerprints and a score for every evaluation row.
-    With no proof, the mode is ``diagnostic`` and disjointness is unknown.
-    A sample-only, contaminated, or unknown proof requires
-    ``diagnostic=True``, which records the available overlap. A lenient
-    run with skipped rows also requires ``diagnostic=True`` when using a
-    verified sample-and-group proof. ``allow_same_dataset`` requests a
-    diagnostic evaluation.
+    Args:
+        path: UTF-8 JSONL evaluation dataset with labeled text.
+        calibration: Saved fit artifact with the built-in detector cutoff.
+        strict: Raise on malformed rows. When false, skip and count them.
+        allow_same_dataset: Permit the fit data in a diagnostic run.
+        disjointness_proof: Optional comparison bound to the fit and evaluation
+            dataset fingerprints.
+        diagnostic: Permit incomplete or unverifiable split evidence and
+            accepted lenient runs with skipped rows.
 
-    The verified evaluation count must account for both scored and
-    skipped rows in a file evaluated against its split proof.
+    Returns:
+        Confusion counts, observed rates, file digests, and split status.
+        Held-out mode requires verified sample and source-group disjointness
+        and a score for every evaluation row. The proof's evaluation count
+        must account for scored and skipped rows.
+
+    Raises:
+        OSError: The evaluation file could not be read.
+        DatasetFormatError: The file changed during evaluation or a strict
+            read found an invalid row.
+        ValueError: The fit record, dataset choice, or split proof is invalid
+            for the requested evaluation.
     """
     validate_calibration_artifact(calibration)
     evaluation_sha = dataset_sha256(path)
@@ -382,6 +435,18 @@ def benchmark_with_calibration_jsonl(
 
 
 def load_calibration_artifact(path: str | Path) -> dict[str, Any]:
+    """Read a benchmark threshold artifact from a JSON file.
+
+    Args:
+        path: Path to the saved UTF-8 benchmark calibration artifact.
+
+    Returns:
+        The decoded fit record after checking its detector and cutoff.
+
+    Raises:
+        OSError: The artifact could not be read.
+        ValueError: The JSON or its calibration record is invalid.
+    """
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("Calibration artifact must be a JSON object.")
@@ -690,7 +755,12 @@ class DatasetFingerprint:
             object.__setattr__(self, "created_at", datetime.now(UTC).isoformat())
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize fingerprint to a dictionary."""
+        """Serialize the dataset fingerprint and its recorded scope.
+
+        Returns:
+            The versioned dataset identity, filters, sample count, sample
+            hashes, and combined dataset digest.
+        """
         return {
             "schema": FINGERPRINT_SCHEMA,
             "name": self.name,
@@ -705,7 +775,18 @@ class DatasetFingerprint:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> DatasetFingerprint:
-        """Deserialize fingerprint from a dictionary."""
+        """Load a dataset fingerprint record.
+
+        Args:
+            data: Dataset name, version, split, and digest, with optional
+                filters, sample hashes, counts, and creation time.
+
+        Returns:
+            The record with its sample hashes stored as a tuple.
+
+        Raises:
+            ValueError: A required field, schema, count, or hash list is invalid.
+        """
         if not isinstance(data, dict):
             raise ValueError("Dataset fingerprint must be a JSON object.")
         if data.get("schema", FINGERPRINT_SCHEMA) != FINGERPRINT_SCHEMA:
@@ -1242,7 +1323,19 @@ def _describe_overlap(sample_overlap: int, group_overlap: int) -> str:
 
 
 def benchmark_result_v2(result: dict[str, Any]) -> dict[str, Any]:
-    """Export a result from either benchmark function with explicit denominators."""
+    """Add explicit rate denominators to a v1 score benchmark.
+
+    Args:
+        result: A legacy result from the fixed-threshold or calibrated
+            comparison.
+
+    Returns:
+        A v2 record with confusion counts, a denominator mapping, and null
+        values in rate fields with empty denominators.
+
+    Raises:
+        ValueError: The result does not have the v1 benchmark schema.
+    """
     if result.get("schema") != "textforensics.benchmark-result/v1":
         raise ValueError("Benchmark v2 export requires a benchmark-result/v1 result.")
     return {
@@ -1304,7 +1397,29 @@ def benchmark_native_jsonl(
     strict: bool = True,
     pair_by: str | None = None,
 ) -> dict[str, Any]:
-    """Measure native decisions and optionally check the supplied development/evaluation split."""
+    """Measure a local detector's categorical verdicts.
+
+    Args:
+        path: UTF-8 JSONL with human or AI labels and nonempty text.
+        detector: Local adapter. Omit to use the built-in heuristic.
+        analysis_profile: Optional canonical line-ending profile.
+        development_path: Optional development file checked for sample and
+            source-group overlap.
+        strict: Raise on malformed rows. When false, count skipped rows.
+        pair_by: Optional source identifier field. Paired mode requires
+            exactly one valid human and one valid AI endpoint per source.
+
+    Returns:
+        Native verdict counts and measured rates for each class, including
+        abstentions and failures. Include the split proof or paired verdict
+        transitions when requested.
+
+    Raises:
+        OSError: An input file could not be read.
+        DatasetFormatError: Input rows, paired endpoints, or the supplied split
+            fail verification.
+        ValueError: The detector or analysis profile is unsupported.
+    """
     adapter = BuiltinHeuristicDetector() if detector is None else detector
     if is_remote_detector(adapter):
         raise ValueError("Native verdict benchmarking requires a local detector.")

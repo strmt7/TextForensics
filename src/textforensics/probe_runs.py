@@ -303,11 +303,15 @@ def default_probe_runs_dir(*, corpus_version: str = "1.0.0") -> Path:
 
 
 def git_code_sha(*, repo_root: Path | None = None) -> str:
-    """Return a verified source revision, or ``unknown``.
+    """Look up the source revision for a probe run.
 
-    By default the identity belongs to the loaded package, independent of
-    the caller's working directory. An explicit root must be a checkout
-    of the TextForensics source.
+    Args:
+        repo_root: Optional TextForensics checkout. The default uses the
+            loaded package's build information independent of the current
+            working directory.
+
+    Returns:
+        The verified full Git commit, or ``"unknown"`` if it cannot be verified.
     """
     if repo_root is None:
         build = get_build_info()
@@ -343,13 +347,18 @@ _PRIMITIVE_NAMES = (
 
 
 def load_probe_metrics(primitives: Any = None) -> Any:
-    """Return the ``probe_metrics`` primitives module (or an injected stub).
+    """Load the statistical primitives used by the probe runner.
 
-    The real module is ``textforensics.probe_metrics`` (merged with the
-    frozen probe corpus). Callers that need metric computation must
-    inject a ``primitives`` object exposing the same function names
-    (tests do this); otherwise :class:`ProbeMetricsUnavailable` is
-    raised with a clear message.
+    Args:
+        primitives: Optional object providing the statistical function names
+            required by the runner.
+
+    Returns:
+        The supplied object or the installed ``textforensics.probe_metrics`` module.
+
+    Raises:
+        ProbeMetricsUnavailable: The installed module could not be imported.
+        ProbeRunError: A required function name is absent.
     """
     if primitives is not None:
         missing = [name for name in _PRIMITIVE_NAMES if not hasattr(primitives, name)]
@@ -851,19 +860,22 @@ def compute_run_completeness(
     records: Sequence[Mapping[str, Any]],
     failures: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Compute the run-completeness accounting for one probe run.
+    """Account for outcomes against the selected probe items.
 
-    The accounting is an invariant against the *selected* item set
-    (audit W4/S01): every selected item is accounted for exactly once
-    as succeeded, abstained, failed, or missing. The counts use the
-    shared :class:`CompletenessAccounting` type (W1/CORE-07), so the
-    semantics are the ones ``trust.py``/``validation.py`` already
-    enforce: ``is_complete`` iff every selected item was attempted;
-    ``support_eligible`` iff the run is complete AND every selected
-    item succeeded — no failures, no abstentions. Failed, missing and
-    abstained item IDs are retained on the manifest; an incomplete run
-    is never a clean full-corpus revalidation, never clears demotions,
-    never becomes a baseline, and never advances temporal support.
+    Args:
+        selected_item_ids: IDs of the probes prescribed for this run.
+        records: Snapshot records with one outcome per reported item.
+        failures: Optional failure records. An item with a snapshot outcome
+            is counted from that outcome.
+
+    Returns:
+        Counts, completeness, support eligibility, and the IDs of failed,
+        missing, and abstained items. A run is complete when every selected
+        item was attempted. Support requires success on every selected item.
+
+    Raises:
+        ProbeRunError: A record is malformed or duplicated, an outcome
+            is outside the selected items, or the counts are inconsistent.
     """
     selected = list(dict.fromkeys(str(item_id) for item_id in selected_item_ids))
     selected_set = set(selected)
@@ -892,10 +904,11 @@ def compute_run_completeness(
         seen_failures.add(sample_id)
         failed_ids.append(sample_id)
     attempted_ids = seen_records | seen_failures
+    if not attempted_ids.issubset(selected_set):
+        raise ProbeRunError(
+            "run completeness accounting is inconsistent: outcomes outside the selected items."
+        )
     missing_ids = sorted(selected_set - attempted_ids)
-    # Outcomes outside the selected set are attempted work, not
-    # selected work: they count toward attempted but cannot make the
-    # run complete for the selected set.
     try:
         accounting = CompletenessAccounting(
             selected=len(selected),
@@ -1207,19 +1220,26 @@ def evaluate_tiers(
     run_at: str | None = None,
     fpr_cap: float = FPR_CAP_DEFAULT,
 ) -> dict[str, Any]:
-    """Evaluate the three-tier alerts for one probe run.
+    """Evaluate the observatory alert rules for one completed measurement.
 
-    ``metrics`` is a :func:`compute_run_metrics` result.
-    ``previous_breaches`` are the previous run's Tier-3 drift breaches
-    (``rule`` + ``slice`` pairs) — persistence is evaluated against
-    them. Version-change inputs drive the event-driven Tier-1 rule.
-    Returns ``{"alerts": [...], "breaches": [...], "demote": bool,
-    "watch": bool}``. ``breaches`` is the Tier-3 breach list the *next*
-    run needs for persistence; it is stored on the run manifest.
+    Args:
+        metrics: Results from :func:`compute_run_metrics`.
+        previous_breaches: Rule and slice pairs recorded by the preceding run.
+        previous_run_at: Optional time of the previous run.
+        detector_version: Version measured in the current run.
+        previous_detector_version: Optional version from the previous run.
+        previous_provider_metadata: Provider metadata from the previous run.
+        provider_metadata: Provider metadata from the current run.
+        run_at: Optional current run time for version age checks.
+        fpr_cap: Human false-positive ceiling used for a claimable slice.
 
-    Iron rule, enforced here: a drift statistic alone can only ever
-    produce Tier 3 (single run) or Tier 2 (2 consecutive runs). Tier 1
-    requires a measured performance breach.
+    Returns:
+        Alerts, breaches to carry forward for persistence, and demote and watch
+        flags. Score-shift statistics can trigger Tier 3 or Tier 2. Tier 1
+        follows the performance and version-change rules.
+
+    Raises:
+        ProbeRunError: The current detector version is missing or invalid.
     """
     detector_version = _require_nonempty_string(detector_version, "detector_version")
     previous_breaches = list(previous_breaches or [])
@@ -1656,7 +1676,14 @@ def _join_demotions(segments: Sequence[str]) -> str | None:
 
 
 def has_u3_demotion(demoted_by: str | None) -> bool:
-    """Return ``True`` iff ``demoted_by`` carries a U3 demotion segment."""
+    """Check whether a validation record carries a probe-run demotion.
+
+    Args:
+        demoted_by: The optional source field from a validation record's limits.
+
+    Returns:
+        Whether at least one segment comes from the observatory.
+    """
     return any(segment.startswith(_U3_DEMOTION_PREFIX) for segment in _split_demotions(demoted_by))
 
 
@@ -1807,13 +1834,20 @@ def apply_demotions(
     run_id: str,
     alerts: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Apply Tier-1 demotions to the U1 registry for ``detector_id``.
+    """Apply a Tier-1 demotion to the detector's validation records.
 
-    The read-modify-write runs inside :func:`_registry_transaction`:
-    concurrent writers serialize on the registry lock, and any failure
-    (including a reload mismatch after the save) restores the registry
-    to the bytes it had on entry. See :func:`_apply_demotions_inner`
-    for the demotion semantics.
+    Args:
+        registry_path: Validation registry to update under its writer lock.
+        detector_id: Detector whose records the alert applies to.
+        run_id: Probe run that produced the alert.
+        alerts: Alerts for the run. Tier 1 qualifies a demotion.
+
+    Returns:
+        The affected record IDs and the recorded reason or coverage gap.
+
+    Raises:
+        OSError: The registry could not be read, written, or locked.
+        ProbeRunError: The detector, run, or reloaded registry is invalid.
     """
     with _registry_transaction(registry_path):
         return _apply_demotions_inner(
@@ -1881,13 +1915,20 @@ def clear_demotions(
     detector_id: str,
     run_id: str,
 ) -> dict[str, Any]:
-    """Clear U3 demotions for ``detector_id`` after a full re-run passes.
+    """Clear probe-run demotions after a clean qualifying full run.
 
-    The read-modify-write runs inside :func:`_registry_transaction`:
-    concurrent writers serialize on the registry lock, and any failure
-    (including a reload mismatch after the save) restores the registry
-    to the bytes it had on entry. See :func:`_clear_demotions_inner`
-    for the clearing semantics.
+    Args:
+        registry_path: Validation registry to update under its writer lock.
+        detector_id: Detector whose records to update.
+        run_id: Clean probe run that supports the clearing.
+
+    Returns:
+        Cleared record IDs, the recorded reason, and the IDs of records
+        whose other demotion reasons still apply.
+
+    Raises:
+        OSError: The registry could not be read, written, or locked.
+        ProbeRunError: The detector, run, or reloaded registry is invalid.
     """
     with _registry_transaction(registry_path):
         return _clear_demotions_inner(
@@ -1916,22 +1957,18 @@ def resolve_baseline(
     corpus_fingerprint: str,
     provider_metadata: Mapping[str, Any] | None = None,
 ) -> Mapping[str, Any] | None:
-    """Return the baseline run for this detector/version/corpus, if any.
+    """Find the most recent eligible baseline for the measurement identity.
 
-    The baseline is the run flagged ``is_baseline`` for the same
-    detector id, detector version, and corpus fingerprint. Only
-    full-scope runs (``full`` / ``event-driven``) can be baselines:
-    a monthly partial run never becomes one, however early it ran.
-    A version change has no baseline until the re-baseline run
-    completes (the caller marks that run ``is_baseline`` with
-    ``rebaselined_from``).
+    Args:
+        history: Validated probe-run manifests.
+        detector_id: Detector whose measurements form the baseline.
+        detector_version: Required detector version.
+        corpus_fingerprint: Required identity of the frozen corpus.
+        provider_metadata: Match the recorded provider metadata when supplied.
 
-    Evidence epochs (audit W4/S01/S06): a baseline must also be a
-    *verified complete* run (its ``completeness`` accounting present
-    and ``support_eligible``) — an incomplete run can never be a
-    baseline — and, when ``provider_metadata`` is given, it must match
-    the caller's provider identity exactly, so a run recorded under
-    provider ``p1`` is never the baseline for a ``p2`` run.
+    Returns:
+        The newest matching full or event-driven run marked as a baseline
+        with support-eligible completeness, or ``None`` when absent.
     """
     candidates = [
         run
@@ -2100,12 +2137,21 @@ def _validate_completeness(completeness: Mapping[str, Any]) -> None:
         attempted == selected and failed == 0 and succeeded == selected
     ):
         raise ProbeRunError("run manifest completeness.support_eligible disagrees with the counts.")
-    for field in ("failed_item_ids", "missing_item_ids", "abstained_item_ids"):
+    expected_counts = {
+        "failed_item_ids": failed,
+        "missing_item_ids": selected - attempted,
+        "abstained_item_ids": abstained,
+    }
+    for field, count in expected_counts.items():
         ids = completeness.get(field)
         if ids is not None and (
             not isinstance(ids, list) or any(not isinstance(i, str) for i in ids)
         ):
             raise ProbeRunError(f"run manifest completeness.{field} must be a list of strings.")
+        if ids is not None and (len(ids) != count or len(set(ids)) != count):
+            raise ProbeRunError(
+                f"run manifest completeness.{field} must contain {count} distinct item IDs."
+            )
 
 
 def build_run_manifest(
@@ -2134,7 +2180,40 @@ def build_run_manifest(
     score_series: Mapping[str, Mapping[str, Any]] | None = None,
     completeness: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build a ``textforensics.probe-run/v1`` run manifest (JSON-safe)."""
+    """Assemble and validate a portable probe-run manifest.
+
+    Args:
+        run_id: Optional run identity. A new ID is generated when omitted.
+        run_at_utc: Optional UTC run time. Defaults to the current time.
+        scope: Run scope from the supported probe scopes.
+        corpus_version: Version of the frozen corpus.
+        corpus_fingerprint: Digest identifying the measured corpus.
+        corpus_manifest_sha256: Optional digest of the corpus manifest bytes.
+        detector_id: Detector that supplied the measurements.
+        detector_version: Measured detector version.
+        provider_metadata: Optional provider identity details.
+        code_sha: Recorded source revision, or unknown when omitted.
+        baseline_run_id: ID of the baseline used for comparison, when available.
+        is_baseline: Whether this run is recorded as a baseline.
+        rebaselined_from: Optional prior baseline ID.
+        previous_run_id: ID of the preceding run, when available.
+        metrics: Calculated slice and overall metrics.
+        alerts: Alerts found by the tier rules.
+        breaches: Score-shift breaches to retain for future comparisons.
+        demotions_applied: Optional result of applying registry demotions.
+        demotions_cleared: Optional result of clearing registry demotions.
+        watches: Optional watch records issued by the current run.
+        gaps: Additional limitations observed during the run.
+        score_series: Optional per-item score and verdict records.
+        completeness: Optional accounting of the selected and measured items.
+
+    Returns:
+        An in-memory JSON manifest with thresholds, results, and provenance.
+
+    Raises:
+        ProbeRunError: The supplied measurement or metadata is inconsistent
+            with the manifest format.
+    """
     if scope not in RUN_SCOPES:
         raise ProbeRunError(f"scope must be one of {RUN_SCOPES}, got {scope!r}.")
     detector_id = _require_nonempty_string(detector_id, "detector_id")
@@ -2331,13 +2410,15 @@ def _run_at_sort_key(run: Mapping[str, Any]) -> datetime:
 
 
 def validate_run_manifest(manifest: Mapping[str, Any]) -> None:
-    """Fail-closed validation of a probe-run manifest.
+    """Check the structure and measurement accounting of a probe run.
 
-    Enforces the shipped ``textforensics.probe-run/v1`` schema:
-    every required field present, no unknown fields, finite values
-    throughout, UTC run times, safe run IDs, complete alert and
-    threshold objects, and — where the manifest states them —
-    metric totals and linkage consistent with the score series.
+    Args:
+        manifest: A decoded probe-run v1 manifest. When present, the recorded
+            item ID lists must agree with the completeness counts.
+
+    Raises:
+        ProbeRunError: The manifest has invalid fields, measurements, or
+            run linkage, or its reported counts disagree.
     """
     if not isinstance(manifest, Mapping):
         raise ProbeRunError("run manifest must be an object.")

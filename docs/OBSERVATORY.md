@@ -40,6 +40,12 @@ to observations after scoring and leaves mixed-origin items unlabeled for
 binary metrics. History manifests contain per-item observations and metrics
 bound to the measured cohort by its corpus fingerprint.
 
+Every recorded outcome must belong to the selected probe IDs. The run
+keeps missing, failed, and abstained IDs in its completeness record.
+Each retained list must agree with the corresponding count when loaded.
+A run with missing outcomes cannot serve as a baseline or clear a
+registry demotion.
+
 ## CLI reference
 
 Run these commands on a machine that has the verified files in its local

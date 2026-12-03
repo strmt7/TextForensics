@@ -104,6 +104,38 @@ A held-out mode records how the split was checked. Performance claims
 also need sufficient observations for the cases and regimes being reported.
 [Held-out threshold workflow](CALIBRATION.md) · [Dataset fingerprints](BENCHMARKING.md#dataset-fingerprints)
 
+## Measure a fixed score threshold
+
+Use `benchmark_jsonl()` to measure a score cutoff on labeled text.
+`benchmark_result_v2()` adds explicit denominators so downstream code
+can distinguish measured zero from an undefined rate. This diagnostic
+example runs the local built-in heuristic on two synthetic rows.
+
+```python
+import json
+from pathlib import Path
+
+from textforensics.benchmark import benchmark_jsonl, benchmark_result_v2
+
+rows = [
+    {"label": "human", "text": "I took notes during the meeting on Tuesday."},
+    {"label": "ai", "text": "This example illustrates a general evaluation procedure."},
+]
+path = Path("threshold-example.jsonl")
+path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+result = benchmark_result_v2(benchmark_jsonl(path, threshold=2.0))
+assert result["evaluated"] == 2
+assert result["false_positive_rate"] == 0.0
+assert result["fp"] == 0
+assert result["denominators"]["human"] == 1
+assert result["denominators"]["predicted_ai"] == 0
+assert result["precision"] is None
+```
+
+Use the paired operating-point workflow below when you need saved native
+verdicts, a separate development file, and replayable acceptance criteria.
+[Threshold fit and evaluation formats](CALIBRATION.md#43-artifact-loading-and-validation)
+
 ## Replay a paired operating-point assessment
 
 For a fixed native decision rule, create a paired benchmark and pass the

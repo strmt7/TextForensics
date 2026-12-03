@@ -349,26 +349,35 @@ def test_completeness_continues_past_duplicate_failure():
     assert result["failed_item_ids"] == ["i1"]
 
 
-def test_completeness_missing_excludes_unselected_attempts():
-    """(892,38) Sub_BitXor#1: ``selected - attempted`` -> ``^``.
-    An attempted item outside the selected set is not missing (the
-    mutant lists it). attempted (2) stays <= selected (2), so the
-    accounting itself does not raise."""
-    result = compute_run_completeness(
-        selected_item_ids=["i0", "i1"],
-        records=[_rec("i0", 0.2, "human_like"), _rec("i9", 0.2, "human_like")],
-    )
-    assert result["missing_item_ids"] == ["i1"]
-    assert result["attempted"] == 2
+def test_completeness_rejects_unselected_outcome_with_balanced_counts():
+    with pytest.raises(ProbeRunError, match="outside the selected items"):
+        compute_run_completeness(
+            selected_item_ids=["i0", "i1"],
+            records=[_rec("i0", 0.2, "human_like"), _rec("i9", 0.2, "human_like")],
+        )
 
 
-def test_completeness_wraps_inconsistent_accounting():
-    """(904,11) ExceptionReplacer#4: an inconsistent accounting (more
-    attempted than selected) raises ProbeRunError, not ValueError."""
+def test_completeness_rejects_unselected_failure_with_balanced_counts():
+    with pytest.raises(ProbeRunError, match="outside the selected items"):
+        compute_run_completeness(
+            selected_item_ids=["i0", "i1"],
+            records=[_rec("i0", 0.2, "human_like")],
+            failures=[{"sample_id": "i9"}],
+        )
+
+
+def test_completeness_wraps_inconsistent_accounting(monkeypatch):
+    """Translate a failure from the shared accounting type."""
+    import textforensics.probe_runs as probe_runs
+
+    def invalid_accounting(**kwargs):
+        raise ValueError("invalid counts")
+
+    monkeypatch.setattr(probe_runs, "CompletenessAccounting", invalid_accounting)
     with pytest.raises(ProbeRunError, match="inconsistent"):
         compute_run_completeness(
             selected_item_ids=["i0"],
-            records=[_rec("i0", 0.2, "human_like"), _rec("i1", 0.2, "human_like")],
+            records=[_rec("i0", 0.2, "human_like")],
         )
 
 
@@ -1164,6 +1173,7 @@ def test_validate_completeness_accepts_attempted_below_selected():
             selected=50,
             attempted=40,
             succeeded=40,
+            missing_item_ids=[f"missing-{index}" for index in range(10)],
             is_complete=False,
             support_eligible=False,
         )
@@ -1272,6 +1282,11 @@ def test_validate_completeness_none_ids_are_valid():
     (None) is valid (the mutants raise on it)."""
     accounting = _valid_completeness(failed_item_ids=None)
     _validate_completeness(accounting)
+
+
+def test_manifest_completeness_rejects_missing_items_in_a_complete_run():
+    with pytest.raises(ProbeRunError, match="missing_item_ids"):
+        _validate_completeness(_valid_completeness(missing_item_ids=["unexpected-missing"]))
 
 
 def test_validate_completeness_rejects_string_ids():

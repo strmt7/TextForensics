@@ -240,6 +240,24 @@ regressions on Linux, macOS, and Windows with Python 3.11 and 3.15.
 [OS smoke workflow](../.github/workflows/ci.yml)
 [Registry Python example](PYTHON_API.md#load-and-inspect-evidence-registries) · [Python text streams](https://docs.python.org/3.14/library/io.html#io.TextIOWrapper) · [Python file replacement](https://docs.python.org/3.14/library/os.html#os.replace)
 
+### Probe outcome accounting
+
+The runner checks that every recorded outcome belongs to the selected
+probe IDs. A snapshot with one unselected outcome and one missing
+selected outcome previously passed the aggregate count check and could
+qualify as a baseline. Both observations and failures outside the scope
+now stop the run before it reads labels or publishes history.
+
+The manifest reader checks that supplied failed, abstained, and missing
+ID lists contain the recorded number of distinct items. Older records
+can omit those lists. A comparison of 301 distinct saved fixture
+manifests preserved all 289 previous acceptances and all 12 previous
+rejections. The new regressions cover unselected successes and failures
+at equal counts, and a complete run that lists a missing item. The
+focused probe, benchmark, and mutation suites passed 495 tests and
+8,121 subtests.
+[Frozen probe workflow](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
+
 ### Qualify score-shift alerts for paired probes
 
 The current score-shift rule combines a KS distance with an approximate
@@ -263,6 +281,9 @@ approximation recorded 21 breaches, item-level permutations 83, and
 source-group permutations seven. The simulated items share source
 effects. The reproduction command also records sensitivity to a fixed
 score shift and the randomization seeds.
+All six installed Python variants reproduced the simulation output byte
+for byte. An independent check matched 3,200 exact assignments across
+200 small cohorts with tied scores.
 [Grouped score-shift experiment](RESEARCH.md#score-shift-in-paired-and-grouped-probe-runs)
 
 1. Define the paired null and show when exchanging run labels within an
@@ -2031,26 +2052,27 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 324 local links and headings. The
+The active Markdown audit checked 327 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 405 tracked
-Python files with 278,468 lines. It also checked 121 JSON files, one JSONL
+Python files with 278,679 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 371 function contracts across the recorded
+The documentation work covers 390 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
-definitions across 67 modules, including nested helpers, with 163 missing
+definitions across 67 modules, including nested helpers, with 159 missing
 docstrings. The diagnostics pass documents another 15 function and method
 contracts, including readiness callback results and storage units.
-Use the same contract format next for probe-run and benchmark interfaces
-and check their examples through Python and the CLI.
+Continue with the public dataset adapters, cache operations, and
+review workspace routes. Compare their examples with the Python,
+CLI and browser entry points.
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented
@@ -2081,6 +2103,14 @@ The executable syntax tree is unchanged, and 178 mutation entries retain
 their original operators and source text. The focused suites passed 111
 tests and 8,121 subtests. All six local installations ran the three
 observatory examples.
+
+The probe-run and benchmark pass covers 19 contracts for run linkage,
+completeness, alert results, threshold fitting and evaluation, paired
+verdicts, and explicit rate denominators. The benchmark executable syntax
+tree matches its earlier version. All 879 mutation entries were checked
+at their live operator sites. The Python guide shows how to read a
+measured zero rate alongside an undefined rate from the same cohort.
+[Fixed-threshold example](PYTHON_API.md#measure-a-fixed-score-threshold)
 
 The capability-ledger and text-editing review documents 13 contracts,
 including date handling, effective-claim lookup, registration history,
