@@ -1,0 +1,298 @@
+{
+  "analysis_profile": "verbatim/v1",
+  "by_genre": {
+    "article": {
+      "documents": 265,
+      "documents_with_both_classes": 90,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.590287,
+          "source_mean_within_document_auroc": 0.650805
+        },
+        "1": {
+          "pooled_auroc": 0.586531,
+          "source_mean_within_document_auroc": 0.604836
+        },
+        "2": {
+          "pooled_auroc": 0.586601,
+          "source_mean_within_document_auroc": 0.602954
+        }
+      },
+      "target_counts": {
+        "fully_covered": 290,
+        "no_overlap": 639,
+        "partially_covered": 59,
+        "too_short": 2635
+      },
+      "topics_with_comparable_documents": 90
+    },
+    "factual": {
+      "documents": 275,
+      "documents_with_both_classes": 112,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.626585,
+          "source_mean_within_document_auroc": 0.695682
+        },
+        "1": {
+          "pooled_auroc": 0.601335,
+          "source_mean_within_document_auroc": 0.635511
+        },
+        "2": {
+          "pooled_auroc": 0.583276,
+          "source_mean_within_document_auroc": 0.558382
+        }
+      },
+      "target_counts": {
+        "fully_covered": 267,
+        "no_overlap": 771,
+        "partially_covered": 49,
+        "too_short": 1381
+      },
+      "topics_with_comparable_documents": 111
+    },
+    "news": {
+      "documents": 270,
+      "documents_with_both_classes": 116,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.625134,
+          "source_mean_within_document_auroc": 0.689053
+        },
+        "1": {
+          "pooled_auroc": 0.549136,
+          "source_mean_within_document_auroc": 0.534053
+        },
+        "2": {
+          "pooled_auroc": 0.54224,
+          "source_mean_within_document_auroc": 0.539834
+        }
+      },
+      "target_counts": {
+        "fully_covered": 324,
+        "no_overlap": 794,
+        "partially_covered": 95,
+        "too_short": 1828
+      },
+      "topics_with_comparable_documents": 115
+    },
+    "paper_abstract": {
+      "documents": 243,
+      "documents_with_both_classes": 104,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.599941,
+          "source_mean_within_document_auroc": 0.63448
+        },
+        "1": {
+          "pooled_auroc": 0.587092,
+          "source_mean_within_document_auroc": 0.552666
+        },
+        "2": {
+          "pooled_auroc": 0.589413,
+          "source_mean_within_document_auroc": 0.514375
+        }
+      },
+      "target_counts": {
+        "fully_covered": 296,
+        "no_overlap": 460,
+        "partially_covered": 48,
+        "too_short": 718
+      },
+      "topics_with_comparable_documents": 102
+    },
+    "poetry": {
+      "documents": 233,
+      "documents_with_both_classes": 39,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.681632,
+          "source_mean_within_document_auroc": 0.772478
+        },
+        "1": {
+          "pooled_auroc": 0.671018,
+          "source_mean_within_document_auroc": 0.614474
+        },
+        "2": {
+          "pooled_auroc": 0.637639,
+          "source_mean_within_document_auroc": 0.551096
+        }
+      },
+      "target_counts": {
+        "fully_covered": 90,
+        "no_overlap": 369,
+        "partially_covered": 62,
+        "too_short": 929
+      },
+      "topics_with_comparable_documents": 38
+    },
+    "question": {
+      "documents": 269,
+      "documents_with_both_classes": 75,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.688028,
+          "source_mean_within_document_auroc": 0.646063
+        },
+        "1": {
+          "pooled_auroc": 0.696651,
+          "source_mean_within_document_auroc": 0.618541
+        },
+        "2": {
+          "pooled_auroc": 0.680997,
+          "source_mean_within_document_auroc": 0.596648
+        }
+      },
+      "target_counts": {
+        "fully_covered": 190,
+        "no_overlap": 488,
+        "partially_covered": 76,
+        "too_short": 1760
+      },
+      "topics_with_comparable_documents": 75
+    },
+    "review": {
+      "documents": 161,
+      "documents_with_both_classes": 22,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.702695,
+          "source_mean_within_document_auroc": 0.793624
+        },
+        "1": {
+          "pooled_auroc": 0.68041,
+          "source_mean_within_document_auroc": 0.578795
+        },
+        "2": {
+          "pooled_auroc": 0.637812,
+          "source_mean_within_document_auroc": 0.538232
+        }
+      },
+      "target_counts": {
+        "fully_covered": 55,
+        "no_overlap": 226,
+        "partially_covered": 15,
+        "too_short": 772
+      },
+      "topics_with_comparable_documents": 22
+    },
+    "short_form": {
+      "documents": 132,
+      "documents_with_both_classes": 14,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.668045,
+          "source_mean_within_document_auroc": 0.798077
+        },
+        "1": {
+          "pooled_auroc": 0.650251,
+          "source_mean_within_document_auroc": 0.589744
+        },
+        "2": {
+          "pooled_auroc": 0.662782,
+          "source_mean_within_document_auroc": 0.548077
+        }
+      },
+      "target_counts": {
+        "fully_covered": 42,
+        "no_overlap": 95,
+        "partially_covered": 41,
+        "too_short": 309
+      },
+      "topics_with_comparable_documents": 13
+    },
+    "story": {
+      "documents": 278,
+      "documents_with_both_classes": 107,
+      "radii": {
+        "0": {
+          "pooled_auroc": 0.699182,
+          "source_mean_within_document_auroc": 0.688523
+        },
+        "1": {
+          "pooled_auroc": 0.67745,
+          "source_mean_within_document_auroc": 0.561731
+        },
+        "2": {
+          "pooled_auroc": 0.688928,
+          "source_mean_within_document_auroc": 0.56031
+        }
+      },
+      "target_counts": {
+        "fully_covered": 332,
+        "no_overlap": 774,
+        "partially_covered": 36,
+        "too_short": 2685
+      },
+      "topics_with_comparable_documents": 105
+    }
+  },
+  "dataset_revision": "332053804f8798177ff2ecb1148e1839ed429ba3",
+  "detector_id": "textforensics/builtin-heuristic",
+  "detector_version": "0.1.0",
+  "excluded_validation_rows": {
+    "invalid_annotations": 2,
+    "language": 5907,
+    "outside_mixed_class": 3408
+  },
+  "max_input_bytes": 2000000,
+  "min_words_for_verdict": 20,
+  "mixed": {
+    "documents": 2126,
+    "documents_with_both_classes": 679,
+    "radii": {
+      "0": {
+        "pooled_auroc": 0.645469,
+        "source_mean_within_document_auroc": 0.682101
+      },
+      "1": {
+        "paired_change_from_no_context": {
+          "estimate": -0.098066,
+          "interval_95": [
+            -0.127811,
+            -0.068439
+          ]
+        },
+        "pooled_auroc": 0.628339,
+        "source_mean_within_document_auroc": 0.584035
+      },
+      "2": {
+        "paired_change_from_no_context": {
+          "estimate": -0.124303,
+          "interval_95": [
+            -0.155258,
+            -0.092206
+          ]
+        },
+        "pooled_auroc": 0.624138,
+        "source_mean_within_document_auroc": 0.557798
+      }
+    },
+    "target_counts": {
+      "fully_covered": 1886,
+      "no_overlap": 4616,
+      "partially_covered": 481,
+      "too_short": 13017
+    },
+    "topics_with_comparable_documents": 671
+  },
+  "offset_unit": "unicode_code_point",
+  "paired_interval": {
+    "resamples": 2000,
+    "seed": 20261203,
+    "unit": "topic"
+  },
+  "schema": "textforensics.llmtrace-target-ranking/v1",
+  "scored_language": "eng",
+  "scored_reference_class": "mixed",
+  "scored_split": "validation",
+  "sentence_profile": "legacy/v1",
+  "target_labels": {
+    "0": "no_annotated_overlap",
+    "1": "fully_covered_by_annotations"
+  },
+  "test_sha256": "0b879a39d7a1c1147636f87e8f6a626a46c8e5cdf83a85d0c00a636c1c08e97e",
+  "test_topics": 5841,
+  "validation_sha256": "478c91dc43e07024388853e87cddac4e1cf347e3d93f4ade00f3b48c69d66910",
+  "validation_topics": 4596
+}

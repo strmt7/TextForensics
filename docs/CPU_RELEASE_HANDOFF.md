@@ -1152,6 +1152,36 @@ Python 3.11–3.15 and a source install on 3.12 reproduced both window
 diagnostics byte for byte. The clean Linux CPU suite passed 7,584 tests
 and 8,713 subtests with five Windows or optional-tool skips.
 
+The ranking diagnostic separates score discrimination from the fixed
+verdict thresholds. On 671 comparable source topics, target-only scoring
+had mean within-document AUROC 0.6821. With one or two neighbors on each
+side it fell to 0.5840 and 0.5578. Paired topic bootstrap intervals for
+both changes were below zero. Keep target-only scoring as the baseline
+for the next CPU comparison. A new localization candidate needs its own
+development split, fixed operating point and independent qualification.
+[Ranking protocol, uncertainty and reproduction](RESEARCH.md#score-ranking-within-mixed-documents)
+
+An independent implementation reproduced the projection, both AUROC
+measures across all ten slices, and both paired intervals. The installed
+wheels on Python 3.11–3.15 and a source install on 3.12 reproduced the
+ranking and fixed-target artifacts byte for byte. The source census
+tokenized and compiled 404 Python files covering 273,925 lines, with
+two existing test-fixture warnings. JSON, JSONL, YAML, TOML and JavaScript
+syntax checks also passed. The clean Linux CPU suite passed 7,586 tests
+and 8,713 subtests with five Windows or optional-tool skips.
+
+The next CLI review can start with `localize`. The dispatcher contains
+an implicit diff branch for two positional files. The parser rejects the
+first path in the subcommand position, so normal CLI calls require
+`localize diff BEFORE AFTER`. Capture that output and the existing
+`segments`, `anomalies` and `boundaries` results before extracting the
+command from the main dispatcher. Verify successful and invalid argument
+combinations through the installed entry point. The current baseline
+covers 23 combinations, with 14 successes and 9 parser or validation
+errors. Separate synthetic-file cases confirmed that `diff`, `segments`
+and `anomalies` accept an input path as the output and replace that input.
+Extend the existing boundary-map path check across those operations.
+
 1. Compare the ICU and pure-Python prototypes in size and latency on
    independent annotated text that includes abbreviations, quotes and
    line breaks. Keep the source code point offsets and check their
@@ -1178,10 +1208,9 @@ and 8,713 subtests with five Windows or optional-tool skips.
    Record the geometry, detector version and thresholds for each run.
    For another scoring method, compare each target with and without adjacent
    context. Keep the target offsets fixed so the comparison isolates the
-   effect of context. On the development split, measure rank discrimination
-   for separately defined AI-covered and human-only targets before choosing
-   a fixed cutoff. Record and report how partially covered targets were
-   handled. Keep all variants from one original in the same split.
+   effect of context. Use the fixed-target rank protocol to check each
+   candidate before choosing a cutoff, with explicit counts for partially
+   covered targets. Keep all variants from one original in the same split.
    Use these results to choose a candidate rule and freeze it for the
    unseen evaluation. Keep related variants together when computing
    uncertainty. Report the resulting recall, false flags and decision

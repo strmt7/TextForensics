@@ -431,6 +431,43 @@ python scripts/reproduce_llmtrace_window_diagnostic.py --fixed-targets /path/to/
 cmp context.json docs/validation/llmtrace-fixed-target-context.json
 ```
 
+#### Score ranking within mixed documents
+
+This diagnostic uses the same fixed targets and compares native scores
+before applying any verdict threshold. It labels a target as AI-covered
+when its entire range falls within the union of annotations and as
+human-only when the range has zero annotated overlap. The corpus supplied
+1,886 AI-covered targets and 4,616 human-only targets. The projection
+excluded 481 partially covered targets and 13,017 below the 20-word
+minimum in the 2,126 mixed English validation documents.
+
+Pooled AUROC compares all eligible positive and negative targets. The
+within-document measure first compares the two classes within each of 679
+documents containing both. It gives half credit to tied scores, averages
+document values within each of 671 source topics, and weights the topics
+equally. Paired 95% percentile intervals resample those topics with
+replacement 2,000 times using seed `20261203`. Each resample preserves
+the comparison with the same topics under the target-only setting.
+
+| Neighboring sentences per side | Pooled AUROC | Source mean within-document AUROC | Paired change and 95% interval |
+|---|---:|---:|---:|
+| 0 | 0.6455 | 0.6821 | — |
+| 1 | 0.6283 | 0.5840 | −0.0981 [−0.1278, −0.0684] |
+| 2 | 0.6241 | 0.5578 | −0.1243 [−0.1553, −0.0922] |
+
+Both context settings ranked targets less accurately within documents in
+all nine measured genres. Genre counts range from 13 to 115 comparable
+topics. These development results apply to the projection and score in
+this comparison. A held-out localization assessment still requires native
+interval recall, source-level human false flags and decision coverage at
+a frozen operating point.
+[Aggregate ranking diagnostic](validation/llmtrace-target-ranking.json) · [Measured revision](https://github.com/strmt7/TextForensics/commit/e4d2cc2fe12ad9f041284f6bcc65f0e114d5acca) · [Cluster bootstrap for correlated ROC data](https://pmc.ncbi.nlm.nih.gov/articles/PMC10728486/)
+
+```bash
+python scripts/reproduce_llmtrace_target_ranking.py /path/to/valid.jsonl /path/to/test.jsonl > ranking.json
+cmp ranking.json docs/validation/llmtrace-target-ranking.json
+```
+
 ### Reproducible installed artifacts
 
 The Python packaging specification defines the source archive's root by
