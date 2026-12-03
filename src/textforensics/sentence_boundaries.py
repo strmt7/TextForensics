@@ -22,7 +22,24 @@ _OPENERS = frozenset("\"'“‘(")
 def iter_sentence_spans(
     text: str, *, sentence_profile: str = UNICODE_SENTENCE_PROFILE
 ) -> Iterator[tuple[int, int]]:
-    """Yield half-open code point ranges in the supplied text."""
+    """Find sentence ranges in the supplied text representation.
+
+    Args:
+        text: Text to index, with its original code point positions.
+        sentence_profile: Boundary rule. Defaults to
+            ``unicode-uppercase/v1``, which splits after sentence
+            punctuation and whitespace before an uppercase character,
+            decimal digit, or opening quote or parenthesis. Use
+            ``legacy/v1`` for the built-in analyzer's rule.
+
+    Yields:
+        Half-open ``(start, end)`` code point ranges in source order.
+        Surrounding whitespace and boundary separators are excluded.
+        Whitespace-only text yields no ranges.
+
+    Raises:
+        ValueError: The sentence profile is unsupported.
+    """
     if sentence_profile not in SENTENCE_PROFILES:
         raise ValueError(f"Unsupported sentence profile: {sentence_profile!r}.")
     end = len(text.rstrip())
@@ -46,7 +63,15 @@ def iter_sentence_spans(
 
 
 def split_sentences_with_offsets(text: str) -> list[tuple[str, int, int]]:
-    """Return each historical sentence with its source text and offsets."""
+    """Split text using the legacy analyzer's sentence rule.
+
+    Args:
+        text: Source text to split without normalizing its representation.
+
+    Returns:
+        Sentence substrings and their half-open code point offsets, as
+        ``(sentence, start, end)`` triples in source order.
+    """
     return [
         (text[start:end], start, end)
         for start, end in iter_sentence_spans(text, sentence_profile=LEGACY_SENTENCE_PROFILE)
@@ -59,7 +84,23 @@ def build_sentence_boundary_map(
     sentence_profile: str = UNICODE_SENTENCE_PROFILE,
     analysis_profile: AnalysisProfile | None = None,
 ) -> dict:
-    """Describe the selected text representation and its sentence ranges."""
+    """Build a versioned sentence boundary map.
+
+    Args:
+        text: Nonempty source text.
+        sentence_profile: Named boundary rule to apply after preparing
+            the representation. Defaults to ``unicode-uppercase/v1``.
+        analysis_profile: Optional text preparation rule. Use
+            ``canonical-lf/v1`` to normalize line endings, or omit it to
+            index the verbatim input.
+
+    Returns:
+        A v1 map with the representation digest and length, half-open code
+        point ranges, and the Unicode version and boundary rule used.
+
+    Raises:
+        ValueError: The text is empty or either profile is unsupported.
+    """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must be a non-empty string.")
     prepared = prepare_analysis_text(text, analysis_profile)

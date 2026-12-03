@@ -245,7 +245,10 @@ acceptance of nonfinite values in older files, including exponent
 overflow. Invalid saves now preserve the previous file, and invalid
 loads return no report. The valid UTF-8 fixture keeps identical bytes.
 The focused tests passed 297 cases and 8,121 subtests.
-[Health-report format](OBSERVATORY.md#monitor-live-detector-health)
+Two clean builds reproduced the wheel and source archive. Fresh CPython
+3.15.2 installs on both archives verified valid round-trips, retained the
+saved bytes on an invalid write, and rejected nonfinite exponent overflow.
+[Health-report format](OBSERVATORY.md#monitor-live-detector-health) · [Verified health-report revision](https://github.com/strmt7/TextForensics/commit/5823f6642498b7da2d41596751be924ad3121edd)
 
 Each health report now retains its state, measurements, and alerts when
 later reports are read. A regression held a healthy report while adding
@@ -1004,6 +1007,15 @@ source install each reproduced the original and canonical-LF reports
 byte for byte across file, argument and standard input. Each install
 also preserved 8,322 source spans across 1,600 saved inputs.
 [Source-span checkpoint](https://github.com/strmt7/TextForensics/commit/f5b8cdf6caa9835a070aba46f03eb24217d79816) · [Sentence boundary comparison](RESEARCH.md#findings-from-the-december-2026-review)
+
+The updated Python reference describes the inputs and outputs of the
+sentence map, span matching, segment diagnostics, and visual comparison
+helpers. The runnable example uses emoji, an accented name, and CRLF
+to show how the offsets follow the LF-normalized code point sequence.
+It checks one matched interval and one missed interval. The executable
+syntax of the three modules matches the previous revision. The focused
+suites passed 86 tests and seven subtests.
+[Python sentence range example](PYTHON_API.md#compare-sentence-ranges-in-one-representation)
 
 The typed-registry checkpoint `3b215f9` passed 7,486 CPU tests and
 8,666 subtests with five skips. On each supported Python version, 600

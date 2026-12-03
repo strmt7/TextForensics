@@ -26,12 +26,28 @@ def _overlaps(
 
 
 def intersect_length(reference: Sequence[Span], predicted: Sequence[Span]) -> int:
-    """Count shared code points in two ordered sets of disjoint ranges."""
+    """Count code points common to two sets of ranges.
+
+    Args:
+        reference: Sorted, disjoint half-open ranges in the source text.
+        predicted: Sorted, disjoint half-open ranges in the same text.
+
+    Returns:
+        Number of shared code points across the two sets.
+    """
     return sum(overlap for _, _, overlap in _overlaps(reference, predicted))
 
 
 def span_overlap_lengths(reference: Sequence[Span], targets: Sequence[Span]) -> list[int]:
-    """Count shared code points for each target in two ordered, disjoint range sets."""
+    """Count code points shared with the reference for each target.
+
+    Args:
+        reference: Sorted, disjoint half-open ranges in the source text.
+        targets: Sorted, disjoint half-open ranges in the same text.
+
+    Returns:
+        Overlap lengths in target order, including zeros for disjoint targets.
+    """
     lengths = [0] * len(targets)
     for _, index, overlap in _overlaps(reference, targets):
         lengths[index] += overlap
@@ -60,11 +76,24 @@ def measure_span_offsets(
 ) -> dict:
     """Measure overlap and maximum-cardinality interval matches at declared IoUs.
 
-    Both inputs use sorted, non-overlapping half-open ranges in the same
-    source text. Eligible edges have increasing indices on both sides, so
-    taking the earliest available edge gives a maximum-cardinality matching.
-    Boundary errors describe those deterministic matches, with the matched
-    count as their denominator. Threshold comparisons use exact arithmetic.
+    Args:
+        reference: Sorted, disjoint half-open ranges in the source text.
+        predicted: Sorted, disjoint half-open ranges in the same text.
+        char_count: Length of the shared source representation in code points.
+        iou_thresholds: Distinct fractions in ``(0, 1]``. The defaults
+            are one half, three quarters, and nine tenths. Equality qualifies.
+
+    Returns:
+        Total and overlapping code point counts, interval counts, and
+        per-threshold matches, unmatched counts, and absolute boundary
+        error sums. The matched count is the denominator for mean errors.
+
+    Raises:
+        ValueError: The length, ranges, or threshold list is invalid.
+
+    The overlap traversal orders candidates by both interval indices.
+    Taking the earliest compatible edge gives a maximum-cardinality
+    matching. Threshold comparisons use exact arithmetic.
     """
     if type(char_count) is not int or char_count < 0:
         raise ValueError("char_count must be a non-negative integer.")

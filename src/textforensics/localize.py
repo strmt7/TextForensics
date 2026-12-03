@@ -14,6 +14,8 @@ from .features import SENTENCE_RE, extract_features
 
 @dataclass(slots=True)
 class SegmentResult:
+    """Built-in diagnostic for one group of consecutive sentences."""
+
     index: int
     text: str
     word_count: int
@@ -22,6 +24,12 @@ class SegmentResult:
     verdict: str
 
     def to_dict(self) -> dict:
+        """Serialize the segment for a local report.
+
+        Returns:
+            The segment fields with a diagnostic reliability alias for
+            the historical confidence field.
+        """
         data = asdict(self)
         data["diagnostic_reliability"] = self.confidence
         return data
@@ -32,6 +40,20 @@ def localize_text(
     *,
     sentences_per_segment: int = 4,
 ) -> list[SegmentResult]:
+    """Run the built-in diagnostic on consecutive sentence groups.
+
+    Args:
+        text: Nonempty source text.
+        sentences_per_segment: Positive number of sentences per group.
+            The final segment may have fewer sentences.
+
+    Returns:
+        Segment diagnostics in source order. The returned text joins
+        each group's trimmed sentences with single spaces.
+
+    Raises:
+        ValueError: The text is empty or the group size is below one.
+    """
     if sentences_per_segment < 1:
         raise ValueError("sentences_per_segment must be at least 1.")
     if not isinstance(text, str) or not text.strip():
@@ -73,10 +95,18 @@ def visual_diff(
 ) -> str:
     """Generate a diff between two texts in the requested style.
 
-    Supported styles:
-    - **side_by_side**: two-column comparison with ``+``/``-``/``~`` markers.
-    - **unified**: standard unified diff format.
-    - **inline**: HTML with ``<ins>``/``<del>`` tags for changed spans.
+    Args:
+        text1: Original text.
+        text2: Revised text.
+        style: ``side_by_side`` for aligned text columns, ``unified``
+            for unified diff text, or ``inline`` for an HTML fragment.
+
+    Returns:
+        The formatted comparison. Inline comparisons wrap inserted and
+        deleted text in ``<ins>`` and ``<del>`` elements.
+
+    Raises:
+        ValueError: The requested style is unsupported.
     """
     if style not in ("side_by_side", "unified", "inline"):
         raise ValueError(
@@ -188,9 +218,21 @@ def assess_segment_anomalies(
 ) -> dict[str, Any]:
     """Describe feature deviations relative to the segments of this document.
 
-    The threshold applies to unrounded absolute population z-scores.
-    A constant feature contributes zero. The automatic partition preserves
-    the original localizer's chunk boundaries.
+    Args:
+        text: Nonempty source text.
+        threshold: Inclusive cutoff for the unrounded absolute population
+            z-score. Must be finite and at least zero.
+        sentences_per_segment: Positive group size. By default, use the
+            whole text for fewer than eight sentences and a quarter of
+            the sentence count, rounded down, otherwise.
+
+    Returns:
+        The v1 assessment with the reference scope, feature statistics,
+        feasibility status, and flagged segments. A constant feature
+        contributes zero.
+
+    Raises:
+        ValueError: The text, cutoff, or explicit group size is invalid.
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")
@@ -278,7 +320,20 @@ def detect_anomalous_segments(
     threshold: float = 2.0,
     sentences_per_segment: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Return only the flagged segments of a within-document assessment."""
+    """Read the flagged segments of a within-document assessment.
+
+    Args:
+        text: Nonempty source text.
+        threshold: Inclusive cutoff for the absolute population z-score.
+        sentences_per_segment: Positive group size. Omit it for the
+            automatic partition in ``assess_segment_anomalies``.
+
+    Returns:
+        Segment diagnostics at or above the cutoff, in source order.
+
+    Raises:
+        ValueError: The text, cutoff, or explicit group size is invalid.
+    """
     return assess_segment_anomalies(
         text, threshold=threshold, sentences_per_segment=sentences_per_segment
     )["flagged_segments"]
@@ -290,5 +345,12 @@ def detect_anomalous_segments(
 
 
 def segment_to_dict(segment: SegmentResult) -> dict[str, Any]:
-    """Serialize a ``SegmentResult`` to a JSON-serialisable dict."""
+    """Serialize a segment diagnostic.
+
+    Args:
+        segment: Result produced by the built-in segment diagnostic.
+
+    Returns:
+        A dictionary ready to serialize as JSON.
+    """
     return segment.to_dict()

@@ -489,6 +489,43 @@ its window. Async callers can await `quick_health_check()` from
 `textforensics.diagnostics` to run the default filesystem and resource
 checks off the event loop.
 
+## Compare sentence ranges in one representation
+
+Keep the same preparation profile for the source, reference and
+predicted ranges. Sentence maps count Unicode code points, so Python
+string slices use the saved offsets directly.
+
+```python
+from fractions import Fraction
+
+from textforensics.analysis_input import CANONICAL_LF, prepare_analysis_text
+from textforensics.sentence_boundaries import build_sentence_boundary_map
+from textforensics.span_evaluation import measure_span_offsets
+
+source = "📄 Checked.\r\nÉlodie signed!"
+prepared = prepare_analysis_text(source, CANONICAL_LF)
+boundary_map = build_sentence_boundary_map(source, analysis_profile=CANONICAL_LF)
+reference = [tuple(span) for span in boundary_map["spans"]]
+assert [prepared[start:end] for start, end in reference] == ["📄 Checked.", "Élodie signed!"]
+
+start, end = reference[1]
+assessment = measure_span_offsets(
+    reference,
+    [(start, end - 1)],
+    char_count=boundary_map["input"]["char_count"],
+    iou_thresholds=(Fraction(3, 4),),
+)
+match = assessment["matches"]["3/4"]
+assert match["matched"] == 1
+assert match["false_negative_intervals"] == 1
+assert match["end_error_sum"] == 1
+```
+
+The example compares deterministic boundaries with a prediction that
+omits the final punctuation. To measure segmentation quality, supply
+reference ranges from a labeled evaluation set.
+[Inspecting sentence boundaries](OPERATIONS.md#inspecting-sentence-boundaries)
+
 ## Save a live detector health report
 
 Use a result monitor when the latency, score and error flag describe one
