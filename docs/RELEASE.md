@@ -1,6 +1,8 @@
 # Release checklist
 
-Use this checklist for every tagged release.
+Use this checklist for every tagged release. The current evidence and
+remaining qualification steps are in the [CPU release handoff](CPU_RELEASE_HANDOFF.md)
+and [remaining work plan](REMAINING_WORK_PLAN.md).
 
 ## Version and compatibility
 - [ ] Version follows the project's pre-1.0 semantic-versioning policy.

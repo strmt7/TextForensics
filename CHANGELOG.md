@@ -162,6 +162,20 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Drift runs verify the corpus and holdback bytes used for scoring and
+  evaluation. A mismatched digest on either read stops the run before it
+  updates the history or validation registry.
+- Scheduled observatory jobs resolve their local cache paths and report
+  only the manifests they actually produced. Probe publication removes
+  its temporary file name from history.
+- Archive consistency checks select the report or case when an archive
+  also contains metadata such as a dataset fingerprint.
+- `CounterfactualExplainer` honors `merge_short_segments=False`. Saved
+  explanations without raw segment text retain their original segment
+  lengths after reopening and export.
+- The validation-registry helper checks nested records consistently with
+  the CLI. Result codec decoding reports invalid UTF-8 through `CodecError`.
+
 - Drift snapshot readers reject non-object input and stores with non-list
   snapshot collections through the regular input-error path.
 - Plain archive reports skip unrelated JSON metadata such as dataset

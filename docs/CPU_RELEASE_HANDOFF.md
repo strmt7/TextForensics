@@ -28,11 +28,13 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 explanation and architecture checkpoint passed 7,627 CPU
-tests and 8,751 subtests with five Windows or optional-tool skips. The
+The December 3 frozen-input checkpoint passed 7,639 CPU tests and
+8,751 subtests with five Windows or optional-tool skips. Its
 installed matrix covered wheels on Python 3.11–3.15 and a source install
-on Python 3.12.
-[Verified explanation revision](https://github.com/strmt7/TextForensics/commit/38a7709e10608e080af9055ceffdfdd35695047f)
+on Python 3.12. All 18 packaged schemas, strict package metadata, and the
+Sphinx build passed. Two clean builds produced identical wheel and source
+archive bytes for that source revision.
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/b22a5e86d36c1ee858ff79a4114b62611afdc830)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
@@ -1734,6 +1736,12 @@ both bundled snapshots and a 400-item synthetic frozen corpus to cover a
 full run, dry run, both monthly scopes, and historical status. The focused
 suite passed 373 tests and 8,171 subtests. The workflow passed actionlint
 1.7.12. All 643 probe-run mutation entries re-validated at their live sites.
+The workflow's shell steps passed a local replay with the exact installed
+wheel. A pre-existing history earned zero outputs for a new job, one
+monthly manifest failed the two-manifest requirement, and the complete
+monthly job exported two manifests. Its history contained all three runs.
+The exact checkpoint passed 7,637 tests and 8,751 subtests with five skips.
+[Observatory revision](https://github.com/strmt7/TextForensics/commit/43ca0c9c96d860eb7dbb97b62575fea7ee23caf5)
 [Observatory](OBSERVATORY.md) · [Frozen corpus maintenance](probe-corpus/README.md) · [Workflow reference](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
 
 The replay and verifier guide documents 12 additional contracts for
@@ -1744,6 +1752,9 @@ recomputes the measured rates from the exported evaluation. The executable
 syntax trees match the preceding revision. The guide and signatures were checked
 against the checked-out implementations. The focused suite passed 564
 cases and 8,241 subtests. All 18 packaged schemas passed validation.
+All six clean installations ran the nine guide examples and checked the
+installed source identity.
+[Verified replay revision](https://github.com/strmt7/TextForensics/commit/060516f4f6b2899b12a9ebb919db385bf16387e1)
 [Executable report and case examples](PYTHON_API.md#build-a-report-and-package-a-case) · [Remaining work](REMAINING_WORK_PLAN.md#december-3-continuation-and-release-gates)
 
 The frozen-input pass documents nine corpus contracts and binds both
@@ -1752,12 +1763,24 @@ buffers it hashes. The CLI repeats the digest check on corpus bytes
 read for scoring and holdback bytes read after scoring. Synthetic
 regressions replace corpus bytes after initial verification or change a
 label during scoring. Both now return the input-error exit status and
-leave run history, the export path, and the registry untouched.
+leave run history, the export path, and the registry untouched. All six
+installed packages passed both failure cases and reproduced the prior
+revision's records for all four scopes after omitting timestamps, unique
+run IDs, and source revision fields. The 400-item synthetic corpus also
+passed full, monthly, dry-run, and historical status checks. The focused
+suite passed 118 tests and 8,171 subtests before the exact full run.
 [Frozen corpus workflow](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
 
-The replay API checkpoint's December 3 source census tokenized, parsed,
-and compiled 404 tracked
-Python files with 276,261 lines. It also checked 120 JSON files, one JSONL
+The read-only claims gate passed all 33 claims and regenerated the evidence
+report card byte for byte. The checked-in registry passed validation.
+The active Markdown audit checked 285 local links and headings. The
+emergency-stop operator example still references an obsolete import and
+is a follow-up for the deferred operations-control review.
+[Evidence report card](evidence/report-card.md)
+
+The frozen-input checkpoint's December 3 source census tokenized, parsed,
+and compiled 404 tracked Python files with 276,419 lines. It also checked
+120 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from existing test fixtures that deliberately compare
 string identity. This pass records syntax and inventory coverage.

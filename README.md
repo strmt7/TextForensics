@@ -81,7 +81,7 @@ The overall state is `strong`, `mixed`, or `insufficient`.
 Two registries keep claims tied to measured evidence:
 
 - **Claim-to-evidence gate (U7).** Every documented claim in `docs/CLAIMS.yaml` (33 claims) is linked to a run artifact in the evidence registry (`docs/evidence/`), and `scripts/check_claims.py` re-verifies the linkage in CI — re-hashing artifacts, comparing recorded values, and checking staleness. See the [evidence report card](docs/evidence/report-card.md).
-- **Validation-evidence registry (U1).** `docs/validation/registry.json` holds 9 validation records (7 `partial` + 2 `supported` — the RAID humans and OpAI-Bench records), each a held-out benchmark measurement of the built-in heuristic on a licensed dataset, with a SHA-256 hash seal. Trust Map v3 dimensions derive from these records.
+- **Validation-evidence registry (U1).** The registry records measured conditions and operating points for specific detector versions. Trust Map v3 checks each record's current eligibility for the input being assessed. [Validation registry](docs/validation/registry.json) · [Trust Model](docs/TRUST_MODEL.md)
 - **Datasets measured (preliminary).** RAID, MAGE, Beemo, OpAI-Bench, GhostWriter, and DetectRL-X have been measured with the built-in heuristic; the measurements are preliminary and no new claims were made from them. MixSet, DetectRL, M4, and M4GT-Bench are licence-blocked — their loaders refuse to fetch until a licence is resolved — and PAN 2025 is pending registration. Worst-slice human false-positive rate is **unknown** (see the report card); no FPR is claimed anywhere in this repository.
 
 ### Safe consensus semantics
@@ -420,7 +420,8 @@ A serious detector adapter must document:
 - hardware/dependency requirements;
 - benchmark and calibration status.
 
-See [AGENTS.md](AGENTS.md) and [Contributing](CONTRIBUTING.md).
+The Python guide includes runnable examples for detector adapters, reports,
+case replay, threshold evaluation, and drift. [Python guide](docs/PYTHON_API.md) · [Contributing](CONTRIBUTING.md) · [Development contract](AGENTS.md)
 
 ## Quality and release engineering
 
@@ -452,6 +453,7 @@ See:
 - [Commercial readiness](docs/COMMERCIAL_READINESS.md)
 - [Threat model](docs/THREAT_MODEL.md)
 - [Quality gates](docs/QUALITY_GATES.md)
+- [Current CPU verification and implementation handoff](docs/CPU_RELEASE_HANDOFF.md)
 
 ## Scientific roadmap
 
