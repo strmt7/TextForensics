@@ -36,9 +36,16 @@ desktop and mobile widths. The census covers file structure. Runtime
 and compatibility checks exercise particular paths through those files.
 [Source checkpoint](https://github.com/strmt7/TextForensics/commit/ac024792c8333ac26b2c37f90fd61d5f491c562e)
 
-The package has 178 distinct internal import edges at module or class
-scope, including conditional imports, with no cycle. Including imports
-inside functions gives 226 edges and one mutually reachable group of 11
+The census at `35e27f6` tokenized and compiled 394 tracked Python files
+with 272,530 lines. It also checked 114 JSON files, one JSONL file, seven
+TOML files, 25 YAML files, six JavaScript files and the browser template.
+Compilation emitted two existing warnings from test fixtures that
+deliberately compare string literal identity.
+[Native validation checkpoint](https://github.com/strmt7/TextForensics/commit/35e27f673b89df5e4c8919cf0b428e66f7e0313a)
+
+At `35e27f6`, the package's module- and class-scope import graph is acyclic
+and has 180 distinct internal edges, counting conditional imports. Adding
+imports inside functions gives 227 edges and one mutually reachable group of 11
 modules spanning analysis input, benchmarking, calibration, cases,
 detectors, the ledger, policy, schemas, trust, validation and verification.
 The CLI parser (896 lines), web app factory (804) and CLI dispatcher

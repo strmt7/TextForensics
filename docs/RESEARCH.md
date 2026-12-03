@@ -139,8 +139,24 @@ intervals in mixed English and Russian texts. They describe interval
 detection and whole-document classification as distinct evaluation
 tasks. A future localization evaluation should preserve original
 offsets, measure boundary errors and report performance by span length
-and language. The corpus requires a permissions check before use.
-[LLMTrace, EMNLP Findings, October 2026](https://aclanthology.org/2026.findings-emnlp.1951/)
+and language. The pinned detection release declares Apache-2.0. Its
+`topic_id` groups related variants and its full-AI labels use `[0, len(text)]`.
+Check the underlying source terms for the intended evaluation.
+[LLMTrace, EMNLP Findings, October 2026](https://aclanthology.org/2026.findings-emnlp.1951/) · [Pinned detection dataset card](https://huggingface.co/datasets/iitolstykh/LLMTrace_detection/blob/332053804f8798177ff2ecb1148e1839ed429ba3/README.md)
+
+A local audit verified the two downloaded split hashes against the
+release manifest. The validation split has 11,443 rows from 4,596
+topics. The test split has 13,588 rows from 5,841 topics. The splits
+shared zero topic IDs and zero texts after NFKC, whitespace consolidation
+and case folding. An exact `[start, end)` bounds check found 17 invalid
+mixed rows in validation and 18 in test. Each split contained 15 Russian
+rows with an end past the text, alongside two reversed English spans in
+validation and three in test. Every human row had an empty interval list
+and every fully AI row spanned the original text.
+Among the test rows with valid bounds, human texts cover 2,604 English
+and 2,315 Russian topics. Mixed texts cover 2,643 English and 1,807 Russian
+topics. Human and mixed topic counts can overlap within a split.
+[Pinned split manifest](https://huggingface.co/datasets/iitolstykh/LLMTrace_detection/tree/332053804f8798177ff2ecb1148e1839ed429ba3)
 
 RFC 3339 permits chronological string sorting only under conditions
 that include a common zone spelling and fractional precision. A UTC

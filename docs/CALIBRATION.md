@@ -377,6 +377,8 @@ contains benchmark and split digests, counts, denominators, test targets
 and p-values. Exit code 0 means every criterion passed. Exit code 2
 means a criterion failed or detector failures left the observations
 incomplete. An invalid benchmark or source split exits with code 3.
+Each result covers a single slice. Save an assessment for every
+prespecified slice and use each result when reviewing a family claim.
 Use the statistical assessment with the provenance, scope and sample
 requirements of the validation registry for any Trust Map claim.
 [NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
@@ -394,9 +396,9 @@ the individual tests. Record the observed estimates and their intervals
 in the evidence record.
 
 Run `textforensics schema validate --type evidence-record record.json`
-before adding a reviewed record to the validation registry. Records
-using `textforensics.evidence-record/v1` retain their original format
-and continue to require all three score metrics.
+before adding a reviewed record to the registry supplied by
+`--validation-registry`. Records using `textforensics.evidence-record/v1`
+retain their original format and continue to require all three score metrics.
 
 #### OpAI-Bench endpoint pilot
 

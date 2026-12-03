@@ -883,10 +883,11 @@ records the current gaps in qualified sample counts and confidence intervals.
    when repeated source variants require a different uncertainty method.
 4. Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL
-   --rerun-native` for the installed built-in adapter. Create a versioned
-   validation record only once the measured result clears the stated
-   decision, confidence, scope and provenance requirements. Preserve
-   unsupported results and the exact causes of withheld support.
+   --rerun-native` for the installed built-in adapter. Run `assess-native`
+   with the prespecified targets and total slice count. Preserve all
+   outcomes and the reasons for withholding support. A reviewed record
+   can claim support only after the result clears the decision,
+   confidence, scope and provenance requirements.
 5. Run the resulting registry through `schema validate`, `report`, JSON
    case export, ZIP case export and replay. Use the same input conditions
    and evidence time across interfaces. The release claim should link the
@@ -928,6 +929,14 @@ family of four domains allocates `0.05 / 16` to each test. The tool
 rejects pairs that share a declared source or normalized text with a
 different pair ID. The checks keep abstentions in the denominator and
 leave the statistical outcome incomplete after any detector failure.
+With this allocation, a 1% human FPR ceiling needs at least 574 independent
+human sources per domain even with zero flags. That number is the first
+sample size for which `0.99 ** n` is at most `0.05 / 16`. Choose the actual
+sample size by powering all four checks under plausible alternatives.
+For example, at a true FPR of 0.2%, 574 sources provide a 31.7% chance
+of clearing the false-positive criterion. At 1,500 sources, at most five
+flags pass and the chance rises to 91.6%. These probabilities model the
+false-positive criterion in isolation.
 
 Evidence record v2 accepts explicitly unmeasured score metrics and
 requires observed false-positive and recall estimates at a named native
@@ -941,11 +950,19 @@ with the built-in adapter at a 1% human false-positive ceiling, 50% AI
 recall floor and 50% coverage floor in each class. Each slice had 128
 paired sources. The false-positive p-value was 0.2763 in every slice
 after zero human flags. The detector flagged no edited endpoints, so
-the recall p-value was 1 in every slice. Both coverage checks cleared
-the threshold for news. The AI coverage check also cleared it for
-essays. No slice met all four criteria. The previous cohort results
-remain available to plan later evaluations.
-[Operating-point command and interpretation](CALIBRATION.md#checking-a-predeclared-operating-point)
+the recall p-value was 1 in every slice. Every observed decision was
+human-like, and there were zero detector failures.
+
+| Domain | Human decisions / 128 | Edited decisions / 128 | Coverage criteria met at `0.05 / 16` |
+|---|---:|---:|---|
+| Abstracts | 64 | 62 | Neither |
+| Essays | 62 | 96 | Edited only |
+| News | 103 | 107 | Both |
+| Reports | 27 | 39 | Neither |
+
+No slice met all four criteria. The previous cohort results remain
+available to plan later evaluations.
+[Operating-point command and interpretation](CALIBRATION.md#checking-a-predeclared-operating-point) · [Follow-up inputs and reproduction](CALIBRATION.md#follow-up-on-512-previously-unused-sources)
 
 ##### Independent sources for an editing evaluation
 
@@ -1006,6 +1023,75 @@ The exact wheel passed all eight installed HTTP, browser, MCP and CLI
 evidence tests. It reproduced the MAGE transfer and line-wrap studies.
 The local container confirmed the packaged schema list, HTTP report and
 case replay.
+
+At `22cfe3e`, the clean CPU suite passed 7,557 tests and 8,703 subtests
+with five skips. The wheel on Python 3.11–3.15 and the source archive on
+3.12 reproduced all four native operating-point assessments. SciPy
+independently reproduced the 16 p-values from their event counts.
+[Native operating-point checkpoint](https://github.com/strmt7/TextForensics/commit/22cfe3ed0bada94401efb04b63886d0030df0da8)
+
+Each of the six clean installs accepted both evidence-record versions,
+identified invalid nested records by position, and replayed the archived
+and current JSON and ZIP cases. The installed wheel passed eight evidence
+tests across HTTP, browser, MCP and CLI. The local container reproduced
+all four assessments, served the scoped report and replayed its case.
+The claim checker passed all 33 claims and regenerated the existing
+report card byte for byte. The published validation registry loaded all
+15 records and passed the nested schema check.
+[Named registry checkpoint](https://github.com/strmt7/TextForensics/commit/0e63eb4c42a986eb0bed0ec8a5c916516472ee95)
+
+The clean Linux CPU suite at `35e27f6` passed 7,560 tests and 8,706
+subtests. Five checks were skipped, two for Windows ACLs and three
+requiring the local `cosign` executable. Independent builds produced
+byte-identical wheels and source archives, and both passed `twine check`.
+The rebuilt wheel verified its revision and loaded a mixed-version
+registry that selected the expected evidence for each editing direction.
+[Verified CPU code revision](https://github.com/strmt7/TextForensics/commit/35e27f673b89df5e4c8919cf0b428e66f7e0313a)
+
+##### Planning a span evaluation
+
+Use the pinned LLMTrace detection release for a span diagnostic after
+confirming the intended use of its underlying sources. Group variants by
+`topic_id` and keep original text for span indexing. The validation and
+test files passed the topic and normalized-text overlap checks. Their
+out-of-bounds or reversed annotations require an explicit exclusion
+policy before reporting localization accuracy.
+
+1. Freeze the corpus revision, allowed domains, split hashes and invalid
+   annotation rule. Record the excluded row counts by language and class.
+2. Measure the overlap of predicted and annotated intervals, start and
+   end boundary error, and false flags on human references. Report the
+   fraction of texts the method can analyze and retain topic-level counts.
+3. Keep the current anomaly indications in the report. Treat measured
+   interval performance as a separate outcome before proposing any
+   change to the meaning of those indications.
+[Corpus audit and paper](RESEARCH.md#within-document-localization)
+
+##### Measuring the reviewer workflow
+
+Treat the report and its decision support as a separate evaluation from
+detector qualification. Keep the same detector, outcomes and documents
+when comparing how two interfaces present evidence. Include human-only
+and professionally human-edited cases, true and false detector flags,
+and cases where the Trust Map withholds scope. The 2026 EMNLP interface
+study compared complete packages on unedited English texts. Its design
+motivates a review study, while its effect sizes apply to its own packages
+and population. A paired manuscript study also found that human editing
+shifted detector estimates in different directions across detectors.
+[Li et al., EMNLP Findings](https://aclanthology.org/2026.findings-emnlp.1539/) · [Park et al., EMNLP Industry](https://aclanthology.org/2026.emnlp-industry.109/)
+
+1. Freeze a set of cases with known provenance and specify the reviewer
+   task, allowed outcomes and scoring before collecting responses.
+2. Record whether reviewers find the applicable slice, identify the
+   population and uncertainty, and defer decisions without enough evidence.
+   Include reports with absent, stale and out-of-scope validation.
+3. Measure incorrect flags on human references, agreement with an incorrect
+   detector verdict, appropriate deferral, and time to locate the evidence.
+   Record denominators and analyze repeated judgements by reviewer and
+   source document.
+4. Replay the frozen cases and verify that the interface and exported case
+   show the same measurement, scope and assessment date. Compare changes
+   in reviewer responses independently of software replay results.
 
 ### 5. Use one verified installed artifact in the release inputs
 

@@ -58,6 +58,11 @@ At minimum:
 - latency and memory,
 - bootstrap confidence intervals.
 
+For a fixed native verdict, verify the held-out pairs and assess the
+prespecified FPR, recall and coverage criteria. Preserve abstentions
+and failed calls with their denominators.
+[Native operating-point procedure](CALIBRATION.md#checking-a-predeclared-operating-point)
+
 ### G. Slicing
 Produce metrics by:
 - generator/model,
@@ -100,6 +105,11 @@ Create versioned calibration artifacts containing:
 - metrics,
 - thresholds,
 - validity scope.
+
+Use evidence record v2 for reviewed categorical evaluations with
+unmeasured score metrics, measured native FPR and recall, and the name of
+the tested operating point.
+[Native evidence record fields](CALIBRATION.md#recording-native-verdict-evidence)
 
 No top-level ensemble probability until there is:
 - an exact ensemble specification,
