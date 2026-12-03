@@ -28,17 +28,18 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 runtime checkpoint passed 7,614 CPU tests and 8,737
+The December 3 runtime checkpoint passed 7,615 CPU tests and 8,735
 subtests with five Windows or optional-tool skips. The installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/23900024294824adbd336444442bd9a6d044bcbd)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/fe6da01c594e7e7f2694c879656aa04647d6cca1)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
 [MCP response size](#mcp-response-size),
 [installed drift registry selection](#installed-drift-runs-without-a-registry),
-and [held-out threshold cohort counts](#held-out-threshold-cohort-counts).
+[held-out threshold cohort counts](#held-out-threshold-cohort-counts), and
+[dataset split proof allocations](#dataset-split-proof-allocations).
 
 The published case-replay code at `854276c` passed 7,496 tests and 8,670
 subtests with five skips. It reproduced its wheel and source archive and
@@ -1431,6 +1432,35 @@ explicit diagnostic mode for skipped rows. The focused benchmark and
 calibration suite passed 506 tests. All 825 benchmark and calibration
 mutation sites validated against the new source coordinates. Repeated
 clean builds reproduced the wheel and source archive byte for byte.
+
+##### Dataset split proof allocations
+
+The split reader stores unique sample and normalized-text digests as
+bytes. Declared source IDs link to the normalized-text hashes. A row
+without an explicit source ID enters the graph through its normalized
+text. The reader counts rows separately from unique hashes and releases
+the exact sample sets before resolving source-group overlap. It checks
+that the parsed bytes match the original file digests.
+[Split revision](https://github.com/strmt7/TextForensics/commit/a5c191172a81dc402be9a9a9777c7078ddc0ac36)
+
+On the installed Python 3.12 wheels, a 60,000-row synthetic split proof
+took a median of 0.631 seconds versus 0.800 seconds on the preceding
+revision, measured over six interleaved trials per revision. Peak Python
+allocations measured by `tracemalloc` fell from 30.96 MB to 27.29 MB.
+The two files each had 30,000 rows. Three quarters of the rows carried a
+document ID and every fifth row carried a cross-split group ID.
+[Python allocation measurement](https://docs.python.org/3/library/tracemalloc.html#tracemalloc.get_traced_memory)
+
+Each of six installed environments matched 1,200 source graphs against
+an independent traversal across three newline styles. It also reproduced
+96 valid fitted-threshold results. Separate installed wheel and source
+runs reproduced the recorded OpAI-Bench pilot and all four follow-up
+native benchmark results from their original split files. The split
+reader retires one mutation entry tied to the former group-key JSON
+serialization. The historical sample-reader probes still check sample
+digests, row counts, errors, and complete input digests. Both distribution
+formats reproduced across two clean builds and passed strict metadata
+checks.
 
 ##### Measuring the reviewer workflow
 
