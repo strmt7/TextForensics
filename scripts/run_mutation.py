@@ -1156,17 +1156,33 @@ def _dotted_module(module_path: str) -> str:
 
 
 def _annotation_spans(tree: ast.AST, source: str) -> list[dict[str, Any]]:
-    """Collect every annotation in a module as a span dict.
+    """Collect annotation locations and text for a parsed module.
 
-    Covers function argument annotations, return annotations and ``AnnAssign``
-    (variable / dataclass-field) annotations, with the qualified owner name
-    (``TrustMap.dimension``, ``assess_trust_map``) and the annotation source
-    text. Positions are 1-based lines / 0-based columns, end exclusive —
-    the same convention cosmic-ray uses for ``start_pos`` / ``end_pos``.
+    Args:
+        tree: AST produced by parsing the supplied source.
+        source: The original Python module text.
+
+    Returns:
+        Argument, return, and assignment annotations with qualified owners
+        and exact source text. Locations use one-based lines and
+        zero-based UTF-8 byte offsets, with an exclusive end.
     """
     spans: list[dict[str, Any]] = []
+    lines = source.encode("utf-8").splitlines(keepends=True)
 
     def add(node: ast.AST, kind: str, owner: str) -> None:
+        first = node.lineno - 1
+        last = node.end_lineno - 1
+        if first == last:
+            segment = lines[first][node.col_offset : node.end_col_offset]
+        else:
+            segment = b"".join(
+                [
+                    lines[first][node.col_offset :],
+                    *lines[first + 1 : last],
+                    lines[last][: node.end_col_offset],
+                ]
+            )
         spans.append(
             {
                 "start_line": node.lineno,
@@ -1175,7 +1191,7 @@ def _annotation_spans(tree: ast.AST, source: str) -> list[dict[str, Any]]:
                 "end_col": node.end_col_offset,
                 "kind": kind,
                 "owner": owner,
-                "text": ast.get_source_segment(source, node),
+                "text": segment.decode("utf-8"),
             }
         )
 
@@ -1415,14 +1431,9 @@ def _validate_ulp_fields(entry: dict[str, Any]) -> tuple[bool, str]:
 class _ModuleContext:
     """Parsed source + derived tables for one module file.
 
-    Built once per (path, mtime, size) and reused across every baseline
-    entry of that module, so :func:`classify_baseline` no longer re-reads,
-    re-parses and re-walks the same module once per entry (887 entries
-    over 5 modules). The annotation-span walk is the expensive part:
-    :func:`_annotation_spans` calls ``ast.get_source_segment`` for every
-    annotation, and each call re-splits the whole source — on CPython
-    3.11 a single ``parse_results`` over the full baseline exceeds 10
-    minutes without this cache (test 2562, measured 2026-11-08).
+    Reused across entries for the same path, modification time, and size.
+    Its tables share one parse and one annotation scan. Operator positions
+    and runtime fingerprints are cached on first use.
     """
 
     __slots__ = (

@@ -44,6 +44,33 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+The manifest-only source-group audit reports known and unknown items,
+group-size histograms, and shared groups across slices. The committed v1
+manifest has 400 unassigned items across eight slices. Independent counts
+agreed with the audit on 60 seeded synthetic cohorts. Re-encoding a
+manifest preserved the counts and corpus fingerprint and changed its
+file digest.
+
+The exact audit revision passed 7,790 CPU tests and 8,699 subtests.
+Its 24 batches covered 7,795 collected items from 253 files and recorded
+five Windows or optional-tool skips.
+
+Wheels on CPython 3.11–3.15 and a CPython 3.12 source install exercised
+the audit with only a manifest present, tested the drift input checks,
+and ran all 26 documented Python examples. Both package formats
+reproduced across two clean builds. All 18 packaged schemas passed.
+The hosted jobs were queued at the December 3 check.
+[Source-group audit revision](https://github.com/strmt7/TextForensics/commit/def7e7c74921e1416f55f7d470aab7310771d6cf) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47227944740) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47227944590) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47227944629)
+
+The mutation runner now uses a single set of encoded source lines when
+extracting annotations. The annotation records matched the previous
+runner across all 46 modules. Three alternating cold-cache runs on
+CPython 3.12 classified all 6,979 baseline entries identically. Median
+CPU time fell from 11.475 to 6.867 seconds. The mutation suite passed
+71 tests and 8,120 subtests. CPython 3.11–3.15 each reproduced the
+Unicode fixture's exact annotation text across LF, CRLF, and bare CR.
+[Python AST source positions](https://docs.python.org/3.15/library/ast.html#ast.AST) · [Mutation runner](../scripts/run_mutation.py)
+
 The frozen probe verifier checks declared v2 source digest and revision
 fields and compares source assignments with the items in each slice.
 Earlier grouped manifests can omit source input records. The reader
@@ -691,11 +718,15 @@ and 20.547 ms.
    outputs with the viewer route on a permitted reference sample.
    [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest) · [Grouped corpus build and verification](probe-corpus/README.md#build-a-grouped-corpus)
    [Hub snapshot documentation](https://huggingface.co/docs/huggingface_hub/guides/download#download-an-entire-repository)
-2. Compare exact assignments for small cohorts with deterministic sampled
-   assignments for larger ones. Record the seed, computation budget,
-   effective count, effect size, and raw and adjusted tail probabilities.
-   Persist the input-score and group-assignment digests with any result
-   used for qualification.
+2. Prepare a paired diagnostic from two saved runs and a verified
+   manifest. Match the corpus fingerprints and join scores by item ID.
+   Check the recorded detector versions, native score directions, and
+   ranges for comparability. Record the run IDs, selected slices, and
+   counts of missing scores and unknown source assignments.
+   Compare exact assignments for small cohorts with deterministic sampled
+   assignments for larger ones. Save the seed, computation budget,
+   effective count, effect size, raw and adjusted tail probabilities,
+   and digests of the paired scores and group assignments.
 3. Check false-alert frequencies on stationary synthetic and frozen
    cohorts, and compare sensitivity on prespecified drift scenarios.
    Include ties, repeated sources, missing pairs, and zero movement.

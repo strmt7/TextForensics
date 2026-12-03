@@ -3112,6 +3112,44 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertFalse(ok, "changed annotation text must not validate")
         self.assertIn("annotation text changed", reason)
 
+    def test_annotation_spans_preserve_python_source_segments(self):
+        """UTF-8 offsets and original line endings apply to annotation text."""
+        sample = (
+            "from __future__ import annotations\n"
+            "def café(élève: tuple[\n"
+            "    'a\u2028b',\n"
+            "    str], /, *, λ: int) -> (\n"
+            "    str | None\n"
+            "):\n"
+            "\f    état: list[str] = []\n"
+            "    return None\n"
+        )
+        runner = self.runner
+        for newline in ("\n", "\r\n", "\r"):
+            with self.subTest(newline=repr(newline)):
+                source = sample.replace("\n", newline)
+                tree = runner.ast.parse(source)
+                reference = {
+                    (
+                        node.lineno,
+                        node.col_offset,
+                        node.end_lineno,
+                        node.end_col_offset,
+                    ): runner.ast.get_source_segment(source, node)
+                    for node in runner.ast.walk(tree)
+                    if hasattr(node, "lineno")
+                }
+                spans = runner._annotation_spans(tree, source)
+                self.assertEqual(len(spans), 4)
+                for span in spans:
+                    key = (
+                        span["start_line"],
+                        span["start_col"],
+                        span["end_line"],
+                        span["end_col"],
+                    )
+                    self.assertEqual(span["text"], reference[key])
+
     def test_classify_baseline_parses_each_module_once(self):
         """Full-baseline re-validation parses each module exactly once.
 
