@@ -947,11 +947,20 @@ class CalibrationArtifact:
         return payload
 
     def compute_content_hash(self) -> str:
-        """SHA-256 over the artifact content, excluding ``artifact_id``."""
+        """Derive the digest from the artifact's canonical content.
+
+        Returns:
+            Lowercase SHA-256 of the serialized calibration payload,
+            with the artifact ID and stored digest omitted.
+        """
         return _compute_content_hash(self._content_payload())
 
     def check_content_hash(self) -> bool:
-        """True when the stored hash still matches the frozen content."""
+        """Compare the recorded and computed calibration digests.
+
+        Returns:
+            True when the stored digest matches the content.
+        """
         return self.compute_content_hash() == self.content_hash
 
     def _check_integrity(self) -> None:
@@ -962,7 +971,12 @@ class CalibrationArtifact:
             )
 
     def inference_identity(self) -> InferenceIdentity | None:
-        """The exact inference identity, or ``None`` when incomplete."""
+        """Construct the identity this calibration is bound to.
+
+        Returns:
+            An ``InferenceIdentity`` for the invocation, or None when the
+            provider, model, configuration, score semantics, or regime is absent.
+        """
         if (
             self.provider is None
             or self.model is None
@@ -1003,7 +1017,13 @@ class CalibrationArtifact:
     # -- eligibility -----------------------------------------------------
 
     def validation_issues(self) -> list[str]:
-        """Return every structural and eligibility issue (empty when valid)."""
+        """Check the structural and probability-eligibility requirements.
+
+        Returns:
+            A list of recorded issues covering the content, identity,
+            fit and evaluation datasets, metrics, and run provenance.
+            An empty list means the artifact passes those checks.
+        """
         issues: list[str] = []
         # CORE-04: the stored content hash is the tamper evidence. An
         # artifact whose content no longer matches its hash (mutated

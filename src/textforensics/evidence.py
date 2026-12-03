@@ -2630,7 +2630,11 @@ class EvidenceRegistry:
         return tuple(sorted(selected, key=lambda record: record.evidence_id))
 
     def detector_ids(self) -> tuple[str, ...]:
-        """Return the sorted, distinct detector IDs in the registry."""
+        """List detectors represented by stored evidence records.
+
+        Returns:
+            A sorted tuple of distinct detector IDs.
+        """
         return tuple(sorted({record.detector_id for record in self._records}))
 
     def record(self, evidence_id: str) -> EvidenceRecord | None:
@@ -2756,7 +2760,12 @@ class EvidenceRegistry:
         return cls.from_dict(payload, verify_id=verify_id)
 
     def validate(self) -> list[str]:
-        """Return structural validation issues (empty when valid)."""
+        """Check the registry's record identifiers and local references.
+
+        Returns:
+            Issues for duplicate evidence IDs, missing superseded records,
+            and blank calibration IDs, or an empty list when all checks pass.
+        """
         issues: list[str] = []
         seen: set[str] = set()
         for record in self._records:

@@ -52,6 +52,17 @@ lookup. Twenty deterministic comparisons with the previous report
 builder preserved the JSON bytes, including short inputs, multilingual
 text, alternate line endings, and optional legacy fields.
 
+The exact report revision passed 7,769 CPU tests and 8,699 subtests.
+Across 24 batches it covered all 7,774 collected items from 253 files,
+with five Windows or optional-tool skips.
+Wheels on CPython 3.11–3.15 and a CPython 3.12 source install each
+ran the 26 documented examples and verified that nested edits leave
+the report and other exports intact. Both package formats reproduced
+across two clean builds. Report and Trust Map changes re-anchored
+382 existing mutation proofs. The hosted jobs were queued at the
+December 3 check.
+[Report snapshot revision](https://github.com/strmt7/TextForensics/commit/e309812cdf8b6034c8db10fa8ee2fcf0ab0bba61) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47222929355) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47222929343) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47222929424)
+
 The source provenance revision records the input digest for every v2
 slice and accepts expected commits for the four viewer sources. Live
 viewer metadata on December 3 reported the planned split totals for
@@ -652,7 +663,13 @@ and 20.547 ms.
    keep any independently recovered revision records with the
    qualification evidence. Split totals check the sampling plan, while
    the source input, corpus, and holdback digests identify the files used.
+   If the viewer stops serving a required revision, use its previously
+   verified cache. To support a future offline snapshot importer,
+   preserve the Hub commit and file digests, define row ordering for
+   each split, and compare sample offsets, raw row digests, and mapped
+   outputs with the viewer route on a permitted reference sample.
    [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest) · [Grouped corpus build and verification](probe-corpus/README.md#build-a-grouped-corpus)
+   [Hub snapshot documentation](https://huggingface.co/docs/huggingface_hub/guides/download#download-an-entire-repository)
 2. Compare exact assignments for small cohorts with deterministic sampled
    assignments for larger ones. Record the seed, computation budget,
    effective count, effect size, and raw and adjusted tail probabilities.
@@ -2335,13 +2352,19 @@ See [installation profiles](INSTALLATION.md) and
 
 The December 3 signature inventory checked 77 top-level Python export
 functions and 138 public methods declared on exported classes for
-structured argument and return descriptions. The next core docstring
-pass covers `get_version()`, the remaining calibration and registry
-return descriptions. The report and Trust Map interfaces now describe
-their serialized snapshots and the Trust Map lookup's attached result.
-For each remaining API, check the returned objects, missing-value
-behavior, and mutable references against the implementation.
+structured argument and return descriptions. The follow-up documents
+the package version fallback, calibration digests and eligibility checks,
+and evidence and validation registry lookups. The report and Trust Map
+interfaces describe their serialized snapshots and the Trust Map
+lookup's attached result. Continue checking missing-value behavior,
+mutable references, and errors alongside each caller's published contract.
 [Contributor docstring format](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md) · [Python API guide](PYTHON_API.md)
+
+The package version, calibration, evidence, and validation docstring
+changes preserve their executable syntax trees. The proof review
+re-anchored 764 entries and retained every existing proof ID and
+justification. The focused checks covered the artifact and registry
+contracts, mutation records, and runnable Python examples.
 
 The first documentation pass reviews the active contributor guide, plain
 bundle workflow, atomic outputs, and benchmark fingerprint APIs. The

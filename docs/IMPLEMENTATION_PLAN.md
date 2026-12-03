@@ -160,6 +160,12 @@ Create a manifest for a small, stable, license-compatible probe set:
 
 Store immutable hashes and provenance.
 
+The v1 corpus freezes eight slices. The opt-in v2 builder retains
+dataset-scoped source group identities and source input digests. Build
+it on the corpus host and measure grouping coverage before preparing
+an eligible baseline for operational use.
+[Frozen corpus guide](probe-corpus/README.md)
+
 ### Snapshots
 For local/versioned detectors and opt-in official provider APIs, record:
 - timestamp,
@@ -179,6 +185,13 @@ Measure:
 - changed/unknown provider version.
 
 Require multiple probes before declaring drift.
+
+The current score-shift rule screens longitudinal runs. Qualify and
+version a paired alert method using source groups where supported,
+stationary cohorts, prespecified drift scenarios, and retained
+assignment settings. Replay historical decisions with their recorded
+rule.
+[Paired alert qualification](CPU_RELEASE_HANDOFF.md#qualify-score-shift-alerts-for-paired-probes)
 
 ## P6 — forensic case files
 

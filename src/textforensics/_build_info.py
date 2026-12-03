@@ -548,12 +548,11 @@ def verify_build_identity(expected_commit: str | None = None) -> dict[str, Any]:
 
 
 def get_version() -> str:
-    """Return the installed package version without duplicating it in source code.
+    """Read the TextForensics distribution version.
 
-    Single source of version truth for the package (merged from
-    version.py, Phase 2 wave e). Distinct from _get_api_version()
-    above: no pyproject.toml fallback, and "0+unknown" (not "unknown")
-    when the package metadata is missing.
+    Returns:
+        The installed version from distribution metadata, or
+        ``0+unknown`` when the metadata is unavailable.
     """
     try:
         return version("textforensics")

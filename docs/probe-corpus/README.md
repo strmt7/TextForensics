@@ -186,3 +186,6 @@ revision. DetectRL-X records the verified digest of the complete local
 dataset file. The run's manifest-file digest identifies the source
 records along with the rest of the manifest. The corpus fingerprint
 continues to identify the selected items and their groups.
+The offline `--verify-only` command checks the published manifest,
+corpus, and holdback together. Retain the local input records if you
+need to audit the recorded source digests later.

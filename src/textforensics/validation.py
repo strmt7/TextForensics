@@ -1980,7 +1980,11 @@ class ValidationRegistry:
         return None
 
     def detector_ids(self) -> tuple[str, ...]:
-        """Return the sorted, distinct detector IDs in the registry."""
+        """List detectors represented by stored validation records.
+
+        Returns:
+            A sorted tuple of distinct detector IDs.
+        """
         return tuple(sorted({record.detector_id for record in self._records}))
 
     def matching(
