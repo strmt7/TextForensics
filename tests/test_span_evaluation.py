@@ -3,6 +3,7 @@
 import importlib
 from fractions import Fraction
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -98,3 +99,31 @@ def test_pinned_study_separates_abstention_failure_and_topic_flags(monkeypatch, 
     assert ai["matches"]["1/2"]["false_negative_intervals"] == 1
     assert ai["offsets"]["unmeasured_reference_intervals"] == 1
     assert outcome["rows_excluded_by_language"] == 1
+
+
+def test_window_diagnostic_separates_geometry_length_and_score(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    study = importlib.import_module("reproduce_llmtrace_window_diagnostic")
+    blocks = ["Short.", " ".join(["Neg"] * 20) + ".", " ".join(["Pos"] * 20) + "."]
+    text = "  " + "\r\n".join(blocks) + "\n  Outside"
+    spans = list(study.iter_sentence_spans(text, sentence_profile=study.LEGACY_SENTENCE_PROFILE))
+    assert study.window_spans(spans, 2) == [(spans[0][0], spans[1][1]), (spans[2][0], spans[3][1])]
+    first_window = study.window_spans(spans, 2)[0]
+    assert text[slice(*first_window)] == "\r\n".join(blocks[:2])
+
+    def score(snippet, *, include_robustness):
+        assert not include_robustness
+        assert snippet in blocks[1:]
+        return SimpleNamespace(score=0.9 if snippet == blocks[2] else 0.1)
+
+    monkeypatch.setattr(study, "analyze_text", score)
+    reference = [*spans[:3], (spans[3][0], spans[3][0] + 1)]
+    state, counts = study.observe_windows(text, reference, spans)
+
+    assert state == "flagged"
+    assert counts["reference_intervals"] == 4
+    assert counts["geometry_matches_at_1/2"] == 3
+    assert counts["length_eligible_matches_at_1/2"] == 2
+    assert counts["flagged_matches_at_1/2"] == 1
+    assert counts["windows_too_short"] == 2
+    assert counts["windows_human_like"] == counts["windows_ai_like"] == 1
