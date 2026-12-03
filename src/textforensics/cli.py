@@ -1089,6 +1089,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Recheck the recorded held-out native benchmark split against its original JSONL files.",
     )
     verify_cmd.add_argument(
+        "--rerun-native",
+        action="store_true",
+        help="Repeat the built-in CPU detector's verdicts on the supplied native split files.",
+    )
+    verify_cmd.add_argument(
         "--all",
         action="store_true",
         help="Run all available verifications and report.",
@@ -2599,6 +2604,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             calibration_artifact=calibration_artifact,
             benchmark_result=benchmark_result,
             native_split=tuple(args.native_split) if args.native_split else None,
+            rerun_native=args.rerun_native,
         )
         _write_json(None, report.to_dict())
         return EXIT_OK if report.overall_valid else EXIT_INCOMPLETE

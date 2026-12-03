@@ -12,7 +12,7 @@ import sys
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, Protocol, TextIO
 
 from textforensics.analysis_input import CANONICAL_LF
 from textforensics.atomic_io import write_text_output
@@ -27,8 +27,14 @@ OUTCOMES = ("ai_like", "human_like", "abstain", "failed")
 REFERENCE = Path(__file__).resolve().parents[1] / "docs" / "validation" / "opai-native-pilot.json"
 
 
+class DatasetRows(Protocol):
+    def rows(
+        self, dataset: str, config: str, split: str, *, offset: int, length: int
+    ) -> list[dict]: ...
+
+
 def write_split(
-    client: DatasetsServerClient,
+    client: DatasetRows,
     split: str,
     target: Path,
     *,

@@ -1,0 +1,56 @@
+{
+  "dataset_revision": "072c03c7051409346aaba05168d183cf6d863ee9",
+  "outcomes": [
+    "ai_like",
+    "human_like",
+    "abstain",
+    "failed"
+  ],
+  "reserved_sha256": "e7b771bdab0b76c7d51346223754fa6f0f936d44c236a7b783b6bbce14f6e37a",
+  "slices": {
+    "abstracts": {
+      "pairs": 128,
+      "evaluation_sha256": "a5baf57cce44c9d008c480cea053131f87f988cfb9055b1596d6ef18468b1e30",
+      "assignment_sha256": "1c3fd43dedd22e5ff8cfa92279612e7ba327ddb9f9533eb28069a3550271aaab",
+      "transitions": [
+        [0, 0, 0, 0],
+        [0, 44, 20, 0],
+        [0, 18, 46, 0],
+        [0, 0, 0, 0]
+      ]
+    },
+    "essays": {
+      "pairs": 128,
+      "evaluation_sha256": "9dfeee1feac48588da470307721c358fc3745dc4268cd802596cfa0332aa8925",
+      "assignment_sha256": "1c3fd43dedd22e5ff8cfa92279612e7ba327ddb9f9533eb28069a3550271aaab",
+      "transitions": [
+        [0, 0, 0, 0],
+        [0, 59, 3, 0],
+        [0, 37, 29, 0],
+        [0, 0, 0, 0]
+      ]
+    },
+    "news": {
+      "pairs": 128,
+      "evaluation_sha256": "49a5637ee448215f1670750ebc0d6cf97c3a737015c7c39a958db7e93741e997",
+      "assignment_sha256": "1c3fd43dedd22e5ff8cfa92279612e7ba327ddb9f9533eb28069a3550271aaab",
+      "transitions": [
+        [0, 0, 0, 0],
+        [0, 95, 8, 0],
+        [0, 12, 13, 0],
+        [0, 0, 0, 0]
+      ]
+    },
+    "reports": {
+      "pairs": 128,
+      "evaluation_sha256": "2b0512690545f028541db7474126f8e30819ebe1a8cf85e029a795dd531d6869",
+      "assignment_sha256": "1c3fd43dedd22e5ff8cfa92279612e7ba327ddb9f9533eb28069a3550271aaab",
+      "transitions": [
+        [0, 0, 0, 0],
+        [0, 20, 7, 0],
+        [0, 19, 82, 0],
+        [0, 0, 0, 0]
+      ]
+    }
+  }
+}

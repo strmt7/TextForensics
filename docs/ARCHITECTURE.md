@@ -25,27 +25,27 @@ The case records the policy, assessment instant and proof digest. A holder
 with the same inputs can reproduce its Trust Map on another installation.
 [Configuration and replay](OPERATIONS.md#configuring-evidence-for-a-service)
 
-At `77cd3c4` the source census parsed, tokenized and compiled all 388
-tracked Python files (269,510 lines). These include 64 package files
-(59,343 lines), 52 engineering scripts (37,117), 270 test files (172,650),
+At `334685c` the source census parsed, tokenized and compiled all 388
+tracked Python files (270,853 lines). These include 64 package files
+(59,840 lines), 52 engineering scripts (37,186), 270 test files (173,427),
 the build entry point (392) and the documentation configuration (8).
-All 107 JSON files, the JSONL fixture, seven TOML files, 25 YAML files,
+All 109 JSON files, the JSONL fixture, seven TOML files, 25 YAML files,
 six JavaScript files and the browser template passed their syntax checks.
 The installed browser tests exercised the template and stylesheet at
 desktop and mobile widths. The census covers file structure. Runtime
 and compatibility checks exercise particular paths through those files.
-[Source checkpoint](https://github.com/strmt7/TextForensics/commit/77cd3c416462e87d296b32601b3c4372179fbc0a)
+[Source checkpoint](https://github.com/strmt7/TextForensics/commit/334685c2204fa3adc9b1634cf41b48bac1344d3d)
 
-The package has 175 distinct internal import edges at module or class
+The package has 178 distinct internal import edges at module or class
 scope, including conditional imports, with no cycle. Including imports
-inside functions gives 222 edges and one mutually reachable group of 11
+inside functions gives 225 edges and one mutually reachable group of 11
 modules spanning analysis input, benchmarking, calibration, cases,
 detectors, the ledger, policy, schemas, trust, validation and verification.
-The CLI parser (866 lines), web app factory (804) and CLI dispatcher
-(573) are substantial user-facing entry points. Keep command inputs,
+The CLI parser (891 lines), web app factory (804) and CLI dispatcher
+(576) are substantial user-facing entry points. Keep command inputs,
 outputs and exit codes covered when extracting behavior from them.
 
-The clean CPython 3.12.3 suite on that checkpoint passed 7,502 tests
+The clean CPython 3.12.3 coverage run at `77cd3c4` passed 7,502 tests
 and 8,679 subtests with five skips. Parent-process coverage exercised
 21,175 of 23,878 package statements (88.68%) and 8,057 of 9,710 branches
 (82.98%). The CLI had 173 uncovered statements. The report builder

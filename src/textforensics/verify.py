@@ -771,7 +771,10 @@ def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
 
 
 def verify_benchmark(
-    result: dict[str, Any], *, native_split: tuple[str | Path, str | Path] | None = None
+    result: dict[str, Any],
+    *,
+    native_split: tuple[str | Path, str | Path] | None = None,
+    rerun_native: bool = False,
 ) -> dict[str, Any]:
     """Re-derive benchmark and threshold evaluation rates from stored counts.
 
@@ -797,6 +800,9 @@ def verify_benchmark(
         Original development and evaluation JSONL files, in that order. For
         a held-out native verdict benchmark, repeat the sample and source-group
         comparison and check both file digests against the stored proof.
+    rerun_native:
+        Run the exact built-in CPU adapter on the verified evaluation file
+        and compare its aggregate result with the supplied benchmark.
 
     Returns
     -------
@@ -817,6 +823,8 @@ def verify_benchmark(
         }
 
     schema = result.get("schema", "textforensics.benchmark-result/v1")
+    if rerun_native:
+        return _verify_native_observations(result, native_split)
     if schema == "textforensics.paired-native-verdict-benchmark/v1":
         return _verify_paired_native_benchmark(result, native_split)
     if native_split is not None and schema != "textforensics.native-verdict-benchmark/v2":
@@ -1129,6 +1137,57 @@ def _native_split_errors(proof: Any, evaluation_hash: str, attempts: int) -> lis
     return errors
 
 
+def _verify_native_observations(
+    result: dict[str, Any], native_split: tuple[str | Path, str | Path] | None
+) -> dict[str, Any]:
+    from .benchmark import benchmark_native_jsonl
+    from .detectors import BuiltinHeuristicDetector
+
+    if native_split is None:
+        return {
+            "valid": False,
+            "errors": ["detector replay requires the original split files"],
+            "recomputed_metrics": {},
+            "native_observations": "not_checked",
+        }
+    report = verify_benchmark(result, native_split=native_split)
+    report["native_observations"] = "not_checked"
+    if not report["valid"]:
+        return report
+
+    paired = result["schema"] == "textforensics.paired-native-verdict-benchmark/v1"
+    base = result["benchmark"] if paired else result
+    detector = BuiltinHeuristicDetector()
+    if any(
+        base[key] != getattr(detector, key)
+        for key in ("detector_id", "detector_version", "detector_family")
+    ):
+        report["native_observations"] = "unavailable"
+        report["errors"].append(
+            "the recorded detector does not match the available built-in adapter"
+        )
+    else:
+        try:
+            measured = benchmark_native_jsonl(
+                native_split[1],
+                detector=detector,
+                development_path=native_split[0],
+                analysis_profile=base["analysis_profile"],
+                pair_by=result["pair_by"] if paired else None,
+            )
+        except (ValueError, OSError):
+            report["native_observations"] = "unavailable"
+            report["errors"].append("could not measure the verified split again")
+        else:
+            if measured == result:
+                report["native_observations"] = "reproduced"
+            else:
+                report["native_observations"] = "mismatch"
+                report["errors"].append("detector replay did not reproduce the benchmark artifact")
+    report["valid"] = not report["errors"]
+    return report
+
+
 def _verify_paired_native_benchmark(
     result: dict[str, Any], native_split: tuple[str | Path, str | Path] | None
 ) -> dict[str, Any]:
@@ -1332,6 +1391,7 @@ def verify_all(
     benchmark_result: dict[str, Any] | None = None,
     *,
     native_split: tuple[str | Path, str | Path] | None = None,
+    rerun_native: bool = False,
 ) -> VerificationReport:
     """Run all verifications and return a consolidated report.
 
@@ -1363,9 +1423,11 @@ def verify_all(
         results.append(report.calibration)
 
     if benchmark_result is not None:
-        report.benchmark = verify_benchmark(benchmark_result, native_split=native_split)
+        report.benchmark = verify_benchmark(
+            benchmark_result, native_split=native_split, rerun_native=rerun_native
+        )
         results.append(report.benchmark)
-    elif native_split is not None:
+    elif native_split is not None or rerun_native:
         report.benchmark = {
             "valid": False,
             "errors": ["original split files require a benchmark result"],

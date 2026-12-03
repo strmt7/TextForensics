@@ -335,8 +335,11 @@ read when assigning the pairs.
 
 Offline verification checks all 16 cells against the class totals. With
 the two original files, it also checks the split and the assignment of
-evaluation rows to each other. Reproducing the individual verdicts requires
-running the recorded detector. Pairing describes the supplied source
+evaluation rows to each other. Append `--rerun-native` to rerun the available built-in CPU adapter. This
+checks the complete aggregate artifact, including transitions that could
+differ while preserving the same marginal counts. Read
+`native_observations` for the outcome. An unavailable detector or a
+difference leaves the requested verification incomplete. Pairing describes the supplied source
 field. Population-level uncertainty also depends on the sampling design.
 
 #### OpAI-Bench endpoint pilot
@@ -391,6 +394,44 @@ paired benchmark. The verifier can check its arithmetic offline.
 python scripts/reproduce_native_opai.py --paired-output pairs.json
 textforensics verify --benchmark pairs.json
 textforensics verify --benchmark docs/validation/opai-native-pilot.json
+```
+
+#### Follow-up on 512 previously unused sources
+
+The follow-up selected 128 pairs per domain from the same pinned upstream
+test split. It used 160 evenly spaced blocks of eight trajectories and
+excluded source identifiers found in either pilot file. Within each domain,
+it selected the 128 smallest seeded hashes of the remaining identifiers
+before calling the detector. An initial 96-block design had fewer than
+128 eligible pairs in two domains, so the sampling frame was expanded
+before scoring. Each domain passed sample and source-group overlap
+checks against the two earlier pilot files combined.
+
+| Upstream domain | Pairs | Human-like among human seeds | Human-like among edited endpoints | Verdict changed |
+|---|---:|---:|---:|---:|
+| Abstracts | 128 | 64 | 62 | 38 |
+| Essays | 128 | 62 | 96 | 40 |
+| News | 128 | 103 | 107 | 20 |
+| Reports | 128 | 27 | 39 | 26 |
+| **All** | **512** | **256** | **304** | **124** |
+
+There were zero AI-like verdicts and zero failed detector calls in either
+reference class. Remaining outcomes were abstentions. At 128 human seeds
+per domain, the one-sided 95% exact binomial upper limit after zero flags
+is about 2.31% if the sources are independent. This remains above a 1%
+ceiling. The native decision rule also had zero recall on these edited
+endpoints. Broader claims require independent corpora and a prospectively
+specified decision rule.
+[Follow-up transition matrices and evaluation digests](validation/opai-native-extension.json) · [Pinned OpAI-Bench source](https://huggingface.co/datasets/OpAI-Bench1/OpAI-Bench/tree/072c03c7051409346aaba05168d183cf6d863ee9/viewer/default)
+
+Install `pyarrow` and run the reproduction on a CPU. It verifies the pinned
+Parquet digests, reconstructs the earlier pilot files, runs the detector
+on the new files, and checks each transition again through native replay.
+Use `--shards DIRECTORY` to reuse the verified downloads across runs.
+
+```bash
+python -m pip install pyarrow
+python scripts/reproduce_native_opai_extension.py
 ```
 
 ### 3.6 Qualifying native false-positive evidence

@@ -108,6 +108,21 @@ archived case. The regression test crosses a corpus and version change
 separated by one microsecond.
 [Probe summary commands](OBSERVATORY.md#cli-reference)
 
+The CLI v3 checkpoint `bb3e80e` passed 7,530 tests and 8,692 subtests with
+five skips. All six installations created v3 reports and replayed JSON
+and ZIP cases with the original registry and probe summary. The installed
+service suite on CPython 3.12 passed all seven tests across the configured
+HTTP, browser, streaming and MCP paths.
+
+The follow-up measured 512 previously unused OpAI-Bench source pairs.
+The adapter again produced zero AI-like verdicts in both classes, and
+124 pairs changed between human-like and abstained. The exact zero-event
+upper limit per 128 human seeds is about 2.31% under independence, above
+a 1% ceiling. Paired replay now reruns the CPU adapter to check the full
+outcome matrix. The study is a baseline for planning the next detector
+experiment. Reproduce it from the pinned Parquet shards.
+[Follow-up sampling, measurements and reproduction](CALIBRATION.md#follow-up-on-512-previously-unused-sources)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.

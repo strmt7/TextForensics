@@ -435,3 +435,91 @@ def test_paired_cli_writes_replayable_artifact_and_retains_it_on_invalid_input(t
     error = subprocess.run(measure, capture_output=True)
     assert error.returncode != 0 and b"repeats" in error.stderr
     assert output.read_bytes() == archived
+
+
+def test_native_replay_recomputes_joint_outcomes_even_when_margins_match(tmp_path):
+    evaluation, development, output = (
+        tmp_path / name for name in ("pairs.jsonl", "dev.jsonl", "out.json")
+    )
+    rows = [
+        {"text": "Short original notes.", "label": "human", "source_document_id": "short"},
+        {"text": "Short revised notes.", "label": "ai", "source_document_id": "short"},
+        {
+            "text": "I wrote the results in the station notebook after reading the two instruments. "
+            * 9,
+            "label": "human",
+            "source_document_id": "long",
+        },
+        {
+            "text": "We counted the samples again before writing the measurements in the station notebook. "
+            * 12,
+            "label": "ai",
+            "source_document_id": "long",
+        },
+    ]
+    evaluation.write_text("\n".join(map(json.dumps, rows)))
+    development.write_text('{"text":"Disjoint reference document."}')
+    files = (development, evaluation)
+    observed = benchmark_native_jsonl(
+        evaluation,
+        development_path=development,
+        pair_by="source_document_id",
+        analysis_profile=CANONICAL_LF,
+    )
+    assert (
+        observed["transitions"]["ai_like"]["ai_like"]
+        == observed["transitions"]["abstain"]["abstain"]
+        == 1
+    )
+    assert (
+        verify_benchmark(observed, native_split=files, rerun_native=True)["native_observations"]
+        == "reproduced"
+    )
+    assert (
+        verify_benchmark(observed["benchmark"], native_split=files, rerun_native=True)[
+            "native_observations"
+        ]
+        == "reproduced"
+    )
+    assert not verify_benchmark(observed, rerun_native=True)["valid"]
+
+    changed = deepcopy(observed)
+    changed["transitions"]["ai_like"].update(ai_like=0, abstain=1)
+    changed["transitions"]["abstain"].update(ai_like=1, abstain=0)
+    assert verify_benchmark(changed, native_split=files)["valid"]
+    replay = verify_benchmark(changed, native_split=files, rerun_native=True)
+    assert not replay["valid"] and replay["native_observations"] == "mismatch"
+    assert replay["split_files"] == replay["pair_files"] == "verified"
+
+    changed = deepcopy(observed)
+    changed["benchmark"]["detector_version"] = "historical"
+    assert (
+        verify_benchmark(changed, native_split=files, rerun_native=True)["native_observations"]
+        == "unavailable"
+    )
+    assert (
+        verify_benchmark(observed, native_split=files[::-1], rerun_native=True)[
+            "native_observations"
+        ]
+        == "not_checked"
+    )
+
+    output.write_text(json.dumps(observed))
+    cli = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "verify",
+        "--benchmark",
+        str(output),
+        "--native-split",
+        str(development),
+        str(evaluation),
+        "--rerun-native",
+    ]
+    success = subprocess.run(cli, check=True, capture_output=True)
+    assert json.loads(success.stdout)["benchmark"]["native_observations"] == "reproduced"
+    output.write_text(json.dumps(changed))
+    incomplete = subprocess.run(cli, capture_output=True)
+    assert incomplete.returncode == 2
+    assert json.loads(incomplete.stdout)["benchmark"]["native_observations"] == "unavailable"
