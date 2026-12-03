@@ -4,13 +4,18 @@ import json
 import math
 import subprocess
 import sys
+from decimal import Decimal, localcontext
 
 import pytest
 
 from tests.test_native_verdict_benchmark import CategoricalFixture
 from textforensics import native_assessment
 from textforensics.benchmark import benchmark_native_jsonl
-from textforensics.native_assessment import _binomial_lower_tail, assess_native_operating_point
+from textforensics.native_assessment import (
+    _binomial_lower_tail,
+    _binomial_upper_tail,
+    assess_native_operating_point,
+)
 
 
 def _holdout(tmp_path, count=3, *, human="human_like", ai="ai_like", change=None):
@@ -60,6 +65,27 @@ def test_binomial_tail_matches_direct_sums_on_both_sides_of_the_mode():
                 )
 
 
+def test_binomial_upper_tail_preserves_small_probabilities():
+    assert _binomial_upper_tail(0, 7, 0) == 1.0
+    assert _binomial_upper_tail(1, 7, 0) == 0.0
+    assert _binomial_upper_tail(7, 7, 1) == 1.0
+    with localcontext(prec=100):
+        for total in (1, 7, 40):
+            for rate in (1e-20, 1e-16, 0.01, 0.3, 0.5, 0.99):
+                probability = Decimal.from_float(rate)
+                failure = 1 - probability
+                for events in range(total + 1):
+                    reference = float(
+                        sum(
+                            math.comb(total, i) * probability**i * failure ** (total - i)
+                            for i in range(events, total + 1)
+                        )
+                    )
+                    assert _binomial_upper_tail(events, total, rate) == pytest.approx(
+                        reference, rel=1e-12, abs=math.ulp(reference)
+                    )
+
+
 def test_predeclared_family_budget_changes_the_false_positive_check(tmp_path):
     paths = _holdout(tmp_path, 512)
     paired = _measure(paths, CategoricalFixture())
@@ -74,6 +100,24 @@ def test_predeclared_family_budget_changes_the_false_positive_check(tmp_path):
     assert multiple["per_check_alpha"] == 0.05 / 16
     assert not multiple["checks"]["human_false_positive_rate"]["passed"]
     assert multiple["checks"]["ai_recall"]["passed"]
+
+
+def test_tiny_positive_floors_do_not_round_the_null_probability_to_zero(tmp_path):
+    paths = _holdout(tmp_path)
+    assessed = _assess(
+        _measure(paths, CategoricalFixture()),
+        paths,
+        human_fpr_ceiling=1,
+        minimum_ai_recall=1e-20,
+        minimum_decision_coverage=1e-20,
+        alpha=1e-62,
+    )
+
+    assert assessed["outcome"] == "criteria_not_met"
+    for name in ("ai_recall", "human_decision_coverage", "ai_decision_coverage"):
+        check = assessed["checks"][name]
+        assert check["p_value"] == pytest.approx(1e-60, rel=1e-12, abs=0)
+        assert check["passed"] is False
 
 
 @pytest.mark.parametrize(

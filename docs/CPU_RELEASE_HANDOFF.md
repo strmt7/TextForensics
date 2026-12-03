@@ -2549,6 +2549,15 @@ tests. Replaying the four OpAI-Bench assessments reproduced their exact
 files and the same `criteria_not_met` outcomes.
 [Operating-point replay](PYTHON_API.md#replay-a-paired-operating-point-assessment)
 
+The native assessment computes the upper tail from the supplied rate
+when reflecting it would lose precision. A tiny positive recall and
+coverage floor previously produced zero p-values and a passing outcome
+at a smaller significance level. The regression now measures the
+positive tail and rejects the criterion. A 100-digit Decimal reference
+checks the implementation across central, extreme, and subnormal
+probabilities. The focused suites passed 55 tests, and all four archived
+assessments again reproduced byte for byte.
+
 The calibration guide also gives six fixed-size planning examples for
 nonzero human false-positive rates. Each uses the production test's
 per-criterion significance level and an 80% lower bound for every

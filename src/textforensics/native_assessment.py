@@ -20,6 +20,16 @@ from .verify import verify_benchmark
 NATIVE_ASSESSMENT_SCHEMA = "textforensics.native-operating-point-assessment/v1"
 
 
+def _binomial_mass(events: int, total: int, rate: float) -> float:
+    return math.exp(
+        math.lgamma(total + 1)
+        - math.lgamma(events + 1)
+        - math.lgamma(total - events + 1)
+        + events * math.log(rate)
+        + (total - events) * math.log1p(-rate)
+    )
+
+
 def _binomial_lower_tail(events: int, total: int, rate: float) -> float:
     """Return P(X <= events) for a binomial variable, including point masses."""
     if events >= total or rate == 0:
@@ -32,17 +42,37 @@ def _binomial_lower_tail(events: int, total: int, rate: float) -> float:
     # the distribution where successive probabilities only get smaller.
     if events >= (total + 1) * rate:
         return 1.0 - _binomial_lower_tail(total - events - 1, total, 1.0 - rate)
-    term = math.exp(
-        math.lgamma(total + 1)
-        - math.lgamma(events + 1)
-        - math.lgamma(total - events + 1)
-        + events * math.log(rate)
-        + (total - events) * math.log1p(-rate)
-    )
+    term = _binomial_mass(events, total, rate)
     probability = term
     odds = (1.0 - rate) / rate
     for event in range(events, 0, -1):
         term *= (event / (total - event + 1)) * odds
+        updated = probability + term
+        if updated == probability:
+            break
+        probability = updated
+    return min(1.0, probability)
+
+
+def _binomial_upper_tail(events: int, total: int, rate: float) -> float:
+    """Return P(X >= events) without losing a small positive null rate."""
+    reflected = 1.0 - rate
+    if 1.0 - reflected == rate:
+        return _binomial_lower_tail(total - events, total, reflected)
+    if events == 0:
+        return 1.0
+    if events == 1:
+        return -math.expm1(total * math.log1p(-rate))
+    if events < (total + 1) * rate:
+        return 1.0 - _binomial_lower_tail(events - 1, total, rate)
+
+    # Reflection would round the null rate. Sum the decreasing upper
+    # flank using the original rate.
+    term = _binomial_mass(events, total, rate)
+    probability = term
+    odds = rate / reflected
+    for event in range(events, total):
+        term *= ((total - event) / (event + 1)) * odds
         updated = probability + term
         if updated == probability:
             break
@@ -172,7 +202,7 @@ def assess_native_operating_point(
             p_value = (
                 _binomial_lower_tail(events, pair_count, threshold)
                 if upper
-                else _binomial_lower_tail(pair_count - events, pair_count, 1 - threshold)
+                else _binomial_upper_tail(events, pair_count, threshold)
             )
         checks[name] = {
             "numerator": events,
