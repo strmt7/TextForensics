@@ -7,19 +7,19 @@ fields, detector behavior, or benchmark evidence.
 
 ## Set up the checkout
 
-Create a virtual environment using a supported version of Python. Then
-install the development extra and run the test suite.
+Create a virtual environment using a supported version of Python.
 
 ```bash
 python -m venv .venv
+```
 
-# macOS and Linux
-source .venv/bin/activate
+Activate it for your shell before running the suite. Some integration
+tests launch `textforensics` using the executable on `PATH`.
+[Virtual environment activation](docs/INSTALLATION.md#pip--virtualenv)
 
-# Windows PowerShell
-# .venv\Scripts\Activate.ps1
-
+```bash
 python -m pip install -e ".[dev]"
+textforensics --version
 python -m pytest tests/
 ```
 

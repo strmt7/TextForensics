@@ -28,13 +28,18 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 diagnostics checkpoint passed 7,642 CPU tests and
-8,753 subtests with five Windows or optional-tool skips. Its
-installed matrix covered wheels on Python 3.11–3.15 and a source install
-on Python 3.12. All 18 packaged schemas, strict package metadata, and the
-Sphinx build passed. Two clean builds produced identical wheel and source
-archive bytes for that source revision.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/f1ab2f295ecefc6604bbaa41dd51f2087b871386)
+The December 3 diagnostics checkpoint passed 7,645 CPU tests and
+8,753 subtests with five Windows or optional-tool skips. All 33 claims
+passed and regenerated the report card byte for byte. Its installed
+matrix covered wheels on Python 3.11–3.15 and a source install on
+Python 3.12. All 18 schemas were present, strict package metadata passed,
+and two clean builds produced identical wheel and source archive bytes.
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/9c69f8d1ebaa0b45a9500b042652f17d9ebf6263)
+
+The later registry and planning documentation checkpoint also produced
+byte-identical distributions. Its six installed variants ran all 13
+guide examples, and Sphinx built with warnings treated as errors.
+[Verified documentation revision](https://github.com/strmt7/TextForensics/commit/0a6718cae72d702db093a029dadecf29eba33d8a)
 
 ### Archive publication qualification
 
@@ -1878,7 +1883,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 304 local links and headings. The
+The active Markdown audit checked 305 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
