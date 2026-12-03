@@ -1831,6 +1831,7 @@ def test_sample_only_proof_requires_explicit_diagnostic_mode(tmp_path, legacy):
         ("training-source", "evaluation-source"),
         ("training-source", None),
         (None, "evaluation-source"),
+        (None, None),
     ],
 )
 def test_normalized_text_overlap_with_different_source_ids(tmp_path, training_id, evaluation_id):

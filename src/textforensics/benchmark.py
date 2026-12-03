@@ -436,27 +436,21 @@ def _split_text_and_groups(row: Any, line_number: int) -> tuple[str, list[str]]:
     return text, groups
 
 
-def _sample_and_group_hashes(
-    path: Path,
-    *,
-    strict: bool = True,
-    group_pairs: set[tuple[str, bytes]] | None = None,
-) -> tuple[list[str], list[str], int, list[str], str]:
-    """Hash every row of a JSONL file at sample and group level.
+@dataclass(slots=True)
+class _SplitSamples:
+    samples: set[bytes]
+    normalized_texts: set[bytes]
+    source_links: set[tuple[bytes, bytes]]
+    count: int
+    errors: list[str]
+    digest: str
 
-    Returns ``(sample_hashes, group_hashes, valid_row_count, errors, dataset_sha)``.
-    A sample hash covers the raw ``text`` only, so relabelling a row
-    does not hide it. The primary group uses the source identifier
-    (``source_document_id`` / ``document_id`` /
-    ``source_id`` / ``group_id``) when present and normalized text otherwise.
-    When supplied, ``group_pairs`` links every declared group identifier
-    to the row's whitespace/case-normalized text hash. The returned list
-    retains one primary hash per row for existing fingerprint callers.
-    In strict mode an unparseable line raises. In lenient mode it is skipped
-    and recorded in ``errors``.
-    """
-    sample_hashes: list[str] = []
-    group_hashes: list[str] = []
+
+def _sample_and_group_hashes(path: Path, *, strict: bool = True) -> _SplitSamples:
+    """Collect unique sample hashes and source links alongside row counts."""
+    sample_hashes: set[bytes] = set()
+    normalized_texts: set[bytes] = set()
+    source_links: set[tuple[bytes, bytes]] = set()
     errors: list[str] = []
     count = 0
     digest = hashlib.sha256()
@@ -479,32 +473,23 @@ def _sample_and_group_hashes(
                     raise
                 errors.append(f"{exc}; skipped")
                 continue
-            sample_hashes.append(_compute_content_hash(text))
+            sample_hashes.add(bytes.fromhex(_compute_content_hash(text)))
             normalized = _normalize_text_for_group(text)
-            row_groups = [
-                hashlib.sha256(
-                    json.dumps(
-                        {"group": group_key},
-                        sort_keys=True,
-                        separators=(",", ":"),
-                        ensure_ascii=False,
-                    ).encode("utf-8")
-                ).hexdigest()
-                for group_key in group_keys or [f"text:{normalized}"]
-            ]
-            group_hashes.append(row_groups[0])
-            if group_pairs is not None:
-                normalized_hash = hashlib.sha256(normalized.encode("utf-8")).digest()
-                group_pairs.update((group, normalized_hash) for group in row_groups)
+            normalized_hash = hashlib.sha256(normalized.encode("utf-8")).digest()
+            normalized_texts.add(normalized_hash)
+            source_links.update(
+                (hashlib.sha256(key.encode("utf-8")).digest(), normalized_hash)
+                for key in group_keys
+            )
             count += 1
-    return sample_hashes, group_hashes, count, errors, digest.hexdigest()
+    return _SplitSamples(
+        sample_hashes, normalized_texts, source_links, count, errors, digest.hexdigest()
+    )
 
 
-def _shared_source_components(
-    training: set[tuple[str, bytes]], evaluation: set[tuple[str, bytes]]
-) -> int:
+def _shared_source_components(training: _SplitSamples, evaluation: _SplitSamples) -> int:
     """Count connected source groups that contain text from both splits."""
-    first_text: dict[str, bytes] = {}
+    first_text: dict[bytes, bytes] = {}
     parents: dict[bytes, bytes] = {}
 
     def root(text: bytes) -> bytes:
@@ -515,14 +500,17 @@ def _shared_source_components(
             text = parent
         return text
 
-    for pairs in (training, evaluation):
-        for group, text in pairs:
+    for split in (training, evaluation):
+        for group, text in split.source_links:
             previous = first_text.setdefault(group, text)
             if previous != text:
                 left, right = root(previous), root(text)
                 if left != right:
                     parents[right] = left
-    return len({root(text) for _, text in training} & {root(text) for _, text in evaluation})
+    return len(
+        {root(text) for text in training.normalized_texts}
+        & {root(text) for text in evaluation.normalized_texts}
+    )
 
 
 def prove_disjointness(
@@ -574,13 +562,9 @@ def prove_disjointness(
             group_overlap_count=-1,
             errors=(f"Could not hash evaluation file: {exc}",),
         )
-    train_group_pairs: set[tuple[str, bytes]] = set()
-    eval_group_pairs: set[tuple[str, bytes]] = set()
     try:
-        train_samples, _, train_count, train_errors, sampled_sha = _sample_and_group_hashes(
-            training_path, strict=strict, group_pairs=train_group_pairs
-        )
-        if sampled_sha != training_hash:
+        training = _sample_and_group_hashes(training_path, strict=strict)
+        if training.digest != training_hash:
             raise DatasetFormatError(
                 "Training dataset changed between fingerprinting and sampling."
             )
@@ -597,10 +581,8 @@ def prove_disjointness(
             errors=(f"Could not read training samples: {exc}",),
         )
     try:
-        eval_samples, _, eval_count, eval_errors, sampled_sha = _sample_and_group_hashes(
-            evaluation_path, strict=strict, group_pairs=eval_group_pairs
-        )
-        if sampled_sha != evaluation_hash:
+        evaluation = _sample_and_group_hashes(evaluation_path, strict=strict)
+        if evaluation.digest != evaluation_hash:
             raise DatasetFormatError(
                 "Evaluation dataset changed between fingerprinting and sampling."
             )
@@ -609,28 +591,31 @@ def prove_disjointness(
             schema=DISJOINTNESS_PROOF_V2,
             status="unknown",
             overlap_count=-1,
-            training_count=train_count,
+            training_count=training.count,
             evaluation_count=0,
             training_hash=training_hash,
             evaluation_hash=evaluation_hash,
             group_overlap_count=-1,
             errors=(f"Could not read evaluation samples: {exc}",),
         )
-    errors = tuple(train_errors + eval_errors)
-    if train_count == 0 or eval_count == 0:
+    errors = tuple(training.errors + evaluation.errors)
+    if training.count == 0 or evaluation.count == 0:
         return DisjointnessProof(
             schema=DISJOINTNESS_PROOF_V2,
             status="unknown",
             overlap_count=-1,
-            training_count=train_count,
-            evaluation_count=eval_count,
+            training_count=training.count,
+            evaluation_count=evaluation.count,
             training_hash=training_hash,
             evaluation_hash=evaluation_hash,
             group_overlap_count=-1,
             errors=errors + ("An empty dataset cannot prove disjointness.",),
         )
-    overlap = len(set(train_samples) & set(eval_samples))
-    group_overlap = _shared_source_components(train_group_pairs, eval_group_pairs)
+    overlap = len(training.samples & evaluation.samples)
+    # Exact sample hashes are no longer needed while linking source groups.
+    training.samples.clear()
+    evaluation.samples.clear()
+    group_overlap = _shared_source_components(training, evaluation)
     status = "unknown" if errors else "verified"
     if overlap or group_overlap:
         status = "contaminated"
@@ -638,8 +623,8 @@ def prove_disjointness(
         schema=DISJOINTNESS_PROOF_V2,
         status=status,
         overlap_count=overlap,
-        training_count=train_count,
-        evaluation_count=eval_count,
+        training_count=training.count,
+        evaluation_count=evaluation.count,
         training_hash=training_hash,
         evaluation_hash=evaluation_hash,
         group_overlap_count=group_overlap,
