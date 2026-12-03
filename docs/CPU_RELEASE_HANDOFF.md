@@ -174,6 +174,10 @@ reference-class totals against the recorded attempts. The original bytes
 and source split can agree even when a result puts observations in the
 wrong class. The verifier reports a mismatch for inconsistent labels or
 counts. A separate detector rerun checks the actual verdicts.
+On a synthetic 20,000-row evaluation, the median local split check took
+0.279 seconds versus 0.240 seconds before the change, over six trials
+per revision. The check rereads the held-out file to validate its labels
+and confirm its digest after the split comparison.
 [Native benchmark verification](CALIBRATION.md#35-measuring-detector-native-decisions)
 
 The clean `6392e12` checkout passed 7,537 tests and 8,692 subtests with five
@@ -193,6 +197,21 @@ preserved aggregate counts, vocabulary and both outlier methods. In a separate
 13.74 MB to 4.09 MB. The analyzer retains compact document counts and derives
 the vocabulary from its term counter.
 [Corpus regression tests](../tests/test_corpus_analyzer.py)
+
+The clean `7d6dc80` checkout passed 7,543 CPU tests and 8,692 subtests with
+six skips. Two skips were Windows-only, three required an optional tool,
+and the live dependency-closure test could not reach PyPI. The source
+census parsed, tokenized and compiled 392 Python files (271,900 lines).
+Sphinx built with warnings treated as errors.
+
+Two builds of `7d6dc80` produced identical wheels and source archives.
+Clean wheel installs on Python 3.11–3.15 and a source install on 3.12
+reproduced the case, benchmark and corpus checks. The installed 3.12 wheel
+reproduced both transfer and wrapping studies and passed all seven HTTP,
+browser, MCP and CLI evidence integration tests. A local container built
+from the exact wheel and cached pinned dependencies passed its health,
+v3 HTTP report, case export and replay checks.
+[CPU code checkpoint](https://github.com/strmt7/TextForensics/commit/7d6dc8066bbb6c17161f6ff05c2d83b3f89bd30e)
 
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
@@ -883,6 +902,44 @@ error allocation before recalculating sample sizes. The counts apply under
 the binomial sampling model. A matched analysis that targets changes on the
 same sources needs its own decision rule and uncertainty estimate.
 [NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm) · [SciPy binomial distribution](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binom.html)
+
+##### Independent sources for an editing evaluation
+
+| Source | Available evidence | Use in the next study |
+|---|---|---|
+| GEN | The pinned card links human, directly generated and edited records by `prompt_id`. The editing cohort groups its variants through `seed_id` and supplies the original seed text. The card defines at most 980 seed IDs across the editing cohort. The released dataset is CC BY-NC 4.0, with underlying human texts retaining their source terms. | Consider a permitted noncommercial transfer study. Group all variants together and use the edited seed count when checking whether each domain can support a claim. Use direct generation as its own comparison. [Pinned dataset card](https://huggingface.co/datasets/szyszy/GEN/blob/a0f143c1ae9c35b684898a5f9c0ab6efb49be486/README.md) |
+| APT-Eval | The pinned card lists originals and polished texts and declares MIT. The paper traces the originals to MixSet and reports only 50 human documents per domain across six domains. | Verify the upstream human-text terms before processing the source data. The paper's 50 originals per domain support a diagnostic comparison. Even zero flags in all 50 leave a one-sided 95% upper limit of 5.82%. [Pinned dataset card](https://huggingface.co/datasets/smksaha/apt-eval/blob/1a183126ec24791c14c3a3254e8cdb5c58935d27/README.md) · [Paper, section 2.1](https://aclanthology.org/2025.findings-acl.1303/) |
+| WATTLE | The pinned project supplies a dataset card and a manifest with per-file hashes. Its repository omits the CSV files. The split is by source page URL and the study separately checks host-disjoint sensitivity. | Obtain a permitted copy matching its manifest. Keep continuation, editing and rewriting in separate slices. Use host grouping when estimating transfer to unseen sites. [Pinned dataset documentation](https://github.com/OlegHSE/PAWN-in-the-Wild/tree/7978484b58340a9b476620152d13578bddc0e73a/data/wattle) |
+
+Start with a source manifest containing the immutable release, permission
+terms, input file hashes, editing operation, language, genre, original
+document group and upstream source locator. Count distinct groups per
+proposed slice before fitting or running a candidate. Check shared sources
+across corpora as well as within each split. A publisher's row ID can
+refer to a single rewrite, while the parent ID identifies the writing
+that gives rise to a whole family. Grouped splits and intervals should
+use the parent or another prespecified independence unit. When a coverage
+gate depends on human judgment, preserve the original annotation scope
+and count adjudicated outcomes separately.
+
+Use the frozen built-in detector first for a baseline and report every
+observed decision, abstention and failure. Any threshold training belongs
+in the development split. Store aggregate outcomes and digests, then run
+the existing verifier against the two original split files. Qualify only
+the domains that meet the prospective false-positive, recall, coverage
+and provenance requirements.
+
+The current declared condition `mixed` covers mixed-origin input at a
+coarse level. The v3 Trust Map stores and cites `LLM-edited` records, and
+the current condition mapping cannot select them for support. Carry the
+original writer category and the editing actor through a versioned
+condition and evidence contract before qualifying either direction of
+editing. Define both fields in the relevant schema, add one matching rule
+used by the report surfaces, and give new scoped records an explicit
+operating point. Test a human original revised by AI, an AI original
+revised by a human, and an unknown original with identical length and
+genre. Then replay older cases with their recorded condition version.
+[Current record mapping](../src/textforensics/validation.py) · [Condition extraction](../src/textforensics/conditions.py)
 
 ### 5. Use one verified installed artifact in the release inputs
 
