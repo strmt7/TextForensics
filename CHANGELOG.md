@@ -21,6 +21,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   both manifest versions.
 - `drift corpus-audit` summarizes source-group coverage, group sizes,
   and slice overlap from a frozen manifest.
+- `drift paired-compare` joins saved probe scores by item ID and reports
+  source-group paired diagnostics for selected slices.
 
 - Local reports and cases accept an evidence registry, declared conditions,
   an assessment time and files for split and artifact checks. Replaying a

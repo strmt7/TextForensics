@@ -1,0 +1,198 @@
+"""Offline comparisons of validated frozen-corpus runs."""
+
+import json
+from hashlib import sha256
+
+import pytest
+
+from tests.test_probe_corpus import _full_manifest, _manifest
+from tests.test_probe_runs import _manifest as _run_manifest
+from textforensics import probe_corpus as pc
+from textforensics.cli import _run, build_parser
+from textforensics.config import Settings
+from textforensics.constants import EXIT_INCOMPLETE, EXIT_OK
+from textforensics.paired_probe import compare_saved_probe_runs
+
+
+@pytest.fixture
+def saved_pair(tmp_path):
+    items = _full_manifest().items
+    human_ids = [item.item_id for item in items if item.slice == "human-native"]
+    groups = {item.item_id: None for item in items}
+    for item_id, name in zip(human_ids[:6], ("a", "a", "b", "c", "d", "e"), strict=True):
+        groups[item_id] = pc.content_sha256(name)
+    manifest = _manifest(
+        items, version=pc.GROUPED_PROBE_CORPUS_VERSION, source_document_groups=groups
+    )
+    manifest_path = tmp_path / "corpus.json"
+    pc.write_manifest(manifest_path, manifest)
+    digest = sha256(manifest_path.read_bytes()).hexdigest()
+    metadata = {
+        "corpus_version": manifest.version,
+        "corpus_fingerprint": manifest.items_sha256,
+        "corpus_manifest_sha256": digest,
+    }
+
+    def scores(score):
+        return {
+            item_id: {
+                "score": score,
+                "verdict": "human_like" if score == 0 else "ai_like",
+                "native_score_direction": "higher_means_ai",
+                "score_range": [0, 1],
+            }
+            for item_id in human_ids[:7]
+        }
+
+    before, after = scores(0), scores(1)
+    after[human_ids[4]]["native_score_direction"] = "unknown"
+    after[human_ids[5]]["score"] = 2
+    reference = _run_manifest(run_id="run-reference", score_series=before, **metadata)
+    current = _run_manifest(run_id="run-current", score_series=after, **metadata)
+    return manifest_path, manifest, digest, reference, current, human_ids
+
+
+def test_saved_comparison_counts_exclusions_and_retains_unavailable_slice_in_holm_family(
+    saved_pair,
+):
+    _, manifest, digest, reference, current, _ = saved_pair
+    result = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native", "human-short"]
+    )
+    assert result["status"] == "ok"
+    assert result["corpus_fingerprint"] == manifest.items_sha256
+    assert result["reference_run_id"] == "run-reference"
+    measured = result["slices"]["human-native"]
+    assert measured["items"] == measured["missing_score_pairs"] + 7
+    assert measured["unknown_source_pairs"] == 1
+    assert measured["incompatible_score_pairs"] == 2
+    assert measured["comparable_pairs"] == 4
+    assert measured["paired_ks"]["distance"] == 1.0
+    assert measured["paired_ks"]["groups"] == 3
+    assert measured["paired_ks"]["assignments"] == 8
+    assert measured["paired_ks"]["p_value"] == 0.25
+    assert measured["p_value_holm_adjusted"] == 0.5
+    unavailable = result["slices"]["human-short"]
+    assert unavailable["status"] == "unavailable"
+    assert unavailable["paired_ks"] is unavailable["p_value_holm_adjusted"] is None
+    assert unavailable["missing_score_pairs"] == unavailable["items"]
+
+
+def test_sampled_saved_comparison_is_invariant_to_record_and_slice_order(saved_pair):
+    _, manifest, digest, reference, current, _ = saved_pair
+    options = {"manifest_sha256": digest, "assignment_budget": 4, "seed": 17}
+    result = compare_saved_probe_runs(
+        manifest, reference, current, slices=["human-native", "human-short"], **options
+    )
+    permuted = compare_saved_probe_runs(
+        manifest,
+        {**reference, "score_series": dict(reversed(list(reference["score_series"].items())))},
+        {**current, "score_series": dict(reversed(list(current["score_series"].items())))},
+        slices=["human-short", "human-native"],
+        **options,
+    )
+    assert result == permuted
+    scores = result["slices"]["human-native"]
+    assert not scores["paired_ks"]["exact"]
+    assert scores["paired_ks"]["seed"] == 17
+    assert len(scores["paired_scores_sha256"]) == len(scores["group_assignments_sha256"]) == 64
+
+
+def test_saved_comparison_withholds_a_slice_with_mixed_score_scales(saved_pair):
+    _, manifest, digest, reference, current, human_ids = saved_pair
+    for run in (reference, current):
+        run["score_series"][human_ids[0]]["score_range"] = [0, 2]
+    result = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
+    )
+    assert result["status"] == "unavailable"
+    diagnostic = result["slices"]["human-native"]
+    assert diagnostic["comparable_pairs"] == 4
+    assert diagnostic["paired_ks"] is None
+    assert "different native score scales" in diagnostic["reason"]
+
+
+def test_saved_comparison_reports_legacy_unassigned_source_pairs(saved_pair):
+    _, manifest, _, reference, current, _ = saved_pair
+    legacy = _manifest(manifest.items)
+    for run in (reference, current):
+        run["corpus_version"] = legacy.version
+        run["corpus_fingerprint"] = legacy.items_sha256
+        run["corpus_manifest_sha256"] = None
+    result = compare_saved_probe_runs(
+        legacy, reference, current, manifest_sha256="a" * 64, slices=["human-native"]
+    )
+    assert result["status"] == "unavailable"
+    assert result["reference_recorded_manifest_sha256"] is None
+    assert result["slices"]["human-native"]["unknown_source_pairs"] == 7
+    assert result["slices"]["human-native"]["paired_ks"] is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("run_id", "run-reference", "distinct probe runs"),
+        ("detector_version", "9.5", "share detector_version"),
+        ("provider_metadata", {"provider": "different"}, "recorded provider identity"),
+        ("corpus_fingerprint", "b" * 64, "frozen corpus identity"),
+        ("corpus_manifest_sha256", "c" * 64, "manifest file digest"),
+        ("scope", "monthly-attacked", "outside its recorded scope"),
+    ],
+)
+def test_saved_comparison_rejects_mismatched_provenance(saved_pair, field, value, message):
+    _, manifest, digest, reference, current, _ = saved_pair
+    current[field] = value
+    with pytest.raises(ValueError, match=message):
+        compare_saved_probe_runs(
+            manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
+        )
+
+
+def test_saved_comparison_rejects_foreign_scores_and_duplicate_slices(saved_pair):
+    _, manifest, digest, reference, current, human_ids = saved_pair
+    options = {"manifest_sha256": digest}
+    with pytest.raises(ValueError, match="Select each comparison slice once"):
+        compare_saved_probe_runs(
+            manifest, reference, current, slices=["human-native", "human-native"], **options
+        )
+    current["score_series"]["unknown-id"] = current["score_series"][human_ids[0]]
+    with pytest.raises(ValueError, match="outside the frozen corpus"):
+        compare_saved_probe_runs(manifest, reference, current, slices=["human-native"], **options)
+
+
+def test_paired_compare_cli_uses_saved_files_and_retains_previous_output(saved_pair, tmp_path):
+    manifest_path, _, digest, reference, current, _ = saved_pair
+    before = tmp_path / "reference.json"
+    after = tmp_path / "current.json"
+    output = tmp_path / "diagnostic.json"
+    before.write_text(json.dumps(reference), encoding="utf-8")
+    after.write_text(json.dumps(current), encoding="utf-8")
+    parser = build_parser()
+    argv = [
+        "drift",
+        "paired-compare",
+        str(before),
+        str(after),
+        "--manifest",
+        str(manifest_path),
+        "--output",
+        str(output),
+    ]
+    assert _run(parser.parse_args([*argv, "--slice", "human-native"]), Settings()) == EXIT_OK
+    report = json.loads(output.read_bytes())
+    assert report["corpus_manifest_sha256"] == digest
+    assert report["reference_run_sha256"] == sha256(before.read_bytes()).hexdigest()
+    assert report["current_run_sha256"] == sha256(after.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="distinct from the input file"):
+        _run(
+            parser.parse_args([*argv, "--slice", "human-native", "--output", str(before)]),
+            Settings(),
+        )
+    assert _run(parser.parse_args([*argv, "--slice", "human-short"]), Settings()) == EXIT_INCOMPLETE
+    published = output.read_bytes()
+    current["corpus_manifest_sha256"] = "d" * 64
+    after.write_text(json.dumps(current), encoding="utf-8")
+    with pytest.raises(ValueError, match="manifest file digest"):
+        _run(parser.parse_args([*argv, "--slice", "human-native"]), Settings())
+    assert output.read_bytes() == published
+    assert set(tmp_path.iterdir()) == {manifest_path, before, after, output}

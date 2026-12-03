@@ -2773,6 +2773,22 @@ def load_run_history(directory: str | Path) -> list[dict[str, Any]]:
     return runs
 
 
+def _scoped_slices(scope: str) -> frozenset[str] | None:
+    """Resolve the corpus slice filter for a validated run scope.
+
+    Args:
+        scope: One of the supported probe run scopes.
+
+    Returns:
+        Selected slice names, or None when the scope includes every slice.
+    """
+    if scope == "monthly-attacked":
+        return frozenset(ATTACKED_SLICES)
+    if scope == "monthly-current-generator":
+        return frozenset({"ai-current-generator"})
+    return None
+
+
 def perform_probe_run(
     *,
     manifest: Mapping[str, Any],
@@ -2855,11 +2871,7 @@ def perform_probe_run(
 
     # Scope-filter the corpus before scoring: a monthly run scores
     # only its slices, and unscored slices never enter the metrics.
-    scope_slices: set[str] | None = None
-    if scope == "monthly-attacked":
-        scope_slices = set(ATTACKED_SLICES)
-    elif scope == "monthly-current-generator":
-        scope_slices = {"ai-current-generator"}
+    scope_slices = _scoped_slices(scope)
     scoped_items: list[Mapping[str, Any]] = []
     slices: dict[str, str] = {}
     for item in items:

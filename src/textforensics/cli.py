@@ -1234,6 +1234,35 @@ def build_parser() -> argparse.ArgumentParser:
         "--output", "-o", help="Write the source-group audit to this JSON file."
     )
 
+    paired_compare = drift_sub.add_parser(
+        "paired-compare", help="Compare matched scores in two saved probe runs."
+    )
+    paired_compare.add_argument("reference", help="Reference probe run JSON.")
+    paired_compare.add_argument("current", help="Current probe run JSON.")
+    paired_compare.add_argument(
+        "--manifest", required=True, help="Frozen probe-corpus manifest JSON."
+    )
+    paired_compare.add_argument(
+        "--slice",
+        action="append",
+        required=True,
+        dest="slices",
+        metavar="NAME",
+        help="Select a corpus slice. Repeat for the planned comparison family.",
+    )
+    paired_compare.add_argument(
+        "--assignment-budget",
+        type=int,
+        default=999,
+        help="Maximum source-group assignments per slice (default: 999).",
+    )
+    paired_compare.add_argument(
+        "--seed", type=int, default=0, help="Seed for sampled assignments (default: 0)."
+    )
+    paired_compare.add_argument(
+        "--output", "-o", help="Write the paired diagnostic to this JSON file."
+    )
+
     drift_run = drift_sub.add_parser(
         "run",
         help="Run one U3 probe run over the frozen probe corpus.",
@@ -1971,6 +2000,43 @@ def _drift_corpus_audit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _drift_paired_compare(args: argparse.Namespace) -> int:
+    """Compute a paired diagnostic from saved run and corpus manifests.
+
+    Args:
+        args: Input paths, slices, randomization options, and output path.
+
+    Returns:
+        Success after reporting a comparison, or incomplete if every
+        selected slice is unavailable.
+
+    Raises:
+        OSError: An input or output file could not be accessed.
+        ValueError: An input is invalid or the output would overwrite it.
+    """
+    from .paired_probe import compare_saved_probe_runs
+
+    _check_output_path(
+        args.output, args.reference, args.current, args.manifest, label="paired comparison"
+    )
+    _, manifest, manifest_digest = _read_frozen_probe_manifest(args.manifest)
+    reference = Path(args.reference).read_bytes()
+    current = Path(args.current).read_bytes()
+    report = compare_saved_probe_runs(
+        manifest,
+        strict_json_loads(reference.decode("utf-8")),
+        strict_json_loads(current.decode("utf-8")),
+        manifest_sha256=manifest_digest,
+        slices=args.slices,
+        assignment_budget=args.assignment_budget,
+        seed=args.seed,
+    )
+    report["reference_run_sha256"] = hashlib.sha256(reference).hexdigest()
+    report["current_run_sha256"] = hashlib.sha256(current).hexdigest()
+    _write_json(args.output, report)
+    return EXIT_OK if report["status"] == "ok" else EXIT_INCOMPLETE
+
+
 def _drift_run(args: argparse.Namespace) -> int:
     """Run one U3 probe run (``tf drift run``).
 
@@ -2196,6 +2262,8 @@ def _run_drift(args: argparse.Namespace) -> int:
         return _drift_status(args)
     elif args.drift_command == "corpus-audit":
         return _drift_corpus_audit(args)
+    elif args.drift_command == "paired-compare":
+        return _drift_paired_compare(args)
     else:
         _check_output_path(args.output, args.baseline, args.current, label="drift")
         observatory = _drift_observatory(args.corpus, output=args.output)

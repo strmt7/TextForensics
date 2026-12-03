@@ -718,15 +718,14 @@ and 20.547 ms.
    outputs with the viewer route on a permitted reference sample.
    [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest) · [Grouped corpus build and verification](probe-corpus/README.md#build-a-grouped-corpus)
    [Hub snapshot documentation](https://huggingface.co/docs/huggingface_hub/guides/download#download-an-entire-repository)
-2. Prepare a paired diagnostic from two saved runs and a verified
-   manifest. Match the corpus fingerprints and join scores by item ID.
-   Check the recorded detector versions, native score directions, and
-   ranges for comparability. Record the run IDs, selected slices, and
-   counts of missing scores and unknown source assignments.
-   Compare exact assignments for small cohorts with deterministic sampled
-   assignments for larger ones. Save the seed, computation budget,
-   effective count, effect size, raw and adjusted tail probabilities,
-   and digests of the paired scores and group assignments.
+2. Save the JSON from `drift paired-compare REFERENCE CURRENT --manifest
+   MANIFEST --slice SLICE`, repeating `--slice` for the planned family.
+   Check the run identities, exclusions, and per-slice score scales.
+   Retain the recorded run, corpus, paired-score, and group digests with
+   the analysis. Compare exact assignments on small cohorts and seeded
+   assignments on larger ones. Record how the computation budget and
+   active-group counts affect the resolution of the tail probabilities.
+   [Saved-run paired diagnostic](OBSERVATORY.md#compare-paired-scores-from-saved-runs)
 3. Check false-alert frequencies on stationary synthetic and frozen
    cohorts, and compare sensitivity on prespecified drift scenarios.
    Include ties, repeated sources, missing pairs, and zero movement.

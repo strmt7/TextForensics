@@ -101,6 +101,39 @@ Python callers can pass a loaded manifest to `audit_source_groups()`
 in `textforensics.probe_corpus`.
 [Frozen manifest formats](probe-corpus/README.md) · [Paired alert qualification](CPU_RELEASE_HANDOFF.md#qualify-score-shift-alerts-for-paired-probes)
 
+## Compare paired scores from saved runs
+
+`drift paired-compare` reads native scores from two saved probe runs
+and source assignments from one frozen manifest. Use the same detector
+ID, detector version, and recorded provider identity for both runs.
+Their corpus fingerprints and versions must match the manifest. Any
+manifest file digests recorded by the runs must also match.
+
+```sh
+textforensics drift paired-compare reference-run.json current-run.json \
+  --manifest "$HOME/.cache/textforensics/probe-corpus/2.0.0/manifest.json" \
+  --slice human-native --slice ai-current-generator \
+  --assignment-budget 999 --seed 17 --output paired-diagnostic.json
+```
+
+Choose the slice family before inspecting the scores. The comparison
+checks recorded scores against the corpus and each run's scope. It
+joins scores by item ID and counts missing pairs, pairs without a known
+source group, and pairs with incompatible native score metadata.
+A slice needs a common score scale across its eligible pairs. Groups
+are the exchange units. The diagnostic enumerates all active-group
+assignments when they fit the budget and otherwise uses seeded samples.
+It adjusts the resulting tails over the requested slice family.
+Unavailable slices retain a place in that family.
+
+The JSON records both run IDs and file digests, the manifest file
+digest, exclusions, score scale, and digests of the paired scores and
+assignments used. The command exits with status `2` when every
+requested slice is unavailable and still writes the diagnostic.
+Confirm exchangeability under the proposed null before using the
+results for qualification.
+[Paired permutation methods](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html) · [Paired alert qualification](CPU_RELEASE_HANDOFF.md#qualify-score-shift-alerts-for-paired-probes)
+
 ## CLI reference
 
 Run these commands on a machine that has the verified files in its local
