@@ -33,14 +33,15 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 live health checkpoint passed 7,653 CPU tests and 8,703
+The December 3 detector-result checkpoint passed 7,656 CPU tests and 8,703
 subtests with five Windows or optional-tool skips. Its installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-All six validated the live health scenarios and 13 guide examples. All
-18 schemas passed validation, strict package metadata passed, and two
-clean builds produced identical wheel and source archive bytes. The local
-release verifier passed the selected lint, golden, scan, and bundle gates.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/b239ca529b5f3a25894ec6f10325eb9971a3fed1)
+All six ran the two live health examples, the complete result and
+callback checks, and 13 general guide examples. All 18 schemas passed
+validation, strict package metadata passed, and two clean builds
+produced identical wheel and source archive bytes. The local release
+verifier passed the selected lint, golden, scan, and bundle gates.
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/10b00a94366b20d9cb57ff74b8ea8f1edabee3ba)
 
 The formatting follow-up passed all 33 claims and regenerated the report
 card byte for byte. Every installed package from the later CPU checkpoint
@@ -1985,8 +1986,9 @@ The executable syntax trees match the preceding revision. All 505 mutation
 entries for the two modules retain their operators and source text. The
 Python guide demonstrates a native verdict slice with unmeasured score
 metrics and an unknown FPR confidence bound. The focused suites passed
-313 tests and 8,141 subtests. All six local installations ran the 14
-guide examples.
+313 tests and 8,141 subtests. At the documentation revision, strict
+Sphinx and package metadata passed. Clean builds produced identical
+archives, and all six local installations ran the 14 guide examples.
 [Native verdict metrics example](PYTHON_API.md#read-native-verdict-metrics)
 
 The capability-ledger and text-editing review documents 13 contracts,
