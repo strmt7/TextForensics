@@ -1,39 +1,20 @@
-"""Model Card Generator for TextForensics Detectors.
+"""Build, save and reload local detector documentation.
 
-Generates standardized model cards for AI-text detectors following
-the Google Model Card Toolkit standard, with EU AI Act transparency
-notes.
-
-Transparency notes are not compliance claims: this module performs no
-conformity assessment and the cards it generates do not certify
-regulatory compliance (see REVAMP_SPEC.md: the revamp does not certify
-regulatory compliance).
-
-Features:
-- Automatic model card generation from detector metadata and performance data
-- EU AI Act transparency notes
-- Performance metrics visualization data
-- Intended use cases and limitations documentation
-- Risk assessment and mitigation strategies
-- Version tracking and lineage tracking
-- Export to multiple formats (JSON, Markdown, HTML, PDF-ready)
-
-Design principles:
-- Local-first: No network dependencies
-- Standards-informed: Structured after the Google Model Card Toolkit;
-  notes EU AI Act transparency topics without certifying compliance
-- Extensible: Plugin architecture for custom sections
-- Audit-ready: Full provenance tracking
+Model cards record intended use, supplied evaluation metrics, and
+limitations. JSON preserves all sections for replay. Markdown presents
+selected sections for review. EU AI Act notes are documentation prompts
+for the owner, who remains responsible for conformity assessment.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from copy import deepcopy
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from .atomic_io import atomic_write_text
 from .probe_metrics import (
@@ -42,10 +23,6 @@ from .probe_metrics import (
     strict_json_dumps,
     strict_json_loads,
 )
-
-if TYPE_CHECKING:
-    from textforensics.benchmark import BenchmarkRunner
-    from textforensics.calibration import CalibrationManager
 
 __all__ = [
     "ModelCard",
@@ -61,7 +38,7 @@ __all__ = [
 
 
 class RiskLevel(StrEnum):
-    """Risk level classification per EU AI Act."""
+    """Severity labels available in model card considerations."""
 
     UNACCEPTABLE = "unacceptable"
     HIGH = "high"
@@ -308,8 +285,21 @@ def _mc_int(
 
 
 def _mc_dict(payload: Mapping[str, Any], field: str, where: str) -> dict[str, Any]:
+    """Copy a required free-form object from a model card section.
+
+    Args:
+        payload: Section containing the field.
+        field: Name of the object to read.
+        where: Section name used in validation errors.
+
+    Returns:
+        An independent copy of the object's data.
+
+    Raises:
+        ValueError: The field is absent or has a non-mapping value.
+    """
     value = _mc_mapping(_mc_required(payload, field, where), field, where)
-    return dict(value)
+    return deepcopy(dict(value))
 
 
 def _metadata_from_dict(data: Any) -> ModelCardMetadata:
@@ -422,7 +412,7 @@ def _metric_from_dict(data: Any) -> PerformanceMetric:
         confidence_interval = (lo, hi)
     metadata: dict[str, Any] = {}
     if payload.get("metadata") is not None:
-        metadata = dict(_mc_mapping(payload["metadata"], "metadata", where))
+        metadata = _mc_dict(payload, "metadata", where)
     return PerformanceMetric(
         name=_mc_str(payload, "name", where),
         value=_mc_number(payload, "value", where),
@@ -565,7 +555,7 @@ def _quantitative_analysis_from_dict(data: Any) -> QuantitativeAnalysis:
             subgroup_analysis[key] = [_metric_from_dict(item) for item in value]
     error_analysis: dict[str, Any] = {}
     if payload.get("error_analysis") is not None:
-        error_analysis = dict(_mc_mapping(payload["error_analysis"], "error_analysis", where))
+        error_analysis = _mc_dict(payload, "error_analysis", where)
     return QuantitativeAnalysis(
         metrics=[_metric_from_dict(item) for item in raw_metrics],
         confusion_matrix=confusion_matrix,
@@ -634,15 +624,18 @@ class ModelCard:
     _schema_version: str = "1.0.0"
 
     def to_dict(self) -> dict[str, Any]:
-        """Convert to dictionary for serialization."""
-        from dataclasses import asdict
+        """Export the card as a dictionary.
+
+        Returns:
+            A snapshot of the serialized card with independent nested values.
+        """
 
         return {
             "schema_version": self._schema_version,
             "metadata": asdict(self.metadata),
             "model_details": asdict(self.model_details),
             "intended_use": asdict(self.intended_use),
-            "factors": self.factors,
+            "factors": list(self.factors),
             "metrics": [asdict(m) for m in self.metrics],
             "evaluation_data": asdict(self.evaluation_data) if self.evaluation_data else None,
             "training_data": asdict(self.training_data) if self.training_data else None,
@@ -651,21 +644,32 @@ class ModelCard:
             else None,
             "ethical_considerations": [asdict(e) for e in self.ethical_considerations],
             "caveats_and_recommendations": [asdict(c) for c in self.caveats_and_recommendations],
-            "additional_information": self.additional_information,
-            "eu_ai_act_transparency_notes": self.eu_ai_act_transparency_notes,
+            "additional_information": deepcopy(self.additional_information),
+            "eu_ai_act_transparency_notes": deepcopy(self.eu_ai_act_transparency_notes),
         }
 
     def to_json(self, indent: int = 2) -> str:
-        """Export as JSON string.
+        """Serialize the full card as JSON.
 
-        Strict serialisation (S22): a nonfinite float raises
-        ``ValueError`` instead of emitting a literal ``NaN`` /
-        ``Infinity`` token that no strict JSON parser accepts.
+        Args:
+            indent: Indentation passed to the JSON encoder, defaulting to two spaces.
+
+        Returns:
+            JSON text with Unicode characters preserved.
+
+        Raises:
+            ValueError: The card contains a nonfinite number.
+            TypeError: The card contains a value the JSON encoder cannot serialize.
         """
         return strict_json_dumps(self.to_dict(), indent=indent, ensure_ascii=False)
 
     def to_markdown(self) -> str:
-        """Export as Markdown for documentation."""
+        """Render the card's primary sections for human review.
+
+        Returns:
+            Markdown. The metrics section uses the card's top-level metrics
+            when supplied and otherwise uses the quantitative analysis metrics.
+        """
         lines = [
             f"# Model Card: {self.model_details.name} v{self.model_details.version}",
             "",
@@ -688,7 +692,10 @@ class ModelCard:
             "## Metrics",
         ]
 
-        for metric in self.metrics:
+        metrics = self.metrics
+        if not metrics and self.quantitative_analysis is not None:
+            metrics = self.quantitative_analysis.metrics
+        for metric in metrics:
             ci = f" (CI: {metric.confidence_interval})" if metric.confidence_interval else ""
             lines.append(
                 f"- **{metric.name}**: {metric.value} {metric.unit}{ci} - {metric.benchmark_dataset}/{metric.split}"
@@ -729,6 +736,14 @@ class ModelCard:
         return "\n".join(lines)
 
     def save_json(self, path: Path) -> bool:
+        """Write the full card as UTF-8 JSON using atomic replacement.
+
+        Args:
+            path: Destination file for the card.
+
+        Returns:
+            Whether serialization and publication succeeded.
+        """
         try:
             # W5 item 4: atomic publication — a failed save returns
             # False with the previous card untouched, never half-written.
@@ -738,6 +753,14 @@ class ModelCard:
             return False
 
     def save_markdown(self, path: Path) -> bool:
+        """Write the review view as UTF-8 Markdown using atomic replacement.
+
+        Args:
+            path: Destination file for the card.
+
+        Returns:
+            Whether rendering and publication succeeded.
+        """
         try:
             # W5 item 4: atomic publication — see save_json.
             atomic_write_text(path, self.to_markdown())
@@ -747,21 +770,17 @@ class ModelCard:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ModelCard:
-        """Reconstruct a model card from :meth:`to_dict` output.
+        """Load a validated model card from a dictionary.
 
-        Every section is rebuilt field by field with validation, so a
-        document that is valid JSON but not a valid model card is
-        rejected instead of silently loading as an empty card.
+        Args:
+            data: Mapping with the fields emitted by :meth:`to_dict`.
 
-        Raises
-        ------
-        ValueError
-            If ``data`` is not a mapping, if a required field is
-            missing, if a field has the wrong type, if an unknown field
-            is present, if ``schema_version`` is not ``"1.0.0"``, or if
-            any numeric value anywhere in the document (including
-            free-form ``metadata`` / ``additional_information`` /
-            ``error_analysis`` sections) is nonfinite (S22).
+        Returns:
+            A reconstructed card with independent section data.
+
+        Raises:
+            ValueError: Required fields are missing, values violate the schema,
+                the version is unsupported, or a numeric value is nonfinite.
         """
         if not isinstance(data, Mapping):
             raise ValueError("model card must be a mapping")
@@ -839,18 +858,17 @@ class ModelCard:
 
     @classmethod
     def load(cls, path: Path) -> ModelCard:
-        """Load a model card from a JSON file.
+        """Load and validate a model card from disk.
 
-        Returns the reconstructed :class:`ModelCard` (never ``None``:
-        the previous stub returned ``None`` for every valid file).
+        Args:
+            path: UTF-8 JSON file written by :meth:`save_json`.
 
-        Raises
-        ------
-        FileNotFoundError
-            If ``path`` does not exist.
-        ValueError
-            If the file is not valid JSON, cannot be read, or its
-            content is not a valid model card document.
+        Returns:
+            The reconstructed model card.
+
+        Raises:
+            FileNotFoundError: The file does not exist.
+            ValueError: The file is unreadable or violates the model card schema.
         """
         try:
             text = Path(path).read_text(encoding="utf-8")
@@ -872,9 +890,15 @@ class ModelCardGenerator:
 
     def __init__(
         self,
-        calibration_manager: CalibrationManager | None = None,
-        benchmark_runner: BenchmarkRunner | None = None,
+        calibration_manager: object | None = None,
+        benchmark_runner: object | None = None,
     ):
+        """Initialize the card generator.
+
+        Args:
+            calibration_manager: Optional calibration collaborator retained on the generator.
+            benchmark_runner: Optional benchmark collaborator retained on the generator.
+        """
         self.calibration_manager = calibration_manager
         self.benchmark_runner = benchmark_runner
 
@@ -895,7 +919,27 @@ class ModelCardGenerator:
         owner: str = "TextForensics",
         contact: str = "security@textforensics.example",
     ) -> ModelCard:
-        """Generate a model card for a detector."""
+        """Build a detector card from its metadata and supplied measurements.
+
+        Args:
+            detector_id: Stable detector identifier.
+            detector_version: Version of the detector described by the card.
+            detector_family: Method family used by the detector.
+            architecture: Implementation description.
+            framework: Runtime or framework used by the detector.
+            intended_use: Supported uses, exclusions, and intended users.
+            evaluation_data: Description of the supplied evaluation data, if any.
+            training_data: Description of the supplied training data, if any.
+            quantitative_analysis: Existing measurements and analyses to document.
+            ethical_considerations: Supplied considerations, or defaults when empty.
+            caveats: Supplied limitations and guidance, or defaults when empty.
+            license: Detector license identifier.
+            owner: Person or organization responsible for the detector.
+            contact: Contact address to show in the card.
+
+        Returns:
+            A card with its UTC creation time, metadata, and supplied evidence.
+        """
 
         # Create model details
         model_details = ModelDetails(
@@ -908,13 +952,6 @@ class ModelCardGenerator:
             license=license,
             owner=owner,
             contact=contact,
-        )
-
-        # Build metadata
-        ModelCardMetadata(
-            version="1.0.0",
-            generated_at=datetime.now(UTC).isoformat(),
-            generated_by="TextForensics ModelCardGenerator v1.0",
         )
 
         # Build EU AI Act transparency notes (not a compliance claim:
@@ -939,7 +976,6 @@ class ModelCardGenerator:
             model_details=model_details,
             intended_use=intended_use,
             factors=self._default_factors(),
-            metrics=[],  # Populated from benchmark results
             evaluation_data=evaluation_data,
             training_data=training_data,
             quantitative_analysis=quantitative_analysis,
@@ -1103,7 +1139,27 @@ def create_model_card(
     ethical_considerations: list[EthicalConsideration] | None = None,
     caveats: list[Caveat] | None = None,
 ) -> ModelCard:
-    """Convenience function to create a model card."""
+    """Create a detector card with the default generator.
+
+    Args:
+        detector_id: Stable detector identifier.
+        detector_version: Version of the detector described by the card.
+        detector_family: Method family used by the detector.
+        architecture: Implementation description.
+        framework: Runtime or framework used by the detector.
+        intended_use: Supported uses, exclusions, and intended users.
+        license: Detector license identifier.
+        owner: Person or organization responsible for the detector.
+        contact: Contact address to show in the card.
+        evaluation_data: Description of the supplied evaluation data, if any.
+        training_data: Description of the supplied training data, if any.
+        quantitative_analysis: Existing measurements and analyses to document.
+        ethical_considerations: Supplied considerations, or defaults when empty.
+        caveats: Supplied limitations and guidance, or defaults when empty.
+
+    Returns:
+        A local model card with the supplied metadata and existing measurements.
+    """
     generator = ModelCardGenerator()
     return generator.generate(
         detector_id=detector_id,
@@ -1124,7 +1180,19 @@ def create_model_card(
 
 
 def save_model_card(card: ModelCard, path: Path, format: str = "json") -> bool:
-    """Save model card to file."""
+    """Save a model card in the requested format.
+
+    Args:
+        card: Model card to write.
+        path: Destination file.
+        format: Either ``json`` for a reloadable card or ``markdown`` for review.
+
+    Returns:
+        Whether the card was written successfully.
+
+    Raises:
+        ValueError: The requested format is unsupported.
+    """
     if format == "json":
         return card.save_json(path)
     elif format == "markdown":
@@ -1134,17 +1202,16 @@ def save_model_card(card: ModelCard, path: Path, format: str = "json") -> bool:
 
 
 def load_model_card(path: Path) -> ModelCard:
-    """Load model card from file.
+    """Load and validate a saved model card.
 
-    Returns the reconstructed :class:`ModelCard` (never ``None``: the
-    previous stub returned ``None`` for every valid file).
+    Args:
+        path: UTF-8 JSON model card file.
 
-    Raises
-    ------
-    FileNotFoundError
-        If ``path`` does not exist.
-    ValueError
-        If the file is not valid JSON or its content is not a valid
-        model card document.
+    Returns:
+        The reconstructed model card.
+
+    Raises:
+        FileNotFoundError: The file does not exist.
+        ValueError: The file is unreadable or violates the model card schema.
     """
     return ModelCard.load(path)

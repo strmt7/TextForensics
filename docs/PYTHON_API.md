@@ -705,3 +705,54 @@ output requires a probability-eligible artifact and an exact identity match.
 The application methods raise for an ineligible artifact by default and return
 `None` when the registry has no matching artifact.
 [Calibration requirements](CALIBRATION.md)
+
+## Save a detector model card
+
+A model card records intended use, supplied measurements, and limitations
+for an identified detector version. Record the benchmark, split, unit and
+interval with each measured result. Store the JSON to reload every section
+and use Markdown for a review copy. The generator uses the measurements
+you submit and leaves unspecified metrics without a value.
+[Model card guidance](https://huggingface.co/docs/hub/en/model-cards)
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from textforensics.model_card import (
+    IntendedUse,
+    PerformanceMetric,
+    QuantitativeAnalysis,
+    create_model_card,
+    load_model_card,
+)
+
+example = PerformanceMetric(
+    name="Example human false-positive rate",
+    value=0.0,
+    unit="ratio",
+    benchmark_dataset="synthetic-example",
+    split="test",
+)
+card = create_model_card(
+    detector_id="example/local-review",
+    detector_version="1",
+    detector_family="heuristic",
+    architecture="rules",
+    framework="Python",
+    intended_use=IntendedUse(["Review synthetic output"], ["Authorship decisions"], ["Reviewers"]),
+    quantitative_analysis=QuantitativeAnalysis(metrics=[example]),
+)
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "card.json"
+    assert card.save_json(path)
+    restored = load_model_card(path)
+    assert restored.to_dict() == card.to_dict()
+    assert "Example human false-positive rate" in restored.to_markdown()
+```
+
+The value is a synthetic example. A release claim requires an applicable,
+qualified measurement with its original evidence. The Markdown metrics
+section uses explicit card metrics when present and the quantitative
+analysis metrics otherwise.
+[Evidence reporting requirements](BENCHMARKING.md#readme-publication-rule)

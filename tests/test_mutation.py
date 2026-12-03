@@ -1075,7 +1075,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.model_card": (
             8,
-            "c06d831f6554f947bf9253b07350288470fac3b8596cba77d4042580fb5bf715",
+            "c7d1c1c949608b0718bbe62c447d635e646beccf16c129c44d46632e9af1d284",
         ),
         "textforensics.observatory": (
             49,

@@ -435,6 +435,30 @@ class TestCreateModelCard:
         assert card.model_details.version == "1.0.0"
         assert card.model_details.detector_family == "transformer"
 
+    def test_generated_markdown_includes_supplied_quantitative_metrics(self, tmp_path):
+        card = create_model_card(
+            detector_id="example/detector",
+            detector_version="1.0.0",
+            detector_family="heuristic",
+            architecture="rules",
+            framework="Python",
+            intended_use=IntendedUse(["Review examples"], [], ["Reviewers"]),
+            quantitative_analysis=QuantitativeAnalysis(
+                metrics=[
+                    PerformanceMetric(
+                        "Human false-positive rate", 0.0, "ratio", (0.0, 0.2), "synthetic"
+                    )
+                ]
+            ),
+        )
+        output = tmp_path / "card.md"
+        assert card.save_markdown(output)
+        assert "**Human false-positive rate**: 0.0 ratio (CI: (0.0, 0.2)) - synthetic/test" in (
+            output.read_text(encoding="utf-8")
+        )
+        archived = ModelCard.from_dict(card.to_dict())
+        assert archived.to_markdown() == card.to_markdown()
+
     def test_model_card_markdown_save(self, tmp_path):
         card = ModelCard(
             metadata=ModelCardMetadata(
@@ -690,6 +714,31 @@ class TestModelCardLoad:
         assert restored.training_data is not None
         assert restored.training_data.datasets[0].name == "RAID"
         assert restored.ethical_considerations[0].risk_level is RiskLevel.HIGH
+
+    def test_to_dict_returns_an_independent_snapshot(self):
+        card = self._full_card()
+        card.additional_information["reviews"] = ["initial"]
+        card.eu_ai_act_transparency_notes["sources"] = {"counts": [1]}
+        original = card.to_json()
+
+        snapshot = card.to_dict()
+        snapshot["factors"].append("new factor")
+        snapshot["additional_information"]["reviews"].append("revision")
+        snapshot["eu_ai_act_transparency_notes"]["sources"]["counts"].append(2)
+
+        assert card.to_json() == original
+
+    def test_from_dict_copies_nested_metadata(self):
+        payload = self._full_card().to_dict()
+        payload["additional_information"]["reviews"] = ["initial"]
+        payload["metrics"][0]["metadata"] = {"sample_sizes": [10]}
+        restored = ModelCard.from_dict(payload)
+
+        payload["additional_information"]["reviews"].append("revision")
+        payload["metrics"][0]["metadata"]["sample_sizes"].append(20)
+
+        assert restored.additional_information["reviews"] == ["initial"]
+        assert restored.metrics[0].metadata["sample_sizes"] == [10]
 
     def test_save_json_then_load_round_trip(self, tmp_path):
         card = self._full_card()

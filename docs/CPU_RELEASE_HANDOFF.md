@@ -33,6 +33,11 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
+The December 3 checkpoint recovery revision passed 7,676 CPU tests and
+8,703 subtests with five Windows or optional-tool skips. Its 24 consecutive
+batches covered all 7,681 collected items across 251 files.
+[Verified checkpoint recovery revision](https://github.com/strmt7/TextForensics/commit/a4ab44b9bff8fdcfce755a1d00e9667530c63048)
+
 The December 3 workspace revision passed 7,669 CPU tests and 8,703
 subtests with five Windows or optional-tool skips. The 24 consecutive
 batches covered all 7,674 collected items across 251 files. One batch
@@ -58,9 +63,9 @@ the cache, probe, diagnostics, and live health scenarios.
 
 The installed retry checkpoint reproduced all four OpAI-Bench assessments
 byte for byte. Each retained `criteria_not_met`. The hosted CI and mutation
-workflows for the subsequent documentation revision were queued at the
+workflows for the later benchmark reader revision were queued at the
 latest check.
-[Hosted CI](https://github.com/strmt7/TextForensics/actions/runs/47192020103) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47192020043)
+[Hosted CI](https://github.com/strmt7/TextForensics/actions/runs/47197156742) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47197156713)
 
 The formatting follow-up passed all 33 claims and regenerated the report
 card byte for byte. Every installed package from the later CPU checkpoint
@@ -2168,7 +2173,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 356 local links and headings. The
+The active Markdown audit checked 358 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2181,7 +2186,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 466 function contracts across the recorded
+The documentation work covers 479 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
@@ -2203,6 +2208,16 @@ configuration. The executable syntax tree is unchanged. The focused
 suites passed 143 tests and 17 subtests, and the new TOML example passed
 on all six prior CPU installations.
 [TOML example](PYTHON_API.md#load-an-evidence-configuration-from-toml)
+
+The model card pass documents 13 function contracts for construction,
+reload, serialization, and export. Structured exports are independent
+snapshots, and reloading a mapping copies nested metadata. The Markdown
+review includes supplied quantitative metrics when the card has no
+explicit top-level metrics. A populated existing card produced identical
+JSON and Markdown bytes before and after the change. The focused suites
+passed 262 tests and 8,121 subtests and checked all 38 model card mutation
+entries at their live operators.
+[Model card example](PYTHON_API.md#save-a-detector-model-card)
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented
