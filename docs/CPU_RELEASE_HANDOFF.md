@@ -365,6 +365,14 @@ Both CPython 3.15.2 installations served the report routes and returned
 CSV rows for the native scale of the installed detector.
 [Workspace download behavior](INSTALLATION.md#using-the-browser-workspace) · [Installed export revision](https://github.com/strmt7/TextForensics/commit/f98453eb43064da0fcfd239a92cdba51a09b5e28)
 
+The HTML and CSV views now also carry the analysis profile and submitted
+conditions from the forensic bundle. The regressions send text with CRLF
+endings, the canonical-LF profile, a language declaration and an editing
+regime through the analysis and download routes. Both formats preserve
+the stored values. A legacy bundle without representation fields produced
+identical HTML and CSV bytes across the change. The focused report,
+workspace and mutation suites passed 189 tests and 8,127 subtests.
+
 ### Unicode text in cached JSON Lines
 
 The dataset cache, frozen probe corpus, holdback reader, and corpus
@@ -2237,7 +2245,7 @@ compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 [Census revision](https://github.com/strmt7/TextForensics/commit/a69c9a613675f66a2263655250e6dd6937d8474c)
 
-The documentation work covers 523 function contracts across the recorded
+The documentation work covers 524 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
@@ -2292,7 +2300,8 @@ passed 168 tests and 8,112 subtests.
 The service settings pass documents three contracts for environment
 loading, UTF-8 input limits, and line-ending handling. The executable
 syntax tree is unchanged. The configuration and HTTP suites passed
-52 tests. Use a fresh checkout or freshly built wheel to verify the
+52 tests. The clean checkout passed 68 configuration, CLI, and HTTP tests
+and 30 subtests. Use a fresh checkout or freshly built wheel to verify the
 build identity for a new revision. Generated provenance in an existing
 source directory can still refer to an earlier build.
 

@@ -40,6 +40,7 @@ from .._build_info import get_version
 from .._report_render import (
     _calibrated_display,
     _calibrated_value,
+    _input_description,
     _native_score_bounds,
     _text_items,
 )
@@ -1583,6 +1584,8 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
     row("Input", "Word Count", inp.get("word_count", ""))
     row("Input", "Sentence Count", inp.get("sentence_count", ""))
     row("Input", "Paragraph Count", inp.get("paragraph_count", ""))
+    for label, value in _input_description(data):
+        row("Input", label, value)
     row("Input", "Content SHA256", data.get("content_sha256", ""))
     row("Input", "Generated At", data.get("generated_at_utc", ""))
     # Section: limitations (abstention is preserved, not dropped).

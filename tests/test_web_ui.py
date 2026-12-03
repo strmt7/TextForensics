@@ -497,6 +497,36 @@ class TestExportEndpoint:
         assert "<li>Evidence covers the recorded slice.</li>" in content
 
     @pytest.mark.parametrize("fmt", ["csv", "html"])
+    def test_exports_keep_declared_conditions_and_analysis_profile(self, client, fmt):
+        analysis = client.post(
+            "/api/analyze",
+            json={
+                "text": "The crew inspected the bridge.\r\nWork resumed Friday.",
+                "analysis_profile": "canonical-lf/v1",
+                "declared_conditions": {"language": "EN-us", "editing_regime": "human_only"},
+            },
+        )
+        assert analysis.status_code == 200
+        bundle = analysis.json()["data"]
+        assert bundle["input_conditions"]["declared"]["values"]["language"] == "en-us"
+
+        response = client.post("/api/export", json={"data": bundle, "format": fmt})
+
+        assert response.status_code == 200
+        expected = [
+            ("Analysis Profile", "canonical-lf/v1"),
+            ("Declared Language", "en-us"),
+            ("Declared Editing Regime", "human_only"),
+        ]
+        if fmt == "csv":
+            rows = list(csv.reader(response.text.splitlines()))
+            assert all(["Input", field, value] in rows for field, value in expected)
+        else:
+            assert all(
+                f"<dt>{field}</dt><dd>{value}</dd>" in response.text for field, value in expected
+            )
+
+    @pytest.mark.parametrize("fmt", ["csv", "html"])
     def test_export_keeps_detector_evidence_and_failures(self, client, fmt):
         data = {
             "consensus": {"warnings": ["Two families are required."]},

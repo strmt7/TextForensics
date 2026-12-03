@@ -117,6 +117,37 @@ def _text_items(data: dict[str, Any], field: str) -> list[str]:
     return [value for value in values if isinstance(value, str) and value]
 
 
+def _input_description(data: dict[str, Any]) -> list[tuple[str, str]]:
+    """Read the analysis profile and caller declarations for a report view.
+
+    Args:
+        data: Forensic bundle containing its input details and optional conditions.
+
+    Returns:
+        Display labels with the stored profile and declared condition values.
+    """
+    fields = []
+    profile = data.get("input", {}).get("analysis_profile")
+    if isinstance(profile, str) and profile:
+        fields.append(("Analysis Profile", profile))
+
+    conditions = data.get("input_conditions")
+    declared = conditions.get("declared") if isinstance(conditions, dict) else None
+    values = declared.get("values") if isinstance(declared, dict) else None
+    if isinstance(values, dict):
+        for key, label in (
+            ("language", "Declared Language"),
+            ("domain_genre", "Declared Domain"),
+            ("editing_regime", "Declared Editing Regime"),
+            ("generator", "Declared Generator"),
+            ("human_population", "Declared Human Population"),
+        ):
+            value = values.get(key)
+            if isinstance(value, str) and value:
+                fields.append((label, value))
+    return fields
+
+
 def _trust_dimension_explanation(dimension: dict[str, Any]) -> str:
     """Render context for a Trust Map dimension.
 
@@ -219,6 +250,10 @@ def render_html_report(data: dict[str, Any]) -> str:
     dims = trust_map.get("dimensions", [])
 
     inp = data.get("input", {})
+    context_rows = "".join(
+        f"<dt>{label}</dt><dd>{_escape(value)}</dd>" for label, value in _input_description(data)
+    )
+    context_html = f'\n<dl class="meta">{context_rows}</dl>' if context_rows else ""
 
     observations = data.get("detector_results", [])
     detector_rows = []
@@ -315,7 +350,7 @@ td small {{ display: block; color: #555; }}
 <p>AI Probability: {_escape(prob_str)} &middot; Ensemble Calibration: {_escape(cal_id_str)} &middot; Independent Families: {_escape(consensus.get("independent_families", "N/A"))}</p>
 
 <h2>Input Statistics</h2>
-<p>Words: {_escape(inp.get("word_count", "N/A"))} &middot; Sentences: {_escape(inp.get("sentence_count", "N/A"))} &middot; Paragraphs: {_escape(inp.get("paragraph_count", "N/A"))}</p>
+<p>Words: {_escape(inp.get("word_count", "N/A"))} &middot; Sentences: {_escape(inp.get("sentence_count", "N/A"))} &middot; Paragraphs: {_escape(inp.get("paragraph_count", "N/A"))}</p>{context_html}
 
 <h2>Detector Results</h2>
 <div class="table-scroll detector-results" role="region" aria-label="Detector Results" tabindex="0">

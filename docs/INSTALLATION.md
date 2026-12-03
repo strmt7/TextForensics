@@ -212,6 +212,7 @@ non-loopback guard applies: `--host 0.0.0.0` without
    Downloads come from the same server report shown in the workspace.
    The HTML and CSV views include the detector's declared native score
    direction and bounds when available. CSV includes those as field rows.
+   Both views include the analysis profile and any declared input conditions.
 4. Open an earlier result under **Analysis history**. **This tab** keeps
    the latest 20 results until the page closes or reloads. Opening a tab
    result restores its submitted text and declarations. **Server** opens
