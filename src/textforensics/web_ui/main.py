@@ -525,7 +525,19 @@ def _require_web() -> None:
 
 
 def create_web_app(settings: Settings | None = None) -> FastAPI:
-    """Create the FastAPI web application with WebSocket support."""
+    """Create the browser workspace and its HTTP and WebSocket routes.
+
+    Args:
+        settings: Service settings. Defaults to settings read from the
+            environment when the app is created.
+
+    Returns:
+        A FastAPI app with its own in-memory history and sessions.
+
+    Raises:
+        RuntimeError: The API extra is unavailable.
+        ValueError: Service settings or the history entry limit are invalid.
+    """
     _require_web()
     from ..evidence_context import service_evidence_options
 
@@ -584,16 +596,29 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
     history_lock = threading.Lock()
 
     def _history_entry_bytes(entry: dict[str, Any]) -> int:
+        """Measure an entry for the history size limit.
+
+        Args:
+            entry: History ID, save time and report to encode as JSON.
+
+        Returns:
+            UTF-8 byte count, or a value above the entry limit when JSON
+            encoding fails.
+        """
         try:
             return len(json.dumps(entry, ensure_ascii=False).encode("utf-8"))
         except (TypeError, ValueError):
             return _MAX_HISTORY_ENTRY_BYTES + 1
 
     def store_analysis(data: dict[str, Any]) -> str | None:
-        """Insert or update an analysis result in the ring buffer.
+        """Append an analysis to the history and evict the oldest saves as needed.
 
-        Each entry is measured once. The entry and count limits together
-        bound retained bytes, and the oldest entries are evicted first.
+        Args:
+            data: Forensic bundle to save with a new ID and UTC timestamp.
+
+        Returns:
+            The saved entry ID, or ``None`` when history is disabled or
+            the entry exceeds the byte limit.
         """
         if not max_history:
             return None
@@ -619,9 +644,22 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
         min_score: float | None = None,
         max_score: float | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
-        """Return filtered, paginated history entries (metadata only, no full data)."""
+        """Filter a snapshot of the history in reverse save order.
+
+        Args:
+            limit: Page size, applied after filtering.
+            offset: Number of matching entries to skip.
+            verdict: Exact consensus verdict to match, if supplied.
+            family: Exact family name to match among consensus votes, if supplied.
+            min_score: Inclusive lower bound on calibrated ensemble probability.
+            max_score: Inclusive upper bound on calibrated ensemble probability.
+
+        Returns:
+            The metadata page and the total number of matches before pagination.
+            A probability bound excludes entries without a calibrated estimate.
+        """
         with history_lock:
-            entries = tuple(history_buffer.values())
+            entries = tuple(reversed(history_buffer.values()))
         # Apply filters
         filtered = []
         for entry in entries:
@@ -661,8 +699,6 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
                     "detector_count": len(data.get("detector_results") or []),
                 }
             )
-        # Sort by stored_at descending (newest first)
-        filtered.sort(key=lambda e: e["stored_at"], reverse=True)
         return filtered[offset : offset + limit], len(filtered)
 
     def secure_response(response):
@@ -812,7 +848,13 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/analyze", response_model=AnalyzeResponse)
     def analyze(req: TextRequest):
-        """Batch analysis endpoint - returns full forensic bundle.
+        """Analyze text locally and return its forensic bundle.
+
+        Args:
+            req: Submitted text, optional analysis profile and declared conditions.
+
+        Returns:
+            The analysis response with its bundle and the history ID if saved.
 
         Error contract (IF-07): oversize text is 413, invalid input
         is 422, an active stop is 503, unexpected failures are 500 --
@@ -907,7 +949,14 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/export")
     def export_report(req: ExportRequest):
-        """Export analysis results as JSON, CSV, or HTML report."""
+        """Download a forensic bundle as a report attachment.
+
+        Args:
+            req: Bundle data and a case-insensitive format of JSON, CSV, or HTML.
+
+        Returns:
+            A UTF-8 attachment, or an HTTP 400 response for an unsupported format.
+        """
         fmt = req.format.lower()
         if fmt not in ("json", "csv", "html"):
             # Constant detail: the caller-supplied format is never
@@ -954,7 +1003,15 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/compare")
     def compare_analyses(req: CompareRequest):
-        """Return a side-by-side diff of two analysis results."""
+        """Compare two analysis results side by side.
+
+        Args:
+            req: Forensic bundles for comparison sides A and B.
+
+        Returns:
+            Consensus fields, detector and Trust Map rows, and each input's
+            hash and report time. Detector deltas are expressed as B minus A.
+        """
         return _build_comparison(req.a, req.b)
 
     # ── History endpoint ─────────────────────────────────────────────
@@ -968,7 +1025,20 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
         min_score: float | None = None,
         max_score: float | None = None,
     ):
-        """Return paginated, filtered analysis history (metadata only)."""
+        """List saved analysis metadata in reverse save order.
+
+        Args:
+            limit: Page size, defaulting to 50.
+            offset: Number of matching entries to skip, defaulting to zero.
+            verdict: Exact consensus verdict to match, if supplied.
+            family: Exact name to match among consensus family votes, if supplied.
+            min_score: Inclusive lower bound on calibrated ensemble probability.
+            max_score: Inclusive upper bound on calibrated ensemble probability.
+
+        Returns:
+            ``entries`` on the requested page, ``total`` matches and ``returned``
+            page size. Use the detail endpoint for the full saved bundle.
+        """
         entries, total = query_history(
             limit=limit,
             offset=offset,
@@ -985,14 +1055,26 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
 
     @app.delete("/api/history")
     def clear_history():
-        """Clear all stored analysis history."""
+        """Clear the application's stored history.
+
+        Returns:
+            The ``cleared`` status and a remaining count of zero.
+        """
         with history_lock:
             history_buffer.clear()
         return {"status": "cleared", "count": 0}
 
     @app.get("/api/history/{analysis_id}")
     def get_history_item(analysis_id: str):
-        """Return a single stored analysis result by ID."""
+        """Retrieve a saved bundle by its history ID.
+
+        Args:
+            analysis_id: Entry ID returned when the bundle was saved.
+
+        Returns:
+            The ID, save time and bundle data, or an HTTP 404 response when
+            the entry is absent.
+        """
         with history_lock:
             entry = history_buffer.get(analysis_id)
         if entry is None:
@@ -1348,10 +1430,21 @@ def serve_web(
     max_input_bytes: int | None = None,
     open_browser: bool = False,
 ) -> None:
-    """Serve the web UI application.
+    """Run the browser workspace until the server stops.
 
-    Host, port, input size, and logging default to :meth:`Settings.from_env`.
-    An explicit argument overrides the environment.
+    Args:
+        host: Bind address. Defaults to the environment setting.
+        port: TCP port. Defaults to the environment setting.
+        allow_remote: Permit a non-loopback bind for this invocation.
+        access_log: Enable Uvicorn access logging. Defaults to the environment setting.
+        log_level: Uvicorn log level. Defaults to the environment setting.
+        max_input_bytes: Maximum input size in UTF-8 bytes. Defaults to the
+            environment setting.
+        open_browser: Request opening the workspace in the default browser.
+
+    Raises:
+        RuntimeError: The API extra is unavailable.
+        ValueError: The requested configuration is invalid.
     """
     env_settings = Settings.from_env()
     settings = replace(
@@ -1397,6 +1490,7 @@ def serve_web(
 
 
 def _report_timestamp() -> str:
+    """Return the current UTC time as a compact export filename component."""
     return datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
 
 
@@ -1487,17 +1581,44 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
 
 
 def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[str, Any]:
-    """Build a side-by-side comparison of two forensic bundles."""
+    """Compare consensus, detector observations and Trust Map dimensions.
+
+    Args:
+        data_a: Forensic bundle for comparison side A.
+        data_b: Forensic bundle for comparison side B.
+
+    Returns:
+        A summary, rows for each detector ID and Trust Map dimension, and
+        the content hash and report time for each side. A detector delta
+        requires calibrated estimates with matching comparison identity.
+    """
     consensus_a = data_a.get("consensus", {})
     consensus_b = data_b.get("consensus", {})
 
     def probability(observation: dict[str, Any]) -> float | None:
+        """Read the calibrated estimate used for detector comparison.
+
+        Args:
+            observation: One detector observation.
+
+        Returns:
+            Its numeric calibrated probability in [0, 1], or ``None``.
+        """
         value = observation.get("calibrated_ai_probability")
         if type(value) in (int, float) and 0 <= value <= 1:
             return float(value)
         return None
 
     def comparison_identity(observation: dict[str, Any]) -> tuple[Any, ...] | None:
+        """Read the version, calibration and runtime fields needed for a delta.
+
+        Args:
+            observation: One detector observation grouped by detector ID.
+
+        Returns:
+            The comparison key, or ``None`` when required version information
+            is absent or the runtime metadata has the wrong shape.
+        """
         version = observation.get("detector_version")
         calibration = observation.get("calibration_id")
         if not isinstance(version, str) or not version:
@@ -1518,7 +1639,16 @@ def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[st
         )
 
     def _compare_detectors(results_a: list[dict], results_b: list[dict]) -> list[dict[str, Any]]:
-        """Pair detector results by detector_id and compute differences."""
+        """Compare detector observations by detector ID.
+
+        Args:
+            results_a: Observations from comparison side A.
+            results_b: Observations from comparison side B.
+
+        Returns:
+            One row per detector ID in sorted order. A comparable pair's
+            calibrated probability delta is B minus A, rounded to six places.
+        """
         map_a = {d.get("detector_id"): d for d in results_a}
         map_b = {d.get("detector_id"): d for d in results_b}
         all_ids = sorted(set(map_a.keys()) | set(map_b.keys()))
@@ -1558,7 +1688,16 @@ def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[st
         return comparison
 
     def _compare_trust(trust_a: dict, trust_b: dict) -> list[dict[str, Any]]:
-        """Compare trust map dimensions."""
+        """Compare the state and reason for each Trust Map dimension.
+
+        Args:
+            trust_a: Trust Map from comparison side A.
+            trust_b: Trust Map from comparison side B.
+
+        Returns:
+            Rows for all dimensions in sorted order, with ``None`` for
+            the state and reason of a missing dimension.
+        """
         dims_a = {d.get("dimension"): d for d in trust_a.get("dimensions", [])}
         dims_b = {d.get("dimension"): d for d in trust_b.get("dimensions", [])}
         all_dims = sorted(set(dims_a.keys()) | set(dims_b.keys()))

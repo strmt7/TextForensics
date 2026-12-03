@@ -299,6 +299,17 @@ three cases. The focused retry and mutation suites passed 158 tests and
 8,121 subtests, with all 75 retry mutation entries re-anchored.
 [Retry gate example](PYTHON_API.md#read-a-retry-gates-next-available-time) · [Python monotonic clock](https://docs.python.org/3.14/library/time.html#time.monotonic)
 
+### Workspace history ordering
+
+The server history walks the in-memory entries in reverse save order.
+Pagination used to sort on wall-clock timestamps, so a clock correction
+or two matching timestamps could bring an older result to the first page.
+The regression cases reproduced both conditions through `/api/analyze`
+and `/api/history`, then passed with the corrected order. The same save
+order determines which records are evicted at capacity. The focused
+workspace and mutation suites passed 290 tests and 8,121 subtests.
+[Workspace HTTP routes](INSTALLATION.md#browser-workspace-http-routes)
+
 ### Qualify score-shift alerts for paired probes
 
 The current score-shift rule combines a KS distance with an approximate
@@ -2100,7 +2111,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 332 local links and headings. The
+The active Markdown audit checked 334 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2113,7 +2124,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 423 function contracts across the recorded
+The documentation work covers 440 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
@@ -2122,8 +2133,10 @@ docstrings. The diagnostics pass documents another 15 function and method
 contracts, including readiness callback results and storage units.
 The cache pass covers 18 contracts for entry snapshots, lookup,
 invalidation, counters, and capacity. Its 130 mutation entries were
-re-anchored. Continue with the remaining dataset and service interfaces,
-including the review workspace routes. Compare their examples with
+re-anchored. The browser workspace pass documents 17 contracts for app
+creation, analysis, history, export, and comparison. It verified all 116
+mutation entries in the module against the live operators. Continue with
+the remaining dataset and service interfaces. Compare their examples with
 the Python, CLI and browser entry points.
 
 The evidence and validation pass covers 67 functions and methods in the

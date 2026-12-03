@@ -214,11 +214,39 @@ non-loopback guard applies: `--host 0.0.0.0` without
    the latest 20 results until the page closes or reloads. Opening a tab
    result restores its submitted text and declarations. **Server** opens
    results retained in the running process and keeps the current editor
-   draft. Use **Load older analyses** when more
-   server results are available. Choose **Compare** and pick a second
-   result from the selected history source. The comparison shows changes
-   in detector observations, evidence coverage, and consensus. Detector
-   deltas require compatible calibrated observations for both runs.
+   draft. The server lists results in reverse save order. Use **Load
+   older analyses** when more results are available.
+5. Choose **Compare** and pick a second result from the selected history
+   source. The comparison shows changes in detector observations,
+   evidence coverage, and consensus. Detector deltas require compatible
+   calibrated observations for both runs.
+
+### Browser workspace HTTP routes
+
+The workspace server documents its HTTP routes at `/docs`. The separate
+`textforensics serve` command has its own report interface.
+[Report HTTP API](OPERATIONS.md#create-the-http-app-in-python)
+
+| Route | Request | Result |
+| --- | --- | --- |
+| `POST /api/analyze` | `text`, optional `analysis_profile` and `declared_conditions` | Forensic bundle in `data` and `analysis_id` if saved |
+| `GET /api/history` | Optional pagination and filters | Metadata in `entries`, number of matches in `total`, page size in `returned` |
+| `GET /api/history/{analysis_id}` | Saved analysis ID | Entry ID, UTC save time, and full bundle in `data` |
+| `POST /api/compare` | Two bundles as `a` and `b` | Consensus summary, detector comparisons, and Trust Map comparisons |
+| `POST /api/export` | One bundle as `data` and optional `format` (`json`, `csv`, or `html`) | UTF-8 attachment, defaulting to JSON |
+
+History keeps up to 100 entries in memory by default and resets when the
+workspace process restarts. Each saved entry is limited to 65,536 bytes of
+UTF-8 JSON, including its ID and timestamp. The analysis route still
+returns the full bundle with a null `analysis_id` if history is disabled
+or its entry is too large to save. Set `TEXTFORENSICS_HISTORY_MAX=0` before
+launching the workspace to disable server history.
+
+History pagination uses a default `limit` of 50 and `offset` of zero.
+`verdict` matches the consensus verdict and `family` matches a consensus
+family vote. The optional `min_score` and `max_score` filters apply to
+the calibrated ensemble probability, including the bounds themselves.
+Either probability filter omits entries that have no calibrated estimate.
 
 ## Kubernetes / Nomad / ECS / other schedulers
 
@@ -242,6 +270,7 @@ Environment variables:
 | `TEXTFORENSICS_ALLOW_REMOTE` | `0` | Permit non-loopback bind |
 | `TEXTFORENSICS_ACCESS_LOG` | `0` | Uvicorn access log |
 | `TEXTFORENSICS_LOG_LEVEL` | `INFO` | Process log level |
+| `TEXTFORENSICS_HISTORY_MAX` | `100` | Maximum saved analyses per browser workspace process, with zero disabling history |
 
 Invalid configuration fails fast.
 

@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -705,6 +706,33 @@ class TestHistoryEndpoint:
         resp = client.get("/api/history?limit=2&offset=2")
         data = resp.json()
         assert data["returned"] == 2
+
+    @pytest.mark.parametrize("clock_step", [0, -60])
+    def test_history_pagination_follows_save_order(self, client, monkeypatch, clock_step):
+        from textforensics.web_ui import main as web_main
+
+        first_time = datetime(2026, 1, 1, tzinfo=UTC)
+        times = iter([first_time, first_time + timedelta(seconds=clock_step)])
+
+        class HistoryClock:
+            @staticmethod
+            def now(tz):
+                return next(times).astimezone(tz)
+
+        monkeypatch.setattr(web_main, "datetime", HistoryClock)
+        saved = []
+        for index in range(2):
+            response = client.post("/api/analyze", json={"text": f"History save {index}."})
+            assert response.status_code == 200
+            analysis_id = response.json()["analysis_id"]
+            assert analysis_id
+            saved.append(analysis_id)
+        assert saved[0] != saved[1]
+        for offset, analysis_id in enumerate(reversed(saved)):
+            page = client.get("/api/history", params={"limit": 1, "offset": offset}).json()
+            assert page["total"] == 2
+            assert page["returned"] == 1
+            assert page["entries"][0]["id"] == analysis_id
 
     def test_history_verdict_filter(self, client):
         # Run analyses
