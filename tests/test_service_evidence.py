@@ -52,6 +52,85 @@ def assert_assessment(bundle, configured):
     } == {r.evidence_id: r.evidence_id in proofs for r in registry.records}
 
 
+def test_report_rejects_output_to_configured_evidence(configured, monkeypatch, tmp_path, capsys):
+    from textforensics.cli import main
+
+    config, _, _ = configured
+    registry = tmp_path / "registry.json"
+    fit, evaluation = tmp_path / "fit.jsonl", tmp_path / "data" / "raid.jsonl"
+    run = tmp_path / "runs" / "1.json"
+    conditions = tmp_path / "conditions.json"
+    conditions.write_text(json.dumps(CONDITIONS), encoding="utf-8")
+    inputs = (config, registry, fit, evaluation, run, conditions)
+    original = {path: path.read_bytes() for path in inputs}
+    base = ["textforensics", "report", "--text", TEXT, "--declared-conditions", str(conditions)]
+    direct = [
+        "--evidence-registry",
+        str(registry),
+        "--evidence-root",
+        str(tmp_path),
+        "--evidence-split",
+        str(fit),
+        str(evaluation),
+    ]
+    for options, destinations in (
+        (["--evidence-config", str(config)], inputs),
+        (direct, (registry, fit, evaluation, run, conditions)),
+    ):
+        for destination in destinations:
+            alias = config.parent / ".." / destination.relative_to(tmp_path)
+            monkeypatch.setattr(sys, "argv", [*base, *options, "-o", str(alias)])
+            assert main() == 3
+            captured = capsys.readouterr()
+            assert "output path distinct from the input file" in captured.err
+            assert not captured.out
+            assert {path: path.read_bytes() for path in inputs} == original
+
+
+def test_report_and_mixed_origin_protect_validation_inputs(monkeypatch, tmp_path, capsys):
+    from tests.test_validation_trustmap import make_record_dict, registry_of
+    from textforensics.cli import main
+
+    record = make_record_dict()
+    registry = tmp_path / "validation.json"
+    registry_of(record).save(registry)
+    probes = tmp_path / "probes.json"
+    probes.write_text(
+        json.dumps(
+            {
+                "detector_id": record["detector_id"],
+                "detector_version": record["detector_version"],
+                "corpus_fingerprint": "a" * 64,
+                "consecutive_clean_full_runs": 2,
+                "clean_full_run_ids": ["full-1", "full-2"],
+                "last_run_at_utc": "2026-01-02T00:00:00Z",
+            }
+        ),
+        encoding="utf-8",
+    )
+    config = tmp_path / "evidence.toml"
+    config.write_text(
+        'version = 2\nvalidation_registry = "validation.json"\nlongitudinal = "probes.json"\n',
+        encoding="utf-8",
+    )
+    original = {path: path.read_bytes() for path in (config, registry, probes)}
+    cases = (
+        (["report", "--evidence-config", str(config)], registry),
+        (["report", "--evidence-config", str(config)], probes),
+        (["report", "--validation-registry", str(registry)], registry),
+        (["mixed-origin", "--registry", str(registry), "--no-adversarial"], registry),
+    )
+    for options, destination in cases:
+        monkeypatch.setattr(
+            sys, "argv", ["textforensics", *options, "--text", TEXT, "-o", str(destination)]
+        )
+        assert main() == 3
+        captured = capsys.readouterr()
+        assert "output path distinct from the input file" in captured.err
+        assert not captured.out
+        assert {path: path.read_bytes() for path in original} == original
+
+
 def test_http_and_cli_replay_use_the_same_config(configured, monkeypatch, tmp_path, capsys):
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient

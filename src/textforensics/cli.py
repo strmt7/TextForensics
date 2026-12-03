@@ -319,7 +319,9 @@ def _case_scope_statement(
     )
 
 
-def _local_evidence_options(args: argparse.Namespace, *, replay: bool = False) -> dict[str, Any]:
+def _local_evidence_options(
+    args: argparse.Namespace, *, replay: bool = False, output: str | None = None
+) -> dict[str, Any]:
     from .evidence import load_registry
 
     creation = (
@@ -341,6 +343,8 @@ def _local_evidence_options(args: argparse.Namespace, *, replay: bool = False) -
         if args.evidence_registry or args.evidence_root or args.evidence_split:
             raise ValueError("Choose --evidence-config or individual evidence paths.")
         context = load_evidence_context(args.evidence_config)
+        if output:
+            _check_output_path(output, *context.input_paths, label="report")
         if replay:
             return context.replay_options()
         return {**context.report_options(), **creation}
@@ -379,11 +383,13 @@ def _validation_options(args: argparse.Namespace) -> dict[str, Any]:
     return options
 
 
-def _report_evidence_options(args: argparse.Namespace) -> dict[str, Any]:
+def _report_evidence_options(
+    args: argparse.Namespace, *, output: str | None = None
+) -> dict[str, Any]:
     if not args.validation_registry:
         if args.validation_detector:
             raise ValueError("--validation-detector requires --validation-registry.")
-        return {**_local_evidence_options(args), **_validation_options(args)}
+        return {**_local_evidence_options(args, output=output), **_validation_options(args)}
     if any(
         value is not None
         for value in (
@@ -1762,13 +1768,16 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
     """
     from .mixed_origin import build_mixed_origin_report
 
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")
+    has_registry = args.registry or Path(registry_path).exists()
+    _check_output_path(
+        args.out, args.file, registry_path if has_registry else None, label="mixed-origin"
+    )
     text = prepare_analysis_text(
         _read_text(args.file, settings, text=args.text, preserve_newlines=True),
         args.analysis_profile,
     )
-
-    repo_root = Path(__file__).resolve().parent.parent.parent
-    registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")
     slice_ids = tuple(args.segment_slice) if args.segment_slice else None
     registry = None
     from .validation import load_validation_registry
@@ -1778,7 +1787,7 @@ def _mixed_origin(args: argparse.Namespace, settings: Settings) -> int:
         # invalid file is a configuration error, not silent
         # no-coverage.
         registry = load_validation_registry(registry_path)
-    elif Path(registry_path).exists():
+    elif has_registry:
         try:
             registry = load_validation_registry(registry_path)
         except (ValueError, OSError) as exc:
@@ -2073,14 +2082,11 @@ def _drift_status(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _check_localize_output(
-    output: str | None, *sources: str | None, label: str = "localize"
-) -> None:
-    paths = [Path(source) for source in sources if source]
-    if not output or not paths:
+def _check_output_path(output: str | None, *sources: str | Path | None, label: str) -> None:
+    if not output or not any(sources):
         return
     destination = Path(output).resolve()
-    if any(path.resolve() == destination for path in paths):
+    if any(Path(source).resolve() == destination for source in sources if source):
         raise ValueError(f"Choose a {label} output path distinct from the input file.")
 
 
@@ -2097,7 +2103,7 @@ def _run_localize(args: argparse.Namespace, settings: Settings) -> int:
         if args.file2 or (args.file and args.file1):
             raise ValueError("Choose one input file for localize boundaries.")
         source = args.file or args.file1
-        _check_localize_output(args.output, source, label="boundary-map")
+        _check_output_path(args.output, source, label="boundary-map")
         result = build_sentence_boundary_map(
             _read_text(source, settings, preserve_newlines=True),
             sentence_profile=args.sentence_profile or UNICODE_SENTENCE_PROFILE,
@@ -2107,7 +2113,7 @@ def _run_localize(args: argparse.Namespace, settings: Settings) -> int:
     elif subcommand == "diff":
         if not args.file1 or not args.file2:
             raise ValueError("diff requires file1 and file2 arguments")
-        _check_localize_output(args.output, args.file1, args.file2)
+        _check_output_path(args.output, args.file1, args.file2, label="localize")
         text1 = _read_file_text(args.file1, settings)
         text2 = _read_file_text(args.file2, settings)
         if not args.output and getattr(args, "rich", False):
@@ -2131,7 +2137,7 @@ def _run_localize(args: argparse.Namespace, settings: Settings) -> int:
         file_arg = args.file or args.file1
         if not file_arg:
             raise ValueError("anomalies requires --file or positional file argument")
-        _check_localize_output(args.output, file_arg)
+        _check_output_path(args.output, file_arg, label="localize")
         text = _read_text(file_arg, settings)
         assessment = assess_segment_anomalies(
             text, threshold=args.threshold, sentences_per_segment=args.sentences
@@ -2145,7 +2151,7 @@ def _run_localize(args: argparse.Namespace, settings: Settings) -> int:
         if sentences < 1:
             raise ValueError("--sentences must be at least 1.")
         source = args.file or args.file1
-        _check_localize_output(args.output, source)
+        _check_output_path(args.output, source, label="localize")
         result = [
             segment_to_dict(row)
             for row in localize_text(_read_text(source, settings), sentences_per_segment=sentences)
@@ -2153,6 +2159,59 @@ def _run_localize(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(args.output, result)
     else:
         raise ValueError(f"Unknown localize command: {subcommand}")
+    return EXIT_OK
+
+
+def _run_report(args: argparse.Namespace, settings: Settings) -> int:
+    if args.from_bundle is not None:
+        return _render_saved_report(args)
+    _check_output_path(
+        args.output,
+        args.file,
+        args.ledger,
+        args.declared_conditions,
+        args.validation_registry,
+        args.longitudinal_evidence,
+        args.evidence_config,
+        args.evidence_registry,
+        *(args.evidence_split or ()),
+        label="report",
+    )
+    text = _read_text(args.file, settings, text=args.text)
+    policy = _policy_for_cli(args, settings)
+    conditions = _read_declared_conditions(args.declared_conditions)
+    evidence = _report_evidence_options(args, output=args.output)
+    if args.output and evidence.get("verify_evidence"):
+        root = Path(evidence["evidence_root"])
+        paths = (
+            root / path
+            for record in evidence["registry"].records
+            for path in (record.benchmark.artifact_path, record.provenance.run_artifact_path)
+        )
+        _check_output_path(args.output, *paths, label="report")
+    bundle = build_forensic_bundle(
+        text,
+        ledger_path=args.ledger,
+        deterministic=args.deterministic,
+        fixed_timestamp=args.fixed_timestamp,
+        execution_policy=policy,
+        analysis_profile=args.analysis_profile,
+        declared_conditions=conditions,
+        **evidence,
+    )
+    data = bundle.to_dict()
+    if args.deterministic:
+        data = _strip_runtime_ms(data)
+    if args.html:
+        from ._report_render import render_html_report
+
+        _write_rendered(args.output, render_html_report(data))
+    elif args.rich:
+        from .rich_output import print_report_summary
+
+        _write_rich_or_json(args.output, data, lambda: print_report_summary(bundle))
+    else:
+        _write_json(args.output, data, compact=args.compact)
     return EXIT_OK
 
 
@@ -2241,6 +2300,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         return EXIT_OK if result.get("valid") else EXIT_INCOMPLETE
 
     elif args.command == "calibrate":
+        _check_output_path(args.output, args.dataset, label="calibration")
         artifact = calibrate_threshold_jsonl(
             args.dataset,
             target_fpr=args.target_fpr,
@@ -2248,6 +2308,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(args.output, artifact)
 
     elif args.command == "benchmark-native":
+        _check_output_path(args.output, args.dataset, args.development_dataset, label="benchmark")
         result = benchmark_native_jsonl(
             args.dataset,
             analysis_profile=args.analysis_profile,
@@ -2337,6 +2398,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(None, result)
 
     elif args.command == "fingerprint":
+        _check_output_path(args.output, args.dataset, label="fingerprint")
         fp = fingerprint_dataset(
             args.dataset,
             name=args.name,
@@ -2347,6 +2409,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(args.output, fp.to_dict())
 
     elif args.command == "check":
+        _check_output_path(args.output, args.calibration, args.evaluation, label="comparison")
         calibration = fingerprint_dataset(args.calibration, name="calibration", split="calibration")
         evaluation = fingerprint_dataset(args.evaluation, name="evaluation", split="evaluation")
         result = _sample_overlap_result(
@@ -2361,6 +2424,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         from .calibration import create_threshold_selection_artifact as _create_artifact
         from .calibration import select_threshold as _select_threshold
 
+        _check_output_path(args.output, args.dataset, label="threshold")
         result = _select_threshold(
             args.dataset,
             target_fpr=args.target_fpr,
@@ -2420,31 +2484,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 return EXIT_INCOMPLETE
 
     elif args.command == "report":
-        if args.from_bundle is not None:
-            return _render_saved_report(args)
-        bundle = build_forensic_bundle(
-            _read_text(args.file, settings, text=args.text),
-            ledger_path=args.ledger,
-            deterministic=args.deterministic,
-            fixed_timestamp=args.fixed_timestamp,
-            execution_policy=_policy_for_cli(args, settings),
-            analysis_profile=args.analysis_profile,
-            declared_conditions=_read_declared_conditions(args.declared_conditions),
-            **_report_evidence_options(args),
-        )
-        data = bundle.to_dict()
-        if args.deterministic:
-            data = _strip_runtime_ms(data)
-        if args.html:
-            from ._report_render import render_html_report
-
-            _write_rendered(args.output, render_html_report(data))
-        elif args.rich:
-            from .rich_output import print_report_summary
-
-            _write_rich_or_json(args.output, data, lambda: print_report_summary(bundle))
-        else:
-            _write_json(args.output, data, compact=args.compact)
+        return _run_report(args, settings)
 
     elif args.command == "case":
         if args.case_command == "export":

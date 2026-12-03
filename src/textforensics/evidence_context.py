@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -30,6 +30,7 @@ class LocalEvidenceContext:
     splits: dict[str, DisjointnessProof]
     max_age_days: int
     fpr_ceiling: float
+    input_paths: tuple[Path, ...] = field(default=(), compare=False, repr=False)
 
     def replay_options(self) -> dict[str, Any]:
         return {
@@ -53,6 +54,7 @@ class LocalValidationContext:
     detector_id: str | None
     longitudinal: dict[str, Any] | None
     fpr_ceiling: float
+    input_paths: tuple[Path, ...] = field(default=(), compare=False, repr=False)
 
     def replay_options(self) -> dict[str, Any]:
         return {"validation_registry": self.registry, "longitudinal": self.longitudinal}
@@ -83,9 +85,11 @@ def _load_validation_context(settings: dict[str, Any], directory: Path) -> Local
     }
     if unknown:
         raise ValueError("Unknown validation configuration fields: " + ", ".join(sorted(unknown)))
-    registry = load_validation_registry(
-        _local_path(directory, settings.get("validation_registry"), "validation_registry")
+    registry_path = _local_path(
+        directory, settings.get("validation_registry"), "validation_registry"
     )
+    registry = load_validation_registry(registry_path)
+    input_paths = [registry_path]
     detector_id = settings.get("detector_id")
     if detector_id is not None and (not isinstance(detector_id, str) or not detector_id.strip()):
         raise ValueError("Validation configuration requires a non-empty detector_id when supplied.")
@@ -94,9 +98,9 @@ def _load_validation_context(settings: dict[str, Any], directory: Path) -> Local
         raise ValueError("Validation fpr_ceiling must be between 0 and 1.")
     longitudinal = None
     if "longitudinal" in settings:
-        longitudinal = bounded_json_loads(
-            _local_path(directory, settings["longitudinal"], "longitudinal").read_bytes()
-        )
+        longitudinal_path = _local_path(directory, settings["longitudinal"], "longitudinal")
+        longitudinal = bounded_json_loads(longitudinal_path.read_bytes())
+        input_paths.append(longitudinal_path)
         if not isinstance(longitudinal, dict):
             raise ValueError("Validation longitudinal evidence must be a JSON object.")
         summary_id, version = longitudinal.get("detector_id"), longitudinal.get("detector_version")
@@ -112,7 +116,7 @@ def _load_validation_context(settings: dict[str, Any], directory: Path) -> Local
             detector_id=summary_id if detector_id is None else detector_id,
             detector_version=version,
         )
-    return LocalValidationContext(registry, detector_id, longitudinal, ceiling)
+    return LocalValidationContext(registry, detector_id, longitudinal, ceiling, tuple(input_paths))
 
 
 def load_evidence_context(path: str | Path) -> LocalEvidenceContext | LocalValidationContext:
@@ -132,7 +136,8 @@ def load_evidence_context(path: str | Path) -> LocalEvidenceContext | LocalValid
     max_age = settings.get("max_age_days", DEFAULT_MAX_AGE_DAYS)
     ceiling = settings.get("fpr_ceiling", DEFAULT_FPR_CEILING)
     validate_assessment_policy(max_age, ceiling)
-    registry = load_registry(_local_path(config.parent, settings.get("registry"), "registry"))
+    registry_path = _local_path(config.parent, settings.get("registry"), "registry")
+    registry = load_registry(registry_path)
     issues = registry.validate()
     if issues:
         raise ValueError("Invalid evidence registry: " + "; ".join(issues))
@@ -161,7 +166,8 @@ def load_evidence_context(path: str | Path) -> LocalEvidenceContext | LocalValid
                 )
             checked[pair] = proof
         splits[record_id] = checked[pair]
-    return LocalEvidenceContext(registry, root, splits, max_age, ceiling)
+    input_paths = (registry_path, *(path for pair in checked for path in pair))
+    return LocalEvidenceContext(registry, root, splits, max_age, ceiling, input_paths)
 
 
 def service_evidence_options(path: str | Path | None) -> dict[str, Any]:

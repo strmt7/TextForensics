@@ -1015,7 +1015,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "a2cc47d4933832d5194a49cd2ecf91412fee7a447d82c3614eb90f1af3b9e370",
+            "5b12f6798a2d59b9d4af9231568140f377fc39e085d31f16fc9d20844d6f4f77",
         ),
         "textforensics.consensus": (
             28,
@@ -1751,7 +1751,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 100,
                 105,
                 130,
-                134,
+                140,
                 192,
                 193,
                 210,
@@ -1823,7 +1823,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "unobservable-value entries (1 dsse _b64decode_strict "
             "validate flag, 2 _x_recover %, 1 _scalar_mult [2:], 2 "
             "sign challenge %, 5 verify length-guard/or); extracting localize "
-            "moved the CLI scan AddNot occurrence from 118 to 134)",
+            "moved the CLI scan AddNot occurrence from 118 to 134, and "
+            "extracting report and checking input paths moved it to 140)",
         )
         self.assertEqual(
             {e["function"] for e in unobservable},

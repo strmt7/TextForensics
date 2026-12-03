@@ -90,6 +90,42 @@ class CliTests(unittest.TestCase):
         self.assertIn("diagnostic_reliability", payload)
         self.assertIn("confidence_semantics", payload)
 
+    def test_analysis_outputs_refuse_to_replace_input_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            draft = root / "draft.txt"
+            fit, evaluation = root / "fit.jsonl", root / "evaluation.jsonl"
+            draft.write_bytes(TEXT.encode())
+            for path in (fit, evaluation):
+                path.write_bytes(
+                    "".join(
+                        json.dumps({"label": label, "text": f"{path.stem}. {text}"}) + "\n"
+                        for label, text in (
+                            ("human", TEXT),
+                            ("ai", "Furthermore, a robust approach."),
+                        )
+                    ).encode()
+                )
+            cases = [
+                (["report", "--file", str(draft)], draft),
+                (["mixed-origin", "--file", str(draft), "--no-adversarial"], draft),
+                (["calibrate", str(fit)], fit),
+                (["fingerprint", str(fit), "--name", "fixture"], fit),
+                (["select-threshold", str(fit)], fit),
+                (["benchmark-native", str(evaluation)], evaluation),
+                (["benchmark-native", str(evaluation), "--development-dataset", str(fit)], fit),
+                (["check", str(fit), str(evaluation)], fit),
+                (["check", str(fit), str(evaluation)], evaluation),
+            ]
+            original = {path: path.read_bytes() for path in (draft, fit, evaluation)}
+            for args, destination in cases:
+                with self.subTest(args=args, destination=destination):
+                    result = self.run_cli(*args, "-o", str(destination))
+                    self.assertEqual(result.returncode, EXIT_ERROR, result.stderr)
+                    self.assertIn("output path distinct from the input file", result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual({path: path.read_bytes() for path in original}, original)
+
     def test_localize_reports_refuse_to_replace_either_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             before, after = Path(tmp) / "before.txt", Path(tmp) / "after.txt"
