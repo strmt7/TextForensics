@@ -18,6 +18,14 @@ with observation and source document identifiers preserved. Keep local
 sample text and the cache manifest together when reproducing a study.
 [Preparing a dataset sample](PYTHON_API.md#prepare-a-dataset-row-for-a-local-benchmark)
 
+The RAID, OpAI-Bench, and GhostWriter measurement scripts and the joint
+RAID/MAGE qualification script can resume a raw JSONL checkpoint. Re-run
+the original command to reuse saved responses. The reader retains complete
+records, restores a missing final newline, and removes an unreadable final
+record so its offset can be fetched again. It stops if an unreadable record
+precedes another saved record. Published benchmark evidence should refer
+to the normalized sample and its manifest.
+
 ## Split discipline
 
 Never use the final evaluation split for model training, detector selection, threshold selection, calibration, ensemble weighting or prompt tuning.

@@ -33,6 +33,13 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
+The December 3 workspace revision passed 7,669 CPU tests and 8,703
+subtests with five Windows or optional-tool skips. The 24 consecutive
+batches covered all 7,674 collected items across 251 files. One batch
+exhausted temporary disk space. After cleanup and limiting temporary
+fixture retention, the complete batch passed on retry.
+[Verified workspace revision](https://github.com/strmt7/TextForensics/commit/877677e8c5ade484a5be8e402fc45ba8f11dbd67)
+
 The December 3 retry checkpoint passed 7,667 CPU tests and 8,703
 subtests with five Windows or optional-tool skips. Two continuous
 attempts at earlier revisions ended before pytest reported a result.
@@ -322,13 +329,29 @@ line splitter cut valid records at U+0085, U+2028, and U+2029. The
 regressions cover a round trip through the dataset writer, corpus
 verification with LF and CRLF, restored holdback metadata, and both
 builder inputs for exclusions and fetch resumption. The focused
-suites passed 184 tests and 23 subtests.
+suites passed 184 tests and 23 subtests. Identical clean builds, strict
+Twine and Sphinx, and fresh CPython 3.15.2 wheel and source installations
+verified preservation of the text and file digests.
 
 The corpus builder reads these files one record at a time. In five
 paired trials on a 16,818,890-byte synthetic cache, both versions
 computed the same 10,000 exclusion hashes. Median peak Python-traced
 allocation fell from 32.542 MiB to 1.526 MiB in that workload.
 [Frozen corpus formats](OBSERVATORY.md#prepare-a-frozen-probe-corpus) · [JSON Lines format](https://jsonlines.org/)
+
+### Recover interrupted sample fetches
+
+The RAID, OpAI-Bench and GhostWriter measurement scripts and the joint
+RAID/MAGE qualification script share the raw checkpoint reader. It streams
+complete UTF-8 JSONL records, adds a missing final newline before append,
+and removes an unreadable final record while retaining the exact bytes of
+earlier rows. The next fetch retries the missing offset. Corruption followed
+by another saved row stops the run and leaves the checkpoint available for
+inspection. The regressions cover a complete record without a newline,
+a partially written UTF-8 character, a Unicode separator inside a saved
+row, and corruption before another record. The dataset and measurement
+suites passed 161 tests and 23 subtests.
+[Benchmarking procedure](BENCHMARKING.md#benchmark-families)
 
 ### Qualify score-shift alerts for paired probes
 
@@ -2131,7 +2154,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 350 local links and headings. The
+The active Markdown audit checked 351 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2144,7 +2167,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 452 function contracts across the recorded
+The documentation work covers 457 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named

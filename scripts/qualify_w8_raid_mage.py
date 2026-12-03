@@ -123,6 +123,7 @@ from textforensics.benchmark import check_disjointness, fingerprint_dataset  # n
 from textforensics.datasets import (  # noqa: E402
     LICENCE_VERIFIED,
     DatasetsServerClient,
+    _resume_sample_checkpoint,
     canonical_text_sha256,
     default_cache_dir,
     get_spec,
@@ -294,9 +295,20 @@ def fetch_shifted_sample(
 ) -> tuple[list[dict], list[int]]:
     """Fetch a phase-shifted strided sample, resuming from the checkpoint.
 
-    Returns raw rows in offset order plus the offsets used. The checkpoint
-    preserves fetched rows across runs; it is deleted once the normalised
-    cache is written and verified.
+    Args:
+        key: Dataset catalogue key.
+        config: Source configuration to sample.
+        split: Source split to sample.
+        total: Expected number of rows in the source split.
+        n: Number of rows to fetch.
+        shift: Offset shift applied to the strided selection.
+        cache_filename: Normalized cache name retained for existing callers.
+        checkpoint_filename: Name of the raw JSONL checkpoint in the cache directory.
+        workers: Number of threads fetching distinct offsets.
+
+    Returns:
+        Raw rows in offset order and the corresponding list of offsets. The
+        caller removes the checkpoint after validating the normalized cache.
     """
     spec = get_spec(key)
     if spec.licence_status != LICENCE_VERIFIED:
@@ -313,24 +325,9 @@ def fetch_shifted_sample(
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
     done: dict[int, dict] = {}
     if checkpoint.exists():
-        lines = [
-            line for line in checkpoint.read_text(encoding="utf-8").splitlines() if line.strip()
-        ]
-        dropped_trailing = False
-        for line_no, line in enumerate(lines):
-            try:
-                entry = json.loads(line)
-            except json.JSONDecodeError:
-                if line_no == len(lines) - 1:
-                    print(
-                        "[fetch] dropping truncated trailing checkpoint line; offset will be re-fetched"
-                    )
-                    dropped_trailing = True
-                    break
-                raise
-            done[int(entry["offset"])] = entry["row"]
+        done, dropped_trailing = _resume_sample_checkpoint(checkpoint)
         if dropped_trailing:
-            checkpoint.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+            print("[fetch] dropping truncated trailing checkpoint line; offset will be re-fetched")
         print(
             f"[fetch] {key}/{config}/{split}: resuming from checkpoint: {len(done)} rows already fetched"
         )
@@ -357,7 +354,7 @@ def fetch_shifted_sample(
         return offset, _fetch_one_offset(offset, thread_client(), spec, config, split)
 
     with (
-        checkpoint.open("a", encoding="utf-8") as handle,
+        checkpoint.open("a", encoding="utf-8", newline="\n") as handle,
         ThreadPoolExecutor(max_workers=workers) as pool,
     ):
         futures = {pool.submit(work, offset): offset for offset in remaining}

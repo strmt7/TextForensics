@@ -107,6 +107,7 @@ import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
@@ -118,6 +119,8 @@ from seed_evidence import _base_record, _write_record  # noqa: E402
 from textforensics.benchmark import check_disjointness, fingerprint_dataset  # noqa: E402
 from textforensics.datasets import (  # noqa: E402
     DatasetsServerClient,
+    NormalizedRow,
+    _resume_sample_checkpoint,
     default_cache_dir,
     get_spec,
     map_row,
@@ -510,14 +513,21 @@ def _fetch_one_offset(offset: int, client, spec) -> dict:
     return page[0]
 
 
-def fetch_ghostwriter_sample(*, workers: int = DEFAULT_WORKERS) -> tuple[list, list[int]]:
-    """Fetch the phase-shifted GhostWriter sample, resuming from checkpoint.
+def fetch_ghostwriter_sample(
+    *, workers: int = DEFAULT_WORKERS
+) -> tuple[list[NormalizedRow], list[int], list[dict[str, Any]], str]:
+    """Fetch and normalize the phase-shifted GhostWriter sample.
 
-    Verifies the U1 cache (SHA-256) first and proves the new offsets
-    disjoint from the U1 offsets by row index before any fetch.
-    Returns the mapped normalised rows (in offset order) and the
-    offsets used. The U1 cache is never clobbered: the new sample is
-    written to ``train-2000.jsonl`` + manifest next to it.
+    Verify the U1 cache digest and offset separation before fetching.
+    Resume from the raw JSONL checkpoint and save the normalized sample
+    and its manifest as a separate pair.
+
+    Args:
+        workers: Number of threads fetching distinct offsets.
+
+    Returns:
+        Retained normalized rows in offset order, all requested source offsets,
+        any content-duplicate exclusions, and the normalized cache SHA-256.
     """
     spec = get_spec("ghostwriter")
     client = DatasetsServerClient()
@@ -546,22 +556,9 @@ def fetch_ghostwriter_sample(*, workers: int = DEFAULT_WORKERS) -> tuple[list, l
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
     done: dict[int, dict] = {}
     if checkpoint.exists():
-        lines = [
-            line for line in checkpoint.read_text(encoding="utf-8").splitlines() if line.strip()
-        ]
-        dropped_trailing = False
-        for line_no, line in enumerate(lines):
-            try:
-                entry = json.loads(line)
-            except json.JSONDecodeError:
-                if line_no == len(lines) - 1:
-                    print("[gw] dropping truncated trailing checkpoint line; re-fetching it")
-                    dropped_trailing = True
-                    break
-                raise
-            done[int(entry["offset"])] = entry["row"]
+        done, dropped_trailing = _resume_sample_checkpoint(checkpoint)
         if dropped_trailing:
-            checkpoint.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+            print("[gw] dropping truncated trailing checkpoint line; re-fetching it")
         print(f"[gw] resuming from checkpoint: {len(done)} rows already fetched")
     remaining = [offset for offset in offsets if offset not in done]
     results: dict[int, dict] = dict(done)
@@ -583,7 +580,7 @@ def fetch_ghostwriter_sample(*, workers: int = DEFAULT_WORKERS) -> tuple[list, l
         return offset, _fetch_one_offset(offset, thread_client(), spec)
 
     with (
-        checkpoint.open("a", encoding="utf-8") as handle,
+        checkpoint.open("a", encoding="utf-8", newline="\n") as handle,
         ThreadPoolExecutor(max_workers=workers) as pool,
     ):
         futures = {pool.submit(work, offset): offset for offset in remaining}

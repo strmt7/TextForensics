@@ -9,6 +9,7 @@ not by these tests.
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -162,3 +163,52 @@ class TestParallelFetch:
         # The truncated line is gone: every checkpoint line parses now.
         for line in checkpoint.read_text(encoding="utf-8").splitlines():
             json.loads(line)
+
+    @pytest.mark.parametrize(
+        ("text", "tail"),
+        [
+            ("Complete row without its final newline.", b""),
+            ("Complete row before an incomplete character.", b'\n{"row":"\xc3'),
+            ("Complete row with a Unicode separator\u2028in its text.", b"\n{\n"),
+        ],
+    )
+    def test_fetch_resumes_and_appends_valid_jsonl(
+        self, measure, tmp_path, monkeypatch, text, tail
+    ):
+        _write_fake_old_cache(measure, tmp_path, monkeypatch)
+        offsets = measure.raid_humans_offsets()[:2]
+        monkeypatch.setattr(measure, "N_ROWS", len(offsets))
+        monkeypatch.setattr(measure, "raid_humans_offsets", lambda: offsets)
+        checkpoint = tmp_path / "raid" / "raid" / measure.RAW_CHECKPOINT_FILENAME
+        saved = {"offset": offsets[0], "row": {"generation": text}}
+        prefix = json.dumps(saved, ensure_ascii=False).encode("utf-8")
+        checkpoint.write_bytes(prefix + tail)
+
+        stub = _EchoClient()
+        rows, _ = measure.fetch_new_sample(cache_dir=tmp_path, client=stub, workers=1)
+
+        assert stub.calls == 1
+        assert rows[0] == saved["row"]
+        persisted = checkpoint.read_bytes()
+        assert persisted.startswith(prefix + b"\n")
+        assert [json.loads(line) for line in persisted.split(b"\n") if line.strip()] == [
+            saved,
+            {"offset": offsets[1], "row": rows[1]},
+        ]
+
+    def test_fetch_preserves_checkpoint_with_an_unreadable_interior_record(
+        self, measure, tmp_path, monkeypatch
+    ):
+        _write_fake_old_cache(measure, tmp_path, monkeypatch)
+        offset = measure.raid_humans_offsets()[0]
+        checkpoint = tmp_path / "raid" / "raid" / measure.RAW_CHECKPOINT_FILENAME
+        valid = json.dumps({"offset": offset, "row": {"generation": "Complete row."}}).encode()
+        original = b'{"row":"\xc3\n' + valid + b"\n"
+        checkpoint.write_bytes(original)
+
+        stub = _EchoClient()
+        with pytest.raises(UnicodeDecodeError):
+            measure.fetch_new_sample(cache_dir=tmp_path, client=stub, workers=1)
+
+        assert stub.calls == 0
+        assert checkpoint.read_bytes() == original

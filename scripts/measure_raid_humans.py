@@ -67,6 +67,7 @@ from seed_evidence import _base_record, _write_record  # noqa: E402
 from textforensics.benchmark import check_disjointness, fingerprint_dataset  # noqa: E402
 from textforensics.datasets import (  # noqa: E402
     DatasetsServerClient,
+    _resume_sample_checkpoint,
     default_cache_dir,
     fetch_sample,
     get_spec,
@@ -184,14 +185,20 @@ def fetch_new_sample(
 ) -> tuple[list[dict], list[int]]:
     """Fetch the phase-shifted RAID sample, resuming from the checkpoint.
 
-    Returns the raw rows (in offset order) and the offsets used. The U1
-    cache is verified first (manifest SHA-256) and the new offsets are
-    proven disjoint from the U1 offsets by row index before any fetch.
-    Raises on a server failure after the per-offset retry rounds; the
-    checkpoint on disk preserves the rows fetched so far and a re-run
-    resumes from it. ``workers`` threads fetch distinct offsets in
-    parallel (each with its own client); rows are reassembled in offset
-    order, so the result is identical to a sequential fetch.
+    Verify the U1 cache digest and offset separation before fetching.
+    Retain completed responses in the local checkpoint between runs.
+
+    Args:
+        cache_dir: Base directory for the U1 cache and sample checkpoint.
+        client: Data service client, or ``None`` to use the default client.
+        workers: Positive number of threads fetching distinct offsets.
+
+    Returns:
+        Raw rows in offset order and the corresponding list of offsets.
+
+    Raises:
+        ValueError: The source, sampler or checkpoint fails verification.
+        OSError: A local cache or checkpoint operation fails.
     """
     spec = get_spec("raid")
     client = client or DatasetsServerClient()
@@ -237,30 +244,12 @@ def fetch_new_sample(
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
     done: dict[int, dict] = {}
     if checkpoint.exists():
-        lines = [
-            line for line in checkpoint.read_text(encoding="utf-8").splitlines() if line.strip()
-        ]
-        dropped_trailing = False
-        for line_no, line in enumerate(lines):
-            try:
-                entry = json.loads(line)
-            except json.JSONDecodeError:
-                if line_no == len(lines) - 1:
-                    # A kill mid-write can leave a truncated trailing
-                    # line; it holds no complete row, so drop it (the
-                    # offset is simply re-fetched) instead of failing.
-                    print(
-                        "[raid] dropping truncated trailing checkpoint line "
-                        "(offset unknown); it will be re-fetched"
-                    )
-                    dropped_trailing = True
-                    break
-                raise
-            done[int(entry["offset"])] = entry["row"]
+        done, dropped_trailing = _resume_sample_checkpoint(checkpoint)
         if dropped_trailing:
-            # Remove the truncated line from the file, or a later
-            # resume would meet it mid-file and fail on it.
-            checkpoint.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+            print(
+                "[raid] dropping truncated trailing checkpoint line "
+                "(offset unknown); it will be re-fetched"
+            )
         print(f"[raid] resuming from checkpoint: {len(done)} rows already fetched")
     if workers < 1:
         raise ValueError(f"workers must be positive, got {workers}")
@@ -290,7 +279,7 @@ def fetch_new_sample(
         return offset, _fetch_one_offset(offset, thread_client(), spec)
 
     with (
-        checkpoint.open("a", encoding="utf-8") as handle,
+        checkpoint.open("a", encoding="utf-8", newline="\n") as handle,
         ThreadPoolExecutor(max_workers=workers) as pool,
     ):
         futures = {pool.submit(work, offset): offset for offset in remaining}

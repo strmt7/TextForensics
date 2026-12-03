@@ -2780,3 +2780,37 @@ def sample_detectrl_x_rows(
             "the file is shorter than the plan totals"
         )
     return train_rows, test_rows, counts
+
+
+def _resume_sample_checkpoint(path: Path) -> tuple[dict[int, dict[str, Any]], bool]:
+    """Load an existing JSONL sample checkpoint and prepare it for appending.
+
+    Args:
+        path: Writable UTF-8 JSONL file with ``offset`` and ``row`` records.
+
+    Returns:
+        The latest saved row per offset and whether an unreadable final record
+        was removed. Add an LF when the file ends with a complete record that
+        lacks a terminator. Preserve all earlier record bytes.
+
+    Raises:
+        OSError: The checkpoint could not be opened, read or repaired.
+        ValueError: A non-final record cannot be decoded.
+        KeyError: A decoded record omits its offset or row.
+    """
+    rows: dict[int, dict[str, Any]] = {}
+    with path.open("r+b") as stream:
+        while line := stream.readline():
+            if line.strip():
+                try:
+                    entry = json.loads(line.decode("utf-8"))
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    record_start = stream.tell() - len(line)
+                    if any(later.strip() for later in stream):
+                        raise
+                    stream.truncate(record_start)
+                    return rows, True
+                rows[int(entry["offset"])] = entry["row"]
+            if not line.endswith(b"\n"):
+                stream.write(b"\n")
+    return rows, False
