@@ -196,6 +196,18 @@ def _safe_relative_path(value: Any, field_name: str) -> str:
 
 
 def canonical_json_bytes(payload: Any) -> bytes:
+    """Encode validation data as deterministic UTF-8 JSON.
+
+    Args:
+        payload: A JSON-serializable value, using string keys for objects.
+
+    Returns:
+        Compact JSON bytes with sorted object keys.
+
+    Raises:
+        TypeError: A value cannot be serialized as JSON.
+        ValueError: A number is nonfinite, or the input has a cyclic reference.
+    """
     return json.dumps(
         payload,
         ensure_ascii=False,
@@ -268,6 +280,12 @@ class LengthBucket:
             )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the declared and measured word counts.
+
+        Returns:
+            The bounds, floor, and sample statistics. An unbounded maximum
+            is represented by ``None``.
+        """
         return {
             "min_words": self.min_words,
             "max_words": self.max_words,
@@ -279,6 +297,18 @@ class LengthBucket:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> LengthBucket:
+        """Read word-count bounds and sample statistics.
+
+        Args:
+            payload: Length bucket fields, with optional ``max_words``.
+
+        Returns:
+            The validated length bucket.
+
+        Raises:
+            KeyError: A required field is missing.
+            ValidationError: A count is invalid or the bounds are unordered.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("length_bucket must be an object.")
         return cls(
@@ -308,6 +338,11 @@ class GeneratorInfo:
         _parse_date(self.current_as_of, "generator.current_as_of")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize generator coverage.
+
+        Returns:
+            The family names as a list, their vintage, and the coverage date.
+        """
         return {
             "families": list(self.families),
             "vintage": self.vintage,
@@ -316,6 +351,18 @@ class GeneratorInfo:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> GeneratorInfo:
+        """Read the recorded generator coverage.
+
+        Args:
+            payload: Generator families, vintage label, and ISO coverage date.
+
+        Returns:
+            The generator information with a tuple of families.
+
+        Raises:
+            KeyError: A required field is missing.
+            ValidationError: The generator information fails validation.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("generator must be an object.")
         return cls(
@@ -340,6 +387,11 @@ class HumanPopulation:
         _require_nonempty_string(self.determined_how, "human_population.determined_how")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the declared human population.
+
+        Returns:
+            The population labels and the method used to determine them.
+        """
         return {
             "populations": list(self.populations),
             "determined_how": self.determined_how,
@@ -347,6 +399,18 @@ class HumanPopulation:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> HumanPopulation:
+        """Read the labels assigned to a human evaluation population.
+
+        Args:
+            payload: Population labels and their determination method.
+
+        Returns:
+            The population information with a tuple of labels.
+
+        Raises:
+            KeyError: A required field is missing.
+            ValidationError: The population information fails validation.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("human_population must be an object.")
         return cls(
@@ -393,6 +457,12 @@ class Regime:
             _require_nonempty_string(self.attack_slice, "regime.attack_slice")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the input conditions for an evaluation.
+
+        Returns:
+            The conditions with nested length, generator, and human population
+            objects and a list of domain labels.
+        """
         return {
             "language": self.language,
             "script": self.script,
@@ -408,6 +478,20 @@ class Regime:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> Regime:
+        """Read the conditions declared for an evaluation.
+
+        Args:
+            payload: Language, script, length bucket, domains, generator,
+                editing regime, and human population, with optional genre
+                and language variety.
+
+        Returns:
+            The regime with its validated nested records.
+
+        Raises:
+            KeyError: A required field is missing.
+            ValidationError: The regime or a nested record fails validation.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("regime must be an object.")
         return cls(
@@ -466,6 +550,12 @@ class RecordData:
             _require_nonempty_string(self.near_duplicate_method, "data.near_duplicate_method")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the dataset and split details.
+
+        Returns:
+            Dataset identity, split role and counts, licence information, and
+            recorded contamination and duplicate measurements.
+        """
         return {
             "dataset_name": self.dataset_name,
             "dataset_version": self.dataset_version,
@@ -484,6 +574,20 @@ class RecordData:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> RecordData:
+        """Read the dataset and split used for an evaluation.
+
+        Args:
+            payload: Dataset identity and digest, split role and counts,
+                licence, and contamination flag, with optional duplicate
+                measurements and references.
+
+        Returns:
+            The validated dataset details.
+
+        Raises:
+            KeyError: A required field is missing.
+            ValidationError: The dataset details fail validation.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("data must be an object.")
         return cls(
@@ -515,10 +619,27 @@ class DropItem:
         _require_nonempty_string(self.reason, "drops_manifest reason")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize one exclusion from an evaluation.
+
+        Returns:
+            The excluded item and its recorded reason.
+        """
         return {"item": self.item, "reason": self.reason}
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> DropItem:
+        """Read one entry in a run's drops manifest.
+
+        Args:
+            payload: An excluded item and its reason.
+
+        Returns:
+            The recorded exclusion.
+
+        Raises:
+            KeyError: The item or reason is missing.
+            ValidationError: The entry is invalid.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("drops_manifest entry must be an object.")
         return cls(item=str(payload["item"]), reason=str(payload["reason"]))
@@ -570,6 +691,12 @@ class RunInfo:
             _require_nonempty_string(self.reporting_rules, "run.reporting_rules")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize evaluation run provenance.
+
+        Returns:
+            The run identity, artifact reference, command, seeds, and manifest
+            of exclusions, together with the recorded environment.
+        """
         return {
             "run_id": self.run_id,
             "run_artifact": self.run_artifact,
@@ -588,6 +715,19 @@ class RunInfo:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> RunInfo:
+        """Read the provenance of an evaluation run.
+
+        Args:
+            payload: Run fields including the artifact's relative path and
+                digest, ISO run date, code revision, command, and bootstrap seed.
+
+        Returns:
+            The validated run details and its parsed exclusions.
+
+        Raises:
+            KeyError: A required field is missing.
+            ValidationError: The run or an exclusion fails validation.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("run must be an object.")
         return cls(
@@ -685,6 +825,13 @@ class SliceMetrics:
             _require_nonempty_string(self.fpr_operating_point, "metrics fpr_operating_point")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the metrics for one evaluation slice.
+
+        Returns:
+            Sample counts, coverage, abstention rate, and metric estimates.
+            Native FPR includes its operating point. Native TPR is omitted
+            when unavailable and unmeasured score metrics remain null.
+        """
         fpr_native = self.fpr_native.to_dict()
         fpr_native["operating_point"] = self.fpr_operating_point
         payload: dict[str, Any] = {
@@ -706,6 +853,20 @@ class SliceMetrics:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> SliceMetrics:
+        """Read sample counts and operating-point metrics for one slice.
+
+        Args:
+            payload: Slice fields, including the native FPR estimate and its
+                recorded operating point, and the score-based metric keys.
+                Unmeasured score-based metrics can be null.
+
+        Returns:
+            The slice with typed metric estimates and optional native TPR.
+
+        Raises:
+            KeyError: A required field is missing.
+            ValidationError: The slice or a metric estimate fails validation.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("metrics entry must be an object.")
         fpr_native = payload["fpr_native"]
@@ -763,6 +924,12 @@ class RecordLimits:
             _require_nonempty_string(self.demoted_by, "limits.demoted_by")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize limitations and review metadata for a record.
+
+        Returns:
+            Failure modes, limitations, the revalidation date, and available
+            appeal and review details.
+        """
         return {
             "known_failure_modes": list(self.known_failure_modes),
             "limitations": list(self.limitations),
@@ -775,6 +942,19 @@ class RecordLimits:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> RecordLimits:
+        """Read the limitations attached to a validation record.
+
+        Args:
+            payload: Failure modes, limitations, and the next ISO revalidation
+                date, with optional appeal and review details.
+
+        Returns:
+            The validated limits and review information.
+
+        Raises:
+            KeyError: A required field is missing.
+            ValidationError: A limitation, date, or review field is invalid.
+        """
         if not isinstance(payload, Mapping):
             raise ValidationError("limits must be an object.")
         return cls(
@@ -856,6 +1036,12 @@ class ValidationRecord:
         return tuple(missing_mandatory_fields(self.to_dict()))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the complete versioned validation record.
+
+        Returns:
+            The declared status, nested evaluation records, and stored
+            signature in the record's versioned format.
+        """
         return {
             "schema": self.schema,
             "record_id": self.record_id,
@@ -875,6 +1061,19 @@ class ValidationRecord:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> ValidationRecord:
+        """Load a structurally valid v1 or v2 validation record.
+
+        Args:
+            payload: Complete record fields with the versioned schema identifier.
+
+        Returns:
+            A validation record with typed regime, data, run, slices, and limits.
+            See :attr:`validation_notes` for field paths missing from otherwise
+            loadable records.
+
+        Raises:
+            ValidationError: The record structure or a nested value is invalid.
+        """
         issues = _structure_issues(payload)
         if issues:
             raise ValidationError("Invalid validation record: " + "; ".join(issues))
@@ -1560,14 +1759,34 @@ def validate_record(record_dict: Mapping[str, Any]) -> list[str]:
 
 
 def compute_signature(record: Mapping[str, Any] | ValidationRecord) -> str:
-    """Compute the SHA-256 signature of a record (excluding ``signature``)."""
+    """Compute the validation record's content digest.
+
+    Args:
+        record: A validation record or its serialized mapping. The
+            ``signature`` field is excluded from the input to the digest.
+
+    Returns:
+        The lowercase hexadecimal SHA-256 digest of the canonical JSON.
+
+    Raises:
+        TypeError: A value cannot be serialized as JSON.
+        ValueError: The payload includes a nonfinite number or cyclic reference.
+    """
     payload = record.to_dict() if isinstance(record, ValidationRecord) else dict(record)
     unsigned = {key: value for key, value in payload.items() if key != "signature"}
     return hashlib.sha256(canonical_json_bytes(unsigned)).hexdigest()
 
 
 def verify_signature(record: Mapping[str, Any] | ValidationRecord) -> bool:
-    """Return True when a record's ``signature`` matches its contents."""
+    """Compare a validation record's stored digest with its content.
+
+    Args:
+        record: A validation record or its serialized mapping.
+
+    Returns:
+        Whether the ``signature`` field matches the canonical record digest.
+        Missing signatures and failed canonical encoding return ``False``.
+    """
     payload = record.to_dict() if isinstance(record, ValidationRecord) else record
     if not isinstance(payload, Mapping):
         return False
@@ -1909,6 +2128,15 @@ class ValidationRegistry:
         return registry
 
     def save(self, path: str | Path) -> None:
+        """Publish the validation registry as UTF-8 JSON.
+
+        Args:
+            path: Destination file. Missing parent directories are created.
+                An existing file is replaced after the new data is staged.
+
+        Raises:
+            OSError: The registry could not be staged or written.
+        """
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         rendered = json.dumps(self.to_dict(), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
@@ -2130,16 +2358,16 @@ def _record_matches_full_regime(record: ValidationRecord, conditions: InputCondi
 
 
 def required_fpr_slices(record: ValidationRecord) -> tuple[SliceMetrics, ...]:
-    """Return the record's required slices for human-FPR support (CORE-02).
+    """Read the slices required to assess human false positives.
 
-    The required-slice declaration is the record's own metrics list:
-    every slice the record declares is required. No slice may be
-    omitted, lack a confidence interval, or exceed the ceiling — a
-    best-slice statistic never substitutes for the declared worst
-    required slice. Slices from other records or other populations are
-    never pooled into this record's statistic; aggregation across
-    records is a veto (see :func:`_derive_evidence_dimension`), not an
-    average.
+    Args:
+        record: The validation record whose human false-positive evidence
+            is being assessed.
+
+    Returns:
+        Every metrics slice declared by the record, in its stored order.
+        For the record to support the assessment, every required slice must
+        have a confidence interval whose upper bound meets the ceiling.
     """
     return tuple(record.metrics)
 
@@ -2147,13 +2375,16 @@ def required_fpr_slices(record: ValidationRecord) -> tuple[SliceMetrics, ...]:
 def worst_fpr_upper(
     record: ValidationRecord,
 ) -> tuple[float | None, str | None, tuple[str, ...]]:
-    """Return ``(worst_ci_upper, worst_slice_id, slices_missing_ci)``.
+    """Find the largest recorded upper bound on the native FPR.
 
-    ``worst_ci_upper`` is the largest ``fpr_native`` CI upper across
-    the record's required slices (``None`` when no slice carries a CI);
-    ``worst_slice_id`` names the slice it came from (``None`` when
-    there is none); ``slices_missing_ci`` lists required slices with no
-    FPR confidence interval.
+    Args:
+        record: A validation record with metrics for its required slices.
+
+    Returns:
+        The largest upper bound, its slice ID, and the tuple of required slices
+        with missing intervals, in that order. The first two values are
+        ``None`` when no slice has an interval. Ties use the first slice in
+        record order.
     """
     uppers: dict[str, float] = {}
     missing: list[str] = []
@@ -2393,6 +2624,12 @@ class ValidationDerivation:
             _require_hex(self.longitudinal_sha256, "longitudinal_sha256")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the settings used to derive validation coverage.
+
+        Returns:
+            The versioned settings with detector identity, human FPR ceiling,
+            and optional longitudinal evidence reference.
+        """
         return {
             "schema": self.schema,
             "detector_id": self.detector_id,
@@ -2403,6 +2640,18 @@ class ValidationDerivation:
 
     @classmethod
     def from_dict(cls, data: Any) -> ValidationDerivation:
+        """Read the recorded settings for rederiving validation coverage.
+
+        Args:
+            data: An object containing exactly the five derivation fields.
+                The longitudinal evidence reference can be null.
+
+        Returns:
+            The validated settings for the recorded detector version.
+
+        Raises:
+            ValidationError: The version, fields, or field values are invalid.
+        """
         if (
             not isinstance(data, Mapping)
             or data.get("schema") not in _VALIDATION_DERIVATION_SCHEMAS

@@ -447,3 +447,45 @@ The empty registries are suitable for testing the file workflow and
 produce no supported coverage. See the operator guide for replaying a
 case with its original populated registry and evidence files.
 [Replay with a local evidence registry](OPERATIONS.md#replay-with-a-local-evidence-registry)
+
+## Read native verdict metrics
+
+Validation records store the human false-positive rate (FPR) for each required
+slice. In a v2 record, `fpr_native` carries the operating-point name and
+`tpr_native` records the paired true-positive rate. The score-based
+metrics `auroc`, `tpr_at_fpr_0_01`, and `tpr_at_fpr_0_05` can be null when the
+run did not measure them.
+
+```python
+from textforensics.evidence import MetricEstimate
+from textforensics.validation import SliceMetrics
+
+example = SliceMetrics(
+    slice_id="synthetic-review",
+    n_human=20,
+    n_ai=20,
+    auroc=None,
+    tpr_at_fpr_0_01=None,
+    tpr_at_fpr_0_05=None,
+    fpr_native=MetricEstimate(value=0.0, n=20),
+    tpr_native=MetricEstimate(value=0.5, n=20),
+    coverage=0.75,
+    abstention_rate=0.25,
+    worst_slice=True,
+    fpr_operating_point="example native verdict",
+)
+payload = example.to_dict()
+assert payload["fpr_native"]["operating_point"] == "example native verdict"
+assert payload["auroc"] is None
+restored = SliceMetrics.from_dict(payload)
+assert restored == example
+assert not restored.fpr_native.has_ci
+```
+
+The synthetic slice illustrates the record format. An observed zero rate
+without a confidence interval leaves the upper bound unknown. To inspect an
+entire `ValidationRecord`, use `worst_fpr_upper(record)` from
+`textforensics.validation`. It returns the largest recorded upper bound,
+the slice that supplied it, and every required slice with no interval.
+The first two values are `None` if all required slices lack intervals.
+[Native false-positive qualification](CALIBRATION.md#36-qualifying-native-false-positive-evidence)

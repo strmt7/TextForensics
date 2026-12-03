@@ -234,6 +234,17 @@ def _safe_relative_path(value: Any, field_name: str) -> str:
 
 
 def sha256_file(path: str | Path) -> str:
+    """Hash a local evidence artifact.
+
+    Args:
+        path: File to read in binary mode.
+
+    Returns:
+        The lowercase hexadecimal SHA-256 digest.
+
+    Raises:
+        OSError: The file could not be opened or read.
+    """
     digest = hashlib.sha256()
     with Path(path).open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
@@ -242,6 +253,18 @@ def sha256_file(path: str | Path) -> str:
 
 
 def canonical_json_bytes(payload: Any) -> bytes:
+    """Encode evidence data as deterministic UTF-8 JSON.
+
+    Args:
+        payload: A JSON-serializable value, using string keys for objects.
+
+    Returns:
+        Compact JSON bytes with sorted object keys.
+
+    Raises:
+        TypeError: A value cannot be serialized as JSON.
+        ValueError: A number is nonfinite, or the input has a cyclic reference.
+    """
     return json.dumps(
         payload,
         ensure_ascii=False,
@@ -297,9 +320,16 @@ class MetricEstimate:
 
     @property
     def has_ci(self) -> bool:
+        """Indicate whether the estimate includes both confidence bounds."""
         return self.ci_lower is not None and self.ci_upper is not None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the estimate and its sample count.
+
+        Returns:
+            The metric value, observation count, and optional confidence
+            bounds and measurement method.
+        """
         return {
             "value": self.value,
             "n": self.n,
@@ -310,6 +340,19 @@ class MetricEstimate:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> MetricEstimate:
+        """Read a bounded estimate from an evidence record.
+
+        Args:
+            payload: Metric value in [0, 1], positive sample count, and
+                optional method and pair of confidence bounds. The bounds
+                must contain the metric value.
+
+        Returns:
+            The validated metric estimate.
+
+        Raises:
+            EvidenceError: The estimate, sample count, or bounds are invalid.
+        """
         _require_object(payload, "metric")
         return cls(
             value=payload.get("value"),
@@ -332,6 +375,11 @@ class SliceMatch:
     reasons: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the match between input conditions and an evidence slice.
+
+        Returns:
+            The per-condition outcomes, applicability flag, and reasons.
+        """
         return {
             "language": self.language,
             "length": self.length,
@@ -401,6 +449,16 @@ class SliceConditions:
         )
 
     def matches(self, conditions: InputConditions) -> SliceMatch:
+        """Compare input language, length, domain, and editing regime.
+
+        Args:
+            conditions: Input conditions with their effective labels and
+                measured word count.
+
+        Returns:
+            The outcome and reasons for each checked condition. The slice
+            remains applicable unless language or length explicitly differs.
+        """
         reasons: list[str] = []
 
         language = "unknown"
@@ -452,6 +510,12 @@ class SliceConditions:
         )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the conditions declared by an evidence slice.
+
+        Returns:
+            Languages, domains, editing regimes, word bounds, generator
+            and population labels, and optional notes.
+        """
         return {
             "languages": list(self.languages),
             "domains": list(self.domains),
@@ -466,6 +530,18 @@ class SliceConditions:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> SliceConditions:
+        """Read the declared conditions for an evidence slice.
+
+        Args:
+            payload: Languages, domains, and editing regimes, with optional
+                word bounds, generator and population labels, and notes.
+
+        Returns:
+            The validated slice conditions.
+
+        Raises:
+            EvidenceError: The condition fields are invalid.
+        """
         _require_object(payload, "slice conditions")
         return cls(
             languages=payload.get("languages"),
@@ -528,16 +604,32 @@ class ValidationSlice:
 
     @property
     def total_samples(self) -> int:
+        """Return the combined human and AI sample count."""
         return self.n_human + self.n_ai
 
     @property
     def adequate_samples(self) -> bool:
+        """Indicate whether both cohorts meet their minimum sample counts."""
         return self.n_human >= MIN_HUMAN_SAMPLES and self.n_ai >= MIN_AI_SAMPLES
 
     def metric(self, name: str) -> MetricEstimate | None:
+        """Look up one recorded metric by its exact name.
+
+        Args:
+            name: Metric key used by the evidence registry.
+
+        Returns:
+            The estimate if the slice has that metric, otherwise ``None``.
+        """
         return self.metrics.get(name)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize a measured slice for one detector version.
+
+        Returns:
+            The conditions, cohort counts, metrics ordered by name, and
+            recorded threshold, calibration, and limitations.
+        """
         return {
             "slice_id": self.slice_id,
             "conditions": self.conditions.to_dict(),
@@ -551,6 +643,19 @@ class ValidationSlice:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> ValidationSlice:
+        """Read a benchmark slice and its measured metrics.
+
+        Args:
+            payload: Slice ID, conditions, cohort counts, and optional metrics,
+                threshold, calibration ID, and limitations. Score-based
+                ``fpr`` and ``tpr`` require an explicit threshold.
+
+        Returns:
+            The validated slice with typed metric estimates.
+
+        Raises:
+            EvidenceError: The slice, conditions, or estimates are invalid.
+        """
         _require_object(payload, "slice")
         return cls(
             slice_id=payload.get("slice_id"),
@@ -610,6 +715,12 @@ class BenchmarkProvenance:
             raise EvidenceError("benchmark.notes must be a string or null.")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the provenance of the evaluated dataset.
+
+        Returns:
+            Dataset identity, split, license, artifact reference, and recorded
+            contamination controls.
+        """
         return {
             "name": self.name,
             "version": self.version,
@@ -625,6 +736,18 @@ class BenchmarkProvenance:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> BenchmarkProvenance:
+        """Read the provenance of a benchmark dataset.
+
+        Args:
+            payload: Dataset identity and fingerprint, split, license, relative
+                artifact path and digest, and at least one contamination control.
+
+        Returns:
+            The validated provenance record.
+
+        Raises:
+            EvidenceError: The provenance fields are invalid.
+        """
         _require_object(payload, "benchmark")
         return cls(
             name=payload.get("name"),
@@ -666,6 +789,12 @@ class RunProvenance:
             _require_number(self.runtime_seconds, "provenance.runtime_seconds", minimum=0.0)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the invocation that produced the evidence.
+
+        Returns:
+            The code and environment identifiers, command, execution time, and
+            artifact reference, with optional hardware and elapsed seconds.
+        """
         return {
             "git_sha": self.git_sha,
             "command": self.command,
@@ -679,6 +808,18 @@ class RunProvenance:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> RunProvenance:
+        """Read the recorded invocation of an evaluation.
+
+        Args:
+            payload: Source revision, command, environment digest, ISO execution
+                time, and relative run artifact path and digest.
+
+        Returns:
+            The validated run provenance.
+
+        Raises:
+            EvidenceError: The run provenance fields are invalid.
+        """
         _require_object(payload, "provenance")
         return cls(
             git_sha=payload.get("git_sha"),
@@ -791,6 +932,12 @@ class EvidenceRecord:
         return self.available_at <= current and self.age_days(current) <= max_age_days
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the versioned evidence registry record.
+
+        Returns:
+            The detector identity, evaluation time, nested benchmark and
+            run provenance, measured slices, and recorded lifecycle fields.
+        """
         return {
             "schema": EVIDENCE_SCHEMA,
             "evidence_id": self.evidence_id,
@@ -809,6 +956,18 @@ class EvidenceRecord:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> EvidenceRecord:
+        """Read an evidence record for one detector version.
+
+        Args:
+            payload: Versioned record with detector identity, evaluation time,
+                benchmark and run provenance, and at least one measured slice.
+
+        Returns:
+            The validated record with nested provenance and slices.
+
+        Raises:
+            EvidenceError: The schema, record fields, or nested records are invalid.
+        """
         _require_object(payload, "record")
         if payload.get("schema") != EVIDENCE_SCHEMA:
             raise EvidenceError("Unsupported validation-evidence schema.")
@@ -854,6 +1013,12 @@ class DimensionCoverage:
         _require_nonempty_string(self.reason, "reason")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the evidence assessment for one Trust Map dimension.
+
+        Returns:
+            The state, reason, references, limitations, and the original
+            observed-details mapping.
+        """
         return {
             "dimension": self.dimension,
             "state": self.state,
@@ -895,6 +1060,12 @@ class DetectorCoverage:
             raise EvidenceError(f"Missing coverage dimensions: {', '.join(sorted(missing))}.")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize one detector's Trust Map coverage.
+
+        Returns:
+            The detector identity, dimensions ordered by name, and registry
+            references, matched slices, and limitations.
+        """
         return {
             "detector_id": self.detector_id,
             "detector_version": self.detector_version,
@@ -919,6 +1090,12 @@ class RegistryVerification:
     checked_at_utc: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize a registry artifact verification result.
+
+        Returns:
+            The result, diagnostic messages, verification time, and the
+            original per-record results mapping.
+        """
         return {
             "verified": self.verified,
             "errors": list(self.errors),
@@ -1017,6 +1194,12 @@ class InferenceIdentity:
         )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the detector and inference identity.
+
+        Returns:
+            The detector ID and version plus the optional bindings, with
+            unbound fields represented by ``None``.
+        """
         return {
             "detector_id": self.detector_id,
             "detector_version": self.detector_version,
@@ -1030,6 +1213,18 @@ class InferenceIdentity:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> InferenceIdentity:
+        """Read the identity of a detector invocation.
+
+        Args:
+            payload: Detector ID and version, with optional provider, model,
+                configuration digest, score semantics, calibration, and regime.
+
+        Returns:
+            The supplied identity, including any unbound fields.
+
+        Raises:
+            EvidenceError: The payload is invalid or a supplied field is empty.
+        """
         if not isinstance(payload, Mapping):
             raise EvidenceError("inference identity must be an object.")
         return cls(
@@ -1149,6 +1344,12 @@ class DisjointnessProof:
             raise EvidenceError("A contaminated DisjointnessProof must record overlap.")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the versioned comparison of two dataset splits.
+
+        Returns:
+            The comparison status, sample and group counts, split digests,
+            and diagnostic errors.
+        """
         return {
             "schema": self.schema,
             "status": self.status,
@@ -1163,6 +1364,21 @@ class DisjointnessProof:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> DisjointnessProof:
+        """Read a recorded sample and group overlap comparison.
+
+        Args:
+            payload: Status, split sizes, and overlap count, with optional
+                split digests, group counts, errors, and schema version.
+                Older records without a group count use the unknown value
+                ``-1``.
+
+        Returns:
+            The validated split comparison.
+
+        Raises:
+            KeyError: A required field is missing.
+            EvidenceError: The comparison fields are invalid or inconsistent.
+        """
         if not isinstance(payload, Mapping):
             raise EvidenceError("disjointness proof must be an object.")
         # Older payloads can describe sample overlap alone. Missing
@@ -1184,10 +1400,19 @@ EvidenceProofs = DisjointnessProof | Mapping[str, DisjointnessProof]
 
 
 def split_proof_digest(proofs: EvidenceProofs | None, *, legacy_form: bool = False) -> str | None:
-    """Identify the supplied split checks without copying local input details into cases.
+    """Identify the supplied split comparisons for portable cases.
 
-    For archived cases, the legacy representation preserves every measured
-    count, status and file hash when comparing a stronger proof with a v1 digest.
+    Args:
+        proofs: A split proof, a mapping from evidence IDs to split proofs,
+            or ``None`` when no comparisons were supplied.
+        legacy_form: Encode the v1 schema identifier when comparing a proof
+            against an archived case. Counts, status, and file digests are retained.
+
+    Returns:
+        The proof data's SHA-256 digest, or ``None`` for an absent proof.
+
+    Raises:
+        EvidenceError: The input is neither a proof nor a valid proof mapping.
     """
 
     def payload(proof: DisjointnessProof) -> dict[str, Any]:
@@ -1209,7 +1434,15 @@ def split_proof_digest(proofs: EvidenceProofs | None, *, legacy_form: bool = Fal
 
 
 def validate_assessment_policy(max_age_days: int, fpr_ceiling: float) -> None:
-    """Validate the freshness window and human false-positive ceiling for an assessment."""
+    """Validate the freshness window and false-positive ceiling for an assessment.
+
+    Args:
+        max_age_days: Positive integer number of days since evaluation.
+        fpr_ceiling: Maximum human false-positive rate in the interval (0, 1].
+
+    Raises:
+        EvidenceError: The freshness window or false-positive ceiling is invalid.
+    """
     _require_int(max_age_days, "max_age_days", minimum=1)
     if not 0 < _require_number(fpr_ceiling, "fpr_ceiling") <= 1:
         raise EvidenceError("fpr_ceiling must be in (0, 1].")
@@ -1243,6 +1476,12 @@ class EvidenceAssessment:
         return self.schema == ASSESSMENT_V2
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the settings used to assess an evidence registry.
+
+        Returns:
+            The assessment version, UTC cutoff, freshness and false-positive
+            limits, required verification mode, and split proof reference.
+        """
         return {
             "schema": self.schema,
             "assessed_at_utc": self.assessed_at_utc,
@@ -1254,6 +1493,19 @@ class EvidenceAssessment:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> EvidenceAssessment:
+        """Read the settings for replaying an evidence assessment.
+
+        Args:
+            payload: The version, comparison time, freshness window, FPR ceiling,
+                artifact verification flag, and split proof digest or null.
+
+        Returns:
+            The validated settings with the comparison time normalized to UTC.
+
+        Raises:
+            KeyError: A required field is missing.
+            EvidenceError: The assessment version or settings are invalid.
+        """
         if not isinstance(payload, Mapping):
             raise EvidenceError("Unsupported evidence assessment.")
         return cls(
@@ -1283,6 +1535,12 @@ class EligibilityVerdict:
     unbound_identity_fields: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the findings of a record eligibility check.
+
+        Returns:
+            The eligibility flag, reasons for a failed check, and names of
+            supplied identity fields the record could not attest.
+        """
         return {
             "eligible": self.eligible,
             "reasons": list(self.reasons),
@@ -1338,15 +1596,25 @@ def check_record_eligibility(
     now: datetime | str | None = None,
     max_age_days: int = DEFAULT_MAX_AGE_DAYS,
 ) -> EligibilityVerdict:
-    """Decide whether one V2 record may establish ``supported`` (CORE-01).
+    """Check whether one runtime evidence record can establish support.
 
-    Every failed component is reported in ``reasons``; eligibility
-    requires all of them to pass. The caller-supplied
-    :class:`InferenceIdentity` is the statement of what ran — the record
-    is never allowed to attest its own identity. A missing disjointness
-    proof or a missing artifact verification is a failure, not an
-    assumption: unknown contamination and unverified artifacts are
-    ineligible for held-out support.
+    Args:
+        record: The detector evidence and benchmark record to check.
+        identity: The caller's account of which detector and configuration ran.
+        disjointness: Comparison of sample and group overlap for the held-out
+            split. Missing comparisons block support.
+        artifact_verification: Verification results for the referenced files.
+            Missing results block support.
+        now: Assessment instant. Defaults to the current UTC time. Naive
+            times are read as UTC.
+        max_age_days: Maximum age in days, measured from evaluation.
+
+    Returns:
+        The eligibility decision with all failed checks and the supplied
+        inference identity fields the record cannot attest.
+
+    Raises:
+        EvidenceError: The assessment timestamp is invalid.
     """
     reasons: list[str] = []
 
@@ -2455,6 +2723,15 @@ class EvidenceRegistry:
         return registry
 
     def save(self, path: str | Path) -> None:
+        """Publish the runtime registry as UTF-8 JSON.
+
+        Args:
+            path: Destination file. Missing parent directories are created.
+                An existing file is replaced after the new data is staged.
+
+        Raises:
+            OSError: The registry could not be staged or written.
+        """
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         rendered = json.dumps(self.to_dict(), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
@@ -2522,7 +2799,20 @@ class EvidenceRegistry:
         *,
         now: datetime | str | None = None,
     ) -> RegistryVerification:
-        """Verify every referenced artifact against ``root``."""
+        """Check the files referenced by the registry against recorded digests.
+
+        Args:
+            root: Base directory for benchmark and run artifact paths.
+            now: Assessment instant. Defaults to the current UTC time. Naive
+                times are read as UTC.
+
+        Returns:
+            Verification results for each record, with file failures included
+            in the result's diagnostics.
+
+        Raises:
+            EvidenceError: The assessment timestamp is invalid.
+        """
         base = Path(root).resolve()
         current = _coerce_now(now).isoformat()
         errors: list[str] = []
@@ -2608,6 +2898,18 @@ def load_registry(path: str | Path, *, verify_id: bool = True) -> EvidenceRegist
 def require_verified_artifacts(
     registry: EvidenceRegistry, root: str | Path
 ) -> RegistryVerification:
+    """Require successful verification of the registry's evidence files.
+
+    Args:
+        registry: Runtime registry whose artifact references to check.
+        root: Base directory for the referenced paths.
+
+    Returns:
+        The successful verification result with details for each record.
+
+    Raises:
+        EvidenceArtifactError: At least one artifact failed verification.
+    """
     verification = registry.verify_artifacts(root=root)
     if not verification.verified:
         raise EvidenceArtifactError(
@@ -2716,7 +3018,16 @@ def _matches_fpr_regime(
 
 
 def aggregate_coverage_states(rows: Iterable[DetectorCoverage]) -> dict[str, str]:
-    """Aggregate per-detector dimension states into one state per dimension."""
+    """Combine the available detector coverage for each dimension.
+
+    Args:
+        rows: Per-detector coverage results.
+
+    Returns:
+        A state for every dimension present in the input. Matching states are
+        retained. A mixture containing partial or supported coverage becomes
+        partial. Other mixtures become unknown.
+    """
     collected: dict[str, list[str]] = {}
     for row in rows:
         for name, dimension in row.dimensions.items():
@@ -2742,14 +3053,37 @@ def aggregate_coverage_states(rows: Iterable[DetectorCoverage]) -> dict[str, str
 
 
 def age_days_between(earlier: str, later: str | None = None) -> float:
-    """Return the age in days between two ISO timestamps."""
+    """Measure elapsed time between UTC instants in days.
+
+    Args:
+        earlier: Starting instant as an ISO timestamp.
+        later: Comparison instant as an ISO timestamp. Defaults to the
+            current UTC time. Naive times are read as UTC.
+
+    Returns:
+        Elapsed days, with zero used when the comparison precedes the start.
+
+    Raises:
+        EvidenceError: A timestamp is invalid.
+    """
     start = _parse_iso8601(earlier, "earlier")
     end = _coerce_now(later)
     return max(0.0, (end - start).total_seconds() / 86400.0)
 
 
 def fresh_until(evaluated_at_utc: str, *, max_age_days: int = DEFAULT_MAX_AGE_DAYS) -> str:
-    """Return the ISO timestamp at which evidence becomes stale."""
+    """Calculate the inclusive end of the evaluation freshness window.
+
+    Args:
+        evaluated_at_utc: Evaluation time as an ISO timestamp.
+        max_age_days: Number of days to add to the evaluation time.
+
+    Returns:
+        The resulting UTC timestamp in ISO format.
+
+    Raises:
+        EvidenceError: The evaluation timestamp is invalid.
+    """
     evaluated = _parse_iso8601(evaluated_at_utc, "evaluated_at_utc")
     return (evaluated + timedelta(days=max_age_days)).isoformat()
 
