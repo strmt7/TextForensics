@@ -489,6 +489,43 @@ its window. Async callers can await `quick_health_check()` from
 `textforensics.diagnostics` to run the default filesystem and resource
 checks off the event loop.
 
+## Profile a local text corpus
+
+Use descriptive corpus statistics to check text lengths and recurring
+terms before comparing detectors. JSON Lines imports require a text field
+and accept an optional document ID. The analyzer figures out the counts
+for every row before it updates the corpus.
+
+```python
+import json
+from pathlib import Path
+
+from textforensics.corpus_analyzer import (
+    CorpusAnalyzer,
+    load_corpus_from_jsonl,
+    load_stats_from_json,
+    save_stats_to_json,
+)
+
+path = Path("documents.jsonl")
+rows = [{"id": "a", "text": "Maple shade."}, {"id": "b", "text": "Maple leaves fell."}]
+path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+corpus = CorpusAnalyzer(top_n_terms=3)
+load_corpus_from_jsonl(str(path), corpus)
+stats = corpus.compute_stats()
+assert stats.document_lengths == [2, 3]
+assert corpus.term_frequency("Maple") == 2
+
+save_stats_to_json(stats, "statistics.json")
+assert load_stats_from_json("statistics.json") == stats
+```
+
+The length and vocabulary rules belong to the corpus profiler. Apply
+the same rules to all cohorts whose statistics you compare. Saved
+statistics require finite measurements, and a failed regular-file
+replacement leaves the previous file intact.
+
 ## Inspect detector agreement on shared texts
 
 Align each detector's verdicts to the same text order. A pair contributes

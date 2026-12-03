@@ -209,6 +209,15 @@ class TestOutlierDetection:
 
 
 class TestCorpusStats:
+    def test_to_dict_owns_its_lists(self):
+        stats = CorpusStats(document_lengths=[2], top_terms=[("oak", 1)])
+        serialized = stats.to_dict()
+        serialized["document_lengths"].append(3)
+        serialized["top_terms"].clear()
+
+        assert stats.document_lengths == [2]
+        assert stats.top_terms == [("oak", 1)]
+
     def test_stats_roundtrip(self):
         """Stats serialization should preserve data."""
         analyzer = CorpusAnalyzer()
@@ -225,6 +234,50 @@ class TestCorpusStats:
 
 
 class TestCorpusIO:
+    def test_invalid_stats_leave_the_previous_file_intact(self, tmp_path):
+        path = tmp_path / "stats.json"
+        stats = CorpusStats(total_documents=1, top_terms=[("café", 1)])
+        save_stats_to_json(stats, str(path))
+        original = path.read_bytes()
+        expected = json.dumps(stats.to_dict(), indent=2, ensure_ascii=False) + "\n"
+        assert original == expected.encode("utf-8")
+
+        stats.mean_document_length = float("nan")
+        with pytest.raises(ValueError):
+            save_stats_to_json(stats, str(path))
+
+        assert path.read_bytes() == original
+
+    @pytest.mark.parametrize("value", ["1e999", '"1e999"'])
+    def test_stats_load_rejects_nonfinite_values(self, tmp_path, value):
+        path = tmp_path / "stats.json"
+        path.write_text(f'{{"mean_document_length": {value}}}', encoding="utf-8")
+
+        with pytest.raises(ValueError):
+            load_stats_from_json(str(path))
+
+    def test_stats_load_requires_an_object(self, tmp_path):
+        path = tmp_path / "stats.json"
+        path.write_text("[]", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="JSON object"):
+            load_stats_from_json(str(path))
+
+    def test_failed_stats_replacement_leaves_the_previous_file_intact(self, tmp_path, monkeypatch):
+        path = tmp_path / "stats.json"
+        save_stats_to_json(CorpusStats(), str(path))
+        original = path.read_bytes()
+
+        def reject_replacement(source, destination):
+            raise OSError("replacement interrupted")
+
+        monkeypatch.setattr("textforensics.atomic_io.os.replace", reject_replacement)
+        with pytest.raises(OSError, match="replacement interrupted"):
+            save_stats_to_json(CorpusStats(total_documents=1), str(path))
+
+        assert path.read_bytes() == original
+        assert list(tmp_path.iterdir()) == [path]
+
     @pytest.mark.parametrize("invalid_row", ["{", "[]", "{}", '{"text":2}', '{"text":"\\ud800"}'])
     def test_jsonl_import_is_retryable(self, tmp_path, invalid_row):
         path = tmp_path / "corpus.jsonl"

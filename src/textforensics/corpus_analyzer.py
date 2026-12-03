@@ -9,10 +9,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import statistics
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple
+
+from .atomic_io import write_text_output
+from .probe_metrics import strict_json_dumps, strict_json_loads
 
 __all__ = [
     "CorpusAnalyzer",
@@ -25,6 +29,13 @@ class CorpusError(Exception):
     """Base exception for corpus analysis errors."""
 
     pass
+
+
+def _finite_measurement(value: Any) -> float:
+    measurement = float(value)
+    if not math.isfinite(measurement):
+        raise ValueError("Corpus statistics require finite measurements.")
+    return measurement
 
 
 @dataclass
@@ -46,6 +57,11 @@ class CorpusStats:
     top_terms: list[tuple[str, int]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the corpus statistics.
+
+        Returns:
+            Statistics with independent lists for lengths and top terms.
+        """
         return {
             "total_documents": self.total_documents,
             "total_words": self.total_words,
@@ -58,24 +74,37 @@ class CorpusStats:
             "type_token_ratio": self.type_token_ratio,
             "hapax_ratio": self.hapax_ratio,
             "mean_sentence_length": self.mean_sentence_length,
-            "document_lengths": self.document_lengths,
-            "top_terms": self.top_terms,
+            "document_lengths": self.document_lengths.copy(),
+            "top_terms": self.top_terms.copy(),
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CorpusStats:
+        """Restore saved descriptive corpus statistics.
+
+        Args:
+            data: Field mapping from a saved statistics file. Omitted fields
+                use the corresponding zero or empty-list defaults.
+
+        Returns:
+            Statistics with independent lists for lengths and top terms.
+
+        Raises:
+            TypeError: A field has a type that cannot be converted.
+            ValueError: A number or top-term pair cannot be converted.
+        """
         return cls(
             total_documents=int(data.get("total_documents", 0)),
             total_words=int(data.get("total_words", 0)),
             total_sentences=int(data.get("total_sentences", 0)),
             total_characters=int(data.get("total_characters", 0)),
-            mean_document_length=float(data.get("mean_document_length", 0.0)),
-            median_document_length=float(data.get("median_document_length", 0.0)),
-            stdev_document_length=float(data.get("stdev_document_length", 0.0)),
+            mean_document_length=_finite_measurement(data.get("mean_document_length", 0.0)),
+            median_document_length=_finite_measurement(data.get("median_document_length", 0.0)),
+            stdev_document_length=_finite_measurement(data.get("stdev_document_length", 0.0)),
             vocabulary_size=int(data.get("vocabulary_size", 0)),
-            type_token_ratio=float(data.get("type_token_ratio", 0.0)),
-            hapax_ratio=float(data.get("hapax_ratio", 0.0)),
-            mean_sentence_length=float(data.get("mean_sentence_length", 0.0)),
+            type_token_ratio=_finite_measurement(data.get("type_token_ratio", 0.0)),
+            hapax_ratio=_finite_measurement(data.get("hapax_ratio", 0.0)),
+            mean_sentence_length=_finite_measurement(data.get("mean_sentence_length", 0.0)),
             document_lengths=list(data.get("document_lengths", [])),
             top_terms=[(t, c) for t, c in data.get("top_terms", [])],
         )
@@ -99,6 +128,11 @@ class CorpusAnalyzer:
     """
 
     def __init__(self, *, top_n_terms: int = 20):
+        """Start an empty corpus.
+
+        Args:
+            top_n_terms: Maximum number of terms in each statistics report.
+        """
         self.top_n_terms = top_n_terms
         self._documents: list[_DocumentCounts] = []
         self._term_counter: Counter[str] = Counter()
@@ -115,10 +149,14 @@ class CorpusAnalyzer:
         Args:
             text: Document text.
             document_id: Optional document identifier.
-            metadata: Optional metadata for the document.
+            metadata: Optional metadata included in the returned dictionary.
 
         Returns:
-            Dictionary with per-document statistics.
+            Document ID, word and sentence counts, Unicode code point count,
+            metadata, and a SHA-256 digest of the UTF-8 text.
+
+        Raises:
+            CorpusError: The document is not a UTF-8-encodable string.
         """
         if not isinstance(text, str):
             raise CorpusError("Text must be a string")
@@ -219,11 +257,17 @@ class CorpusAnalyzer:
         """Detect outlier documents by length.
 
         Args:
-            method: "iqr" or "zscore"
-            threshold: Threshold for outlier detection.
+            method: Use ``iqr`` for quartile fences or ``zscore`` for the
+                absolute z-score with sample standard deviation.
+            threshold: IQR multiplier or absolute z-score cutoff.
+                Only values strictly beyond the cutoff are flagged.
 
         Returns:
-            List of outlier document info.
+            Flagged document IDs, word counts, directions, and either the
+            quartile bounds or signed z-scores, in insertion order.
+
+        Raises:
+            CorpusError: The method is unsupported for a nonempty corpus.
         """
         if not self._documents:
             return []
@@ -279,7 +323,14 @@ class CorpusAnalyzer:
         return outliers
 
     def term_frequency(self, term: str) -> int:
-        """Get frequency of a specific term."""
+        """Read the count of a term in the current corpus.
+
+        Args:
+            term: Term to look up, with surrounding punctuation removed.
+
+        Returns:
+            Count of the lowercase term, or zero for an absent term.
+        """
         return self._term_counter.get(term.lower(), 0)
 
     def get_vocabulary(self) -> set[str]:
@@ -297,10 +348,18 @@ class CorpusAnalyzer:
 
 
 def load_corpus_from_jsonl(path: str, analyzer: CorpusAnalyzer) -> None:
-    """Load a corpus from a JSONL file.
+    """Append UTF-8 JSON Lines documents in one import.
 
-    Expected format: one JSON object per line with 'text' field.
-    Documents are added only after the entire file has been read successfully.
+    Args:
+        path: File with one object containing a text field per nonblank line.
+            An omitted ID defaults to the one-based line number prefixed
+            with ``doc_``.
+        analyzer: Corpus to extend after all rows have been read and checked.
+
+    Raises:
+        CorpusError: A row is malformed or its text is invalid.
+        OSError: The source file cannot be read.
+        UnicodeError: The file is not UTF-8.
     """
     pending = CorpusAnalyzer()
     with open(path, encoding="utf-8") as f:
@@ -328,14 +387,37 @@ def load_corpus_from_jsonl(path: str, analyzer: CorpusAnalyzer) -> None:
 
 
 def save_stats_to_json(stats: CorpusStats, path: str) -> None:
-    """Save corpus statistics to a JSON file."""
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(stats.to_dict(), f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    """Publish corpus statistics as UTF-8 JSON.
+
+    Args:
+        stats: Descriptive statistics to serialize.
+        path: Destination whose parent directory already exists.
+
+    Raises:
+        OSError: The destination cannot be written.
+        TypeError: A field cannot be represented in JSON.
+        ValueError: An invalid value prevents serialization.
+    """
+    payload = strict_json_dumps(stats.to_dict(), indent=2, ensure_ascii=False)
+    write_text_output(path, payload + "\n")
 
 
 def load_stats_from_json(path: str) -> CorpusStats:
-    """Load corpus statistics from a JSON file."""
+    """Load descriptive corpus statistics from a UTF-8 JSON file.
+
+    Args:
+        path: Saved statistics file.
+
+    Returns:
+        A statistics object with independent lists for lengths and terms.
+
+    Raises:
+        OSError: The file cannot be read.
+        TypeError: A field has a type that cannot be converted.
+        ValueError: The file contains invalid JSON or field values.
+    """
     with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+        data = strict_json_loads(f.read())
+    if not isinstance(data, dict):
+        raise ValueError("Corpus statistics must be a JSON object.")
     return CorpusStats.from_dict(data)

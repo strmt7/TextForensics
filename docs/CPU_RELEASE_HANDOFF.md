@@ -33,6 +33,12 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
+The December 3 health-report and span-reference revision passed 7,725
+CPU tests and 8,703 subtests with five Windows or optional-tool skips.
+Its 24 consecutive batches covered 7,730 collected items across 252
+files.
+[Verified health and span revision](https://github.com/strmt7/TextForensics/commit/19050d0b582c090d909e9d4920114056ef33408f)
+
 The December 3 runnable-docs revision passed 7,715 CPU tests and 8,703
 subtests with five Windows or optional-tool skips. Its 24 consecutive
 batches covered 7,720 collected items across 252 files, including all
@@ -727,6 +733,14 @@ preserved aggregate counts, vocabulary and both outlier methods. In a separate
 the vocabulary from its term counter.
 [Corpus regression tests](../tests/test_corpus_analyzer.py)
 
+Corpus statistics exports now copy their length and top-term lists.
+Regular-file saves validate the JSON before replacing the destination.
+The regressions check an interrupted replacement, nonfinite inputs and
+saved data, wrong JSON shape, and unchanged valid UTF-8 bytes. The
+Python guide runs a local JSON Lines import and saves and reloads the
+descriptive results. The corpus and example suites passed 60 tests.
+[Python corpus example](PYTHON_API.md#profile-a-local-text-corpus)
+
 The clean `7d6dc80` checkout passed 7,543 CPU tests and 8,692 subtests with
 six skips. Two skips were Windows-only, three required an optional tool,
 and the live dependency-closure test could not reach PyPI. The source
@@ -1034,7 +1048,10 @@ confusion counts. The two mutation proofs for the removed redundant
 branch were retired, and the remaining 137 consensus proofs were
 re-anchored. The agreement, example, and mutation suites passed 216
 tests and 8,141 subtests.
-[Python detector agreement example](PYTHON_API.md#inspect-detector-agreement-on-shared-texts)
+Two clean builds reproduced both distributions. Fresh CPython 3.15.2
+wheel and source installs each passed all 24 Python guide examples and
+the agreement and snapshot checks.
+[Python detector agreement example](PYTHON_API.md#inspect-detector-agreement-on-shared-texts) · [Verified agreement revision](https://github.com/strmt7/TextForensics/commit/b459d18b3e5bf315f9e49e0982c310182ee8fe7d)
 
 The typed-registry checkpoint `3b215f9` passed 7,486 CPU tests and
 8,666 subtests with five skips. On each supported Python version, 600
