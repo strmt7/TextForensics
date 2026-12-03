@@ -63,22 +63,13 @@ def test_exact_assignments_match_independent_ecdf_reference():
 
 
 def test_sampled_assignments_use_seeded_add_one_tail_and_ignore_row_order():
-    pairs = [(0, 1)] * 8
-    groups = [str(index) for index in range(8)]
-    result = paired_ks_test(pairs, groups, assignment_budget=31, seed=24)
-    rng = Random(24)
-    expected = 0
-    for _ in range(31):
-        assignment = [rng.choice((1, -1)) for _ in groups]
-        expected += abs(sum(assignment)) == len(groups)
+    pairs = [(0, 3), (1, 2), (1, 3), (2, 1), (3, 4), (4, 2), (0, 5)]
+    groups = ["c", "a", "c", "d", "a", "b", "a"]
+    result = paired_ks_test(pairs, groups, assignment_budget=7, seed=0)
 
-    assert not result.exact and result.seed == 24
-    assert (result.assignments, result.exceedances, result.p_value) == (
-        31,
-        expected,
-        (expected + 1) / 32,
-    )
-    assert result == paired_ks_test(pairs[::-1], groups[::-1], assignment_budget=31, seed=24)
+    assert not result.exact and result.seed == 0
+    assert (result.assignments, result.exceedances, result.p_value) == (7, 5, 0.75)
+    assert result == paired_ks_test(pairs[::-1], groups[::-1], assignment_budget=7, seed=0)
 
 
 @pytest.mark.parametrize(

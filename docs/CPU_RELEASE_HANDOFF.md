@@ -557,8 +557,11 @@ exceedances, and the exact or sampled tail. It collapses tied scores by
 group before evaluating assignments. The original simulation reproduced
 its output byte for byte, and independent ECDF calculations matched the
 exact tail on 100 generated cohorts with ties and repeated source IDs.
-The runnable guide exercises joint exchanges within a source.
-[Paired KS Python example](PYTHON_API.md#compare-paired-scores-with-known-source-groups)
+The runnable guide exercises joint exchanges within a source. Fresh
+CPython 3.15.2 installs from both reproducible archives checked the exact
+and sampled paths. The row-order regression uses groups of different
+sizes and unequal score changes.
+[Paired KS Python example](PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Paired KS implementation](https://github.com/strmt7/TextForensics/commit/9a74cb5e15228db6cc206435b503d2b6fed2fb46)
 
 1. Define the paired null and show when exchanging run labels within an
    item is valid. When related items share a source group, plan assignment
