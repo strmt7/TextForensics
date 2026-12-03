@@ -220,8 +220,12 @@ failed the directory-sync assertion.
 
 On Linux, the previous and current writers produced identical bytes
 for a synthetic runtime record and the checked-in 15-record validation
-registry. Both results loaded with their original registry IDs. Hosted
-Windows and macOS results for this revision still need verification.
+registry. Both results loaded with their original registry IDs. The
+focused suites passed 210 tests and 8,124 subtests. All six Linux
+installations reproduced both registry files and passed the CRLF and
+replacement-retry scenarios. The OS smoke workflow runs the publication
+regressions on Linux, macOS, and Windows with Python 3.11 and 3.15.
+[OS smoke workflow](../.github/workflows/ci.yml)
 [Registry Python example](PYTHON_API.md#load-and-inspect-evidence-registries) · [Python text streams](https://docs.python.org/3.14/library/io.html#io.TextIOWrapper) · [Python file replacement](https://docs.python.org/3.14/library/os.html#os.replace)
 
 ### Detector catalog and HTTP API
@@ -1976,25 +1980,25 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 315 local links and headings. The
+The active Markdown audit checked 318 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 404 tracked
-Python files with 277,875 lines. It also checked 121 JSON files, one JSONL
+Python files with 278,099 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 309 function contracts across the recorded
+The documentation work covers 336 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
-definitions across 67 modules, including nested helpers, with 181 missing
-docstrings. Use the same contract format next for the public calibration,
-probe metrics, and diagnostics interfaces, then check their behavior and
-examples through the CLI and service entry points.
+definitions across 67 modules, including nested helpers, with 169 missing
+docstrings. Use the same contract format next for the probe metrics and
+diagnostics interfaces, then check their behavior and examples through the
+CLI and service entry points.
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented
@@ -2007,6 +2011,16 @@ metrics and an unknown FPR confidence bound. The focused suites passed
 Sphinx and package metadata passed. Clean builds produced identical
 archives, and all six local installations ran the 14 guide examples.
 [Native verdict metrics example](PYTHON_API.md#read-native-verdict-metrics)
+
+The calibration pass covers 27 function contracts for curves, artifact
+serialization, registry lookup, evaluation, and application. It documents
+the native score scale and which API preserves the eligibility flag.
+The executable syntax tree is unchanged, and 588 mutation entries
+retain their original operators and source text. The focused suites
+passed 399 tests and 8,121 subtests. All six local
+installations ran the 15 guide examples, including artifact reload and
+exact-identity selection for a diagnostic curve.
+[Calibration artifact example](PYTHON_API.md#apply-a-calibration-artifact)
 
 The capability-ledger and text-editing review documents 13 contracts,
 including date handling, effective-claim lookup, registration history,

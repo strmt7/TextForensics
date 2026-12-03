@@ -334,7 +334,7 @@ def _require_fully_bound_identity(identity: InferenceIdentity) -> None:
 
 @dataclass(frozen=True, slots=True)
 class CalibrationCurve:
-    """A validated detector-local score-to-probability map.
+    """A detector-local map from a native score to a bounded value.
 
     ``parameters`` are method-specific:
 
@@ -356,9 +356,9 @@ class CalibrationCurve:
     is the AI-direction probability: when
     ``native_score_direction="lower_means_ai"`` the raw score is
     inverted (``1 - p``) before the logit transform, because a lower
-    native score means more AI-like.  Other methods are defined in the
-    detector's native-score space as recorded; their direction is
-    descriptive metadata, not an input transform.
+    native score means more AI-like. For current logit-input temperature
+    curves, the analogous transform reverses the sign. Legacy temperature
+    and the other methods operate in the detector's native-score space.
 
     ``x`` is a native detector score on the documented ``[0, 1]`` scale
     for probability semantics.  Out-of-range or nonfinite scores raise
@@ -490,18 +490,27 @@ class CalibrationCurve:
 
     @property
     def is_diagnostic_only(self) -> bool:
+        """Indicate whether this curve's method is limited to diagnostics."""
         return self.method in DIAGNOSTIC_METHODS
 
     def calibrate(self, score: float) -> float:
-        """Apply the map.
+        """Map one native detector score through the curve.
 
-        For ``temperature`` with ``input_semantics="probability"`` the
-        input is P(AI) in [0, 1] and the map is ``sigmoid(logit(p)/T)``
-        (endpoints 0 -> 0, 1 -> 1); with ``input_semantics="logit"``
-        the input is any finite logit ``z`` and the map is
-        ``sigmoid(z/T)``.  A legacy v2 temperature curve applies the
-        superseded ``sigmoid(x/T)`` to a [0, 1] score.  All other
-        methods take a [0, 1] native score.  Nonfinite inputs raise.
+        For a temperature curve with probability inputs, orient the probability
+        toward AI and apply ``sigmoid(logit(p) / T)``, preserving both endpoints.
+        Logit inputs use ``sigmoid(z / T)`` after orienting the sign toward AI.
+        The stored v2 temperature model uses ``sigmoid(score / T)``.
+
+        Args:
+            score: Native value in [0, 1], or a finite logit for a temperature
+                curve configured for logit input.
+
+        Returns:
+            The mapped value in [0, 1]. Artifact eligibility is evaluated by
+            :class:`CalibrationArtifact`.
+
+        Raises:
+            CalibrationError: The score is outside the curve's input contract.
         """
         if self.method == "temperature" and self.input_semantics == "logit":
             value = _finite_number(score, "score")
@@ -553,6 +562,12 @@ class CalibrationCurve:
         return _sigmoid(left + right + c)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the score mapping and its fit metadata.
+
+        Returns:
+            The versioned parameters, input semantics, score direction and
+            bounds, and reference dataset information.
+        """
         return {
             "schema": self.schema,
             "method": self.method,
@@ -569,6 +584,19 @@ class CalibrationCurve:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> CalibrationCurve:
+        """Read a current or legacy calibration curve.
+
+        Args:
+            data: The saved curve definition, including the method and its
+                parameters. Legacy temperature curves retain their mapping.
+
+        Returns:
+            The validated curve with the recorded input semantics.
+
+        Raises:
+            ValueError: A curve field violates the input contract.
+            TypeError: A field cannot be converted to its expected type.
+        """
         if not isinstance(data, Mapping):
             raise CalibrationError("Calibration curve must be a mapping.")
         method = _nonempty_string(data.get("method"), "method")
@@ -659,6 +687,12 @@ class DatasetReference:
             _sha256_hex(self.manifest_sha256, "dataset manifest_sha256")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the dataset split referenced by an artifact.
+
+        Returns:
+            Dataset name, split, fingerprint, and sample count, with an
+            optional manifest digest and license.
+        """
         return {
             "name": self.name,
             "fingerprint_sha256": self.fingerprint_sha256,
@@ -670,6 +704,19 @@ class DatasetReference:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> DatasetReference:
+        """Read the identity of a calibration dataset split.
+
+        Args:
+            data: Dataset name, split, SHA-256 fingerprint, and positive sample
+                count, with optional manifest digest and license.
+
+        Returns:
+            The validated reference to the dataset split.
+
+        Raises:
+            ValueError: The dataset fields are invalid.
+            TypeError: The sample count cannot be converted to an integer.
+        """
         if not isinstance(data, Mapping):
             raise CalibrationError("Dataset reference must be a mapping.")
         return cls(
@@ -694,6 +741,11 @@ class CalibrationResult:
     probability_eligible: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize a mapped score and its calibration status.
+
+        Returns:
+            The value, calibration ID, status, and probability eligibility flag.
+        """
         return {
             "value": self.value,
             "calibration_id": self.calibration_id,
@@ -790,6 +842,12 @@ class CalibrationArtifact:
     # -- serialization ---------------------------------------------------
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize an artifact and its complete evaluation context.
+
+        Returns:
+            The map, inference identity, dataset and run references, validation
+            measurements, lineage, and stored content digest.
+        """
         return {
             "schema": self.schema,
             "artifact_id": self.artifact_id,
@@ -819,6 +877,20 @@ class CalibrationArtifact:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> CalibrationArtifact:
+        """Read a saved calibration artifact and check its contents.
+
+        Args:
+            data: Artifact and detector IDs, calibration ID, curve, and any
+                recorded measurement, dataset, inference, and lineage fields.
+
+        Returns:
+            The artifact with a typed curve and dataset references.
+
+        Raises:
+            KeyError: A required field is missing.
+            TypeError: A nested value cannot be converted to the expected type.
+            ValueError: The artifact, nested fields, or stored digest are invalid.
+        """
         if not isinstance(data, Mapping):
             raise CalibrationError("Calibration artifact must be a mapping.")
         fit_payload = data.get("fit_dataset")
@@ -911,13 +983,16 @@ class CalibrationArtifact:
         )
 
     def matches_identity(self, identity: InferenceIdentity) -> bool:
-        """True only when the artifact matches the identity exactly.
+        """Compare every inference field with the artifact's recorded identity.
 
-        A partially-bound identity never matches: the artifact records
-        an exact identity, and an unbound field is not a wildcard (W2
-        defect fix — the strictness the pre-fix calibration
-        InferenceIdentity carried in its constructor now lives here,
-        at the application point).
+        Args:
+            identity: The detector invocation identity to check.
+
+        Returns:
+            Whether the identity is fully bound and every field matches.
+
+        Raises:
+            CalibrationError: The argument is not an inference identity.
         """
         if not isinstance(identity, InferenceIdentity):
             raise CalibrationError("identity must be an InferenceIdentity.")
@@ -1118,10 +1193,12 @@ class CalibrationArtifact:
 
     @property
     def eligible_for_probability(self) -> bool:
+        """Indicate whether the recorded validation satisfies the eligibility checks."""
         return not self.validation_issues()
 
     @property
     def calibration_status(self) -> str:
+        """Describe progress from a fitted curve to probability eligibility."""
         if self.curve.is_diagnostic_only:
             return "diagnostic"
         if self.eligible_for_probability:
@@ -1139,12 +1216,22 @@ class CalibrationArtifact:
         allow_unvalidated: bool = False,
         identity: InferenceIdentity | None = None,
     ) -> float:
-        """Apply the map, refusing ineligible artifacts by default.
+        """Apply the artifact's map to a native score.
 
-        When ``identity`` is given, the artifact must match it exactly;
-        a mismatched identity raises instead of emitting a probability
-        for the wrong detector version, provider, model, configuration
-        or regime.  The stored content hash is verified before use.
+        Args:
+            score: Value on the scale declared by the calibration curve.
+            allow_unvalidated: Permit applying an ineligible artifact for
+                diagnostics.
+            identity: Expected inference identity. When supplied, it must
+                match every recorded inference field.
+
+        Returns:
+            The mapped score. Use :meth:`apply` to retain probability eligibility
+            with the value.
+
+        Raises:
+            CalibrationError: Artifact contents, eligibility, inference
+                identity, or the input score prevent applying the map.
         """
         self._check_integrity()
         if identity is not None and not self.matches_identity(identity):
@@ -1167,7 +1254,23 @@ class CalibrationArtifact:
         allow_unvalidated: bool = False,
         identity: InferenceIdentity | None = None,
     ) -> CalibrationResult:
-        """Apply the map and return a status-bearing result."""
+        """Apply the map and record its validation status.
+
+        Args:
+            score: Value on the scale declared by the calibration curve.
+            allow_unvalidated: Permit applying an ineligible artifact for
+                diagnostics.
+            identity: Expected inference identity. When supplied, it must
+                match every recorded inference field.
+
+        Returns:
+            The mapped score, calibration ID, and validation status. The
+            result carries whether the value is eligible as a probability.
+
+        Raises:
+            CalibrationError: Artifact contents, eligibility, inference
+                identity, or the input score prevent applying the map.
+        """
         self._check_integrity()
         eligible = self.eligible_for_probability
         if identity is not None and not self.matches_identity(identity):
@@ -1202,6 +1305,16 @@ class CalibrationManager:
     """
 
     def __init__(self, storage_path: str | Path):
+        """Open or create the local calibration registry.
+
+        Args:
+            storage_path: Directory with saved artifacts. Missing directories
+                are created.
+
+        Raises:
+            OSError: The registry directory could not be created.
+            CalibrationError: A stored artifact is invalid or ambiguous.
+        """
         self.storage_path = Path(storage_path)
         self.storage_path.mkdir(parents=True, exist_ok=True)
         self._artifacts: dict[str, CalibrationArtifact] = {}
@@ -1265,17 +1378,40 @@ class CalibrationManager:
         native_score_semantics: str | None = None,
         regime: str | None = None,
     ) -> CalibrationArtifact:
-        """Store a calibration artifact and return it.
+        """Write a calibration artifact and register it after publication.
 
-        The artifact may be fit-only or probability-eligible; eligibility is
-        derived from the recorded provenance and is never asserted by the
-        caller.  The artifact is published to the in-memory map only
-        after durable storage succeeds: a failed write leaves memory
-        and disk consistent (no in-memory artifact without a file).
-        The exact inference identity may be given as ``identity`` or
-        as the individual ``provider``/``model``/``config_hash``/
-        ``native_score_semantics``/``regime`` fields; when both are
-        given they must agree.
+        Args:
+            detector_id: Identifier for the detector that supplies native scores.
+            detector_version: Exact version the curve applies to.
+            curve: Fitted mapping from that detector's native score.
+            calibration_id: Optional ID. When omitted, use the identity's ID
+                if available or derive it from the detector, curve, and date.
+            parent_calibration_id: Optional ID of the preceding calibration.
+            validation_results: Additional recorded validation information.
+            metadata: Additional artifact metadata.
+            fit_dataset: Dataset split used to fit the curve.
+            evaluation_dataset: Independent split used to evaluate the curve.
+            disjointness: Recorded comparison between the fit and evaluation splits.
+            metrics: Measurements from the evaluation split.
+            code_version: Optional source revision of the evaluation.
+            run_artifact_sha256: Optional digest of the recorded evaluation artifact.
+            created_at: Creation timestamp. Defaults to the current UTC time.
+            identity: Exact inference identity. Explicit identity fields must
+                agree with it when supplied.
+            provider: Optional inference provider recorded by the artifact.
+            model: Optional model identity.
+            config_hash: Optional digest identifying the inference configuration.
+            native_score_semantics: Optional name for the detector score semantics.
+            regime: Optional regime covered by the evaluation.
+
+        Returns:
+            The saved artifact. The recorded evaluation determines whether the
+            artifact can be used to emit probabilities.
+
+        Raises:
+            CalibrationError: The artifact is invalid or its ID already refers
+                to different contents.
+            OSError: The artifact could not be published.
         """
         if identity is not None:
             if identity.detector_id != detector_id:
@@ -1342,14 +1478,26 @@ class CalibrationManager:
         return artifact
 
     def get(self, artifact_id: str) -> CalibrationArtifact | None:
+        """Look up a saved artifact by its exact storage ID.
+
+        Args:
+            artifact_id: Artifact ID, including the detector and calibration ID.
+
+        Returns:
+            The registered artifact or ``None`` if the ID is absent.
+        """
         return self._artifacts.get(artifact_id)
 
     def get_latest_for_detector(self, detector_id: str) -> CalibrationArtifact | None:
-        """Newest artifact for a detector, for lineage/diagnostics only.
+        """Find the newest artifact for a detector's lineage review.
 
-        This is NOT an application path: it cannot bind an inference
-        identity, so it must never be used to select an artifact for
-        emitting a probability.  Use :meth:`get_for_identity`.
+        Args:
+            detector_id: Detector whose stored artifacts to inspect.
+
+        Returns:
+            The newest artifact by creation time for diagnostics, or ``None``
+            if the detector has no artifacts. Select an artifact for
+            probability emission with :meth:`get_for_identity`.
         """
         artifacts = [item for item in self._artifacts.values() if item.detector_id == detector_id]
         if not artifacts:
@@ -1357,15 +1505,17 @@ class CalibrationManager:
         return max(artifacts, key=lambda item: _parse_iso8601(item.created_at, "created_at"))
 
     def get_for_identity(self, identity: InferenceIdentity) -> CalibrationArtifact | None:
-        """Newest artifact matching an exact inference identity.
+        """Find the newest artifact matching an exact inference identity.
 
-        Only artifacts whose recorded identity equals ``identity`` in
-        every field are candidates, so latest-by-time never crosses
-        identity epochs.  Returns ``None`` when no artifact matches.
-        ``identity`` must be fully bound (all eight fields set, with a
-        SHA-256 ``config_hash``); a partially-bound identity raises
-        instead of silently matching nothing — selecting an artifact
-        for a validated probability requires saying exactly what ran.
+        Args:
+            identity: Fully bound identity with a SHA-256 configuration digest.
+
+        Returns:
+            The newest artifact by creation time among exact matches,
+            or ``None`` when the identity has no match.
+
+        Raises:
+            CalibrationError: The supplied identity is invalid or incomplete.
         """
         if not isinstance(identity, InferenceIdentity):
             raise CalibrationError("identity must be an InferenceIdentity.")
@@ -1379,6 +1529,14 @@ class CalibrationManager:
         artifact._check_integrity()
 
     def get_lineage(self, detector_id: str) -> list[CalibrationArtifact]:
+        """Read the recorded calibration history of a detector.
+
+        Args:
+            detector_id: Detector whose artifacts to inspect.
+
+        Returns:
+            Every matching artifact in ascending creation-time order.
+        """
         artifacts = [item for item in self._artifacts.values() if item.detector_id == detector_id]
         return sorted(artifacts, key=lambda item: _parse_iso8601(item.created_at, "created_at"))
 
@@ -1389,11 +1547,25 @@ class CalibrationManager:
         *,
         strict: bool = True,
     ) -> dict[str, Any]:
-        """Evaluate an artifact on an external JSONL dataset.
+        """Measure the stored curve on labeled scores from a JSONL file.
 
-        Rows must contain ``score`` in ``[0, 1]`` and ``label`` in
-        ``{ai, machine, 1, true, human, 0, false}``.  This method *measures*
-        calibration; it does not make the artifact eligible retroactively.
+        Args:
+            artifact_id: Registry key of the artifact to evaluate.
+            validation_dataset_path: UTF-8 JSONL with a native ``score`` for the
+                curve's input scale and an AI or human ``label`` on each row.
+                Labels accept AI, machine, or human names and Boolean or
+                zero/one forms.
+            strict: Raise on malformed JSON, missing fields, or invalid scores
+                or labels. When false, skip those rows.
+
+        Returns:
+            Error metrics and sample counts for the accepted rows. These
+            exploratory measurements are returned to the caller.
+
+        Raises:
+            CalibrationError: The artifact is absent, a row is invalid in
+                strict mode, or no usable rows remain.
+            OSError: The dataset could not be read.
         """
         artifact = self.get(artifact_id)
         if artifact is None:
@@ -1440,13 +1612,21 @@ class CalibrationManager:
         *,
         allow_unvalidated: bool = False,
     ) -> float | None:
-        """Return a calibrated probability for an exact inference identity.
+        """Apply the newest matching calibration to a native score.
 
-        Returns ``None`` when no artifact matches the identity exactly;
-        a matching but ineligible artifact raises
-        :class:`CalibrationError` unless the caller explicitly opts
-        into diagnostics with ``allow_unvalidated=True``.  A mismatched
-        identity never yields a validated probability.
+        Args:
+            identity: Fully bound inference identity whose artifact to select.
+            raw_score: Score on the selected curve's declared input scale.
+            allow_unvalidated: Permit applying an ineligible artifact for
+                diagnostics.
+
+        Returns:
+            The mapped score, or ``None`` when no artifact matches. Use
+            :meth:`get_calibrated_result_for_identity` to retain eligibility.
+
+        Raises:
+            CalibrationError: The identity, artifact, or score violates the
+                calibration contract.
         """
         artifact = self.get_for_identity(identity)
         if artifact is None:
@@ -1461,11 +1641,21 @@ class CalibrationManager:
         *,
         allow_unvalidated: bool = False,
     ) -> CalibrationResult | None:
-        """Return a status-bearing calibrated result for an exact identity.
+        """Apply a calibration and retain its validation status.
 
-        Returns ``None`` when no artifact matches the identity exactly.
-        Explicit diagnostic use (``allow_unvalidated=True``) returns a
-        result with status ``"unvalidated"``, never ``"validated"``.
+        Args:
+            identity: Fully bound inference identity whose artifact to select.
+            raw_score: Score on the selected curve's declared input scale.
+            allow_unvalidated: Permit applying an ineligible artifact for
+                diagnostics.
+
+        Returns:
+            The result with its calibration ID and eligibility, or ``None`` if
+            no artifact matches. The status reflects the selected artifact.
+
+        Raises:
+            CalibrationError: The identity, artifact, or score violates the
+                calibration contract.
         """
         artifact = self.get_for_identity(identity)
         if artifact is None:
@@ -1481,13 +1671,21 @@ class CalibrationManager:
         identity: InferenceIdentity | None = None,
         allow_unvalidated: bool = False,
     ) -> float | None:
-        """Return a calibrated probability, or ``None`` when no artifact exists.
+        """Apply calibration for a detector with a supplied inference identity.
 
-        An exact :class:`InferenceIdentity` is required: selecting by
-        detector id alone cannot bind the current detector version,
-        provider, model, configuration or regime, so it raises
-        :class:`CalibrationError`.  Use
-        :meth:`get_calibrated_score_for_identity`.
+        Args:
+            detector_id: Detector ID that must match the identity.
+            raw_score: Score on the selected curve's declared input scale.
+            identity: Required fully bound inference identity.
+            allow_unvalidated: Permit applying an ineligible artifact for
+                diagnostics.
+
+        Returns:
+            The mapped score, or ``None`` if no artifact matches the identity.
+
+        Raises:
+            CalibrationError: The identity is absent or invalid, or the
+                selected artifact or score cannot be used.
         """
         if identity is None:
             raise CalibrationError(
@@ -1510,11 +1708,22 @@ class CalibrationManager:
         identity: InferenceIdentity | None = None,
         allow_unvalidated: bool = False,
     ) -> CalibrationResult | None:
-        """Return a calibrated result for an exact inference identity.
+        """Apply calibration and return its status for the supplied detector.
 
-        An exact :class:`InferenceIdentity` is required; see
-        :meth:`get_calibrated_score`.  Use
-        :meth:`get_calibrated_result_for_identity`.
+        Args:
+            detector_id: Detector ID that must match the identity.
+            raw_score: Score on the selected curve's declared input scale.
+            identity: Required fully bound inference identity.
+            allow_unvalidated: Permit applying an ineligible artifact for
+                diagnostics.
+
+        Returns:
+            The result with its calibration ID and eligibility, or ``None`` if
+            no artifact matches the identity.
+
+        Raises:
+            CalibrationError: The identity is absent or invalid, or the
+                selected artifact or score cannot be used.
         """
         if identity is None:
             raise CalibrationError(
@@ -1714,7 +1923,19 @@ class ThresholdSelectionResult:
     skipped: int = field(default=0, repr=False, compare=False, kw_only=True)
 
     def to_dict(self, *, result_version: int = 1) -> dict[str, Any]:
-        """Serialize the legacy fit or its counted operating point and tie policy."""
+        """Serialize the result of fitting a score threshold.
+
+        Args:
+            result_version: Use 1 for the archived format or 2 for fit counts,
+                the built-in scoring identity, and threshold selection policy.
+
+        Returns:
+            The dated fit record and its content digest.
+
+        Raises:
+            ValueError: The version is unsupported or the fit lacks information
+                required to publish v2.
+        """
         if type(result_version) is not int or result_version not in (1, 2):
             raise ValueError("Threshold selection result version must be 1 or 2.")
         record = {
@@ -1829,7 +2050,20 @@ class EvaluationResult:
     skipped: int = field(default=0, repr=False, compare=False, kw_only=True)
 
     def to_dict(self, *, result_version: int = 1) -> dict[str, Any]:
-        """Serialize v1 or opt in to explicit rates and scorer metadata in v2."""
+        """Serialize the result of evaluating a fixed score threshold.
+
+        Args:
+            result_version: Use 1 for the archived format or 2 for explicit
+                rate denominators and observed detector identity.
+
+        Returns:
+            The dated evaluation record with confusion counts, rates, and
+            recorded split information.
+
+        Raises:
+            ValueError: The version is unsupported or v2 lacks the observed
+                detector identity.
+        """
         if type(result_version) is not int or result_version not in (1, 2):
             raise ValueError("Evaluation result version must be 1 or 2.")
         record: dict[str, Any] = {

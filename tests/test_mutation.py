@@ -1007,7 +1007,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "7a86f64b87d21befd4384d1360f1739eee6aad693a6e562b2704782a9562144e",
+            "131977fdc077b1b263afb6cd8fad8a4918aff6f8ba1559eb29ea943ed7e62bcb",
         ),
         "textforensics.casefile": (
             96,
@@ -1987,7 +1987,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(coerce_false), 1)
         self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1536, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1745, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False

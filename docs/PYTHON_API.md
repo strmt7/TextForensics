@@ -494,3 +494,51 @@ entire `ValidationRecord`, use `worst_fpr_upper(record)` from
 the slice that supplied it, and every required slice with no interval.
 The first two values are `None` if all required slices lack intervals.
 [Native false-positive qualification](CALIBRATION.md#36-qualifying-native-false-positive-evidence)
+
+## Apply a calibration artifact
+
+Use the identity from the detector invocation to select a calibration.
+The identity carries the exact detector, version, provider, model,
+configuration, score semantics, calibration ID, and regime. Use
+`get_calibrated_result_for_identity()` when the caller needs to keep
+the artifact's eligibility with the mapped score.
+
+```python
+from hashlib import sha256
+
+from textforensics import CalibrationCurve, CalibrationManager, InferenceIdentity
+
+identity = InferenceIdentity(
+    detector_id="example/local-review",
+    detector_version="1",
+    provider="local",
+    model="example-review",
+    config_hash=sha256(b"example configuration").hexdigest(),
+    native_score_semantics="score",
+    calibration_id="example-diagnostic",
+    regime="human_only",
+)
+manager = CalibrationManager("artifacts/calibration")
+manager.store(
+    identity.detector_id,
+    identity.detector_version,
+    CalibrationCurve(method="identity", parameters={}),
+    identity=identity,
+    created_at="2026-11-06T00:00:00Z",
+)
+
+reloaded = CalibrationManager("artifacts/calibration")
+result = reloaded.get_calibrated_result_for_identity(
+    identity, 0.4, allow_unvalidated=True
+)
+assert result is not None
+assert result.value == 0.4
+assert result.status == "unvalidated"
+assert not result.probability_eligible
+```
+
+The identity curve illustrates the diagnostic path. Production probability
+output requires a probability-eligible artifact and an exact identity match.
+The application methods raise for an ineligible artifact by default and return
+`None` when the registry has no matching artifact.
+[Calibration requirements](CALIBRATION.md)
