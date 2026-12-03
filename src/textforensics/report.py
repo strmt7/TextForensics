@@ -386,6 +386,7 @@ def _predictions_from_observations(
     predictions: list[DetectorPrediction] = []
     failures: list[DetectorFailure] = []
     successful: list[Detector] = []
+    observed_ids: set[str] = set()
     for row in observations:
         if not isinstance(row, Mapping):
             raise ValueError("Observation rows must be mappings.")
@@ -401,6 +402,9 @@ def _predictions_from_observations(
         detector = allowed.get(detector_id)
         if detector is None:
             raise ValueError(f"Observation for unknown detector {detector_id!r}.")
+        if detector_id in observed_ids:
+            raise ValueError(f"Multiple observations for detector {detector_id!r}.")
+        observed_ids.add(detector_id)
         try:
             if row.get("failed") is True:
                 failures.append(
@@ -447,7 +451,8 @@ def build_forensic_bundle(
     prediction dicts, plus failure dicts carrying ``"failed": True``)
     instead of running the base detectors a second time. The caller
     owns those observations: one operation runs the base detectors and
-    hands the rows here, so the base observation is exactly-once.
+    hands the rows here. Each supplied detector ID identifies one base
+    success or failure.
     Benign-variant robustness probes are separate measurements and
     still run (the ``"original"`` variant reuses the base prediction
     without re-calling the detector). An observation for a detector
@@ -511,7 +516,10 @@ def build_forensic_bundle(
 
     # A consented remote ID that is not among the selected detectors is
     # a misconfiguration, not a silent no-op.
-    effective_policy.resolve_against({d.detector_id for d in detector_list})
+    configured_ids = {d.detector_id for d in detector_list}
+    if len(configured_ids) != len(detector_list):
+        raise ValueError("Configured detector IDs must be unique.")
+    effective_policy.resolve_against(configured_ids)
     detector_list, skipped_detectors = filter_detectors_by_policy(detector_list, effective_policy)
 
     predictions: list[DetectorPrediction] = []

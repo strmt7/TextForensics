@@ -69,6 +69,12 @@ bound across records that happen to name their slices identically.
 Both derivations are covered by JSON and ZIP historical replay checks.
 [Native FPR qualification](CALIBRATION.md#36-qualifying-native-false-positive-evidence)
 
+The report builder also rejects repeated detector IDs before execution and
+repeated success or failure rows when it reuses streamed observations.
+Previously the same detector could contribute two report observations and
+two robustness records. A single failure still appears once in the report.
+[Report assembly](ARCHITECTURE.md#110-report-builder-srctextforensicsreportpy)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.

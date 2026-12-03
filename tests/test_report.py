@@ -103,6 +103,52 @@ class BundleContractTests(unittest.TestCase):
         self.assertEqual(data["plugin_health"], [])
         self.assertEqual(len(data["detector_results"]), 1)
 
+    def test_report_refuses_repeated_adapter_ids_before_invoking_them(self):
+        class OtherFamily(BuiltinHeuristicDetector):
+            detector_family = "fixture/other-family"
+
+        detector = BuiltinHeuristicDetector()
+        for other in (detector, OtherFamily()):
+            with (
+                self.subTest(family=other.detector_family),
+                patch.object(detector, "detect") as detect,
+            ):
+                with self.assertRaisesRegex(ValueError, "detector IDs must be unique"):
+                    build_forensic_bundle(TEXT, detectors=[detector, other])
+                detect.assert_not_called()
+
+    def test_report_refuses_repeated_success_or_failure_observations(self):
+        detector = BuiltinHeuristicDetector()
+        prediction = detector.detect(TEXT).to_dict()
+        failure = {
+            "detector_id": detector.detector_id,
+            "detector_version": detector.detector_version,
+            "detector_family": detector.detector_family,
+            "failed": True,
+            "message": "Fixture failure",
+            "error_type": "RuntimeError",
+            "runtime_ms": 1,
+        }
+        accepted = build_forensic_bundle(
+            TEXT, detectors=[detector], observations=[failure]
+        ).to_dict()
+        self.assertEqual(len(accepted["detector_failures"]), 1)
+        for first, second in (
+            (prediction, prediction),
+            (prediction, failure),
+            (failure, prediction),
+            (failure, failure),
+        ):
+            with (
+                self.subTest(first=first.get("failed"), second=second.get("failed")),
+                patch.object(detector, "detect") as detect,
+            ):
+                with self.assertRaisesRegex(ValueError, "Multiple observations for detector"):
+                    build_forensic_bundle(
+                        TEXT, detectors=[detector], observations=iter((first, second))
+                    )
+                detect.assert_not_called()
+
     def test_bundle_reuses_variant_texts_and_keeps_each_detector_probe(self):
         class SecondDetector(BuiltinHeuristicDetector):
             detector_id = "fixture/second"

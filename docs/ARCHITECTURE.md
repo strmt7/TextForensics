@@ -309,6 +309,12 @@ Mechanical claim gating for detector capabilities:
 6. Compute legacy `VerdictIntegrity` (deprecated heuristic)
 7. Assemble `ForensicBundle` with hash, metadata, limitations
 
+Detector IDs identify one base observation per report. The builder checks
+uniqueness before calling explicit adapters. The streaming route supplies
+its existing successes and failures to the same builder, which rejects a
+second outcome for the same detector ID before running robustness probes.
+Robustness probes remain separate measurements.
+
 ---
 
 ## 2. Data Flow
