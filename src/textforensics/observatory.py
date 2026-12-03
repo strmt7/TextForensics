@@ -1,23 +1,14 @@
-"""Detector observatory: longitudinal drift + live per-detector health.
+"""Compare detector behavior over time and record live operational health.
 
-Two time-scales, one module:
+The drift observatory compares repeat measurements of a frozen probe
+corpus. Its snapshots retain probe IDs and hashes. Comparisons describe
+score shifts, verdict flips, changes in calibration and human false
+positives, and detector revisions.
 
-* Longitudinal reliability (from drift.py): snapshots of detector
-  behaviour over a frozen probe corpus, pairwise snapshot comparison
-  (score shift, verdict flips, threshold/calibration/human-FPR drift,
-  provider-version changes), and post-hoc drift alerts. Snapshots store
-  probe IDs/hashes, never raw probe text.
-* Live operational health (from detector_health.py): per-detector
-  latency / error-rate / score-distribution / throughput metrics with
-  thresholded checks, health reports, and alert callbacks.
-
-Deliberately NOT unified here: the two halves keep their own alert
-types (DriftAlert vs HealthAlert) and state enums (drift report status
-strings vs HealthState) because they measure different things — a
-longitudinal reliability claim is not a live operational state, and
-merging the taxonomies would let one be read as the other. Likewise
-``detectors.list_detector_health`` (plugin/entry-point health) and
-``diagnostics`` (process/host health) stay separate systems.
+The live monitor records latency, error rate, score distribution, and
+throughput. Its reports and alerts describe recent operating conditions.
+Adapter availability is reported by ``detectors.list_detector_health``,
+and ``diagnostics`` reports on the process and host.
 """
 
 from __future__ import annotations
@@ -2077,7 +2068,11 @@ class HealthMetric:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize the measurement with an independent copy of its metadata."""
+        """Serialize the stored measurement.
+
+        Returns:
+            Measurement fields, including an independent copy of metadata.
+        """
         return {
             "name": self.name,
             "value": self.value,
@@ -2113,7 +2108,11 @@ class HealthAlert:
             raise ValueError("HealthAlert metric_value and threshold must be finite")
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize the alert with its severity string and copied metadata."""
+        """Serialize the stored alert.
+
+        Returns:
+            Alert fields with the severity string and a copy of metadata.
+        """
         return {
             "alert_id": self.alert_id,
             "detector_id": self.detector_id,
@@ -2240,6 +2239,27 @@ class HealthCheck:
         inverted: bool = False,
         min_samples: int = 1,
     ):
+        """Define a check over one series of detector measurements.
+
+        Args:
+            name: Check identifier and alert label.
+            metric_name: Metric identifier written to emitted alerts.
+            check_fn: Function returning a pass flag and a measured value.
+                Only a failing value proceeds to severity classification.
+            warning_threshold: Measured value that can trigger a warning.
+            critical_threshold: Measured value that can trigger a critical
+                alert. Critical severity takes precedence when both apply.
+            severity: Default severity descriptor stored on the definition.
+                Emitted severity comes from the measured value.
+            description: Optional explanatory text for the definition.
+            source_metric: Metric series the monitor supplies to the check.
+                Defaults to metric_name.
+            inverted: Treat lower values as worse when true.
+            min_samples: Positive number of values required for evaluation.
+
+        Raises:
+            ValueError: The minimum sample count is an invalid integer.
+        """
         self.name = name
         self.metric_name = metric_name
         self.check_fn = check_fn
@@ -2263,7 +2283,20 @@ class HealthCheck:
         self.min_samples = min_samples
 
     def evaluate(self, values: list[float], detector_id: str = "") -> HealthAlert | None:
-        """Evaluate the health check against a series of values."""
+        """Evaluate the check against a series of observations.
+
+        Args:
+            values: Observations supplied to the check function.
+            detector_id: Detector identifier written to an emitted alert.
+
+        Returns:
+            A warning or critical alert for a failing value that meets its
+            severity threshold, or None for a pass, insufficient values,
+            or a failing value outside both thresholds.
+
+        Threshold comparisons include equality. The check function decides
+        whether a boundary measurement proceeds to those comparisons.
+        """
         if len(values) < self.min_samples:
             return None
 
@@ -2442,6 +2475,17 @@ class DetectorHealthMonitor:
         max_history: int = 10000,
         alert_callback: Callable[[HealthAlert], None] | None = None,
     ):
+        """Create a monitor with empty histories.
+
+        Args:
+            max_history: Positive bound for each detector's metric series
+                and the monitor's shared alert history.
+            alert_callback: Optional callback receiving a copy of each
+                newly emitted alert synchronously after it is stored.
+
+        Raises:
+            ValueError: The history bound is an invalid integer.
+        """
         # S19: the history bound must be a real bound — it caps both
         # retained metric points and retained alerts.
         if not isinstance(max_history, int) or isinstance(max_history, bool):
@@ -2562,7 +2606,7 @@ class DetectorHealthMonitor:
             metric_name: Name of the series to update.
             value: Finite measurement. Latency must be nonnegative.
             unit: Unit recorded alongside the measurement.
-            metadata: Optional additional fields for this observation.
+            metadata: Optional additional fields copied into the observation.
             timestamp: Observation time as a datetime or ISO-8601 string.
                 Defaults to the current UTC time. Naive times are read as UTC.
 
@@ -2858,6 +2902,17 @@ class HighLevelDetectorHealthMonitor:
         max_history: int = 10000,
         alert_callback: Callable[[HealthAlert], None] | None = None,
     ):
+        """Create a monitor for complete detector calls.
+
+        Args:
+            max_history: Positive bound for each detector's metric series
+                and the monitor's shared alert history.
+            alert_callback: Optional callback receiving a copy of each
+                newly emitted alert synchronously after it is stored.
+
+        Raises:
+            ValueError: The history bound is an invalid integer.
+        """
         self.monitor = DetectorHealthMonitor(max_history, alert_callback)
 
     def record_detector_result(

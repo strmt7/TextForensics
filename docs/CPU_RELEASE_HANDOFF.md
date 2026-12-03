@@ -231,6 +231,14 @@ observatory entries. The focused suites passed 453 tests and 8,132
 subtests.
 [Histogram interval convention](https://numpy.org/doc/stable/reference/generated/numpy.histogram.html#notes)
 
+The live monitor reference now describes custom check inputs and measured
+outputs, the callback timing, report snapshot ownership and saved report
+loading. An executable example records a full result, reads the state,
+and round-trips the health report. The documentation and focused suites
+passed, with 289 tests and 8,121 subtests. The executable syntax and all
+299 observatory mutation proofs were checked against the previous source.
+[Python health report example](PYTHON_API.md#save-a-live-detector-health-report)
+
 Each health report now retains its state, measurements, and alerts when
 later reports are read. A regression held a healthy report while adding
 high-latency observations and reproduced its previous mutation into a
@@ -389,7 +397,7 @@ The source test suite executes every fenced Python example in the API
 and contributor guides in an isolated working directory. The current
 21 examples pass. The fixture provides two synthetic JSONL cohorts with
 distinct source identities for the dataset examples.
-[Contributor guidance](../CONTRIBUTING.md#document-function-contracts) · [Python API guide](PYTHON_API.md)
+[Contributor guidance](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#document-function-contracts) · [Python API guide](PYTHON_API.md)
 
 ### Unicode text in cached JSON Lines
 

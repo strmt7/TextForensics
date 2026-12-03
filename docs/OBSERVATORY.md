@@ -219,6 +219,14 @@ sample until there are at least 20 measurements. The monitor marks health
 `unknown` when no check has enough fresh measurements. A `healthy` report
 can still list checks awaiting observations.
 
+A custom `HealthCheck` evaluates one source metric series. Its function
+returns a pass flag and a measured value after the check has its minimum
+number of observations. If that function returns a failure, the check
+classifies the value against its warning and critical thresholds. Choose
+the units and direction for both thresholds. Set `inverted=True` when
+lower measurements indicate worse health.
+[Python report example](PYTHON_API.md#save-a-live-detector-health-report)
+
 ### Record one detector result
 
 Use the result monitor when the latency, score, and call outcome come

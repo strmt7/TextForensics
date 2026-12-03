@@ -489,6 +489,35 @@ its window. Async callers can await `quick_health_check()` from
 `textforensics.diagnostics` to run the default filesystem and resource
 checks off the event loop.
 
+## Save a live detector health report
+
+Use a result monitor when the latency, score and error flag describe one
+detector call. Its state-only query returns an operational health score.
+Request a full report to retain observations, alerts and their timestamps.
+
+```python
+from pathlib import Path
+
+from textforensics.observatory import DetectorHealthReport, create_detector_health_monitor
+
+monitor = create_detector_health_monitor(max_history=10)
+detector_id = "example/local-adapter"
+monitor.record_detector_result(detector_id, latency_ms=45.0, score=0.18)
+state, health_score = monitor.check_detector_health(detector_id)
+
+report = monitor.get_detector_health(detector_id)
+assert (report.overall_state, report.health_score) == (state, health_score)
+path = Path("health.json")
+assert report.save(path)
+restored = DetectorHealthReport.load(path)
+assert restored is not None
+assert restored.to_dict() == report.to_dict()
+```
+
+The report can list checks waiting for more observations. See the live
+monitor guide for its time windows, sample requirements and alert thresholds.
+[Live detector health](OBSERVATORY.md#monitor-live-detector-health)
+
 ## Read a retry gate's next available time
 
 Retry gates use monotonic time to schedule attempts. The status snapshot
