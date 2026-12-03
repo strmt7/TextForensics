@@ -77,6 +77,7 @@ from .trust import (
 )
 
 EVIDENCE_RECORD_SCHEMA = "textforensics.evidence-record/v1"
+EVIDENCE_RECORD_SCHEMA_V2 = "textforensics.evidence-record/v2"
 VALIDATION_REGISTRY_SCHEMA = "textforensics.validation-registry/v1"
 VALIDATION_DERIVATION_V1 = "textforensics.validation-derivation/v1"
 VALIDATION_DERIVATION_SCHEMA = "textforensics.validation-derivation/v2"
@@ -606,6 +607,9 @@ def _metric_from_dict(payload: Any, field_name: str) -> MetricEstimate:
         raise ValidationError(f"{field_name} is not a valid metric estimate: {exc}.") from exc
 
 
+_SCORE_BASED_METRICS = ("auroc", "tpr_at_fpr_0_01", "tpr_at_fpr_0_05")
+
+
 @dataclass(frozen=True, slots=True)
 class SliceMetrics:
     """Per-slice metrics with confidence intervals.
@@ -618,14 +622,15 @@ class SliceMetrics:
     carries no operating-point field. ``tpr_native`` is the paired
     true-positive rate at the same operating point (optional in v1;
     records predating it omit the key).
+    Version 2 records can leave unmeasured score-based metrics null.
     """
 
     slice_id: str
     n_human: int
     n_ai: int
-    auroc: MetricEstimate
-    tpr_at_fpr_0_01: MetricEstimate
-    tpr_at_fpr_0_05: MetricEstimate
+    auroc: MetricEstimate | None
+    tpr_at_fpr_0_01: MetricEstimate | None
+    tpr_at_fpr_0_05: MetricEstimate | None
     fpr_native: MetricEstimate
     coverage: float
     abstention_rate: float
@@ -639,17 +644,18 @@ class SliceMetrics:
         _require_int(self.n_ai, "metrics n_ai")
         if self.n_human + self.n_ai <= 0:
             raise ValidationError("slice must contain at least one sample.")
-        for name, metric in (
-            ("auroc", self.auroc),
-            ("tpr_at_fpr_0_01", self.tpr_at_fpr_0_01),
-            ("tpr_at_fpr_0_05", self.tpr_at_fpr_0_05),
-            ("fpr_native", self.fpr_native),
-        ):
-            if not isinstance(metric, MetricEstimate):
-                raise ValidationError(f"metrics.{name} must be a MetricEstimate.")
-        if self.auroc.n > self.n_human + self.n_ai:
+        for name in _SCORE_BASED_METRICS:
+            metric = getattr(self, name)
+            if metric is not None and not isinstance(metric, MetricEstimate):
+                raise ValidationError(f"metrics.{name} must be a MetricEstimate or null.")
+        if not isinstance(self.fpr_native, MetricEstimate):
+            raise ValidationError("metrics.fpr_native must be a MetricEstimate.")
+        if self.auroc is not None and self.auroc.n > self.n_human + self.n_ai:
             raise ValidationError("metrics.auroc n cannot exceed the slice sample count.")
-        if self.tpr_at_fpr_0_01.n > self.n_ai or self.tpr_at_fpr_0_05.n > self.n_ai:
+        if any(
+            metric is not None and metric.n > self.n_ai
+            for metric in (self.tpr_at_fpr_0_01, self.tpr_at_fpr_0_05)
+        ):
             raise ValidationError("metrics tpr sample count cannot exceed n_ai.")
         if self.fpr_native.n > self.n_human:
             raise ValidationError("metrics fpr_native sample count cannot exceed n_human.")
@@ -676,9 +682,10 @@ class SliceMetrics:
             "slice_id": self.slice_id,
             "n_human": self.n_human,
             "n_ai": self.n_ai,
-            "auroc": self.auroc.to_dict(),
-            "tpr_at_fpr_0_01": self.tpr_at_fpr_0_01.to_dict(),
-            "tpr_at_fpr_0_05": self.tpr_at_fpr_0_05.to_dict(),
+            **{
+                name: metric.to_dict() if (metric := getattr(self, name)) is not None else None
+                for name in _SCORE_BASED_METRICS
+            },
             "fpr_native": fpr_native,
             "coverage": self.coverage,
             "abstention_rate": self.abstention_rate,
@@ -700,13 +707,12 @@ class SliceMetrics:
             slice_id=str(payload["slice_id"]),
             n_human=payload["n_human"],
             n_ai=payload["n_ai"],
-            auroc=_metric_from_dict(payload["auroc"], "metrics.auroc"),
-            tpr_at_fpr_0_01=_metric_from_dict(
-                payload["tpr_at_fpr_0_01"], "metrics.tpr_at_fpr_0_01"
-            ),
-            tpr_at_fpr_0_05=_metric_from_dict(
-                payload["tpr_at_fpr_0_05"], "metrics.tpr_at_fpr_0_05"
-            ),
+            **{
+                name: _metric_from_dict(value, f"metrics.{name}")
+                if (value := payload[name]) is not None
+                else None
+                for name in _SCORE_BASED_METRICS
+            },
             fpr_native=_metric_from_dict(fpr_native, "metrics.fpr_native"),
             tpr_native=(
                 _metric_from_dict(payload["tpr_native"], "metrics.tpr_native")
@@ -790,8 +796,11 @@ class ValidationRecord:
     signature: str
     calibration_id: str | None = None
     supersedes: str | None = None
+    schema: str = EVIDENCE_RECORD_SCHEMA
 
     def __post_init__(self) -> None:
+        if self.schema not in (EVIDENCE_RECORD_SCHEMA, EVIDENCE_RECORD_SCHEMA_V2):
+            raise ValidationError(f"Unsupported evidence record schema: {self.schema!r}.")
         if not _RECORD_ID_RE.match(self.record_id or ""):
             raise ValidationError(
                 "record_id must look like evr-YYYYMMDD-<dataset>-builtin-heuristic."
@@ -812,6 +821,14 @@ class ValidationRecord:
         slice_ids = [item.slice_id for item in self.metrics]
         if len(set(slice_ids)) != len(slice_ids):
             raise ValidationError("slice_id values must be unique within a record.")
+        for item in self.metrics:
+            if self.schema == EVIDENCE_RECORD_SCHEMA:
+                if any(getattr(item, name) is None for name in _SCORE_BASED_METRICS):
+                    raise ValidationError("Evidence record v1 requires all score-based metrics.")
+            elif item.tpr_native is None or item.fpr_operating_point is None:
+                raise ValidationError(
+                    "Evidence record v2 requires native TPR and an operating point."
+                )
         if not isinstance(self.limits, RecordLimits):
             raise ValidationError("limits must be a RecordLimits.")
         _require_hex(self.signature, "signature")
@@ -831,7 +848,7 @@ class ValidationRecord:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema": EVIDENCE_RECORD_SCHEMA,
+            "schema": self.schema,
             "record_id": self.record_id,
             "detector_id": self.detector_id,
             "detector_version": self.detector_version,
@@ -853,6 +870,7 @@ class ValidationRecord:
         if issues:
             raise ValidationError("Invalid validation record: " + "; ".join(issues))
         return cls(
+            schema=payload["schema"],
             record_id=str(payload["record_id"]),
             detector_id=str(payload["detector_id"]),
             detector_version=str(payload["detector_version"]),
@@ -1181,11 +1199,12 @@ def _check_group(
 
 
 def _check_metric(
-    obj: Mapping[str, Any], key: str, path: str, issues: list[str]
+    obj: Mapping[str, Any], key: str, path: str, issues: list[str], *, nullable: bool = False
 ) -> MetricEstimate | None:
     value = obj.get(key)
     if value is None:
-        issues.append(f"{path} is required.")
+        if not nullable or key not in obj:
+            issues.append(f"{path} is required.")
         return None
     if isinstance(value, Mapping):
         for sub in sorted(value):
@@ -1218,8 +1237,12 @@ def _structure_issues(payload: Any) -> list[str]:
     for key in sorted(payload):
         if key not in _RECORD_KEYS:
             issues.append(f"unexpected field: {key}")
-    if payload.get("schema") != EVIDENCE_RECORD_SCHEMA:
-        issues.append(f"schema must be '{EVIDENCE_RECORD_SCHEMA}'.")
+    schema = payload.get("schema")
+    if schema not in (EVIDENCE_RECORD_SCHEMA, EVIDENCE_RECORD_SCHEMA_V2):
+        issues.append(
+            f"schema must be '{EVIDENCE_RECORD_SCHEMA}' or '{EVIDENCE_RECORD_SCHEMA_V2}'."
+        )
+    is_v2 = schema == EVIDENCE_RECORD_SCHEMA_V2
     record_id = payload.get("record_id")
     if not isinstance(record_id, str) or not _RECORD_ID_RE.match(record_id):
         issues.append("record_id must look like evr-YYYYMMDD-<dataset>-builtin-heuristic.")
@@ -1447,13 +1470,21 @@ def _structure_issues(payload: Any) -> list[str]:
             _check_int(item, "n_ai", f"{path}.n_ai", issues)
             n_human = item.get("n_human")
             n_ai = item.get("n_ai")
-            auroc = _check_metric(item, "auroc", f"{path}.auroc", issues)
-            tpr_1 = _check_metric(item, "tpr_at_fpr_0_01", f"{path}.tpr_at_fpr_0_01", issues)
-            tpr_5 = _check_metric(item, "tpr_at_fpr_0_05", f"{path}.tpr_at_fpr_0_05", issues)
+            auroc, tpr_1, tpr_5 = (
+                _check_metric(item, name, f"{path}.{name}", issues, nullable=is_v2)
+                for name in _SCORE_BASED_METRICS
+            )
             fpr = _check_metric(item, "fpr_native", f"{path}.fpr_native", issues)
+            if is_v2 and fpr is not None:
+                _check_string(
+                    item["fpr_native"],
+                    "operating_point",
+                    f"{path}.fpr_native.operating_point",
+                    issues,
+                )
             tpr_native = (
                 _check_metric(item, "tpr_native", f"{path}.tpr_native", issues)
-                if item.get("tpr_native") is not None
+                if is_v2 or item.get("tpr_native") is not None
                 else None
             )
             if (
@@ -3007,6 +3038,7 @@ __all__ = [
     "MIN_CLEAN_FULL_RUNS_FOR_TEMPORAL_SUPPORT",
     "EDITING_REGIMES",
     "EVIDENCE_RECORD_SCHEMA",
+    "EVIDENCE_RECORD_SCHEMA_V2",
     "INPUT_EDITING_REGIME_MAP",
     "SPLIT_ROLES",
     "VALIDATION_REGISTRY_SCHEMA",

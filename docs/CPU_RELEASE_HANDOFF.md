@@ -929,6 +929,13 @@ rejects pairs that share a declared source or normalized text with a
 different pair ID. The checks keep abstentions in the denominator and
 leave the statistical outcome incomplete after any detector failure.
 
+Evidence record v2 accepts explicitly unmeasured score metrics and
+requires observed false-positive and recall estimates at a named native
+operating point. Use it when a reviewed cohort supports a fixed native
+rule but supplies no ranked scores. Archived v1 records still require
+score metrics and keep their original representation.
+[Native evidence record fields](CALIBRATION.md#recording-native-verdict-evidence)
+
 A retrospective check reproduced the four OpAI-Bench follow-up slices
 with the built-in adapter at a 1% human false-positive ceiling, 50% AI
 recall floor and 50% coverage floor in each class. Each slice had 128

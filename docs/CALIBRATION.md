@@ -381,6 +381,23 @@ Use the statistical assessment with the provenance, scope and sample
 requirements of the validation registry for any Trust Map claim.
 [NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
 
+#### Recording native-verdict evidence
+
+Use `textforensics.evidence-record/v2` when the evaluation measures a
+fixed categorical decision rule. Keep `auroc`, `tpr_at_fpr_0_01` and
+`tpr_at_fpr_0_05` present as `null` for any unmeasured score metrics.
+Report measured `fpr_native` and `tpr_native` with their confidence
+intervals, sampling method and sample counts. Set
+`fpr_native.operating_point` to the identifier of the fixed rule used
+for both native estimates. The assessment's criterion p-values describe
+the individual tests. Record the observed estimates and their intervals
+in the evidence record.
+
+Run `textforensics schema validate --type evidence-record record.json`
+before adding a reviewed record to the validation registry. Records
+using `textforensics.evidence-record/v1` retain their original format
+and continue to require all three score metrics.
+
 #### OpAI-Bench endpoint pilot
 
 The CPU pilot paired each human seed (`v0`) with its fully AI-edited

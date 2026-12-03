@@ -267,6 +267,21 @@ def test_v3_service_context_matches_http_browser_mcp_and_cli(
         fpr_ci=(0, 0),
         due="2099-12-31",
     )
+    if schema_version == "v2":
+        record["schema"] = "textforensics.evidence-record/v2"
+        measure = record["metrics"][0]
+        measure.update(
+            auroc=None,
+            tpr_at_fpr_0_01=None,
+            tpr_at_fpr_0_05=None,
+            tpr_native={
+                "value": 0.1,
+                "n": measure["n_ai"],
+                "ci_lower": 0.05,
+                "ci_upper": 0.2,
+                "method": "synthetic native observations",
+            },
+        )
     record["run"]["run_date"] = "2026-01-01"
     record["signature"] = compute_signature(record)
     registry = registry_of(record)

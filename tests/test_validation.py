@@ -183,6 +183,43 @@ class ValidRecordTests(unittest.TestCase):
         self.assertIsNone(record.metrics[0].tpr_native)
         self.assertNotIn("tpr_native", record.to_dict()["metrics"][0])
 
+    def test_native_record_preserves_unmeasured_score_metrics(self):
+        from textforensics.schema import validate_evidence_record
+
+        payload = make_record_dict()
+        payload["schema"] = "textforensics.evidence-record/v2"
+        scores = ("auroc", "tpr_at_fpr_0_01", "tpr_at_fpr_0_05")
+        payload["metrics"][0].update(dict.fromkeys(scores))
+        resign(payload)
+        self.assertEqual(validate_record(payload), [])
+        self.assertEqual(validate_evidence_record(payload), [])
+        record = ValidationRecord.from_dict(payload)
+        self.assertEqual(record.to_dict(), payload)
+        self.assertEqual(record.validation_notes, ())
+        self.assertEqual(
+            effective_status(record, detector_version="0.1.0", now=NOW_FRESH), "supported"
+        )
+
+        legacy = resign({**payload, "schema": "textforensics.evidence-record/v1"})
+        self.assertTrue(validate_record(legacy))
+        self.assertTrue(validate_evidence_record(legacy))
+
+    def test_native_record_requires_both_observations_and_the_operating_point(self):
+        from textforensics.schema import validate_evidence_record
+
+        for field in ("tpr_native", "operating_point", "auroc"):
+            with self.subTest(field=field):
+                payload = make_record_dict()
+                payload["schema"] = "textforensics.evidence-record/v2"
+                measure = payload["metrics"][0]
+                if field == "operating_point":
+                    del measure["fpr_native"]["operating_point"]
+                else:
+                    del measure[field]
+                resign(payload)
+                self.assertTrue(any(field in issue for issue in validate_record(payload)))
+                self.assertTrue(validate_evidence_record(payload))
+
     def test_tpr_native_n_cannot_exceed_n_ai(self):
         payload = make_record_dict()
         payload["metrics"][0]["tpr_native"]["n"] = 121

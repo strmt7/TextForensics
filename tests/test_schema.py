@@ -162,7 +162,8 @@ class SchemaLoaderTests(unittest.TestCase):
         schema = load_schema("evidence-record")
         self.assertEqual(schema["title"], "TextForensics validation evidence record (U1)")
         self.assertEqual(
-            schema["properties"]["schema"]["const"], "textforensics.evidence-record/v1"
+            schema["properties"]["schema"]["enum"],
+            ["textforensics.evidence-record/v1", "textforensics.evidence-record/v2"],
         )
         self.assertIn("supported", schema["properties"]["status"]["enum"])
         self.assertIn("contested", schema["properties"]["status"]["enum"])
@@ -801,7 +802,7 @@ class SchemaRegistryCompletenessTests(unittest.TestCase):
         )
         self.assertEqual(
             supported_versions("evidence-record"),
-            frozenset({"textforensics.evidence-record/v1"}),
+            frozenset({"textforensics.evidence-record/v1", "textforensics.evidence-record/v2"}),
         )
         # enterprise-policy carries no top-level version: unversioned.
         self.assertEqual(supported_versions("enterprise-policy"), frozenset())

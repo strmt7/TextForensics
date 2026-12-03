@@ -1,5 +1,8 @@
 {
   "$defs": {
+    "nullable_metric_estimate": {
+      "anyOf": [{"$ref": "#/$defs/metric_estimate"}, {"type": "null"}]
+    },
     "metric_estimate": {
       "additionalProperties": false,
       "description": "A bounded metric in [0, 1] with an optional 95% confidence interval. The interval bounds are both present or both absent, and the value lies inside the interval; those cross-field rules are enforced by the Python validator (evidence.MetricEstimate), not by this schema.",
@@ -239,7 +242,7 @@
             "type": "number"
           },
           "auroc": {
-            "$ref": "#/$defs/metric_estimate"
+            "$ref": "#/$defs/nullable_metric_estimate"
           },
           "coverage": {
             "description": "Fraction of inputs in the slice that received a verdict (1 minus abstention rate).",
@@ -264,10 +267,10 @@
             "type": "string"
           },
           "tpr_at_fpr_0_01": {
-            "$ref": "#/$defs/metric_estimate"
+            "$ref": "#/$defs/nullable_metric_estimate"
           },
           "tpr_at_fpr_0_05": {
-            "$ref": "#/$defs/metric_estimate"
+            "$ref": "#/$defs/nullable_metric_estimate"
           },
           "tpr_native": {
             "$ref": "#/$defs/metric_estimate",
@@ -573,7 +576,7 @@
       "type": "object"
     },
     "schema": {
-      "const": "textforensics.evidence-record/v1"
+      "enum": ["textforensics.evidence-record/v1", "textforensics.evidence-record/v2"]
     },
     "signature": {
       "description": "SHA-256 over the canonical JSON of the record excluding the signature field itself.",
@@ -614,6 +617,42 @@
     "metrics",
     "limits",
     "signature"
+  ],
+  "allOf": [
+    {
+      "if": {"properties": {"schema": {"const": "textforensics.evidence-record/v1"}}, "required": ["schema"]},
+      "then": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "properties": {
+                "auroc": {"type": "object"},
+                "tpr_at_fpr_0_01": {"type": "object"},
+                "tpr_at_fpr_0_05": {"type": "object"}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"schema": {"const": "textforensics.evidence-record/v2"}}, "required": ["schema"]},
+      "then": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "required": ["tpr_native"],
+              "properties": {
+                "fpr_native": {
+                  "required": ["operating_point"],
+                  "properties": {"operating_point": {"type": "string", "pattern": "\\S"}}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   ],
   "title": "TextForensics validation evidence record (U1)",
   "type": "object"
