@@ -61,8 +61,32 @@ separation. Use the corpus's source identifiers to keep excerpts and
 revisions in one split. Store each manifest using `save_fingerprint` and
 the `DatasetFingerprint` returned by `fingerprint_dataset`.
 
-Select a threshold on the fit split with `select_threshold`. Use the
-separate evaluation file with `evaluate_threshold`. Preserve the exact
-input files, the rule, the proof, and the count of evaluated observations
-with the reported result.
+Select a threshold on the fit split and pass its recorded fingerprint
+and the split proof to the evaluation.
+
+```python
+from pathlib import Path
+
+from textforensics import evaluate_threshold, prove_disjointness, select_threshold
+
+fit_path = Path("data/fit.jsonl")
+evaluation_path = Path("data/evaluation.jsonl")
+
+proof = prove_disjointness(fit_path, evaluation_path)
+if proof.status != "verified":
+    raise ValueError(f"Dataset separation is {proof.status}")
+
+selection = select_threshold(fit_path, target_fpr=0.01)
+evaluation = evaluate_threshold(
+    evaluation_path,
+    selection.threshold,
+    calibration_dataset_hash=selection.calibration_dataset_hash,
+    disjointness_proof=proof,
+)
+assert evaluation.evaluation_mode == "held_out"
+```
+
+Preserve the exact inputs, proof, and evaluation counts with the result.
+A held-out mode records how the split was checked. Performance claims
+also need sufficient observations for the cases and regimes being reported.
 [Held-out threshold workflow](CALIBRATION.md) · [Dataset fingerprints](BENCHMARKING.md#dataset-fingerprints)

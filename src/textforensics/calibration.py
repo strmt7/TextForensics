@@ -601,14 +601,19 @@ class CalibrationCurve:
 
 
 def migrate_legacy_temperature_curve(curve: CalibrationCurve) -> CalibrationCurve:
-    """Migrate a legacy v2 temperature curve to the v3 contract.
+    """Convert a legacy temperature curve to the probability-input contract.
 
-    Returns a new ``"probability"`` curve with the same ``T`` and no
-    fit/evaluation provenance: ``sample_count`` 0, no calibration
-    error, no reference dataset.  The migrated curve must be refit and
-    re-evaluated before it can support a probability — metrics recorded
-    under the superseded ``sigmoid(x/T)`` map are not carried over and
-    must not be presented as evidence for the new map.
+    Args:
+        curve: Legacy v2 temperature curve to migrate.
+
+    Returns:
+        A new v3 curve with the same temperature and score direction.
+        Refit and evaluate the migrated curve before using it as probability
+        evidence. The earlier metrics describe the earlier mapping.
+
+    Raises:
+        CalibrationError: The input is outside the legacy v2 temperature
+            curve contract.
     """
     if not isinstance(curve, CalibrationCurve):
         raise CalibrationError("curve must be a CalibrationCurve.")
@@ -1584,7 +1589,18 @@ def _probability_metrics(probabilities: Iterable[float], labels: Iterable[int]) 
 
 
 def validate_calibration_artifact(artifact: CalibrationArtifact) -> list[str]:
-    """Return structural and eligibility issues (empty when valid)."""
+    """Inspect the structure and eligibility of a calibration artifact.
+
+    Args:
+        artifact: The artifact to inspect.
+
+    Returns:
+        A list of validation issues. An empty list means the artifact
+        satisfies the checks performed by this function.
+
+    Raises:
+        CalibrationError: The input is outside the calibration artifact type.
+    """
     if not isinstance(artifact, CalibrationArtifact):
         raise CalibrationError("artifact must be a CalibrationArtifact.")
     return artifact.validation_issues()
@@ -1596,10 +1612,30 @@ def validate_calibration_artifact(artifact: CalibrationArtifact) -> list[str]:
 
 
 def create_calibration_manager(storage_path: str | Path) -> CalibrationManager:
+    """Create a manager for calibration artifacts stored on disk.
+
+    Args:
+        storage_path: Directory used for local calibration artifacts.
+
+    Returns:
+        A manager configured for the requested directory.
+    """
     return CalibrationManager(storage_path)
 
 
 def load_calibration_artifact(path: str | Path) -> CalibrationArtifact:
+    """Read a calibration artifact from a UTF-8 JSON file.
+
+    Args:
+        path: Path to the serialized calibration artifact.
+
+    Returns:
+        The decoded artifact. Call ``validate_calibration_artifact`` to
+        inspect its eligibility for application to an observation.
+
+    Raises:
+        CalibrationError: The artifact cannot be read or decoded.
+    """
     try:
         payload = bounded_json_loads(Path(path).read_text(encoding="utf-8"))
     except OSError as exc:
@@ -1616,6 +1652,17 @@ def _render_calibration_artifact(artifact: CalibrationArtifact) -> str:
 
 
 def save_calibration_artifact(artifact: CalibrationArtifact, path: str | Path) -> None:
+    """Serialize a calibration artifact as a UTF-8 JSON file.
+
+    Args:
+        artifact: The calibration artifact to serialize.
+        path: The output path. Missing parent directories are created.
+
+    Raises:
+        ValueError: The artifact contains values that cannot be represented
+            in the JSON format.
+        OSError: The local output cannot be written.
+    """
     write_text_output(path, _render_calibration_artifact(artifact), create_parents=True)
 
 
@@ -1832,23 +1879,25 @@ def select_threshold(
     detector_id: str = BuiltinHeuristicDetector.detector_id,
     detector_version: str = BuiltinHeuristicDetector.detector_version,
 ) -> ThresholdSelectionResult:
-    """Select an operating threshold on calibration data only.
-
-    This function should only be called with calibration data that is
-    completely separate from any evaluation data.
+    """Fit a score cutoff on a labeled calibration split.
 
     Args:
-        calibration_path: Path to calibration JSONL dataset
-        target_fpr: Target false positive rate for threshold selection
-        strict: Whether to fail on invalid JSON lines
-        detector_id: Required identifier of the built-in scorer
-        detector_version: Required version of the built-in scorer
+        calibration_path: UTF-8 JSONL data with human and AI examples.
+        target_fpr: Maximum observed human false-positive rate allowed
+            on the fit split, as a fraction from zero to one.
+        strict: Whether invalid JSONL rows cause an error during scoring.
+        detector_id: Expected identifier of the built-in scoring adapter.
+        detector_version: Expected version of the built-in scoring adapter.
 
     Returns:
-        ThresholdSelectionResult with the selected threshold
+        The cutoff, observed fit-split rates and counts, and the identity
+        of the dataset and detector used to select it.
 
     Raises:
-        ValueError: If target_fpr is invalid or the scorer identity differs
+        ValueError: The target, detector identity, or labeled fit data
+            is invalid.
+        OSError: The calibration dataset cannot be read.
+        RuntimeError: No available threshold meets the requested target.
     """
     if (
         isinstance(target_fpr, bool)
@@ -1924,31 +1973,33 @@ def evaluate_threshold(
     disjointness_proof: DisjointnessProof | None = None,
     diagnostic: bool = False,
 ) -> EvaluationResult:
-    """Evaluate a threshold on held-out test data.
+    """Apply a fixed cutoff and measure outcomes on an evaluation dataset.
 
-    This is the EVALUATION step that must use data separate from calibration.
-
-    A ``held_out`` result requires a verified sample-and-group proof for
-    the recorded fit fingerprint and the test file. Every test row must
-    produce a score. With no proof, the mode is ``diagnostic`` and
-    disjointness is unknown. Use ``diagnostic=True`` when the supplied
-    proof is sample-only, contaminated, or unknown, when its verified
-    split lacks a fit fingerprint, or when a lenient run skips rows.
-    ``allow_same_dataset=True`` requests a diagnostic evaluation.
+    Held-out results require matching fit and evaluation fingerprints, a
+    verified sample-and-group proof, and a score for every evaluation row.
+    Results without a proof are diagnostic.
 
     Args:
-        test_path: Path to test/evaluation JSONL dataset
-        threshold: Threshold to evaluate
-        calibration_dataset_hash: Hash of calibration dataset (for verification)
-        strict: Whether to fail on invalid JSON lines
-        allow_same_dataset: Allow evaluation on same dataset as calibration (diagnostic only)
-        disjointness_proof: Sample/group-level proof linking the
-            calibration (training/selection/fit) data to this evaluation
-        diagnostic: Allow a contaminated/unknown proof to produce a
-            diagnostic result instead of raising
+        test_path: UTF-8 JSONL evaluation dataset.
+        threshold: Fixed cutoff to apply to the built-in score.
+        calibration_dataset_hash: Fingerprint of the data used to choose the
+            cutoff.
+        strict: Whether invalid JSONL rows cause an error during scoring.
+        allow_same_dataset: Request a diagnostic evaluation that permits
+            the fit and evaluation files to match.
+        disjointness_proof: Proof linking the fit dataset and the
+            evaluation dataset.
+        diagnostic: Allow diagnostic results when the supplied evidence
+            cannot establish a full held-out evaluation.
 
     Returns:
-        EvaluationResult with metrics
+        Confusion counts, rate estimates, dataset identities, and the
+        resulting evaluation mode.
+
+    Raises:
+        ValueError: The threshold or dataset is invalid, fingerprints
+            disagree, or the requested evaluation lacks required proof.
+        OSError: The evaluation dataset cannot be read.
     """
     test_path = Path(test_path)
     test_hash = dataset_sha256(test_path)
@@ -2086,19 +2137,16 @@ def validate_no_contamination(
     calibration_path: str | Path,
     test_path: str | Path,
 ) -> dict[str, Any]:
-    """Assert that calibration and test sets are disjoint.
+    """Check whether the calibration and test datasets share source material.
 
-    This is a critical validation step before any evaluation.
-    It checks for sample overlap to detect contamination, at both
-    sample level (reordered/relabeled rows) and source-document group
-    level (repeated ids with changed text, whitespace variants).
+    Args:
+        calibration_path: The calibration dataset file.
+        test_path: The evaluation dataset file.
 
     Returns:
-        Dict with 'contamination_detected' bool, 'shared_samples' count,
-        'shared_hashes' list if overlap found, and 'proof' — the
-        :class:`DisjointnessProof` (as a dict) this check is based on.
-        A file that cannot be read yields ``valid=False`` with status
-        ``"unknown"``, never a clean verdict.
+        The typed proof serialized in a dictionary alongside split
+        fingerprints, overlap counts, and any warnings. Unreadable data
+        produces an unknown status and a false validity flag.
     """
     calibration_path = Path(calibration_path)
     test_path = Path(test_path)
@@ -2153,9 +2201,17 @@ def validate_no_contamination(
 
 
 def load_threshold_artifact(path: str | Path) -> dict[str, Any]:
-    """Load a threshold selection artifact.
+    """Read a threshold artifact and check its serialized structure.
 
-    Validates the artifact format and returns the dictionary.
+    Args:
+        path: Path to the threshold-selection or threshold-calibration JSON.
+
+    Returns:
+        The verified artifact fields as a dictionary.
+
+    Raises:
+        ValueError: The artifact schema or contents are invalid.
+        OSError: The artifact file cannot be read.
     """
     path = Path(path)
     data = bounded_json_loads(path.read_text(encoding="utf-8"))
@@ -2206,9 +2262,19 @@ def create_threshold_selection_artifact(
     *,
     result_version: int = 1,
 ) -> Path:
-    """Create a threshold-selection artifact file from a threshold selection result.
+    """Save a selected operating point and its fit provenance.
 
-    This creates a JSON file that can be used with evaluate_threshold().
+    Args:
+        calibration_result: Result of fitting a threshold.
+        output_path: Destination JSON path. Missing parents are created.
+        result_version: Version of the threshold-selection artifact to write.
+
+    Returns:
+        The path of the saved artifact.
+
+    Raises:
+        ValueError: The requested version or result fields are invalid.
+        OSError: The artifact cannot be written.
     """
     output_path = Path(output_path)
     artifact = calibration_result.to_dict(result_version=result_version)
@@ -2230,31 +2296,28 @@ def run_calibration_evaluation(
     result_version: int = 1,
     selection_version: int = 1,
 ) -> dict[str, Any]:
-    """Run the full calibration + evaluation pipeline.
-
-    This is a convenience function that:
-    1. Selects threshold on calibration data
-    2. Validates disjointness (sample + source-document group level)
-    3. Evaluates on held-out test data
-    4. Returns combined results
-
-    The evaluation is labelled ``held_out`` only when the
-    disjointness proof is ``"verified"``.  A contaminated or unknown
-    proof raises :class:`ValueError` unless ``diagnostic=True``, in
-    which case the returned evaluation is labelled ``diagnostic`` and
-    records the actual overlap / unknown status.
+    """Check a fit and evaluation split, select a cutoff, and evaluate it.
 
     Args:
-        calibration_path: Path to calibration JSONL
-        evaluation_path: Path to evaluation JSONL
-        target_fpr: Target false positive rate
-        strict: Whether to fail on invalid JSON
-        diagnostic: Allow a contaminated/unknown proof to produce a
-            diagnostic result instead of raising
-        result_version: Version of the serialized evaluation result
+        calibration_path: Dataset used to fit the threshold.
+        evaluation_path: Dataset used to evaluate the selected threshold.
+        target_fpr: Maximum observed human false-positive rate on the fit
+            data, as a fraction from zero to one.
+        strict: Whether invalid JSONL rows cause an error during scoring.
+        diagnostic: Allow a diagnostic result when the split or scored data
+            cannot support a held-out result.
+        result_version: Version of the serialized evaluation result.
+        selection_version: Version of the serialized threshold-selection
+            result.
 
     Returns:
-        Dict with calibration_result, evaluation_result, and validation
+        A dictionary containing the split validation, selected threshold
+        record, and evaluation record.
+
+    Raises:
+        ValueError: The inputs, result versions, or required separation and
+            scoring evidence are invalid.
+        OSError: A dataset cannot be read.
     """
     # Validate disjointness first (sample + group level).
     validation = validate_no_contamination(calibration_path, evaluation_path)

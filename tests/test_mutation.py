@@ -1007,7 +1007,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "133b0b5f76b3e5764242388562926264f67c98fee81c4c2789042c56111b3246",
+            "7a86f64b87d21befd4384d1360f1739eee6aad693a6e562b2704782a9562144e",
         ),
         "textforensics.casefile": (
             96,
@@ -1055,7 +1055,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "dbea6359e5e2555887fbeafd9756eb934fc3458522069e5d7299d2b751947158",
+            "15ac6d8c856e48f7c4a9f8cb706b1e9299742145e4f4a6dcc4948bd611f294f9",
         ),
         "textforensics.execution_policy": (
             24,
@@ -1135,7 +1135,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.trust": (
             38,
-            "f92e13e0ec0b72d2ee4c97790689c89c25f38a907046ee1d2343a66d6cc25042",
+            "3a4a1f11a9264e22bf13484ebd150ef53bc2a7a01bd4e1ac83cf172243d30a93",
         ),
         "textforensics.validation": (
             27,
@@ -2020,7 +2020,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(coerce_false), 1)
         self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1531, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1536, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False
@@ -2784,15 +2784,15 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (396, 34),
                 (398, 17),
                 (421, 4),
-                (485, 25),
-                (503, 37),
-                (505, 37),
-                (524, 4),
-                (641, 32),
-                (644, 32),
-                (671, 39),
-                (672, 44),
-                (673, 39),
+                (504, 25),
+                (522, 37),
+                (524, 37),
+                (543, 4),
+                (681, 32),
+                (684, 32),
+                (711, 39),
+                (712, 44),
+                (713, 39),
             },
         )
         self.assertEqual({e["source_text"] for e in trust_domain}, {"*", "==", "is"})

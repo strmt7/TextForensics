@@ -432,19 +432,38 @@ def assess_trust_map(
     artifact_verification: Any | None = None,
     native_verdict_fpr: bool = False,
 ) -> TrustMap:
-    """Build a Trust Map v2 for one input condition set and detector set.
+    """Build a Trust Map v2 for an input and its detector observations.
 
-    Evidence dimensions are derived from ``registry``.  Live dimensions
-    (diversity and benign stability) are derived from the observations and
-    probes supplied by the caller.  An empty registry can never produce a
-    ``supported`` evidence dimension.
+    Registry evidence informs the operating-condition dimensions. The
+    supplied predictions and probes inform diversity and stability.
+    Supporting evidence requires eligible records, matching split
+    proofs, and verified artifacts.
 
-    ``disjointness`` (a :class:`evidence.DisjointnessProof`) and
-    ``artifact_verification`` (a registry verification object or
-    evidence-id → row mapping) are the CORE-01 eligibility inputs:
-    without them, records are judged by the eligibility predicate with
-    contamination state and artifact integrity ``unknown`` and can
-    never raise a dimension to ``supported``.
+    Args:
+        conditions: Conditions of the analyzed input.
+        predictions: Detector predictions for that input.
+        registry: Optional registry containing validation evidence.
+        robustness: Benign-variant stability observations.
+        failure_count: Number of detector failures in the analysis.
+        registry_verified: Optional status of the registry verification.
+        now: Date-time used to assess evidence ages.
+        max_age_days: Maximum age of qualifying evidence, in days.
+        fpr_ceiling: Human false-positive upper bound required for support.
+        max_native_drift: Maximum accepted native score change for the
+            stability assessment, or ``None`` to omit that bound.
+        generated_at_utc: Optional timestamp recorded in the Trust Map.
+        disjointness: Dataset split proof or proofs for the evidence records.
+        artifact_verification: Artifact check results for the same records.
+        native_verdict_fpr: Include the observed native rule in the
+            false-positive assessment.
+
+    Returns:
+        The Trust Map with evidence states, applicability reasons, and
+        limitations.
+
+    Raises:
+        TypeError: The conditions or failure count has an unsupported type.
+        ValueError: A count, drift bound, or evidence limit is invalid.
     """
     if not isinstance(conditions, InputConditions):
         raise TypeError("conditions must be an InputConditions instance.")
@@ -536,11 +555,35 @@ def build_trust_map(
     disjointness: Any | None = None,
     artifact_verification: Any | None = None,
 ) -> TrustMap:
-    """Compatibility wrapper for :func:`assess_trust_map`.
+    """Build a Trust Map using the compatibility interface.
 
-    When ``conditions`` is omitted, a minimal condition set is synthesized from
-    ``word_count``.  Language, domain and editing regime are then ``unknown``;
-    metadata alone can only produce ``partial`` coverage.
+    When full conditions are unavailable, the word count supplies the
+    length band and the other input conditions remain unknown.
+
+    Args:
+        predictions: Detector predictions for the input.
+        word_count: Number of words in the analyzed text.
+        robustness: Benign-variant stability observations.
+        failure_count: Number of detector failures in the analysis.
+        conditions: Full input conditions, when available.
+        registry: Optional registry containing validation evidence.
+        registry_verified: Optional status of registry verification.
+        now: Date-time used to assess evidence ages.
+        max_age_days: Maximum age of qualifying evidence, in days.
+        fpr_ceiling: Human false-positive upper bound required for support.
+        max_native_drift: Maximum accepted native score change for the
+            stability assessment, or ``None`` to omit that bound.
+        generated_at_utc: Optional timestamp recorded in the Trust Map.
+        disjointness: Dataset split proof or proofs for the evidence records.
+        artifact_verification: Artifact check results for the same records.
+
+    Returns:
+        The Trust Map for the supplied or synthesized conditions.
+
+    Raises:
+        TypeError: The word count or another input has an unsupported type.
+        ValueError: The word count is invalid, disagrees with the conditions,
+            or another assessment limit is invalid.
     """
     if conditions is None:
         if isinstance(word_count, bool) or not isinstance(word_count, int):
@@ -589,17 +632,14 @@ def build_trust_map(
 
 
 def trust_map_from_capability_ledger(ledger: Any) -> TrustMap:
-    """Build a legacy v1 Trust Map from capability-ledger claims.
+    """Build the legacy v1 Trust Map from capability claims.
 
-    This view maps claim tiers to states for compatibility.  It is *not*
-    evidence-conditioned, intentionally stays on schema v1, and must not be
-    presented as a Trust Map v2 result. It DOES agree with the shared
-    eligibility model (:func:`policy._claim_is_effective`): only
-    currently effective claims (not expired; a ``VALIDATED`` claim
-    carries executed — and, when the ledger has a resolver, resolving
-    — evidence) can raise a dimension; ineffective claims are listed
-    with their evidence refs and limitations but map to ``unknown``
-    with the reason stated.
+    Args:
+        ledger: The capability ledger providing claims and evidence links.
+
+    Returns:
+        A v1 Trust Map. Effective claims determine the states, with
+        references and limitations retained for inspection.
     """
     from .policy import EvidenceTier, _claim_is_effective
 

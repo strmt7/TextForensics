@@ -2029,28 +2029,39 @@ def assess_detector_coverage(
     artifact_verification: RegistryVerification | Mapping[str, Any] | None = None,
     native_decision: Mapping[str, Any] | None = None,
 ) -> DetectorCoverage:
-    """Assess one detector's evidence coverage for an input condition set.
+    """Assess one detector's evidence coverage for an input regime.
 
-    Every record is judged by :func:`check_record_eligibility` before
-    its slices may contribute: ineligible records are capped at
-    ``partial`` (see :func:`_record_candidate`) and can never raise a
-    dimension to ``supported``. When ``identity`` is omitted it is built
-    from ``detector_id`` / ``detector_version`` — the caller's statement
-    of what ran. When ``disjointness`` or ``artifact_verification`` is
-    omitted, contamination state / artifact integrity is unresolved and
-    no record is eligible: unverified declarations are never promoted
-    to support.
+    Each record must pass the eligibility checks before it can support a
+    dimension. The human false-positive dimension reports the largest
+    upper confidence bound across the required qualifying slices.
 
-    The ``human_false_positive_evidence`` dimension additionally applies
-    the worst-required-slice rule (CORE-02): every applicable slice of
-    an eligible record that meets the sample floor is a required slice;
-    support requires every required slice to carry an FPR confidence
-    interval whose upper bound meets the ceiling, and the reported
-    statistic is the worst (largest) upper bound across required
-    slices.
+    Args:
+        detector_id: Identifier of the detector that ran.
+        detector_version: Version of that detector.
+        detector_family: Method family recorded for the detector.
+        supported_languages: Language tags declared by the detector.
+        min_words: Declared minimum word count, if available.
+        max_words: Declared maximum word count, if available.
+        conditions: Conditions of the analyzed input.
+        registry: Optional registry containing validation for this detector.
+        now: Time at which to assess evidence ages and eligibility.
+        max_age_days: Maximum age of qualifying evidence, in days.
+        fpr_ceiling: Human false-positive upper bound required for support.
+        identity: Complete observed inference identity, when available.
+            The detector ID and version are used when it is omitted.
+        disjointness: Split proof or proofs associated with evidence records.
+        artifact_verification: Artifact check results associated with
+            evidence records.
+        native_decision: Observed native rule for interpreting registered
+            operating points alongside the detector decision.
 
-    With a native decision, v1 registry cutoffs are reported separately
-    for each matching slice. They cannot establish its decision rule.
+    Returns:
+        Coverage states and measurements for the detector, with the
+        evidence references and reasons behind the assessment.
+
+    Raises:
+        ValueError: The evidence age limit or false-positive ceiling is
+            outside its supported range.
     """
     current = _coerce_now(now)
     if max_age_days < 1:
@@ -2479,6 +2490,15 @@ class EvidenceRegistry:
 
 
 def load_registry(path: str | Path, *, verify_id: bool = True) -> EvidenceRegistry:
+    """Load an evidence registry from a JSON file.
+
+    Args:
+        path: Path to the serialized evidence registry.
+        verify_id: Recompute and check the registry ID while loading.
+
+    Returns:
+        An evidence registry containing the loaded validation records.
+    """
     return EvidenceRegistry.load(path, verify_id=verify_id)
 
 
@@ -2494,6 +2514,11 @@ def require_verified_artifacts(
 
 
 def empty_registry() -> EvidenceRegistry:
+    """Construct an empty evidence registry.
+
+    Returns:
+        A registry with no records and a fixed creation timestamp.
+    """
     return EvidenceRegistry((), created_at_utc="1970-01-01T00:00:00+00:00")
 
 
@@ -2509,16 +2534,27 @@ def coverage_for_predictions(
     artifact_verification: RegistryVerification | Mapping[str, Any] | None = None,
     native_verdict_fpr: bool = False,
 ) -> tuple[DetectorCoverage, ...]:
-    """Assess coverage for detector predictions or protocol-like objects.
+    """Assess evidence coverage for each prediction in order.
 
-    The per-detector :class:`InferenceIdentity` is built from each
-    prediction's own ``detector_id`` / ``detector_version`` /
-    ``calibration_id`` — the caller's statement of what ran — so an
-    exact-version record for one detector can never cover another.
-    ``disjointness`` and ``artifact_verification`` are shared across the
-    predictions; the proof binds per record via its benchmark
-    fingerprint and the verification binds per record id. When either
-    is omitted, no record is eligible for support (CORE-01).
+    Each prediction supplies the identity used to look up evidence.
+    Split proofs and artifact verification bind to the corresponding
+    evidence records before registered measurements can support a state.
+
+    Args:
+        predictions: Detector prediction objects or compatible objects
+            exposing the detector identity and supported input metadata.
+        conditions: Conditions shared by the analyzed input.
+        registry: Optional registry containing validation records.
+        now: Time at which to assess evidence coverage.
+        max_age_days: Maximum age of qualifying evidence, in days.
+        fpr_ceiling: Human false-positive upper bound required for support.
+        disjointness: Split proof or proofs for the validation records.
+        artifact_verification: Artifact check results for the same records.
+        native_verdict_fpr: Include the observed native rule when assessing
+            registered false-positive evidence.
+
+    Returns:
+        Coverage assessments in the same order as the supplied predictions.
     """
     rows: list[DetectorCoverage] = []
     for prediction in predictions:

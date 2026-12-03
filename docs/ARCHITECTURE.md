@@ -213,7 +213,8 @@ Family-balanced categorical consensus that does **not** fuse probabilities.
 
 **Separation of concerns:**
 - `select_threshold(calibration_path, target_fpr)` — selects threshold on calibration data only
-- `evaluate_threshold(test_path, threshold)` — evaluates on held-out data
+- `evaluate_threshold` applies a fixed cutoff. A held-out result requires a matching fit
+  fingerprint, a verified sample-and-group proof, and a score for every evaluation row.
 - `prove_disjointness(cal_path, test_path)` measures sample and source-group overlap
 - `run_calibration_evaluation(cal_path, eval_path, target_fpr)` — full pipeline with contamination check
 
@@ -563,8 +564,8 @@ User Input (text)
            │
   ┌────────▼───────────────────────┐
   │  evaluate_threshold()          │
-  │  → held-out metrics            │
-  │  → contamination flag          │
+  │  → evaluation metrics          │
+  │  → held-out or diagnostic mode  │
   └────────┬───────────────────────┘
            │
   ┌────────▼───────────────────────┐

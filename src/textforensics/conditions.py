@@ -579,7 +579,18 @@ _SCRIPT_LANGUAGE_HINTS: dict[str, tuple[str, str]] = {
 
 
 def length_band(word_count: int) -> str:
-    """Return the declared length band for a word count."""
+    """Classify a word count using the declared condition bands.
+
+    Args:
+        word_count: Number of words in the analyzed text.
+
+    Returns:
+        The name of the matching text-length band.
+
+    Raises:
+        TypeError: The count is outside the integer input type.
+        ValueError: The count is negative.
+    """
     if isinstance(word_count, bool) or not isinstance(word_count, int):
         raise TypeError("word_count must be an integer.")
     if word_count < 0:
@@ -722,7 +733,20 @@ def detect_domain(text: str) -> tuple[str, str, dict[str, Any]]:
 
 
 def normalize_declared_conditions(declared: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Validate caller-supplied conditions without analyzing the submitted text."""
+    """Validate and normalize caller-supplied conditions.
+
+    Args:
+        declared: Optional mapping of language, domain, editing regime,
+            generator, and human population supplied by the caller.
+
+    Returns:
+        A new mapping containing the validated declarations. Null values
+        are omitted.
+
+    Raises:
+        TypeError: The declarations are outside the mapping input type.
+        ValueError: A declaration name or value is invalid.
+    """
     if declared is None:
         return {}
     if not isinstance(declared, Mapping):
@@ -818,11 +842,20 @@ def extract_conditions(
     *,
     declared: Mapping[str, Any] | None = None,
 ) -> InputConditions:
-    """Extract conditions from text, applying explicit caller declarations.
+    """Determine the input conditions used by the Trust Map.
 
-    Declared values always win over inferred values. The ``declared`` block
-    records which fields were supplied so downstream consumers can audit the
-    provenance of a condition.
+    Args:
+        text: Non-empty text in the representation being analyzed.
+        declared: Optional caller declarations that take precedence over
+            inferred conditions.
+
+    Returns:
+        Input conditions with language, domain, and length observations
+        and the fields explicitly supplied by the caller.
+
+    Raises:
+        ValueError: The input text or a declared condition is invalid.
+        TypeError: The declarations are outside the mapping input type.
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must be a non-empty string.")
@@ -887,7 +920,19 @@ def extract_conditions(
 
 
 def conditions_from_dict(payload: Mapping[str, Any]) -> InputConditions:
-    """Deserialize and validate an ``InputConditions`` payload."""
+    """Decode a versioned input-conditions object.
+
+    Args:
+        payload: Serialized input conditions using a supported version
+            of the condition schema.
+
+    Returns:
+        The decoded input conditions.
+
+    Raises:
+        KeyError: A required field is missing.
+        ValueError: The schema or a condition value is invalid.
+    """
     schema = payload.get("schema")
     if schema not in (CONDITIONS_SCHEMA, CONDITIONS_SCHEMA_V2):
         raise ValueError("Unsupported input-conditions schema.")

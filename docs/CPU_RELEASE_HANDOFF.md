@@ -1646,8 +1646,18 @@ bundle workflow, atomic outputs, and benchmark fingerprint APIs. The
 contributor example uses `prove_disjointness`, `fingerprint_dataset`, and
 `save_fingerprint` with their actual Python signatures. The Python guide
 follows one report through case export, archive publication, and verification.
-Both examples run against disposable fixtures.
-[Python API guide](PYTHON_API.md) · [Contributor guide](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md)
+The first pass checked 27 docstring argument lists against the Python
+signatures. The revised examples ran on all six installed packages.
+The clean CPU suite passed 7,621 tests and 8,743 subtests with five skips.
+[First documentation revision](https://github.com/strmt7/TextForensics/commit/2d4e3d94292984a05757d19806fab41c1eff7d22) · [Python API guide](PYTHON_API.md) · [Contributor guide](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md)
+
+The calibration and trust pass documents 22 function contracts in
+calibration, input conditions, evidence, and Trust Map assembly. The
+Python API guide adds a fitted-threshold example with its fit fingerprint
+and sample-and-group proof. The Trust Model guide explains v2 and v3
+states, evidence eligibility, native false-positive measurements, and
+the separate legacy capability view.
+[Calibration](CALIBRATION.md) · [Trust Model](TRUST_MODEL.md)
 
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style
