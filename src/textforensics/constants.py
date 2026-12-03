@@ -35,17 +35,41 @@ _EXIT_DESCRIPTIONS: dict[int, str] = {
 
 
 def exit_code_name(code: int) -> str:
-    """Return the canonical name for an exit code, or a fallback string."""
+    """Look up the canonical Python name for a process status.
+
+    Args:
+        code: Integer process exit status.
+
+    Returns:
+        The known constant name or ``UNKNOWN_EXIT_<code>``.
+    """
     return _EXIT_NAMES.get(code, f"UNKNOWN_EXIT_{code}")
 
 
 def exit_code_description(code: int) -> str:
-    """Return the human-readable description for an exit code."""
+    """Look up the default meaning of a process status.
+
+    Args:
+        code: Integer process exit status.
+
+    Returns:
+        A short description or ``unknown exit code``.
+    """
     return _EXIT_DESCRIPTIONS.get(code, "unknown exit code")
 
 
 def validate_exit_code(code: int) -> int:
-    """Validate that *code* is a known exit code; raise ValueError otherwise."""
+    """Require a status from the TextForensics exit code vocabulary.
+
+    Args:
+        code: Integer process exit status to check.
+
+    Returns:
+        The supplied status when recognized.
+
+    Raises:
+        ValueError: The status has no registered meaning.
+    """
     if code not in _EXIT_NAMES:
         raise ValueError(f"Unknown exit code: {code!r}")
     return code

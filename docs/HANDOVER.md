@@ -2,12 +2,14 @@
 
 ## Read first
 
-1. [AGENTS.md](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md) contains the scientific and product rules.
-2. [Repository audit](audits/2026-11-10/README.md): measured state and limits.
-3. [Release-readiness plan](RELEASE_READINESS_PLAN.md): ordered work packages.
-4. The five linked subsystem reports and [finding
-   register](audits/2026-11-10/findings.json): source locations, reproductions,
-   preconditions and acceptance tests.
+1. The [CPU release handoff](CPU_RELEASE_HANDOFF.md) records the current
+   checkpoint, measured results, and remaining qualification steps.
+2. The [development contract](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md)
+   describes scientific and product rules.
+3. The [remaining work plan](REMAINING_WORK_PLAN.md) tracks follow-up work
+   and owner decisions.
+4. The [November repository audit](audits/2026-11-10/README.md) preserves the
+   measured baseline, subsystem reports, and acceptance tests.
 
 **The audit and W0–W10 implementation are complete.** The
 [remaining work plan](REMAINING_WORK_PLAN.md) records the subsequent CI

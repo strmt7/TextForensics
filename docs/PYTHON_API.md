@@ -10,19 +10,26 @@ archive with a companion digest manifest.
 ```python
 from pathlib import Path
 
-from textforensics import build_forensic_bundle, verify_case_file_path, write_case_file
+from textforensics import (
+    build_forensic_bundle,
+    replay_case_file_path,
+    verify_case_file_path,
+    write_case_file,
+)
 from textforensics.bundle import pack_bundle, read_bundle, verify_bundle
 
 work = Path("artifacts")
 case_path = work / "review.json"
 archive_path = work / "review.tar.gz"
 
-report = build_forensic_bundle(
-    "The committee reviewed the updated maintenance schedule and recorded its decision.",
-    deterministic=True,
-)
+text = "The committee reviewed the updated maintenance schedule and recorded its decision."
+report = build_forensic_bundle(text, deterministic=True)
 write_case_file(case_path, report.to_dict(), deterministic=True)
 assert verify_case_file_path(case_path)["valid"]
+replay = replay_case_file_path(case_path, text=text, replay_local=True)
+assert replay["scope"]["input_hash"] == "matched"
+assert replay["scope"]["compared_observations"] == 1
+assert replay["replay_outcome"] == "reproduced"
 
 manifest = pack_bundle(case_path, archive_path)
 result = verify_bundle(archive_path, expected_digest=manifest.bundle_digest)
@@ -71,7 +78,7 @@ and the split proof to the evaluation.
 ```python
 from pathlib import Path
 
-from textforensics import evaluate_threshold, prove_disjointness, select_threshold
+from textforensics import evaluate_threshold, prove_disjointness, select_threshold, verify_benchmark
 
 fit_path = Path("data/fit.jsonl")
 evaluation_path = Path("data/evaluation.jsonl")
@@ -88,6 +95,8 @@ evaluation = evaluate_threshold(
     disjointness_proof=proof,
 )
 assert evaluation.evaluation_mode == "held_out"
+verification = verify_benchmark(evaluation.to_dict())
+assert verification["valid"], verification["errors"]
 ```
 
 Preserve the exact inputs, proof, and evaluation counts with the result.

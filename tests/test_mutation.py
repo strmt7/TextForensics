@@ -1011,7 +1011,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             96,
-            "c5a7f459e10aa80262562626427b726bcba544d12e2a1b1f9f7401fb7ddea284",
+            "5c7aa4759b2a39eda21cf57bc0476bee6b1d3a625a377a914855dc8cc3aed272",
         ),
         "textforensics.cli": (
             10,
@@ -1143,7 +1143,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.verify": (
             32,
-            "9288a61ebead5b2052fb6f972a437d6a8ea746d21b5a72e8bcb0f4c2ce52f188",
+            "1add6bd731a92046062e06213d824f429daf6777ec8981cfa6350a482c5bcabe",
         ),
         "textforensics.watermarking": (
             17,
@@ -2067,7 +2067,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in casefile_unobs},
-            {(1863, 73), (1938, 24), (2694, 16), (2696, 63)},
+            {(1863, 73), (1938, 24), (2703, 16), (2705, 63)},
         )
         self.assertEqual(
             {e["source_text"] for e in casefile_unobs},

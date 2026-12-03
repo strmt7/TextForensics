@@ -188,31 +188,18 @@ def _recompute_overall_v3(dimensions: list[dict[str, Any]]) -> str | None:
 
 
 def verify_case_file(payload: dict[str, Any]) -> dict[str, Any]:
-    """Verify a case file's integrity through N-version replay.
+    """Independently verify a case's stored observations and assessment.
 
-    Re-derives Trust Map states, checks structural constraints, and
-    re-validates hash seals — all through an independent code path from
-    the primary ``casefile.verify_case_file``.
+    This calculation checks the case digest and re-derives Trust Map
+    states for comparison. Most callers use :func:`verify_case_file_combined`
+    to include the primary path's portability checks.
 
-    Parameters
-    ----------
-    payload:
-        The parsed JSON payload of the case file.
+    Args:
+        payload: Parsed JSON object containing the case.
 
-    Returns
-    -------
-    A dict with keys:
-        - valid: overall boolean
-        - errors: list of error strings (empty when valid)
-        - trust_map_verified: True if the Trust Map overall state
-          matches the re-derived value
-        - seal_verified: True if the case hash seal matches
-        - dimensions: per-dimension verification results
-
-    Never raises for malformed data: a non-mapping payload, a
-    non-object dimension, or a non-list ``detector_results`` is a
-    structured invalid result (W1: C12).  Only genuine programming
-    errors (bugs in this function itself) propagate.
+    Returns:
+        Validity, errors, digest and Trust Map check statuses, and
+        per-dimension findings.
     """
     errors: list[str] = []
     info: dict[str, Any] = {}
@@ -412,45 +399,21 @@ def verify_case_file(payload: dict[str, Any]) -> dict[str, Any]:
 def verify_case_file_combined(
     payload: dict[str, Any], *, public_key: bytes | None = None
 ) -> dict[str, Any]:
-    """Verify a case file through BOTH independent verifiers.
+    """Run both case verification paths and return one result.
 
-    This is the single entry point for case-file verification, used by
-    ``case verify``, ``verify`` (via :func:`verify_all`) and the MCP
-    ``verify_case_file`` tool.  It runs the N-version replay above
-    (Trust Map re-derivation, detector-result checks, independent seal
-    recomputation) AND the primary-path check in
-    ``casefile.verify_case_file`` (seal, manifest, raw-text portability,
-    tool identity) and requires both to pass.  The two verifiers stay
-    separate code paths — that independence is the point of N-version
-    replay — but no caller may pick only one of them any more: before
-    this function, the same file could be "valid" under ``case verify``
-    and "invalid" under ``verify`` (e.g. a tampered Trust Map overall
-    passed the seal check but failed the replay, and a stale manifest
-    passed the replay but failed the seal check).
+    This is the case validation used by the CLI and the MCP tool. It
+    combines the primary checker with the independently derived
+    Trust Map and observations check. Malformed input produces an
+    invalid report with diagnostic errors.
 
-    The combined result is valid only when both verifiers pass, so the
-    change is strictness in one direction only: no file that was valid
-    under both verifiers becomes invalid, and no file that was invalid
-    under either becomes valid.
+    Args:
+        payload: Parsed JSON object containing the case.
+        public_key: Optional key passed to the primary checker when the
+            case carries a signature.
 
-    The primary-path check raises ``ValueError`` on non-finite floats
-    (its canonical JSON uses ``allow_nan=False``); the combined entry
-    point never raises for bad data — it reports the file invalid
-    instead.  The same applies to malformed shapes (``TypeError`` /
-    ``AttributeError`` / ``KeyError`` from non-object dimensions or
-    manifest entries, W1: C12) and to hostile nesting
-    (``RecursionError`` from a case nested past the depth limit).
-
-    ``public_key`` supplies the Ed25519 public key for cryptographic
-    verification of a v3 T2 signature in the primary path.  Without
-    it, a present signature is reported in ``primary["warnings"]`` as
-    unverified — never silently treated as verified.
-
-    Returns a dict with the N-version keys (``valid``, ``errors``,
-    ``seal_verified``, ``trust_map_verified``, ``dimensions``) plus the
-    primary-path keys (``schema``, ``case_sha256``, ``note``) and the
-    two sub-results under ``nversion`` and ``primary`` (kept so the MCP
-    tool can still report each path separately).
+    Returns:
+        Overall validity, errors, and the separate results under
+        ``primary`` and ``nversion``.
     """
     try:
         nversion = verify_case_file(payload)
@@ -498,14 +461,16 @@ def verify_case_file_combined(
 def verify_case_file_path_combined(
     path: str | Path, *, public_key: bytes | None = None
 ) -> dict[str, Any]:
-    """Load a case file from disk and run the combined verification.
+    """Read a saved case and run both verification paths.
 
-    Unlike ``casefile.verify_case_file_path`` this never raises for bad
-    input: malformed JSON or a non-dict payload returns a failed dict
-    (same contract as :func:`verify_case_file_path`).  An over-size
-    file (past :const:`MAX_CASE_FILE_BYTES`) or a hostile nesting
-    depth is a structured invalid result, never an unbounded read or
-    an escaping ``RecursionError`` (C12).
+    Args:
+        path: Path to the case JSON file.
+        public_key: Optional key passed to the primary checker when the
+            case carries a signature.
+
+    Returns:
+        The combined verification result. Missing, unreadable, malformed,
+        or oversize files produce an invalid result with errors.
     """
     payload, error = _load_case_file_payload(path)
     return _verify_loaded_case(payload, error, public_key=public_key)
@@ -663,21 +628,14 @@ def _selection_checks(artifact: dict[str, Any]) -> dict[str, bool]:
 
 
 def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
-    """Re-validate a calibration artifact through an independent code path.
+    """Recheck a calibration or threshold selection artifact.
 
-    This is separate from ``benchmark.validate_calibration_artifact``.
+    Args:
+        artifact: Parsed JSON object containing the saved artifact.
 
-    Parameters
-    ----------
-    artifact:
-        The parsed JSON calibration artifact.
-
-    Returns
-    -------
-    A dict with keys:
-        - valid: overall boolean
-        - errors: list of error strings
-        - checks: dict of individual check results
+    Returns:
+        Overall validity, errors, and the individual check results for
+        detector identity, fit data and reported metrics.
     """
     errors: list[str] = []
     checks: dict[str, bool] = {}
@@ -776,41 +734,23 @@ def verify_benchmark(
     native_split: tuple[str | Path, str | Path] | None = None,
     rerun_native: bool = False,
 ) -> dict[str, Any]:
-    """Re-derive benchmark and threshold evaluation rates from stored counts.
+    """Recompute results from stored benchmark or evaluation counts.
 
-    This is an independent implementation of the metrics check in
-    ``benchmark._metrics``. It re-computes rates from tp/fp/tn/fn and
-    compares them to the stored values.
+    Version 1 accepts historically rounded rates and zero for undefined
+    rates. Version 2 verifies the stored denominators and uses null for an
+    undefined rate. Both require valid counts and dataset fingerprints.
 
-    Counts must be exact non-negative integers. The dataset fingerprint
-    must be 64 lowercase hex characters, and all rate fields must be
-    present. Version 1 accepts finite rates in [0, 1] and interprets an
-    undefined rate as zero. Version 2 requires null for an undefined
-    rate and checks that every stored denominator agrees with the counts.
-    The version 1 comparison allows its historical rounding tolerance.
-    Version 2 compares against the independently rounded rate. An invalid
-    stored value marks verification invalid even if the remaining values
-    agree with the confusion counts.
+    Args:
+        result: Benchmark result or serialized threshold evaluation.
+        native_split: Original development and evaluation JSONL paths,
+            in that order. A held-out native verdict benchmark can use
+            these files to verify its stored split proof and fingerprints.
+        rerun_native: Repeat the recorded native benchmark with the exact
+            built-in CPU adapter and supplied split.
 
-    Parameters
-    ----------
-    result:
-        A benchmark result dict or serialized ``EvaluationResult``.
-    native_split:
-        Original development and evaluation JSONL files, in that order. For
-        a held-out native verdict benchmark, repeat the sample and source-group
-        comparison and check both file digests against the stored proof.
-    rerun_native:
-        Run the exact built-in CPU adapter on the verified evaluation file
-        and compare its aggregate result with the supplied benchmark.
-
-    Returns
-    -------
-    A dict with keys:
-        - valid: overall boolean
-        - errors: list of error strings
-        - recomputed_metrics: dict of re-derived metric values
-          (empty when the counts are not valid enough to derive from)
+    Returns:
+        Overall validity, errors, and recomputed metrics. Native replay
+        includes the applicable checks and run comparison.
     """
     errors: list[str] = []
     recomputed: dict[str, Any] = {}
@@ -1406,6 +1346,11 @@ class VerificationReport:
     overall_valid: bool = False
 
     def to_dict(self) -> dict[str, Any]:
+        """Convert the report to its serialized representation.
+
+        Returns:
+            The overall result and available per-artifact check records.
+        """
         return {
             "schema": "textforensics.verification-report/v1",
             "overall_valid": self.overall_valid,
@@ -1423,20 +1368,21 @@ def verify_all(
     native_split: tuple[str | Path, str | Path] | None = None,
     rerun_native: bool = False,
 ) -> VerificationReport:
-    """Run all verifications and return a consolidated report.
+    """Verify the supplied case, calibration, or benchmark artifacts.
 
-    Parameters
-    ----------
-    case_payload:
-        Parsed case file JSON.
-    calibration_artifact:
-        Parsed calibration artifact JSON.
-    benchmark_result:
-        Parsed benchmark result JSON.
+    Args:
+        case_payload: Parsed case JSON, when supplied.
+        calibration_artifact: Parsed calibration or selection artifact.
+        benchmark_result: Parsed benchmark or evaluation result.
+        native_split: Original development and evaluation paths when
+            checking a held-out native benchmark's split.
+        rerun_native: Repeat the supplied native benchmark with the exact
+            built-in CPU adapter.
 
-    Returns
-    -------
-    VerificationReport with per-check results and an overall validity flag.
+    Returns:
+        Per-artifact checks and a flag indicating whether all requested
+        checks passed. Check fields are empty for artifacts omitted by the
+        caller.
     """
     report = VerificationReport()
     results = []
@@ -1470,16 +1416,14 @@ def verify_all(
 
 
 def verify_case_file_path(path: str | Path) -> VerificationReport:
-    """Load a case file from disk and verify it end-to-end.
+    """Verify a case JSON file and return a report object.
 
-    Parameters
-    ----------
-    path:
-        Path to the sealed case file JSON.
+    Args:
+        path: Path to the saved case.
 
-    Returns
-    -------
-    VerificationReport with results.
+    Returns:
+        A report containing the two case verification results or a case
+        input error.
     """
     payload, error = _load_case_file_payload(path)
     if error is not None:

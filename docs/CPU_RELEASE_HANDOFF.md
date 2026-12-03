@@ -28,10 +28,11 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 runtime checkpoint passed 7,623 CPU tests and 8,751
-subtests with five Windows or optional-tool skips. The installed matrix
-covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/2a60fd0c59ac6b61fa519498686939210b84276b)
+The December 3 explanation and architecture checkpoint passed 7,627 CPU
+tests and 8,751 subtests with five Windows or optional-tool skips. The
+installed matrix covered wheels on Python 3.11–3.15 and a source install
+on Python 3.12.
+[Verified explanation revision](https://github.com/strmt7/TextForensics/commit/38a7709e10608e080af9055ceffdfdd35695047f)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
@@ -41,8 +42,9 @@ December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-his
 [held-out threshold cohort counts](#held-out-threshold-cohort-counts),
 [dataset split proof allocations](#dataset-split-proof-allocations),
 [streaming tar.gz archives](#streaming-tar-archives),
-[archive verification throughput](#archive-verification-throughput), and
-[bundle publication recovery](#bundle-publication-recovery).
+[archive verification throughput](#archive-verification-throughput),
+[bundle publication recovery](#bundle-publication-recovery), and
+[Python contracts and operator guides](#python-api-and-documentation-review).
 
 The published case-replay code at `854276c` passed 7,496 tests and 8,670
 subtests with five skips. It reproduced its wheel and source archive and
@@ -1734,11 +1736,28 @@ suite passed 373 tests and 8,171 subtests. The workflow passed actionlint
 1.7.12. All 643 probe-run mutation entries re-validated at their live sites.
 [Observatory](OBSERVATORY.md) · [Frozen corpus maintenance](probe-corpus/README.md) · [Workflow reference](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
 
-A source inventory found 870 public-named functions and methods across
-67 Python modules. This count includes module helpers with public-style
-names. Of those definitions, 270 had no docstring. The package root
-re-exports 76 functions. Use the root exports and published interfaces
-to prioritize the following review.
+The replay and verifier guide documents 12 additional contracts for
+case replay, artifact verification, and exit status lookup. The archive
+example verifies the saved case, replays its built-in observation, and
+checks the comparison count. The threshold example independently
+recomputes the measured rates from the exported evaluation. The executable
+syntax trees match the preceding revision. The guide and signatures were checked
+against the checked-out implementations. The focused suite passed 564
+cases and 8,241 subtests. All 18 packaged schemas passed validation.
+[Executable report and case examples](PYTHON_API.md#build-a-report-and-package-a-case) · [Remaining work](REMAINING_WORK_PLAN.md#december-3-continuation-and-release-gates)
+
+The December 3 source census tokenized, parsed, and compiled 404 tracked
+Python files with 276,261 lines. It also checked 120 JSON files, one JSONL
+file, seven TOML files, 25 YAML files, and six JavaScript files. The two
+compile warnings came from existing test fixtures that deliberately compare
+string identity. This pass records syntax and inventory coverage.
+
+The documentation work covers 155 function contracts across the recorded
+passes. The package root exports 76 distinct functions. Of the 68 that
+accept parameters, 61 have an explicit `Args` section after the replay
+and verification pass. The wider inventory includes 957 public-named
+definitions across 67 modules, counting nested helpers. Of those, 283
+have no docstring. Prioritize published interfaces for the next review.
 
 1. For each package export, read the implementation and its accepted
    inputs, errors, and effects. Start with report building, analysis,

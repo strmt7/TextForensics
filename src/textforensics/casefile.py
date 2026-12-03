@@ -2536,24 +2536,33 @@ def replay_case_file(
     atol: float = 1e-9,
     replay_local: bool = False,
 ) -> dict[str, Any]:
-    """Replay a sealed case using the holder's text and available evidence.
+    """Compare a recorded analysis with the holder's text and evidence.
 
-    ``scope`` reports artifact validity, the input hash check, recorded and
-    compared observation counts, recorded failures, and Trust Map state
-    re-derivation. A registry-backed map needs its original ``registry``
-    (v2) or ``validation_registry`` (v3).
+    Trust Map replay uses the original evidence registry for v2 or the
+    validation registry and any recorded probe data for v3. Local replay
+    can report an inconclusive outcome if the requested comparisons or
+    applicable evidence are unavailable. Inspect ``scope`` for the actual
+    comparison count, including legacy calls with no detector option.
 
-    With ``replay_local=True``, compare recorded successful observations using
-    the matching built-in CPU adapter. Missing text, unavailable observations,
-    an empty observation set or unavailable Trust Map evidence makes this
-    request inconclusive. Explicit ``detectors`` retain the caller-supplied
-    adapter comparison contract.
+    Args:
+        case: Parsed case file to replay.
+        text: Original analysis input, when available for comparison.
+        detectors: Caller-supplied adapters matching recorded observations.
+        registry: Original evidence registry for a v2 Trust Map.
+        validation_registry: Original validation registry for a v3 Trust Map.
+        longitudinal: Recorded longitudinal evidence for the v3 assessment.
+        evidence_root: Directory used to resolve registered artifacts.
+        disjointness: Original dataset split proofs used in the assessment.
+        atol: Finite non-negative tolerance for re-scored numeric values.
+        replay_local: Resolve compatible observations against the installed
+            built-in detector instead of accepting explicit adapters.
 
-    ``valid`` means there were no errors. Errors produce the outcome
-    ``failed``. A differing output from a declared non-deterministic detector
-    produces ``inconclusive`` and a warning carrying the recorded reason.
-    With neither detector option the legacy outcome can be ``reproduced``
-    with zero comparisons. Consult ``scope`` for the checks performed.
+    Returns:
+        Checks performed, errors and warnings, ``replay_outcome``, and a
+        scope summary counting recorded and compared observations.
+
+    Raises:
+        ValueError: The tolerance is invalid or both detector options are set.
     """
     if (
         isinstance(atol, bool)
