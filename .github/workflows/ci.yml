@@ -180,6 +180,8 @@ jobs:
           python -c "import json; data = json.load(open('output.json', encoding='utf-8')); assert 'verdict' in data, data; assert 'score' in data, data"
       - name: Bundle publication and restart recovery
         run: python -m unittest -v tests.test_bundle.BundlePublicationTests
+      - name: Evidence registry publication and retry
+        run: python -m pytest -q tests/test_evidence_assessment.py::test_registry_publication_sync_and_retry
 
   package:
     name: Build and wheel-install
