@@ -278,6 +278,39 @@ Use `build_forensic_bundle` when you also need the applicable validation
 evidence, Trust Map, and report provenance.
 [Adapter result metadata](PROVIDERS.md#adapter-result-metadata)
 
+## Cache local detector observations
+
+Cache entries use the input text, detector ID, and exact version as their
+key. The cache copies results on write and read. Set the current detector
+version or configuration before reuse when an integration tracks either
+one separately from the cache key.
+
+```python
+import asyncio
+
+from textforensics.detection_cache import CacheEntryStatus, create_detection_cache
+
+
+async def cache_example():
+    cache = create_detection_cache(ttl_seconds=60)
+    key = ("Example input", "example/local-review", "1")
+    assert await cache.put(*key, {"score": 0.4})
+    value, status = cache.get(*key)
+    assert value == {"score": 0.4}
+    assert status is CacheEntryStatus.FRESH
+
+    cache.set_model_version("example/local-review", "2")
+    assert cache.get_entry_status(*key) is CacheEntryStatus.INVALIDATED
+    assert cache.get(*key) == (None, CacheEntryStatus.INVALIDATED)
+
+
+asyncio.run(cache_example())
+```
+
+`get_entry_status()` checks version, configuration, and expiry without
+changing the counters. `get()` also applies an optional custom invalidator
+and updates hit or miss statistics.
+
 ## Review a detector explanation
 
 Use `CounterfactualExplainer` with the exact detector scorer and version you

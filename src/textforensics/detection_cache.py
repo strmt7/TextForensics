@@ -66,10 +66,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    pass
+from typing import Any
 
 __all__ = [
     "CachePolicy",
@@ -186,8 +183,12 @@ class CacheEntry:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        # Deep copies: serializing an entry must never hand out the
-        # resident result/metadata objects to a caller.
+        """Serialize a resident cache entry.
+
+        Returns:
+            Entry identity, expiration, access history, and deep copies of
+            the stored result and metadata.
+        """
         return {
             "content_hash": self.content_hash,
             "detector_id": self.detector_id,
@@ -203,6 +204,18 @@ class CacheEntry:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CacheEntry:
+        """Restore an entry from serialized cache fields.
+
+        Args:
+            data: Content and detector identity, result, and timestamp fields,
+                with optional access history, size, and metadata.
+
+        Returns:
+            The entry with copies of its result and metadata.
+
+        Raises:
+            KeyError: A required field is missing.
+        """
         return cls(
             content_hash=data["content_hash"],
             detector_id=data["detector_id"],
@@ -228,8 +241,11 @@ class CacheEntry:
         return datetime.now(UTC) >= expires_at
 
     def touch(self) -> CacheEntry:
-        """Update access metadata."""
-        datetime.now(UTC).isoformat()
+        """Return an entry with an updated access count and UTC timestamp.
+
+        Returns:
+            An updated entry sharing the original result and metadata.
+        """
         return CacheEntry(
             content_hash=self.content_hash,
             detector_id=self.detector_id,
@@ -259,10 +275,16 @@ class CacheStats:
 
     @property
     def hit_rate(self) -> float:
+        """Return the fraction of lookups that hit, or zero before any lookup."""
         total = self.hits + self.misses
         return self.hits / total if total > 0 else 0.0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the cache statistics.
+
+        Returns:
+            Resident size and entries, lifetime counters, and the hit fraction.
+        """
         return {
             "total_entries": self.total_entries,
             "total_size_bytes": self.total_size_bytes,
@@ -329,7 +351,7 @@ def _validate_str_map(data: Any, name: str) -> dict[str, str]:
 
 
 class DetectionCache:
-    """High-performance detection result cache with intelligent invalidation.
+    """A bounded detection result cache with version and configuration checks.
 
     Persistence lifecycle: the constructor loads ``storage_path`` when
     it exists; :meth:`stop` (and therefore async-context exit) saves
@@ -344,6 +366,14 @@ class DetectionCache:
         invalidation_policy: InvalidationPolicy | None = None,
         storage_path: Path | None = None,
     ):
+        """Initialize a cache and load its persisted state when available.
+
+        Args:
+            policy: Size limits, expiry, cleanup interval, and storage settings.
+            invalidation_policy: Optional version, configuration, age, and
+                application callback checks.
+            storage_path: Optional file for loading and saving the cache.
+        """
         self.policy = policy or CachePolicy()
         self.invalidation_policy = invalidation_policy or InvalidationPolicy()
         self.storage_path = storage_path
@@ -576,16 +606,38 @@ class DetectionCache:
             return False
         return (datetime.now(UTC) - created_at).total_seconds() <= max_age
 
+    def _entry_status(
+        self, entry: CacheEntry
+    ) -> tuple[CacheEntryStatus, InvalidationReason | None]:
+        detector_id = entry.detector_id
+        if self.invalidation_policy.invalidate_on_model_version_change:
+            current_version = self._model_versions.get(detector_id)
+            if current_version and current_version != entry.detector_version:
+                return CacheEntryStatus.INVALIDATED, InvalidationReason.MODEL_VERSION_CHANGED
+        if not self._check_config(entry, detector_id):
+            return CacheEntryStatus.INVALIDATED, InvalidationReason.CONFIG_CHANGED
+        if entry.is_expired():
+            return CacheEntryStatus.EXPIRED, InvalidationReason.TTL_EXPIRED
+        if not self._check_max_age(entry):
+            return CacheEntryStatus.INVALIDATED, InvalidationReason.MAX_AGE_EXCEEDED
+        return CacheEntryStatus.FRESH, None
+
     def get(
         self,
         text: str,
         detector_id: str,
         detector_version: str,
     ) -> tuple[dict[str, Any] | None, CacheEntryStatus]:
-        """Get cached result for text and detector.
+        """Look up a result for text and an exact detector identity.
 
-        Returns a deep copy of the cached result: mutating it cannot
-        change cached evidence.
+        Args:
+            text: The original input, hashed for lookup.
+            detector_id: Identifier used when storing the result.
+            detector_version: Exact version used when storing the result.
+
+        Returns:
+            A deep copy of a fresh result and its status, or ``(None, status)``
+            when the entry is missing, expired, or invalidated.
         """
         content_hash = self._compute_content_hash(text)
         key = self._generate_key(content_hash, detector_id, detector_version)
@@ -596,32 +648,11 @@ class DetectionCache:
                 return None, CacheEntryStatus.MISSING
 
             entry = self._cache[key]
-
-            # Check for model version mismatch
-            if self.invalidation_policy.invalidate_on_model_version_change:
-                current_version = self._model_versions.get(detector_id)
-                if current_version and current_version != entry.detector_version:
-                    self._remove_entry(key, InvalidationReason.MODEL_VERSION_CHANGED)
-                    self.stats.misses += 1
-                    return None, CacheEntryStatus.INVALIDATED
-
-            # Check for config change (fail closed: missing hash invalidates)
-            if not self._check_config(entry, detector_id):
-                self._remove_entry(key, InvalidationReason.CONFIG_CHANGED)
+            status, reason = self._entry_status(entry)
+            if reason is not None:
+                self._remove_entry(key, reason)
                 self.stats.misses += 1
-                return None, CacheEntryStatus.INVALIDATED
-
-            # Check expiration (fail closed on unparseable expiry)
-            if entry.is_expired():
-                self._remove_entry(key, InvalidationReason.TTL_EXPIRED)
-                self.stats.misses += 1
-                return None, CacheEntryStatus.EXPIRED
-
-            # Check maximum age
-            if not self._check_max_age(entry):
-                self._remove_entry(key, InvalidationReason.MAX_AGE_EXCEEDED)
-                self.stats.misses += 1
-                return None, CacheEntryStatus.INVALIDATED
+                return None, status
 
             # Custom invalidator. It runs under the re-entrant lock (see
             # the module docstring), receives a deep copy, and an exception
@@ -633,6 +664,9 @@ class DetectionCache:
                     )
                 except Exception:
                     invalid = True
+                if self._cache.get(key) is not entry:
+                    self.stats.misses += 1
+                    return None, CacheEntryStatus.INVALIDATED
                 if invalid:
                     self._remove_entry(key, InvalidationReason.MANUAL)
                     self.stats.misses += 1
@@ -658,13 +692,24 @@ class DetectionCache:
         ttl_seconds: float | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> bool:
-        """Store a result in cache.
+        """Store a snapshot of a result under the input and detector identity.
 
-        Returns False (without storing anything) when the entry's
-        resident size alone exceeds the budget. Raises ValueError for a
-        non-finite or non-positive explicit TTL override. The result and
-        metadata are deep-copied, so later caller mutation cannot change
-        cached evidence or its accounting.
+        Args:
+            text: Original input used to derive the cache key.
+            detector_id: Detector whose result is being stored.
+            detector_version: Exact version that produced the result.
+            result: JSON-serializable detector output to copy into the cache.
+            ttl_seconds: Finite positive expiry in seconds. Defaults to the policy.
+            metadata: Optional JSON-serializable metadata. Include the matching
+                configuration digest when the cache tracks one for this detector.
+
+        Returns:
+            Whether the result was stored. An entry larger than the entire
+            resident byte budget is refused.
+
+        Raises:
+            ValueError: The explicit TTL or an encoded value is invalid.
+            TypeError: The result or metadata cannot be serialized.
         """
         if ttl_seconds is None:
             ttl = self.policy.ttl_seconds
@@ -725,7 +770,18 @@ class DetectionCache:
         content_hash: str | None = None,
         reason: InvalidationReason = InvalidationReason.MANUAL,
     ) -> int:
-        """Invalidate cache entries matching criteria."""
+        """Remove matching entries from the cache.
+
+        Args:
+            detector_id: Detector to match when specified.
+            detector_version: Optional exact version filter.
+            content_hash: Digest of the original input to match.
+            reason: Reason recorded in the invalidation counters.
+
+        Returns:
+            Number of entries removed. Supply a detector ID or content hash to
+            select entries.
+        """
         with self._lock:
             if content_hash and detector_id and detector_version:
                 key = self._generate_key(content_hash, detector_id, detector_version)
@@ -761,7 +817,15 @@ class DetectionCache:
             return count
 
     def invalidate_model_version(self, detector_id: str, new_version: str) -> int:
-        """Invalidate all entries for a detector when model version changes."""
+        """Update a detector version and evict entries after a recorded change.
+
+        Args:
+            detector_id: Detector whose version is updated.
+            new_version: New exact version used for subsequent lookup.
+
+        Returns:
+            Entries removed. An initial version or an equal version removes zero.
+        """
         with self._lock:
             old_version = self._model_versions.get(detector_id)
             self._model_versions[detector_id] = new_version
@@ -774,7 +838,15 @@ class DetectionCache:
             )
 
     def invalidate_config(self, detector_id: str, new_config_hash: str) -> int:
-        """Invalidate all entries for a detector when config changes."""
+        """Set a detector configuration digest and evict its entries.
+
+        Args:
+            detector_id: Detector whose configuration is updated.
+            new_config_hash: Configuration digest used for subsequent lookup.
+
+        Returns:
+            Number of entries removed for the detector.
+        """
         with self._lock:
             self._config_hashes[detector_id] = new_config_hash
             return self.invalidate(
@@ -782,17 +854,31 @@ class DetectionCache:
             )
 
     def set_model_version(self, detector_id: str, version: str) -> None:
-        """Set current model version for a detector."""
+        """Set a version for checking entries on subsequent lookups.
+
+        Args:
+            detector_id: Detector whose version is tracked.
+            version: Exact version accepted by a lookup.
+        """
         with self._lock:
             self._model_versions[detector_id] = version
 
     def set_config_hash(self, detector_id: str, config_hash: str) -> None:
-        """Set current config hash for a detector."""
+        """Set a configuration digest for subsequent lookups.
+
+        Args:
+            detector_id: Detector whose configuration is tracked.
+            config_hash: Exact digest accepted by a lookup.
+        """
         with self._lock:
             self._config_hashes[detector_id] = config_hash
 
     def get_stats(self) -> CacheStats:
-        """Get a snapshot copy of cache statistics."""
+        """Read the cache counters at one instant.
+
+        Returns:
+            A copy of the current and lifetime counters.
+        """
         with self._lock:
             return CacheStats(
                 total_entries=self.stats.total_entries,
@@ -808,11 +894,17 @@ class DetectionCache:
     def get_entry_status(
         self, text: str, detector_id: str, detector_version: str
     ) -> CacheEntryStatus:
-        """Get status of a cache entry without modifying it.
+        """Inspect cache freshness without consuming the entry.
 
-        Applies the same fail-closed model/config/max-age/expiry checks
-        as :meth:`get`, without removing the entry, touching statistics,
-        or invoking the custom invalidator.
+        Args:
+            text: Original input, hashed for lookup.
+            detector_id: Identifier used to store the entry.
+            detector_version: Exact version used to store the entry.
+
+        Returns:
+            The same version, configuration, expiry, and maximum-age outcome
+            as :meth:`get` before applying any custom invalidator. Inspection
+            leaves entries and counters as they were.
         """
         content_hash = self._compute_content_hash(text)
         key = self._generate_key(content_hash, detector_id, detector_version)
@@ -822,31 +914,24 @@ class DetectionCache:
                 return CacheEntryStatus.MISSING
 
             entry = self._cache[key]
-
-            if entry.is_expired():
-                return CacheEntryStatus.EXPIRED
-
-            # Check invalidation conditions without removing
-            if self.invalidation_policy.invalidate_on_model_version_change:
-                current_version = self._model_versions.get(detector_id)
-                if current_version and current_version != entry.detector_version:
-                    return CacheEntryStatus.INVALIDATED
-
-            if not self._check_config(entry, detector_id):
-                return CacheEntryStatus.INVALIDATED
-
-            if not self._check_max_age(entry):
-                return CacheEntryStatus.INVALIDATED
-
-            return CacheEntryStatus.FRESH
+            status, _ = self._entry_status(entry)
+            return status
 
     def get_all_entries(self) -> list[CacheEntry]:
-        """Get deep copies of all cache entries (for inspection/debugging)."""
+        """Inspect the current resident cache entries.
+
+        Returns:
+            Deep copies of the entries in least-to-most-recently used order.
+        """
         with self._lock:
             return copy.deepcopy(list(self._cache.values()))
 
     def clear(self) -> int:
-        """Clear all cache entries."""
+        """Remove every resident entry and reset resident size counters.
+
+        Returns:
+            The number of entries removed. Lifetime counters are retained.
+        """
         with self._lock:
             count = len(self._cache)
             self._cache.clear()
@@ -1036,7 +1121,20 @@ def create_detection_cache(
     max_size_mb: int = 100,
     storage_path: Path | None = None,
 ) -> DetectionCache:
-    """Create a detection cache with common defaults."""
+    """Create a cache with a time-to-live and a resident size limit.
+
+    Args:
+        ttl_seconds: Default expiry interval in seconds.
+        max_entries: Maximum number of resident entries.
+        max_size_mb: Maximum resident size in mebibytes.
+        storage_path: Optional file used for persistence.
+
+    Returns:
+        The configured detection cache.
+
+    Raises:
+        ValueError: A configured size, count, or expiry is out of range.
+    """
     policy = CachePolicy(
         ttl_seconds=ttl_seconds,
         max_entries=max_entries,

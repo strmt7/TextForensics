@@ -343,6 +343,18 @@ class TestDetectionCache:
         assert status == CacheEntryStatus.EXPIRED
 
     @pytest.mark.asyncio
+    async def test_status_matches_lookup_for_an_expired_old_version(self, cache, cache_clock):
+        key = ("test text", "det1", "1.0")
+        await cache.put(*key, {"score": 0.5})
+        cache.set_model_version("det1", "2.0")
+        cache_clock.advance(cache.policy.ttl_seconds)
+
+        status = cache.get_entry_status(*key)
+        assert cache.get_stats().misses == 0
+        assert cache.get(*key) == (None, status)
+        assert status is CacheEntryStatus.INVALIDATED
+
+    @pytest.mark.asyncio
     async def test_invalidate_specific_entry(self, cache):
         await cache.put("text1", "det1", "1.0", {"score": 0.5})
         await cache.put("text2", "det1", "1.0", {"score": 0.6})
@@ -434,6 +446,22 @@ class TestDetectionCache:
         assert status == CacheEntryStatus.FRESH
         result, status = cache.get("high", "det", "1.0")
         assert status == CacheEntryStatus.INVALIDATED
+
+    @pytest.mark.asyncio
+    async def test_custom_invalidator_cannot_restore_a_cleared_entry(self):
+        def invalidator(_entry, _context):
+            cache.clear()
+            return False
+
+        cache = DetectionCache(
+            invalidation_policy=InvalidationPolicy(custom_invalidator=invalidator)
+        )
+        key = ("test text", "det", "1.0")
+        await cache.put(*key, {"score": 0.5})
+
+        assert cache.get(*key) == (None, CacheEntryStatus.INVALIDATED)
+        assert cache.get_all_entries() == []
+        assert cache.get_stats().total_entries == 0
 
     @pytest.mark.asyncio
     async def test_clear(self, cache):

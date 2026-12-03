@@ -45,6 +45,13 @@ checkpoint passed 7,656 CPU tests and 8,703 subtests, and its six installs
 ran the observatory examples and callback checks.
 [Verified registry revision](https://github.com/strmt7/TextForensics/commit/83276c909ae3e3b4fed0b99bbe6fe25edff76878) · [Verified observatory revision](https://github.com/strmt7/TextForensics/commit/10b00a94366b20d9cb57ff74b8ea8f1edabee3ba)
 
+The next two continuous full-suite runs ended before pytest reported a
+result. The probe checkpoint passed its focused suites, all six
+installed checks, strict Sphinx, all 18 schema checks, reproducible
+packaging, and the same four local release gates. The next complete
+verification should run the collected files in consecutive batches at
+one committed revision and record every batch result.
+
 The formatting follow-up passed all 33 claims and regenerated the report
 card byte for byte. Every installed package from the later CPU checkpoint
 reproduced the four OpAI-Bench assessment files byte for byte. All four
@@ -255,8 +262,25 @@ manifests preserved all 289 previous acceptances and all 12 previous
 rejections. The new regressions cover unselected successes and failures
 at equal counts, and a complete run that lists a missing item. The
 focused probe, benchmark, and mutation suites passed 495 tests and
-8,121 subtests.
+8,121 subtests. All six installed variants passed the scope and
+completeness regression scenarios.
 [Frozen probe workflow](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
+
+### Cache lookup and access accounting
+
+Lookup and status inspection now use the same version, configuration,
+expiry, and maximum-age checks in the same order. The lookup's existing
+invalidation precedence also applies to inspection. If a custom
+invalidator clears or replaces the entry during lookup, the original
+entry cannot be restored by the subsequent access update.
+
+Both regressions failed before the change and passed after it. The
+focused cache and mutation suites passed 183 tests and 8,121 subtests.
+On CPython 3.12.3, nine paired batches of 24,000 synthetic cache hits
+took median 0.15601 seconds before the change and 0.13873 seconds
+after. Both versions ended with the same hit and size accounting in
+that workload.
+[Cache example](PYTHON_API.md#cache-local-detector-observations)
 
 ### Qualify score-shift alerts for paired probes
 
@@ -2052,26 +2076,28 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 327 local links and headings. The
+The active Markdown audit checked 328 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 405 tracked
-Python files with 278,679 lines. It also checked 121 JSON files, one JSONL
+Python files with 278,805 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 390 function contracts across the recorded
+The documentation work covers 408 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
-definitions across 67 modules, including nested helpers, with 159 missing
+definitions across 67 modules, including nested helpers, with 155 missing
 docstrings. The diagnostics pass documents another 15 function and method
 contracts, including readiness callback results and storage units.
-Continue with the public dataset adapters, cache operations, and
-review workspace routes. Compare their examples with the Python,
+The cache pass covers 18 contracts for entry snapshots, lookup,
+invalidation, counters, and capacity. Its 130 mutation entries were
+re-anchored. Continue with the public dataset adapters and review
+workspace routes. Compare their examples with the Python,
 CLI and browser entry points.
 
 The evidence and validation pass covers 67 functions and methods in the
