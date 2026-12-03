@@ -155,6 +155,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 - `localize diff`, `segments` and `anomalies` reject output paths that
   resolve to an input file. A diff protects both inputs.
+- Reports and benchmark tools reject output paths that resolve to an
+  input. This also protects configured report evidence, both datasets in
+  `check`, and the optional development dataset in `benchmark-native`.
 
 - Input condition extraction v2 matches domain cues on word boundaries.
   Archived conditions retain their recorded extraction version.

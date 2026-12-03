@@ -1230,27 +1230,47 @@ operations also preserved output to an explicit standard-output device.
 The clean CPU suite passed 7,588 tests and 8,718 subtests with five Windows
 or optional-tool skips.
 
-Synthetic inputs also confirmed same-path replacement in `mixed-origin`,
-`report`, `calibrate`, `benchmark-native`, `fingerprint`, `check` and
-`select-threshold`. The comparison command can replace either dataset,
-and the native benchmark can replace its optional development dataset.
-Report tests also reproduced replacement of a declared-conditions file,
-a configuration file, and a registry supplied directly or by configuration.
-Apply the resolved-path check before analysis or export. Use the same
-input path selection as the reader.
+##### Analysis report and benchmark outputs
 
-| CLI path | Inputs to include in the destination check |
+The seven analysis and benchmark commands now share the output path
+check introduced for `localize`. The report command has a dedicated
+dispatcher. It reads resolved evidence input paths from both versions of
+the existing configuration loader and checks artifact paths whenever
+artifact verification is enabled.
+[CLI revision](https://github.com/strmt7/TextForensics/commit/c58ddbc6a0063a5c1ee00dd4d639a87319074469) · [Output guidance](OPERATIONS.md#saving-reports-and-benchmark-results)
+
+| CLI path | Protected inputs |
 |---|---|
 | `mixed-origin` | The source file and the selected validation registry. |
-| `report` | The text file, declared conditions, ledger, and report evidence files. Reuse the evidence loader's resolved configuration paths for registry and split files. |
+| `report` | The text file, declared conditions, ledger, configured registry, splits and probe summary, and verified benchmark and run artifacts. |
 | `calibrate`, `fingerprint`, `select-threshold` | The supplied JSONL dataset. |
 | `check` | Both the calibration and evaluation datasets. |
 | `benchmark-native` | The evaluation dataset and the optional development dataset. |
 
-For each command, verify the input bytes after a rejected same-path
-destination, including an alias. Compare stdout and distinct-file
-outputs with the previous build. Keep the saved-bundle HTML and native
-assessment commands' existing input protections as controls.
+Regression coverage checks source preservation through direct, relative
+and symbolic paths. Saved-bundle HTML and native assessment retain their
+existing collision checks.
+
+Clean wheels on Python 3.11–3.15 and a source install on 3.12 matched
+14 valid stdout and file-output cases and rejected 15 source collisions
+per install. The comparison accounted for timestamps and independently
+verified threshold-record digests. All six installs also reproduced both
+version-one evidence report outputs byte for byte and protected seven
+draft and evidence inputs. All ten CLI mutation coordinates validated,
+and six affected equivalent mutants passed the targeted suite. The clean
+CPU suite passed 7,591 tests and 8,727 subtests with five Windows or
+optional-tool skips.
+
+The next output-path checks cover the drift observatory. Temporary
+fixtures confirmed that `snapshot` can replace its custom corpus and
+that `compare` and `report` can replace their corpus or either snapshot.
+`drift run --dry-run` can also replace its manifest, probe text file or
+holdback file when they are supplied as the explicit output. A separate
+fixture reproduced replacement of an existing history file with a
+different run identity. Check input paths before running probes and
+reserve history manifest names for the append-only publisher. Exercise
+stdout, a separate output and normal run-history publication in the
+installed compatibility tests.
 
 ##### Measuring the reviewer workflow
 

@@ -327,6 +327,21 @@ those files change. HTTP and MCP case exports include matching evidence
 references. Case verification loads the configuration's registry and
 summary and uses the assessment time and policy recorded by the case.
 
+## Saving reports and benchmark results
+
+Use a distinct destination when saving the output of `report`,
+`mixed-origin`, `calibrate`, `benchmark-native`, `fingerprint`, `check`
+or `select-threshold`. Relative paths and symbolic links are resolved
+before comparing the destination with inputs. For `report`, the check
+also covers the draft, ledger, declared conditions and files used from
+the evidence configuration. `check` protects both datasets, and
+`benchmark-native` protects its optional development dataset.
+
+```bash
+textforensics report --file draft.txt --output report.json
+textforensics benchmark-native evaluation.jsonl --development-dataset development.jsonl -o results.json
+```
+
 ## Locating a mixed-origin report's source spans
 
 `mixed-origin` hashes the exact UTF-8 input from a file, an argument
