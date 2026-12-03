@@ -58,6 +58,10 @@ A behavioral change should update the Python, CLI, or service reference
 that callers use to reach it.
 [Docstring conventions](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings) · [Python API guide](docs/PYTHON_API.md)
 
+Keep each Python example in this guide and the API guide runnable on its
+own. Check the examples with
+`python -m pytest tests/test_documented_python_examples.py`.
+
 ## Preserve evidence semantics
 
 - Keep detector observations, applicable validation, the Trust Map, and

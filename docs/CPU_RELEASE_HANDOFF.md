@@ -33,6 +33,11 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
+The December 3 CSV score-metadata revision passed 7,692 CPU tests and
+8,703 subtests with five Windows or optional-tool skips. Its 24
+consecutive batches covered 7,697 collected items across 251 files.
+[Verified CSV score-metadata revision](https://github.com/strmt7/TextForensics/commit/f98453eb43064da0fcfd239a92cdba51a09b5e28)
+
 The December 3 dataset cache revision passed 7,689 CPU tests and 8,703
 subtests with five Windows or optional-tool skips. The 24 consecutive
 batches covered all 7,694 collected items across 251 files.
@@ -372,6 +377,19 @@ regime through the analysis and download routes. Both formats preserve
 the stored values. A legacy bundle without representation fields produced
 identical HTML and CSV bytes across the change. The focused report,
 workspace and mutation suites passed 189 tests and 8,127 subtests.
+Two clean builds produced matching wheel and source archives. Strict
+package metadata and 18 schemas passed. Fresh CPython 3.15.2 installs
+served the profile and declared domain over the documented HTML and CSV
+routes and passed build provenance verification.
+[Verified input-context revision](https://github.com/strmt7/TextForensics/commit/55b0ccd2c5738311a8e54cb76a6a631ec1eb2a5b)
+
+### Runnable Python documentation
+
+The source test suite executes every fenced Python example in the API
+and contributor guides in an isolated working directory. The current
+21 examples pass. The fixture provides two synthetic JSONL cohorts with
+distinct source identities for the dataset examples.
+[Contributor guidance](../CONTRIBUTING.md#document-function-contracts) · [Python API guide](PYTHON_API.md)
 
 ### Unicode text in cached JSON Lines
 
