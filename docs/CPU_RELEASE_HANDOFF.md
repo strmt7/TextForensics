@@ -1074,6 +1074,21 @@ source digest and code point ranges. The report builder and the LLMTrace
 reproduction share the same implementation.
 [Boundary map commands](OPERATIONS.md#inspecting-sentence-boundaries)
 
+Clean wheel installs on Python 3.11–3.15 and a source install on 3.12
+validated the boundary map and reproduced the LLMTrace aggregate. Each
+install preserved the earlier mixed-origin JSON byte for byte for both
+original and LF-normalized input. Their maps recorded Unicode database
+versions from 14.0.0 to 17.0.0 and agreed on the bilingual fixture's ranges.
+A seeded comparison exercised 12,000 legacy offset cases. The Linux
+container checked its installed revision,
+served an evidence report, replayed a case, and generated a boundary map.
+On a dense synthetic input of 1,999,998 bytes, the command wrote
+666,666 ranges using about 11.3 MB of compact JSON.
+The clean Linux CPU suite passed 7,573 tests and 8,713 subtests with five
+platform or tool skips. Independent builds produced byte-identical wheels
+and source archives.
+[Boundary map code revision](https://github.com/strmt7/TextForensics/commit/9ca94b8b5e58a25175b52a60a58fa518b44fb870)
+
 1. Compare the ICU and pure-Python prototypes in size and latency on
    independent annotated text that includes abbreviations, quotes and
    line breaks. Keep the source code point offsets and check their
@@ -1089,6 +1104,11 @@ reproduction share the same implementation.
    choose the operating point on a separate development split and record
    uncertainty by source topic on an unseen cohort. Report abstentions,
    human false flags, interval overlap and boundary errors separately.
+   Predeclare one-to-one matching of predicted and annotated intervals
+   at each intersection-over-union threshold. Keep those counts distinct
+   from the document or sentence decisions. For the human false-positive
+   criterion, count one outcome per original source and record whether
+   any range was flagged. Retain abstentions in the denominator.
 
 ##### Measuring the reviewer workflow
 

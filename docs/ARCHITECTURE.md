@@ -48,6 +48,12 @@ and has 180 distinct internal edges, counting conditional imports. Adding
 imports inside functions gives 227 edges and one mutually reachable group of 11
 modules spanning analysis input, benchmarking, calibration, cases,
 detectors, the ledger, policy, schemas, trust, validation and verification.
+
+At `9ca94b8`, the source census covered 398 Python files and 273,059
+lines. The module- and class-scope import graph has 184 internal edges
+and is acyclic. The sentence boundary module supplies ranges to the
+mixed-origin report and the standalone inspection command.
+[Boundary map code revision](https://github.com/strmt7/TextForensics/commit/9ca94b8b5e58a25175b52a60a58fa518b44fb870)
 The CLI parser (896 lines), web app factory (804) and CLI dispatcher
 (577) are substantial user-facing entry points. Keep command inputs,
 outputs and exit codes covered when extracting behavior from them.

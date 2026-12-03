@@ -246,6 +246,32 @@ longer insufficient sentences (81,460), or whitespace outside the report's
 sentence ranges (4,933). A follow-up should compare larger context
 windows and report the resulting boundary errors and false flags.
 
+A local validation-only check grouped consecutive legacy sentences
+into non-overlapping windows of one, two or four. It scored each original
+substring at the existing minimum length and score cutoffs. The same
+2,126 English mixed documents supplied 924,824 annotated AI code points.
+
+| Sentences per window | Code points receiving a decision | Documents with an AI indication | Annotated AI code points overlapped |
+|---|---:|---:|---:|
+| 1 | 50.3% | 0 | 0 |
+| 2 | 57.0% | 1 | 137 |
+| 4 | 65.9% | 2 | 349 |
+
+No width produced an AI indication on the 2,056 human or 1,352 fully
+AI English validation documents. Larger windows gave the method enough
+text to issue more decisions, with overlap below 0.04% at every width.
+Treat the window widths and decision cutoffs as development choices
+for a future evaluation on independent data.
+
+GigaCheck evaluates native character intervals using intersection over
+union at several thresholds. Its RoFT evaluation also projects those
+ranges onto sentences for that benchmark's scoring. The paper describes
+separate processing of long document chunks as a limitation because it
+can lose dependencies across their boundaries. For a qualified TextForensics
+study, freeze both the context window and the unit that the evaluator
+matches. Report exact offset overlap alongside any sentence-level score.
+[GigaCheck, ACL Findings 2026](https://aclanthology.org/2026.findings-acl.213/)
+
 The same input splits compare the current `A–Z` and `0–9` lookahead
 with a candidate that also accepts Unicode uppercase letters and decimal
 digits. Both accept the same opening punctuation. The comparison asks

@@ -363,10 +363,14 @@ textforensics localize boundaries draft.txt --sentence-profile legacy/v1 --outpu
 textforensics schema validate --type sentence-boundary-map boundaries.json
 ```
 
+Pass the input immediately after `boundaries`, use `--file` to place
+the input among the options, or pipe UTF-8 text through standard input.
 The map uses `[start, end)` ranges in Unicode code points. Use the same
 text representation when looking up a range. Add `--analysis-profile
 canonical-lf/v1` to reproduce LF-normalized input. The map contains
 the hash and offsets so a recipient with the source can inspect it locally.
+In JavaScript, build `Array.from(text)` once and slice that array with
+each range to select the original code points.
 The named validator checks range order and bounds against the character count.
 The Python API is `textforensics.sentence_boundaries.build_sentence_boundary_map`.
 
