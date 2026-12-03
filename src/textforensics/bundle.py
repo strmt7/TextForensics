@@ -189,18 +189,19 @@ def _create_archive(files: dict[str, bytes], output_path: str | Path, fmt: str) 
 
 
 def _create_tar_gz(files: dict[str, bytes]) -> bytes:
-    """Create a deterministic tar.gz archive in memory.
+    """Stream a deterministic tar archive into gzip.
 
-    Uses fixed timestamp and mtime=0 to produce byte-identical archives
-    across process invocations.
+    Archive members and the gzip header have fixed timestamps. Only the
+    compressed archive is buffered in addition to the member bytes.
     """
     import gzip
     import io
 
     buf = io.BytesIO()
-    # Create tar in memory first (without gzip)
-    tar_buf = io.BytesIO()
-    with tarfile.open(fileobj=tar_buf, mode="w", format=tarfile.PAX_FORMAT) as tar:
+    with (
+        gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, compresslevel=9) as gz,
+        tarfile.open(fileobj=gz, mode="w|", format=tarfile.PAX_FORMAT) as tar,
+    ):
         for name in sorted(files):
             data = files[name]
             info = tarfile.TarInfo(name=name)
@@ -211,16 +212,6 @@ def _create_tar_gz(files: dict[str, bytes]) -> bytes:
             info.uname = ""
             info.gname = ""
             tar.addfile(info, io.BytesIO(data))
-    tar_data = tar_buf.getvalue()
-
-    # Compress with fixed mtime for deterministic gzip header
-    with gzip.GzipFile(
-        fileobj=buf,
-        mode="wb",
-        mtime=0,
-        compresslevel=9,
-    ) as gz:
-        gz.write(tar_data)
     return buf.getvalue()
 
 

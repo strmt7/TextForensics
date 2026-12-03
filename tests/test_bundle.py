@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import gzip
+import io
 import json
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +13,7 @@ from textforensics.bundle import (
     BundleManifest,
     BundleVerificationResult,
     _canonical_json_bytes,
+    _create_tar_gz,
     _sha256,
     list_bundle,
     pack_bundle,
@@ -459,6 +463,19 @@ class BundleDeterminismTests(unittest.TestCase):
             m1 = pack_bundle(case, Path(tmp) / "b1.tar.gz")
             m2 = pack_bundle(case, Path(tmp) / "b2.tar.gz")
             self.assertEqual(m1.bundle_digest, m2.bundle_digest)
+
+    def test_tar_stream_matches_the_buffered_pax_layout(self):
+        files = {"readme.txt": b"", "archive/" + "é" * 70 + ".bin": bytes(range(256)) * 65}
+        uncompressed = io.BytesIO()
+        with tarfile.open(fileobj=uncompressed, mode="w", format=tarfile.PAX_FORMAT) as tar:
+            for name in sorted(files):
+                member = tarfile.TarInfo(name)
+                member.size = len(files[name])
+                tar.addfile(member, io.BytesIO(files[name]))
+        compressed = io.BytesIO()
+        with gzip.GzipFile(fileobj=compressed, mode="wb", mtime=0, compresslevel=9) as gz:
+            gz.write(uncompressed.getvalue())
+        self.assertEqual(_create_tar_gz(files), compressed.getvalue())
 
     def test_zip_deterministic(self):
         with tempfile.TemporaryDirectory() as tmp:
