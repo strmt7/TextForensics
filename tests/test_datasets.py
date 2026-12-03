@@ -1398,6 +1398,20 @@ class CacheTests(unittest.TestCase):
             self.assertEqual([r.text for r in back], [r.text for r in rows])
             self.assertEqual([r.label for r in back], [LABEL_HUMAN, LABEL_MACHINE])
 
+    def test_reads_an_earlier_cache_with_crlf_and_no_final_newline(self) -> None:
+        spec = get_spec("beemo")
+        rows = [_row("First\u2028line.", LABEL_HUMAN), _row("Final row.", LABEL_MACHINE)]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = cache_path(spec.key, "default", "train", cache_dir=root)
+            path.parent.mkdir(parents=True)
+            encoded = "\r\n\u2003\r\n".join(
+                json.dumps(row.to_jsonl(), ensure_ascii=False) for row in rows
+            ).encode("utf-8")
+            path.write_bytes(encoded)
+            self.assertEqual(read_sample_cache(spec, "default", "train", cache_dir=root), rows)
+            self.assertEqual(path.read_bytes(), encoded)
+
     def test_filename_override_coexists_with_default(self) -> None:
         """U4: a second sample of the same config/split can coexist."""
         spec = get_spec("beemo")

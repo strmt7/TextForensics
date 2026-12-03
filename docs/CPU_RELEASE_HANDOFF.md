@@ -33,6 +33,13 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
+The December 3 model card revision passed 7,688 CPU tests and 8,703
+subtests with five Windows or optional-tool skips. Its 24 consecutive
+batches covered all 7,693 collected items across 251 files. One earlier
+attempt exposed the exact Markdown fixture for a card with quantitative
+metrics. The fixture now expects the supplied measurement in that case.
+[Verified model card revision](https://github.com/strmt7/TextForensics/commit/36b6272d1c33262c372552885aefed33f15cfe64)
+
 The December 3 checkpoint recovery revision passed 7,676 CPU tests and
 8,703 subtests with five Windows or optional-tool skips. Its 24 consecutive
 batches covered all 7,681 collected items across 251 files.
@@ -63,9 +70,9 @@ the cache, probe, diagnostics, and live health scenarios.
 
 The installed retry checkpoint reproduced all four OpAI-Bench assessments
 byte for byte. Each retained `criteria_not_met`. The hosted CI and mutation
-workflows for the later benchmark reader revision were queued at the
+workflows for the later analyzer contracts revision were queued at the
 latest check.
-[Hosted CI](https://github.com/strmt7/TextForensics/actions/runs/47197156742) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47197156713)
+[Hosted CI](https://github.com/strmt7/TextForensics/actions/runs/47199878547) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47199878707)
 
 The formatting follow-up passed all 33 claims and regenerated the report
 card byte for byte. Every installed package from the later CPU checkpoint
@@ -352,6 +359,16 @@ uses the first parsed snapshot for prompt counts. The OpAI-Bench
 extension reads reserved source identities from its saved input file in
 the same way. The focused measurement and reproduction suites passed
 65 tests. These checks exercise cache reads and preserve the saved data.
+
+The runtime sample reader checks the saved byte snapshot against its
+manifest, then decodes one JSONL record at a time. In seven paired trials
+using a 17,457,780-byte synthetic cache, both versions returned the same
+10,000 normalized rows. Median read time was 0.10238 seconds before the
+change and 0.08517 seconds with line-oriented decoding. Median peak
+Python-traced allocation fell from 50.415 MiB to 34.984 MiB. The regression
+also covers an earlier cache with CRLF, a Unicode blank line and no final
+newline. The focused dataset, probe, and mutation suites passed 225 tests
+and 8,144 subtests, and all 90 dataset mutation entries were checked again.
 
 ### Recover interrupted sample fetches
 
@@ -2181,7 +2198,7 @@ is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 405 tracked
-Python files with 278,893 lines. It also checked 121 JSON files, one JSONL
+Python files with 279,734 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
@@ -2190,7 +2207,7 @@ The documentation work covers 505 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
-definitions across 67 modules, including nested helpers, with 153 missing
+definitions across 67 modules, including nested helpers, with 138 missing
 docstrings. The diagnostics pass documents another 15 function and method
 contracts, including readiness callback results and storage units.
 The cache pass covers 18 contracts for entry snapshots, lookup,

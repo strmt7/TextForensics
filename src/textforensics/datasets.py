@@ -82,6 +82,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -2402,7 +2403,8 @@ def read_sample_cache(
     else:
         declared_rows = None
     rows: list[NormalizedRow] = []
-    for line in raw.decode("utf-8").split("\n"):
+    for encoded_line in BytesIO(raw):
+        line = encoded_line.decode("utf-8")
         if not line.strip():
             continue
         data = json.loads(line)
