@@ -165,6 +165,18 @@ for comparison retains its state, observation list, and alerts after
 later measurements and reads. The health score and the list of checks
 awaiting observations share one freshness cutoff per report.
 
+| Check | Warning | Critical |
+| --- | ---: | ---: |
+| Latency P95 | At least 3 seconds | At least 10 seconds |
+| Error rate | At least 5% | At least 10% |
+| Score entropy ratio | At most 0.5 | At most 0.3 |
+| Request throughput | Below 0.5 requests per second | At most 0.1 requests per second |
+
+Critical thresholds take precedence. The latency check uses the largest
+sample until there are at least 20 measurements. The monitor marks health
+`unknown` when no check has enough fresh measurements. A `healthy` report
+can still list checks awaiting observations.
+
 ## Trust Map threading
 
 Pass the result of `probe_runs.summarize_longitudinal` as `longitudinal`

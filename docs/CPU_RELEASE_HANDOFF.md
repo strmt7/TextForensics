@@ -28,17 +28,20 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 service inventory checkpoint passed 7,648 CPU tests and
-8,753 subtests with five Windows or optional-tool skips. Its installed
-matrix covered wheels on Python 3.11–3.15 and a source install on
-Python 3.12. All 18 schemas were present, strict package metadata passed,
-and two clean builds produced identical wheel and source archive bytes.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/2c53d43d92849e71cbb4d1a2382fa128fe20545c)
+The December 3 live health checkpoint passed 7,653 CPU tests and 8,703
+subtests with five Windows or optional-tool skips. Its installed matrix
+covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
+All six validated the live health scenarios and 13 guide examples. All
+18 schemas passed validation, strict package metadata passed, and two
+clean builds produced identical wheel and source archive bytes. The local
+release verifier passed the selected lint, golden, scan, and bundle gates.
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/b239ca529b5f3a25894ec6f10325eb9971a3fed1)
 
-The later registry and planning documentation checkpoint also produced
-byte-identical distributions. Its six installed variants ran all 13
-guide examples, and Sphinx built with warnings treated as errors.
-[Verified documentation revision](https://github.com/strmt7/TextForensics/commit/0a6718cae72d702db093a029dadecf29eba33d8a)
+The formatting follow-up passed all 33 claims and regenerated the report
+card byte for byte. Every installed package from the later CPU checkpoint
+reproduced the four OpAI-Bench assessment files byte for byte. All four
+retained `criteria_not_met`.
+[Verified claims revision](https://github.com/strmt7/TextForensics/commit/9de46a2b8ff35a820b1359485e6ba2a9c7f8004a) · [Evidence report card](evidence/report-card.md)
 
 ### Archive publication qualification
 
@@ -177,7 +180,35 @@ high-latency observations and reproduced its previous mutation into a
 critical report. The current report calculates its state and insufficient
 data markers from the same observation cutoff. The focused suites passed
 454 tests and 8,128 subtests. A fixed-clock check covers an observation
-at the freshness boundary.
+at the freshness boundary. The earlier full run revealed a test asserting
+membership in the removed private report cache. The test now checks the
+public snapshot for an unobserved detector, and all 48 detector-health
+tests passed after the update.
+
+One remaining live health issue affects the high-level result recorder.
+It evaluates checks after each of four writes for a result with a score.
+In a synthetic call, the latency alert callback observed only the latency
+measurement. The eventual report also contained the score, error flag,
+and request observation.
+
+A local simulation deferred evaluation until the result's four writes
+completed. Across five interleaved runs of 256 results with a 128-point
+history, the median fell from 0.24624 to 0.05617 seconds. The final state
+and retained series lengths agreed in this synthetic workload. The
+simulation measures the cost of the repeated checks.
+
+1. Validate the measurements for one result and resolve its observation
+   time before updating retained history.
+2. Record its latency, available score, error flag, and request together.
+   Keep the single-measurement methods available for callers that supply
+   observations separately.
+3. Evaluate the checks once after the complete write. Exercise a callback
+   that reads the report and one that raises. Verify complete observations,
+   bounded history, and the correct alert transition sequence in both cases.
+4. Compare the resulting state, alert rates, and processing time on the
+   same recorded event history. Retain the distinction between operational
+   health and the validity of detector evidence.
+[High-level result recorder](../src/textforensics/observatory.py)
 
 ### Detector catalog and HTTP API
 
@@ -190,7 +221,8 @@ identical data for the stable installed adapters. On CPython 3.12.3, the
 median fell from 0.38922 seconds to 0.19406 seconds in that local workload.
 The HTTP route contracts now appear in the generated OpenAPI schema.
 The installed CPython 3.12 wheel verified one discovery per catalog
-through the CLI, HTTP and browser routes, and MCP.
+through the CLI, HTTP and browser routes, and MCP. That revision passed
+7,648 CPU tests and 8,753 subtests with five skips.
 [HTTP application example](OPERATIONS.md#create-the-http-app-in-python)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
@@ -1930,13 +1962,13 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 307 local links and headings. The
+The active Markdown audit checked 310 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 404 tracked
-Python files with 277,135 lines. It also checked 121 JSON files, one JSONL
+Python files with 277,144 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.

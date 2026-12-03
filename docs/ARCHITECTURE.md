@@ -110,6 +110,7 @@ controls.
 | Review | Join observations, applicability and limitations in a forensic bundle. On request, analyze score sensitivity or inspect boundaries. | `report`, `explain`, `semantic`, `mixed_origin`, `sentence_boundaries` |
 | Longitudinal monitoring | Compare paired snapshots and track versioned probe runs. | `observatory`, `probe_runs`, `probe_metrics` |
 | Runtime diagnostics | Sample host readiness and application measurements for local monitoring. | `diagnostics` |
+| Detector operations | Track adapter discovery status and observations from individual detector calls. | `detectors`, `observatory` |
 | Case portability | Export the report and its replay context, and check JSON or archives on another installation. | `casefile`, `bundle`, `verify` |
 | Interfaces | Connect Python, command-line, HTTP, MCP and browser workflows to the same analysis and evidence layers. | `cli`, `api`, `mcp_tools`, `mcp_server`, `web_ui` |
 
@@ -322,6 +323,13 @@ sample. Standalone metrics calls take a fresh sample and can export JSON
 or Prometheus text. Detector coverage and scientific operating points
 come from the evidence and calibration layers.
 [Runtime diagnostics example](PYTHON_API.md#record-local-diagnostics-and-export-metrics)
+
+For application-level monitoring, `DetectorHealthMonitor` keeps bounded
+histories of latency, errors, request times, and scores. Each read produces
+a report with its own state and observation history. The detector catalog
+collects adapter identities and plugin-loading health in one discovery for
+the CLI, HTTP and browser routes, and MCP.
+[Live detector health](OBSERVATORY.md#monitor-live-detector-health) · [HTTP detector catalog](OPERATIONS.md#create-the-http-app-in-python)
 
 ## 2. Data Flow
 
