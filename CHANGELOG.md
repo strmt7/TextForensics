@@ -162,6 +162,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Drift snapshot readers reject non-object input and stores with non-list
+  snapshot collections through the regular input-error path.
 - Plain bundle packing stages both output files and restores the previous
   archive if the companion manifest cannot be published. Writers for the
   same destination use a persistent lock file.

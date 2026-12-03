@@ -90,3 +90,35 @@ Preserve the exact inputs, proof, and evaluation counts with the result.
 A held-out mode records how the split was checked. Performance claims
 also need sufficient observations for the cases and regimes being reported.
 [Held-out threshold workflow](CALIBRATION.md) · [Dataset fingerprints](BENCHMARKING.md#dataset-fingerprints)
+
+## Compare two drift snapshots
+
+The observatory compares repeated measurements on the same probe corpus.
+The snapshot records use probe identifiers and text digests so an exported
+snapshot can be linked back to a corpus held separately.
+
+```python
+from pathlib import Path
+
+from textforensics import BuiltinHeuristicDetector, DriftObservatory
+
+corpus = [
+    {"id": "meeting", "text": "The committee reviewed the updated maintenance schedule."},
+    {"id": "delivery", "text": "The delivery team confirmed the new loading instructions."},
+]
+observatory = DriftObservatory(corpus=corpus)
+detectors = [BuiltinHeuristicDetector()]
+baseline = observatory.take_snapshot(detectors=detectors, snapshot_id="baseline")
+current = observatory.take_snapshot(detectors=detectors, snapshot_id="current")
+
+report = observatory.compare_snapshots(baseline, current)
+assert report["detectors"][0]["comparable_samples"] == len(corpus)
+observatory.save_snapshots(Path("artifacts") / "drift-snapshots.json")
+```
+
+Each call to `take_snapshot` records its result in memory. Use
+`save_snapshots` to persist the store and `load_snapshots` to import it
+against the original corpus. Compare snapshots from the same probe set and
+inspect the report's coverage and claim eligibility before interpreting a
+change as drift.
+[Drift observatory](OBSERVATORY.md)

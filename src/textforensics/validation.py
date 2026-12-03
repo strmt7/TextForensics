@@ -212,9 +212,18 @@ def _sha256_payload(payload: Any) -> str:
 def default_next_revalidation_due(
     run_date: date | datetime | str, *, days: int = DEFAULT_REVALIDATION_DAYS
 ) -> str:
-    """Return the default ``next_revalidation_due`` date for a run date.
+    """Calculate the default revalidation date for a recorded run.
 
-    The default is run date + 90 days, matching the U7 90-day staleness rule.
+    Args:
+        run_date: Run date as a date, datetime, or ISO date string.
+        days: Number of days to add to the run date.
+
+    Returns:
+        The revalidation due date in ISO format.
+
+    Raises:
+        ValidationError: The run date is invalid or the interval is below
+            one day.
     """
     if isinstance(run_date, datetime):
         base = run_date.date()
@@ -1064,13 +1073,14 @@ def _lookup(payload: Mapping[str, Any], dotted: str) -> Any:
 
 
 def missing_mandatory_fields(record: Mapping[str, Any] | ValidationRecord) -> list[str]:
-    """Return mandatory-for-supported fields missing or null in a record.
+    """Identify absent fields required for supported validation evidence.
 
-    An empty list means the record is eligible for ``supported`` effective
-    status on completeness grounds (staleness and contamination are
-    evaluated separately by :func:`effective_status`). A zero sample count
-    is a value, not a missing field; an empty list counts as missing only
-    for the fields whose schema requires at least one entry.
+    Args:
+        record: A validation record or its serialized mapping.
+
+    Returns:
+        Field paths for missing or null values and empty lists that require
+        entries. A recorded zero is a value.
     """
     payload = record.to_dict() if isinstance(record, ValidationRecord) else record
     if not isinstance(payload, Mapping):
@@ -1524,14 +1534,17 @@ def _structure_issues(payload: Any) -> list[str]:
 
 
 def validate_record(record_dict: Mapping[str, Any]) -> list[str]:
-    """Return validation issues for a record dict (empty when valid).
+    """Check a serialized validation record for structural and coverage issues.
 
-    Issues cover structural checks (types, enums, hex formats, required
-    fields — including the registration-blocking licence and contamination
-    flag) and the partial cap: every missing mandatory-for-supported field
-    is reported as ``missing mandatory field for supported status: <path>``.
-    A record with only cap issues is loadable; its effective status is
-    capped at ``partial`` by :func:`effective_status`.
+    Some incomplete records can be loaded and contribute partial evidence.
+    The returned issues distinguish those missing coverage fields from
+    structural errors.
+
+    Args:
+        record_dict: A validation record represented as a mapping.
+
+    Returns:
+        A list of diagnostics, empty when all checked fields are valid.
     """
     if not isinstance(record_dict, Mapping):
         return ["record must be a JSON object."]
@@ -1579,16 +1592,19 @@ def effective_status(
     detector_version: str,
     now: datetime | str | None = None,
 ) -> str:
-    """Compute the effective status of a record.
+    """Evaluate the current status of a validation record.
 
-    ``stale`` when the caller's detector version differs from the record's,
-    when ``now`` is past ``limits.next_revalidation_due``, or when
-    ``limits.demoted_by`` is set. Otherwise the stored status after the
-    partial cap: a stored ``supported`` with missing mandatory-for-supported
-    fields is capped at ``partial``. ``now`` accepts a datetime or an ISO
-    string and defaults to the current UTC time. A record whose freshness
-    cannot be established (missing or unparsable due date, version
-    mismatch) is ``stale`` — fail-closed.
+    Args:
+        record: A validation record or its serialized mapping.
+        detector_version: Detector version being assessed.
+        now: Assessment time as a datetime or ISO string. The default is
+            current UTC time.
+
+    Returns:
+        The effective status at the assessment time. Expired, demoted,
+        or version-mismatched records are stale. Incomplete supported
+        records are capped at partial. Records dated after the assessment
+        are unknown.
     """
     payload = record.to_dict() if isinstance(record, ValidationRecord) else record
     if not isinstance(payload, Mapping):
@@ -1627,11 +1643,14 @@ def effective_status(
 
 
 def contamination_label(record: Mapping[str, Any] | ValidationRecord) -> str | None:
-    """Return the contamination label for a record, or None when clean.
+    """Describe the recorded split contamination status.
 
-    ``yes`` yields ``"contaminated — do not report as generalisation"``;
-    ``unknown`` (or a missing flag, treated fail-closed as unknown) yields
-    a caution label; ``no`` yields None.
+    Args:
+        record: A validation record or its serialized mapping.
+
+    Returns:
+        The label for contaminated or unresolved splits. A clean split
+        returns ``None``.
     """
     payload = record.to_dict() if isinstance(record, ValidationRecord) else record
     flag = None
@@ -2643,49 +2662,32 @@ def derive_trust_map(
     longitudinal: Mapping[str, Any] | None = None,
     derivation_schema: str = VALIDATION_DERIVATION_SCHEMA,
 ) -> TrustMap:
-    """Derive a Trust Map v3 for one input condition set from U1 records.
+    """Derive a Trust Map v3 for an input and one detector version.
 
-    The 8 evidence dimensions are derived from ``registry`` records for
-    ``detector_id`` ONLY — the v1 ``EvidenceRegistry`` is never consulted.
-    A dimension is ``supported`` only when a regime-matching record has
-    effective status ``supported`` (computed with the CURRENT
-    ``detector_version`` and ``now``, never trusted from the stored
-    status), n_human >= 100 and n_ai >= 100, contamination_flag
-    ``"no"``, split_role ``"test"`` (the approved held-out role), and a
-    verifying record signature. Contamination ``"yes"``/``"unknown"``
-    and contested records cap at ``partial``.
-    ``human_false_positive_evidence`` additionally requires, for every
-    required slice of every supporting record, an ``fpr_native`` metric
-    with CI whose upper bound meets ``fpr_ceiling``; the reported
-    statistic is the WORST (largest) upper bound, never the best, and
-    any other fresh matching record that passes every non-FPR blocker
-    but fails the FPR gate vetoes support.
-    ``temporal_version_stability`` caps at ``partial``
-    from a single snapshot, unless ``longitudinal`` (U3 probe-run
-    evidence, see ``probe_runs.summarize_longitudinal``) shows at least
-    ``MIN_CLEAN_FULL_RUNS_FOR_TEMPORAL_SUPPORT`` consecutive clean
-    full-corpus runs at this detector version — then, and only then,
-    may it be ``supported``. An active U3 watch (``longitudinal``'s
-    ``watch``) is surfaced on the temporal dimension's ``observed``
-    (``u3_watch``) and in the map limitations; it never changes a state
-    by itself. The 2 live dimensions reuse trust.py's private helpers
-    private helpers when ``predictions``/``robustness`` observations are
-    supplied, else they are ``unknown`` with a reason.
+    Supporting records must match the input regime and detector identity.
+    They also need the required held-out measurements, evidence integrity,
+    and sufficient human and AI observations. The human false-positive
+    dimension uses the largest required confidence upper bound.
+    Temporal support uses qualifying longitudinal probe runs.
 
-    Input editing regimes are mapped onto the record vocabulary as
-    machine_only/human_only -> raw, machine_then_human_edited ->
-    human-edited, human_then_machine_edited -> human-then-LLM-edited,
-    machine_then_machine_paraphrased -> paraphrased, mixed -> mixed-origin,
-    unknown -> unknown. Records with ``LLM-edited`` or
-    ``humanised`` regimes are stored but not auto-matched by this engine
-    (documented limitation).
+    Args:
+        conditions: Conditions of the analyzed input.
+        registry: Validation registry containing the detector's records.
+        detector_id: Identifier of the detector being assessed.
+        detector_version: Observed detector version to match.
+        now: Time at which to assess record freshness and probe evidence.
+        fpr_ceiling: Human false-positive upper bound required for support.
+        predictions: Detector observations used for the live dimensions.
+        robustness: Benign-transformation observations used for stability.
+        failure_count: Number of failed detector executions.
+        longitudinal: Probe-run summary for temporal coverage, when
+            available.
+        derivation_schema: Derivation contract used by this report. Use the
+            recorded contract when replaying an archived case.
 
-    Overall is ``strong`` iff all 10 dimensions are supported,
-    ``insufficient`` iff language or text_length is out_of_scope or no
-    dimension is supported or partial, else ``mixed``. Because temporal
-    stability caps at partial from a single snapshot, a v3 map derived
-    from U1 records alone is at most ``mixed`` until U3 supplies
-    longitudinal evidence.
+    Returns:
+        The Trust Map with effective coverage states, evidence references,
+        and a record of the assessment context.
     """
     if not isinstance(conditions, InputConditions):
         raise TypeError("conditions must be an InputConditions instance.")
@@ -3023,10 +3025,24 @@ def derive_trust_map(
 
 
 def load_validation_registry(path: str | Path, *, verify_id: bool = True) -> ValidationRegistry:
+    """Load a versioned validation registry from disk.
+
+    Args:
+        path: Path to the serialized registry.
+        verify_id: Recompute and compare the registry's stored identifier.
+
+    Returns:
+        The loaded validation registry.
+    """
     return ValidationRegistry.load(path, verify_id=verify_id)
 
 
 def empty_validation_registry() -> ValidationRegistry:
+    """Create an empty registry for validation assessments.
+
+    Returns:
+        A registry with no records and a fixed creation timestamp.
+    """
     return ValidationRegistry((), created_at_utc="1970-01-01T00:00:00+00:00")
 
 

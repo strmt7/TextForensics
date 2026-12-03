@@ -767,6 +767,27 @@ class DriftObservatory:
         calibration_shift_threshold: float = 0.05,
         human_fpr_increase_threshold: float = 0.05,
     ) -> None:
+        """Set up longitudinal tracking for a fixed probe corpus.
+
+        Args:
+            corpus_path: Path to a UTF-8 JSON probe corpus.
+            corpus: In-memory corpus object or sequence of probe samples.
+                Supply either this or ``corpus_path``.
+            min_samples_for_drift_claim: Minimum comparable observations
+                required for a detector drift claim.
+            min_slice_samples: Minimum observations required in a slice.
+            score_shift_threshold: Native score mean-shift cutoff.
+            verdict_flip_rate_threshold: Cutoff for the fraction of changed
+                categorical verdicts.
+            calibration_shift_threshold: Cutoff for a shift in the
+                detector's calibrated output.
+            human_fpr_increase_threshold: Minimum increase in human
+                false-positive rate flagged in a comparable slice.
+
+        Raises:
+            ValueError: The corpus or sample count settings are invalid.
+            OSError: The corpus file cannot be read.
+        """
         if corpus_path is not None and corpus is not None:
             raise ValueError("Provide either corpus_path or corpus, not both.")
         if min_samples_for_drift_claim < 1:
@@ -1037,6 +1058,26 @@ class DriftObservatory:
         label: str | None = None,
         detector_ids: Sequence[str] | None = None,
     ) -> dict[str, Any]:
+        """Add a snapshot from observations already collected for the corpus.
+
+        Args:
+            observations: Observations identified by probe sample and
+                detector.
+            failures: Any recorded detector failures for the same corpus.
+            taken_at: Optional timestamp to record for the snapshot.
+            snapshot_id: Optional identifier, generated when omitted.
+            label: Optional operator label.
+            detector_ids: Optional list of selected detectors. The recorded
+                observations supply the defaults.
+
+        Returns:
+            The stored snapshot mapping with normalized observations,
+            failures, and the corpus fingerprint.
+
+        Raises:
+            ValueError: An observation or failure cannot be linked to
+                the loaded corpus or has an invalid value.
+        """
         records = [self._normalize_observation(observation) for observation in observations]
         normalized_failures = [self._normalize_failure(failure) for failure in (failures or [])]
         snapshot_detector_ids = (
@@ -1075,6 +1116,28 @@ class DriftObservatory:
         execution_policy: ExecutionPolicy | None = None,
         cancellation: CancellationToken | None = None,
     ) -> dict[str, Any]:
+        """Run detectors on the loaded probe corpus and store the results.
+
+        Args:
+            detectors: Detector instances to run. The default comes from
+                the configured registry.
+            detector_ids: Optional selection of detector identifiers.
+            allow_remote: Use the legacy opt-in for selected remote
+                detectors when no execution policy is supplied.
+            taken_at: Optional timestamp to record for the snapshot.
+            snapshot_id: Optional identifier, generated when omitted.
+            label: Optional operator label.
+            execution_policy: Detector execution policy.
+            cancellation: Optional cooperative cancellation token.
+
+        Returns:
+            A snapshot with observations, recorded execution failures, and
+            any detectors skipped by policy.
+
+        Raises:
+            ValueError: A selected probe lacks the text required to
+                execute its detector.
+        """
         # S08 / IF-03: the canonical stop gate runs before any execution
         # and between sample/detector operations. A stop raises
         # EmergencyStopError — an explicit terminal/incomplete condition,
@@ -1181,6 +1244,18 @@ class DriftObservatory:
         return snapshot
 
     def add_snapshot(self, snapshot: Mapping[str, Any]) -> dict[str, Any]:
+        """Validate and store a previously recorded snapshot.
+
+        Args:
+            snapshot: Snapshot mapping to link with the loaded corpus.
+
+        Returns:
+            The normalized copy appended to the in-memory snapshot store.
+
+        Raises:
+            ValueError: The snapshot schema, records, or corpus link is
+                invalid.
+        """
         # S05: an imported snapshot is validated against this
         # observatory's corpus before it is stored — foreign sample
         # IDs, changed text hashes, duplicates and bad counts are
@@ -1190,6 +1265,16 @@ class DriftObservatory:
         return stored
 
     def save_snapshots(self, path: str | Path) -> None:
+        """Write the in-memory snapshot store as UTF-8 JSON.
+
+        Args:
+            path: Destination for the complete store.
+
+        Raises:
+            OSError: The store cannot be staged or written.
+            ValueError: A stored value cannot be represented in the store's
+                JSON format.
+        """
         payload = {
             "schema": DRIFT_SNAPSHOT_STORE_SCHEMA,
             "snapshots": self.snapshots,
@@ -1209,7 +1294,26 @@ class DriftObservatory:
         replace: bool = True,
         expected_corpus_sha256: str | None = None,
     ) -> list[dict[str, Any]]:
+        """Read and validate a snapshot store against the loaded corpus.
+
+        Args:
+            path: Path to a single snapshot or a snapshot store.
+            replace: Replace the in-memory snapshots. Set to false to append
+                the loaded snapshots.
+            expected_corpus_sha256: Optional additional corpus digest
+                requirement.
+
+        Returns:
+            The complete in-memory snapshot list after loading.
+
+        Raises:
+            ValueError: The file's shape, schema, corpus link, or record
+                contents are invalid.
+            OSError: The file cannot be read.
+        """
         data = strict_json_loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Drift snapshot input must be a JSON object.")
         if data.get("schema") == DRIFT_SNAPSHOT_STORE_SCHEMA:
             snapshots = data.get("snapshots", [])
         elif data.get("schema") == DRIFT_SNAPSHOT_SCHEMA:
@@ -1241,11 +1345,30 @@ class DriftObservatory:
 
     @staticmethod
     def read_snapshot_file(path: str | Path) -> dict[str, Any]:
+        """Read one snapshot and check its record structure.
+
+        Args:
+            path: Path to a snapshot file or a store containing exactly
+                one snapshot.
+
+        Returns:
+            The snapshot mapping. Use an observatory with the original
+            probe corpus to check its corpus linkage.
+
+        Raises:
+            ValueError: The file's shape or schema is invalid or it does
+                not contain exactly one snapshot.
+            OSError: The file cannot be read.
+        """
         # S10: strict parse — a NaN token in a snapshot file is not
         # valid JSON and must be rejected, not silently loaded.
         data = strict_json_loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Drift snapshot input must be a JSON object.")
         if data.get("schema") == DRIFT_SNAPSHOT_STORE_SCHEMA:
             snapshots = data.get("snapshots", [])
+            if not isinstance(snapshots, list):
+                raise ValueError("Drift snapshot store snapshots must be a list.")
             if len(snapshots) != 1:
                 raise ValueError(
                     "Snapshot file must contain exactly one snapshot; use drift report for stores."
@@ -1343,6 +1466,20 @@ class DriftObservatory:
     def compare_snapshots(
         self, baseline: Mapping[str, Any], current: Mapping[str, Any]
     ) -> dict[str, Any]:
+        """Compare two detector snapshots over the same probe corpus.
+
+        Args:
+            baseline: Earlier snapshot mapping.
+            current: Snapshot to compare with the baseline.
+
+        Returns:
+            A report with detector comparisons, probe coverage, and an
+            overall status. Different corpus digests produce a corpus
+            mismatch report.
+
+        Raises:
+            ValueError: A snapshot schema or record is invalid.
+        """
         self._validate_snapshot_schema(baseline)
         self._validate_snapshot_schema(current)
         baseline_dict = dict(baseline)

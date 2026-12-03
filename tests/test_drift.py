@@ -468,8 +468,28 @@ class SnapshotCreationTests(unittest.TestCase):
             read = DriftObservatory.read_snapshot_file(path)
             self.assertEqual(read["snapshot_id"], "file-test")
 
+    # ─── snapshot comparison ────────────────────────────────────────
 
-# ─── snapshot comparison ────────────────────────────────────────
+    def test_snapshot_readers_reject_non_object_and_non_list_stores(self):
+        observatory = DriftObservatory()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "snapshot.json"
+            examples = (
+                ([], "must be a JSON object"),
+                (
+                    {"schema": "textforensics.drift-snapshot-store/v1", "snapshots": {"a": {}}},
+                    "snapshots must be a list",
+                ),
+            )
+            for payload, message in examples:
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                for reader in (observatory.load_snapshots, observatory.read_snapshot_file):
+                    with (
+                        self.subTest(reader=reader.__name__, payload=payload),
+                        self.assertRaisesRegex(ValueError, message),
+                    ):
+                        reader(path)
+            self.assertEqual(observatory.snapshots, [])
 
 
 class SnapshotComparisonTests(unittest.TestCase):

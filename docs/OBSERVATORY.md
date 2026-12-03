@@ -217,6 +217,11 @@ command can publish and read ordinary run history without a registry. Use
 `--registry FILE` to apply a Tier-1 demotion, or use `--dry-run` to inspect
 the alert before choosing a registry.
 
+The Python interface can record observations and compare snapshots
+without invoking the CLI. Keep the two snapshots with their original
+probe corpus so their records can be linked precisely.
+[Python snapshot example](PYTHON_API.md#compare-two-drift-snapshots)
+
 ### Saving drift output
 
 Use a separate output file when saving a snapshot or a report. `snapshot`,

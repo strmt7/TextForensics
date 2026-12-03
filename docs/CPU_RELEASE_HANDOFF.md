@@ -1657,7 +1657,18 @@ Python API guide adds a fitted-threshold example with its fit fingerprint
 and sample-and-group proof. The Trust Model guide explains v2 and v3
 states, evidence eligibility, native false-positive measurements, and
 the separate legacy capability view.
-[Calibration](CALIBRATION.md) · [Trust Model](TRUST_MODEL.md)
+The clean CPU suite passed 7,621 tests and 8,743 subtests with five skips.
+All six installs ran the bundle, split fingerprint, threshold evaluation,
+and Trust Map examples.
+[Second documentation revision](https://github.com/strmt7/TextForensics/commit/4698adc2943b7453b49468377393e2d2225962d9) · [Calibration](CALIBRATION.md) · [Trust Model](TRUST_MODEL.md)
+
+The observatory and validation pass documents 16 function and method
+contracts, including snapshot storage, comparison, and record freshness.
+The Python guide runs a two-snapshot comparison on a synthetic corpus.
+A valid JSON array supplied as a snapshot now produces the regular CLI
+input-error exit code and leaves the selected output unwritten. Stores
+with a non-list snapshot collection fail the same shape check.
+[Python snapshot example](PYTHON_API.md#compare-two-drift-snapshots)
 
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style
