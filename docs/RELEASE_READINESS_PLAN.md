@@ -1,14 +1,14 @@
 # Release-readiness implementation plan
 
-Baseline: `5ea804c3bcfeaa333ae7d346ee6400ea434e5fdb` . Prepared and checked
-2026-11-10. **Nothing below has been implemented by the audit commit. Do not
-tag, publish, create a release, push a container, or promote a package while
-executing this plan.**
+This is the November 10, 2026 audit implementation plan for baseline
+`5ea804c3bcfeaa333ae7d346ee6400ea434e5fdb`. The current CPU handoff records
+which work shipped, which checks passed, and which decisions remain open.
+Publication requires the owner's authorization.
+[Current implementation checkpoint](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 
-Read [the audit](audits/2026-11-10/README.md), its five detailed reports, [the
-finding register](audits/2026-11-10/findings.json), and [the
-handover](HANDOVER.md) first. Earlier roadmaps remain historical context; this
-plan governs the newly demonstrated release blockers.
+Use the dated audit reports and finding register to trace the original
+observations, proposed repairs, and acceptance criteria.
+[November audit](audits/2026-11-10/README.md) · [Finding register](audits/2026-11-10/findings.json) · [Handover](HANDOVER.md)
 
 ## Definition of the target
 
