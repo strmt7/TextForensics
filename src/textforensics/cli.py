@@ -344,7 +344,7 @@ def _local_evidence_options(
             raise ValueError("Choose --evidence-config or individual evidence paths.")
         context = load_evidence_context(args.evidence_config)
         if output:
-            _check_output_path(output, *context.input_paths, label="report")
+            _check_output_path(output, *context.input_paths, label=args.command)
         if replay:
             return context.replay_options()
         return {**context.report_options(), **creation}
@@ -389,7 +389,16 @@ def _report_evidence_options(
     if not args.validation_registry:
         if args.validation_detector:
             raise ValueError("--validation-detector requires --validation-registry.")
-        return {**_local_evidence_options(args, output=output), **_validation_options(args)}
+        evidence = {**_local_evidence_options(args, output=output), **_validation_options(args)}
+        if output and evidence.get("verify_evidence"):
+            root = Path(evidence["evidence_root"])
+            paths = (
+                root / path
+                for record in evidence["registry"].records
+                for path in (record.benchmark.artifact_path, record.provenance.run_artifact_path)
+            )
+            _check_output_path(output, *paths, label=args.command)
+        return evidence
     if any(
         value is not None
         for value in (
@@ -2214,9 +2223,7 @@ def _run_localize(args: argparse.Namespace, settings: Settings) -> int:
     return EXIT_OK
 
 
-def _run_report(args: argparse.Namespace, settings: Settings) -> int:
-    if args.from_bundle is not None:
-        return _render_saved_report(args)
+def _check_analysis_inputs(args: argparse.Namespace) -> None:
     _check_output_path(
         args.output,
         args.file,
@@ -2227,20 +2234,18 @@ def _run_report(args: argparse.Namespace, settings: Settings) -> int:
         args.evidence_config,
         args.evidence_registry,
         *(args.evidence_split or ()),
-        label="report",
+        label=args.command,
     )
+
+
+def _run_report(args: argparse.Namespace, settings: Settings) -> int:
+    if args.from_bundle is not None:
+        return _render_saved_report(args)
+    _check_analysis_inputs(args)
     text = _read_text(args.file, settings, text=args.text)
     policy = _policy_for_cli(args, settings)
     conditions = _read_declared_conditions(args.declared_conditions)
     evidence = _report_evidence_options(args, output=args.output)
-    if args.output and evidence.get("verify_evidence"):
-        root = Path(evidence["evidence_root"])
-        paths = (
-            root / path
-            for record in evidence["registry"].records
-            for path in (record.benchmark.artifact_path, record.provenance.run_artifact_path)
-        )
-        _check_output_path(args.output, *paths, label="report")
     bundle = build_forensic_bundle(
         text,
         ledger_path=args.ledger,
@@ -2542,6 +2547,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         if args.case_command == "export":
             if (args.signing_key is not None or args.timestamp_url is not None) and (not args.seal):
                 raise ValueError("--signing-key and --timestamp-url require --seal")
+            _check_analysis_inputs(args)
             signing_seed: bytes | None = None
             signer: dict[str, Any] | None = None
             if args.signing_key is not None:
@@ -2552,7 +2558,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 key = load_sealing_key(args.signing_key)
                 signing_seed = base64.b64decode(key["seed_b64"])
                 signer = {"identity": key["identity"], "role": key["role"]}
-            evidence = _report_evidence_options(args)
+            evidence = _report_evidence_options(args, output=args.output)
             bundle = build_forensic_bundle(
                 _read_text(args.file, settings, text=args.text),
                 ledger_path=args.ledger,

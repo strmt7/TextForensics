@@ -17,6 +17,7 @@ import tarfile
 import zipfile
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from os.path import samestat
 from pathlib import Path
 from typing import Any
 
@@ -133,26 +134,37 @@ def _detect_format(output_path: str | Path) -> str:
     )
 
 
-def _collect_files(case_file_path: str | Path) -> dict[str, bytes]:
+def _collect_files(case_file_path: str | Path, outputs: tuple[Path, Path]) -> dict[str, bytes]:
     """Read a single case-file or a directory and return path->bytes mapping.
 
     When *case_file_path* is a directory, all files are collected recursively
     using sorted relative paths for determinism.
     """
     source = Path(case_file_path)
-    files: dict[str, bytes] = {}
-
-    if source.is_file():
-        rel = source.name
-        files[rel] = source.read_bytes()
-    elif source.is_dir():
-        for child in sorted(source.rglob("*")):
-            if child.is_file():
-                rel = str(child.relative_to(source))
-                files[rel] = child.read_bytes()
-    else:
+    is_directory = source.is_dir()
+    if not is_directory and not source.is_file():
         raise FileNotFoundError(f"Case file or directory not found: {source}")
 
+    root = source.resolve()
+    destinations = {path.resolve() for path in outputs}
+    requested_paths = {path.parent.resolve() / path.name for path in outputs}
+    if any(path.is_relative_to(root) for path in destinations.union(requested_paths)):
+        raise ValueError("Choose bundle archive and manifest locations outside the source.")
+
+    existing = [path.stat() for path in destinations if path.is_file()]
+    relative_root = source if is_directory else source.parent
+    children = sorted(source.rglob("*")) if is_directory else [source]
+    files: dict[str, bytes] = {}
+    for child in children:
+        if not child.is_file():
+            continue
+        if existing:
+            child_stat = child.stat()
+            if any(samestat(child_stat, output_stat) for output_stat in existing):
+                raise ValueError(
+                    "Choose bundle archive and manifest locations distinct from the inputs."
+                )
+        files[str(child.relative_to(relative_root))] = child.read_bytes()
     return files
 
 
@@ -237,7 +249,9 @@ def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleMa
     separately.
     """
     fmt = _detect_format(output_path)
-    files = _collect_files(case_file_path)
+    target = Path(output_path)
+    manifest_path = target.with_name(target.name + ".manifest.json")
+    files = _collect_files(case_file_path, (target, manifest_path))
 
     if not files:
         raise ValueError("No files found to bundle.")
@@ -258,7 +272,7 @@ def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleMa
     archive_bytes = _create_archive(files, output_path, fmt)
     archive_digest = _sha256(archive_bytes)
 
-    bundle_filename = Path(output_path).name
+    bundle_filename = target.name
     manifest = BundleManifest(
         schema=BUNDLE_SCHEMA,
         created_at=datetime.now(UTC).isoformat(),
@@ -273,7 +287,6 @@ def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleMa
     # with autocrlf on, so the manifest file bytes would differ per
     # host for the same bundle. The manifest carries the archive
     # digest; its bytes must be the same LF bytes everywhere.
-    manifest_path = Path(output_path).with_name(bundle_filename + ".manifest.json")
     atomic_write_bytes(
         manifest_path,
         (json.dumps(manifest.to_dict(), indent=2, ensure_ascii=False) + "\n").encode("utf-8"),

@@ -135,6 +135,7 @@ class CliTests(unittest.TestCase):
                 )
             cases = [
                 (["report", "--file", str(draft)], draft),
+                (["case", "export", "--file", str(draft)], draft),
                 (["mixed-origin", "--file", str(draft), "--no-adversarial"], draft),
                 (["calibrate", str(fit)], fit),
                 (["fingerprint", str(fit), "--name", "fixture"], fit),

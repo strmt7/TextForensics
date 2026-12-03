@@ -167,6 +167,34 @@ class SingleFileBundleTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 pack_bundle(Path(tmp) / "no_such_file.json", output)
 
+    def test_pack_refuses_to_replace_source_with_archive_or_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "bundle.zip"
+            sidecar = archive.with_name(archive.name + ".manifest.json")
+            for source in (archive, sidecar):
+                with self.subTest(source=source):
+                    source.write_bytes(b"Original input")
+                    with self.assertRaisesRegex(ValueError, "outside the source"):
+                        pack_bundle(source, archive)
+                    self.assertEqual(source.read_bytes(), b"Original input")
+                    source.unlink()
+            self.assertFalse(archive.exists())
+            self.assertFalse(sidecar.exists())
+
+    def test_pack_refuses_to_truncate_a_hard_link_to_the_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = _make_case_file(Path(tmp))
+            original = source.read_bytes()
+            archive = Path(tmp) / "bundle.zip"
+            try:
+                archive.hardlink_to(source)
+            except OSError:
+                self.skipTest("hard links are unavailable on this filesystem")
+            with self.assertRaisesRegex(ValueError, "distinct from the inputs"):
+                pack_bundle(source, archive)
+            self.assertEqual(source.read_bytes(), original)
+            self.assertTrue(source.samefile(archive))
+
 
 class MultiFileBundleTests(unittest.TestCase):
     """Tests for packing directories with multiple files."""
@@ -196,6 +224,36 @@ class MultiFileBundleTests(unittest.TestCase):
             result = verify_bundle(output)
             self.assertTrue(result.valid)
             self.assertEqual(len(result.per_file_status), 3)
+
+    def test_pack_keeps_archive_outputs_outside_the_source_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case_dir = _make_multi_file_dir(root)
+            with self.assertRaisesRegex(ValueError, "outside the source"):
+                pack_bundle(case_dir, case_dir / "archive.zip")
+            self.assertFalse((case_dir / "archive.zip").exists())
+
+            archive = root / "archive.zip"
+            first = pack_bundle(case_dir, archive)
+            original = archive.read_bytes()
+            second = pack_bundle(case_dir, archive)
+            self.assertEqual(archive.read_bytes(), original)
+            self.assertEqual(second.per_file_digests, first.per_file_digests)
+
+    def test_pack_refuses_an_output_linked_from_inside_the_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case_dir = _make_multi_file_dir(root)
+            archive = root / "archive.zip"
+            archive.write_bytes(b"Original external input")
+            try:
+                (case_dir / "extra.txt").symlink_to(archive)
+            except OSError:
+                self.skipTest("symbolic links are unavailable on this filesystem")
+            with self.assertRaisesRegex(ValueError, "distinct from the inputs"):
+                pack_bundle(case_dir, archive)
+            self.assertEqual(archive.read_bytes(), b"Original external input")
+            self.assertFalse(archive.with_name(archive.name + ".manifest.json").exists())
 
 
 class TamperingTests(unittest.TestCase):

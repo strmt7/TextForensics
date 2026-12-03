@@ -52,7 +52,10 @@ def assert_assessment(bundle, configured):
     } == {r.evidence_id: r.evidence_id in proofs for r in registry.records}
 
 
-def test_report_rejects_output_to_configured_evidence(configured, monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize("command", [("report",), ("case", "export")])
+def test_analysis_rejects_output_to_configured_evidence(
+    configured, monkeypatch, tmp_path, capsys, command
+):
     from textforensics.cli import main
 
     config, _, _ = configured
@@ -63,7 +66,7 @@ def test_report_rejects_output_to_configured_evidence(configured, monkeypatch, t
     conditions.write_text(json.dumps(CONDITIONS), encoding="utf-8")
     inputs = (config, registry, fit, evaluation, run, conditions)
     original = {path: path.read_bytes() for path in inputs}
-    base = ["textforensics", "report", "--text", TEXT, "--declared-conditions", str(conditions)]
+    base = ["textforensics", *command, "--text", TEXT, "--declared-conditions", str(conditions)]
     direct = [
         "--evidence-registry",
         str(registry),
@@ -87,7 +90,7 @@ def test_report_rejects_output_to_configured_evidence(configured, monkeypatch, t
             assert {path: path.read_bytes() for path in inputs} == original
 
 
-def test_report_and_mixed_origin_protect_validation_inputs(monkeypatch, tmp_path, capsys):
+def test_analysis_commands_protect_validation_inputs(monkeypatch, tmp_path, capsys):
     from tests.test_validation_trustmap import make_record_dict, registry_of
     from textforensics.cli import main
 
@@ -118,6 +121,9 @@ def test_report_and_mixed_origin_protect_validation_inputs(monkeypatch, tmp_path
         (["report", "--evidence-config", str(config)], registry),
         (["report", "--evidence-config", str(config)], probes),
         (["report", "--validation-registry", str(registry)], registry),
+        (["case", "export", "--evidence-config", str(config)], registry),
+        (["case", "export", "--evidence-config", str(config)], probes),
+        (["case", "export", "--validation-registry", str(registry)], registry),
         (["mixed-origin", "--registry", str(registry), "--no-adversarial"], registry),
     )
     for options, destination in cases:
