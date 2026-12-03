@@ -124,6 +124,41 @@ categorical decision. [Findings of EMNLP, October 2026](https://aclanthology.org
    its uncertainty and withhold the supported verdict.
    [Calibration artifacts](CALIBRATION.md#42-evaluation-result)
 
+### Score shift in paired and grouped probe runs
+
+The two-sample KS distance describes the change in score distributions.
+Its conventional p-value assumes independent samples from continuous
+distributions. Repeated probe items have paired scores, and related
+items can share run effects. A paired randomization swaps the two run
+labels together for the unit whose labels are exchangeable.
+[SciPy two-sample KS](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html) · [SciPy paired randomization](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html)
+
+The synthetic comparison tested 200 runs per scenario. Each run has
+100 paired items across 20 independent source groups. Items share
+source-level locations and run offsets. The simulation changes the
+mean on the current run by zero or 0.35. It counts a breach when the KS
+distance is at least 0.10 and the one-slice p-value is below 0.05. Each
+sampled comparison uses 199 label assignments and includes the observed
+assignment in the p-value calculation.
+
+| Method | Zero-shift breaches | Shifted breaches |
+| --- | ---: | ---: |
+| Independent-sample approximation | 21 of 200 | 116 of 200 |
+| Swap labels independently within each item | 83 of 200 | 174 of 200 |
+| Swap labels together within each source group | 7 of 200 | 73 of 200 |
+
+The source-group swaps preserve the dependence built into this model.
+The experiment isolates the KS rule for one slice. Qualification
+requires frozen probes, prespecified drift scenarios, and the complete
+alert policy, including repeated-run decisions and the family of
+comparisons.
+
+```bash
+python scripts/reproduce_paired_score_shift.py
+```
+
+[Reproduction script](../scripts/reproduce_paired_score_shift.py) · [Paired probe implementation steps](CPU_RELEASE_HANDOFF.md#qualify-score-shift-alerts-for-paired-probes)
+
 ### Within-document localization
 
 The NIST handbook gives an upper bound of `(k - 1) / sqrt(k)` for a
