@@ -344,12 +344,15 @@ class TestDetectorHealthMonitor:
         assert r.overall_state == HealthState.UNKNOWN
         assert r.health_score == 0.0
 
-    def test_get_report_creates_report_if_missing(self):
-        m = DetectorHealthMonitor()
-        assert "d1" not in m._reports
-        r = m.get_report("d1")
-        assert "d1" in m._reports
-        assert r.detector_id == "d1"
+    def test_get_report_for_unobserved_detector(self):
+        report = DetectorHealthMonitor().get_report("d1")
+
+        assert report.detector_id == "d1"
+        assert report.overall_state == HealthState.UNKNOWN
+        assert report.health_score == 0.0
+        assert report.metrics == {}
+        assert report.alerts == []
+        assert report.metadata["last_observation_at"] is None
 
     def test_multiple_get_report_calls_no_alert_duplication(self):
         m = DetectorHealthMonitor()
