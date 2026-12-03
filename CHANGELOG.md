@@ -161,6 +161,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - Drift commands reject output paths that resolve to a probe corpus,
   input snapshot, frozen corpus file or validation registry. `drift run`
   reserves `run-*.json` in its history directory for the append-only publisher.
+- `drift run` records the verified source revision of the running package
+  in `code_sha`, regardless of the working directory.
 
 - Input condition extraction v2 matches domain cues on word boundaries.
   Archived conditions retain their recorded extraction version.

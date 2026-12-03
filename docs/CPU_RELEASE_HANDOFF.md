@@ -1291,15 +1291,42 @@ source archives, and both artifacts passed strict package metadata checks.
 An installed wheel running from a disposable unrelated Git checkout
 recorded that checkout's `HEAD` in the probe manifest's `code_sha` field.
 The same wheel outside Git recorded `unknown` despite carrying verified
-build metadata. Reuse the installed build identity for `code_sha` and
-retain `unknown` when the runtime source revision cannot be verified.
-Exercise a clean source checkout, a wheel, a source-archive install and
-an installed package invoked from an unrelated checkout. Confirm that
-the change is confined to new manifest provenance and that existing
-run manifests remain readable. The Python Packaging specification
-provides an exact VCS commit only for VCS-direct installs. TextForensics'
-embedded build identity also covers ordinary wheel and source-archive
-installs. [Git revision lookup](https://git-scm.com/docs/git-rev-parse) · [Python Packaging direct URL origin](https://packaging.python.org/en/latest/specifications/direct-url/) · [Direct URL fields](https://packaging.python.org/en/latest/specifications/direct-url-data-structure/)
+build metadata. New manifests use the package's verified build identity,
+with `unknown` as the fallback for an unverified source revision. The
+Python Packaging specification provides an exact VCS commit for VCS-direct
+installs. TextForensics' embedded identity also covers ordinary wheel and
+source-archive installs. [Probe revision](https://github.com/strmt7/TextForensics/commit/2134ee4a2e27f8072379ddc18c33d2845eb8b168) · [Git revision lookup](https://git-scm.com/docs/git-rev-parse) · [Python Packaging direct URL origin](https://packaging.python.org/en/latest/specifications/direct-url/) · [Direct URL fields](https://packaging.python.org/en/latest/specifications/direct-url-data-structure/)
+
+Wheels on Python 3.11–3.15 and a source install on 3.12 used their verified
+revision both inside and outside an unrelated checkout. Each installation
+also reported the installed revision with Git absent from `PATH`. Valid
+drift outputs matched the previous revision after accounting for the
+intended `code_sha` change, timestamps and generated run IDs. Each
+installation still rejected 16 output collisions. A clean source
+checkout reported its own revision, and a source checkout with unverified
+local changes reported `unknown`. Existing run manifests retain their
+recorded `code_sha` values when read.
+
+The focused probe and build suite passed 96 tests. All 643 probe-run
+mutation sites retained their source expressions and validated at the
+updated coordinates. The clean CPU suite passed 7,602 tests and 8,734
+subtests with five Windows or optional-tool skips. Two clean builds
+produced identical wheels and source archives, and both artifacts passed
+strict package metadata checks.
+
+##### Plain case and archive output paths
+
+Disposable fixtures reproduced file replacement in plain `case export`
+when `--output` was the draft path. A second `bundle pack` into the source
+directory included the previous archive and its companion manifest. A
+separate single-file pack replaced the source when it was named as the
+companion manifest. Extend the report input guard to the plain case export
+path. It must cover the draft, ledger, conditions, config, validation data,
+split files and the benchmark and run artifacts selected for verification.
+Check both destinations at the plain archive packing entry point and
+exercise repeated pack operations with a separate output directory. Add
+source-preservation tests and compare successful outputs from installed
+packages for JSON, ZIP and tar.gz exports.
 
 ##### Measuring the reviewer workflow
 

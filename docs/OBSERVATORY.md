@@ -240,6 +240,10 @@ returns exit code 3. This includes symbolic links to such files.
 `demotions_applied`, `demotions_cleared`, `watches`,
 `score_series`, `gaps`, `scope_statement`, `limitations`.
 
+`code_sha` records the verified source revision of the installed package or
+the source checkout from which it was loaded. It is `unknown` when that
+revision cannot be verified. Existing runs retain their recorded values.
+
 ## Honest limits
 
 - A run manifest records what was measured, not that the detector
