@@ -1,32 +1,13 @@
-"""Explainable detection: feature attribution for detector verdicts.
+"""Explain detector score sensitivity to sentence removal.
 
-This module provides counterfactual explanations for detector decisions -
-identifying which text segments drive the detector toward its verdict by
-measuring score sensitivity to targeted perturbations.
+The explainer uses a caller-supplied scorer for the full input and each
+sentence-removal perturbation. Use a local scorer to keep those texts on the
+same machine. Ranked deltas describe the behavior of that scorer for this
+input.
 
-This implements the forensic-audit principle that every verdict must be
-inspectable: an enterprise reviewer can see *which sentences* most increase
-or decrease the detector's machine-likeness score.
-
-Methods:
-- **Counterfactual sentence removal**: remove each sentence and re-score;
-  the score delta attributes responsibility to that sentence.
-- **Perturbation ranking**: rank segments by |delta| to produce an
-  explanation profile.
-
-Raw text never leaves the machine: explanations are computed locally.
-
-Privacy boundary (W1: IF-11): an :class:`ExplanationReport` keeps the
-reviewer's segment text in memory for local review, but every portable
-serialization defaults to redacted form — segment indices, SHA-256
-hashes and lengths, never the text itself.  The raw text is included
-only through the explicit, conspicuous ``include_raw_text=True`` choice
-on :meth:`ExplanationReport.to_dict`, :meth:`ExplanationReport.summary`
-and :func:`save_explanation_report`, which is recorded in the
-serialized metadata as ``raw_text_included``.  The exact label wording
-for that choice is a product decision still open (see the W1
-part-report); the default-off behaviour and the metadata recording are
-the implemented contract.
+Portable reports carry segment indices, hashes and lengths by default.
+The report serializers use ``include_raw_text=True`` to retain available
+segment text and record the choice as ``raw_text_included``.
 """
 
 from __future__ import annotations
@@ -56,11 +37,10 @@ class SegmentAttribution:
 
     Attributes:
         segment_index: 0-based index of the segment in the original text.
-        segment_text: The segment text, kept in memory for local review
-            only.  It is NEVER emitted by :meth:`to_dict` unless the
-            caller explicitly passes ``include_raw_text=True``.
-        segment_sha256: SHA-256 of the segment text (UTF-8), so a
-            redacted attribution stays checkable without the text.
+        segment_text: Text available for local review and explicit export.
+        segment_sha256: SHA-256 of the segment's UTF-8 bytes.
+        segment_length: Stored character count for an attribution loaded
+            without its original segment text.
         original_score: Detector score for the full text.
         perturbed_score: Detector score with this segment removed.
         delta: perturbed_score - original_score. Positive means removing this
@@ -79,6 +59,7 @@ class SegmentAttribution:
     abs_delta: float
     direction: str
     segment_sha256: str = ""
+    segment_length: int | None = field(default=None, kw_only=True)
 
     def _segment_sha256(self) -> str:
         if self.segment_sha256:
@@ -88,17 +69,21 @@ class SegmentAttribution:
     def to_dict(self, *, include_raw_text: bool = False) -> dict[str, Any]:
         """Serialize this attribution.
 
-        By default the segment text is redacted: the portable form
-        carries the index, the segment SHA-256 and the segment length,
-        which stay useful for review without the source sentence.
-        Pass ``include_raw_text=True`` only for an explicit, labelled
-        opt-in (the choice is recorded as ``raw_text_included`` by the
-        report-level serializers).
+        Args:
+            include_raw_text: Include the stored segment text when true.
+
+        Returns:
+            The index, hash, character count, and score change. The text
+            field is present when requested.
         """
         data: dict[str, Any] = {
             "segment_index": self.segment_index,
             "segment_sha256": self._segment_sha256(),
-            "segment_length": len(self.segment_text),
+            "segment_length": (
+                len(self.segment_text)
+                if self.segment_text or self.segment_length is None
+                else self.segment_length
+            ),
             "original_score": self.original_score,
             "perturbed_score": self.perturbed_score,
             "delta": self.delta,
@@ -141,17 +126,15 @@ class ExplanationReport:
     unscored_segments: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self, *, include_raw_text: bool = False) -> dict[str, Any]:
-        """Serialize the report.
+        """Serialize the full report.
 
-        By default every attribution and top list is redacted (indices,
-        hashes, lengths — never segment text) and the metadata records
-        ``raw_text_included: false``.  Pass ``include_raw_text=True``
-        only for an explicit opt-in; the metadata then records
-        ``raw_text_included: true``.
+        Args:
+            include_raw_text: Include the stored text in each attribution
+                when true and record the choice in ``raw_text_included``.
 
-        ``n_scored`` is the count of successfully scored perturbations
-        only; ``n_attempted`` / ``n_abstained`` / ``n_failed`` and the
-        ``completeness`` split carry the full attempt accounting.
+        Returns:
+            Report identity, limitations, attribution lists, and separate
+            counts of attempted, scored, abstained, and failed perturbations.
         """
         return {
             "detector_id": self.detector_id,
@@ -183,11 +166,15 @@ class ExplanationReport:
         }
 
     def summary(self, *, include_raw_text: bool = False) -> dict[str, Any]:
-        """Compact summary: which segments drove the verdict most.
+        """Summarize the report and its strongest score changes.
 
-        By default the most-driving segments are identified by index
-        and SHA-256, never by text.  Pass ``include_raw_text=True``
-        only for an explicit opt-in.
+        Args:
+            include_raw_text: Include up to 80 characters from each top
+                segment when true.
+
+        Returns:
+            Verdict context, accounting, and the index and hash of the
+            strongest available segment in each direction.
         """
         top_ai = self.top_ai_driving[0] if self.top_ai_driving else None
         top_human = self.top_human_driving[0] if self.top_human_driving else None
@@ -243,13 +230,12 @@ def split_sentences(text: str, min_words: int = 2) -> list[str]:
     """Split text into sentence segments for counterfactual analysis.
 
     Args:
-        text: Input text.
-        min_words: Minimum words for a segment to stand alone. Segments with
-                   fewer words are merged with the previous segment (or kept
-                   alone if it is the only segment).
+        text: Source text to split.
+        min_words: Merge a fragment smaller than this with the preceding
+            segment when one exists. Use one to retain every fragment.
 
     Returns:
-        List of sentence segments (non-empty, stripped).
+        Non-empty, stripped segments in source order.
     """
     if not text or not text.strip():
         return []
@@ -298,13 +284,20 @@ class CounterfactualExplainer:
         top_k: int = 3,
         merge_short_segments: bool = True,
     ) -> None:
-        """
+        """Configure a sentence-removal explanation.
+
         Args:
-            score_fn: Function mapping text to a detector score (None = abstain).
+            score_fn: Function returning a finite score on a scale where
+                higher means stronger machine-generation signals, or
+                ``None`` for abstention.
             detector_id: Detector identifier for the report.
             detector_version: Detector version for the report.
-            top_k: Number of top AI-driving and human-driving segments to report.
-            merge_short_segments: Whether to merge short fragments (passed to split_sentences).
+            top_k: Number of top segments to retain in each direction.
+            merge_short_segments: Attach one-word fragments to the preceding
+                segment when true.
+
+        Raises:
+            ValueError: The score function is not callable.
         """
         if not callable(score_fn):
             raise ValueError("score_fn must be callable")
@@ -320,32 +313,24 @@ class CounterfactualExplainer:
         *,
         progress: Callable[[int, int], None] | None = None,
     ) -> ExplanationReport:
-        """Explain a detector verdict via counterfactual sentence removal.
+        """Measure score changes when individual segments are removed.
 
-        For each sentence segment, the segment is removed and the remaining
-        text is re-scored. The score delta attributes responsibility.
-
-        Attempted, scored, abstained and failed perturbations are
-        tracked separately in ``report.completeness`` (W1's shared
-        ``CompletenessAccounting``); ``report.n_scored`` counts only
-        perturbations that returned a valid score. A perturbation
-        whose score function raises is recorded as failed (with the
-        exception class, never the message, so no input text can leak
-        through it) and the remaining segments are still explained.
-        The ``progress`` totals count attempts, not successes, and
-        must not be serialized as a completed attribution count.
+        A scorer exception on a perturbation records its exception type
+        as a failed attempt. Exceptions from scoring the original or
+        reporting progress propagate to the caller.
 
         Args:
-            text: Text to explain.
-            progress: Optional callback(completed, total) for progress reporting.
+            text: Original text to score and perturb.
+            progress: Optional callback with completed attempts and the
+                total number of selected perturbations.
 
         Returns:
-            ExplanationReport with per-segment attribution.
+            Per-segment score changes and their completeness accounting.
         """
         if progress is None:
             progress = _noop_progress
 
-        segments = split_sentences(text)
+        segments = split_sentences(text, min_words=2 if self.merge_short_segments else 1)
         original_score = self.score_fn(text)
 
         attributions: list[SegmentAttribution] = []
@@ -474,7 +459,14 @@ class CounterfactualExplainer:
         return report
 
     def explain_ranked(self, text: str) -> list[SegmentAttribution]:
-        """Convenience: return all segments ranked by |delta| descending."""
+        """Rank scored segments by descending absolute score change.
+
+        Args:
+            text: Original text to score and perturb.
+
+        Returns:
+            Attribution records for successful perturbations.
+        """
         report = self.explain(text)
         return sorted(report.segment_attribution, key=lambda a: a.abs_delta, reverse=True)
 
@@ -510,18 +502,20 @@ def explain_verdict(
     verdict: str = "",
     top_k: int = 3,
 ) -> ExplanationReport:
-    """One-shot counterfactual explanation of a detector verdict.
+    """Build a sentence-removal explanation for an existing verdict.
 
     Args:
-        text: Text to explain.
-        score_fn: Scoring function (text -> score or None).
-        detector_id: Detector identifier.
-        detector_version: Detector version.
-        verdict: Known verdict string (recorded in the report).
-        top_k: Number of top segments per direction.
+        text: Original text to score and perturb.
+        score_fn: Function returning a finite score on a scale where
+            higher means stronger machine-generation signals, or ``None``
+            for abstention.
+        detector_id: Detector identifier for the report.
+        detector_version: Detector version for the report.
+        verdict: Verdict label to carry forward from the caller.
+        top_k: Number of top segments to retain in each direction.
 
     Returns:
-        ExplanationReport with attribution and limitations.
+        A report with attribution, coverage, and limitations.
     """
     explainer = CounterfactualExplainer(
         score_fn,
@@ -539,13 +533,15 @@ def explain_verdict(
 def save_explanation_report(
     report: ExplanationReport, path: str, *, include_raw_text: bool = False
 ) -> None:
-    """Save an explanation report to a JSON file.
+    """Write a UTF-8 explanation report as JSON.
 
-    By default the saved file is redacted (indices/hashes, no segment
-    text) and records ``raw_text_included: false``.  Pass
-    ``include_raw_text=True`` only for an explicit opt-in; the file
-    then records ``raw_text_included: true`` and preserves the exact
-    segment text.
+    Args:
+        report: Explanation report to serialize.
+        path: Destination file, replaced if it already exists.
+        include_raw_text: Include stored segment text when true.
+
+    Raises:
+        OSError: The destination could not be opened or written.
     """
     with open(path, "w", encoding="utf-8") as f:
         json.dump(
@@ -555,13 +551,13 @@ def save_explanation_report(
 
 
 def _attribution_from_dict(data: Mapping[str, Any]) -> SegmentAttribution:
-    """Build an attribution from a serialized dict (either shape).
-
-    Redacted files carry ``segment_sha256`` and no ``segment_text``;
-    opted-in and legacy files carry ``segment_text``.  Unknown keys
-    (e.g. ``segment_length``) are ignored.
-    """
-    segment_text = data.get("segment_text") if isinstance(data.get("segment_text"), str) else ""
+    """Rebuild an attribution, preserving its stored length after redaction."""
+    raw_text = data.get("segment_text")
+    segment_text = raw_text if isinstance(raw_text, str) else ""
+    stored_length = data.get("segment_length")
+    segment_length = None
+    if not segment_text and type(stored_length) is int and stored_length >= 0:
+        segment_length = stored_length
     segment_sha256 = (
         data.get("segment_sha256") if isinstance(data.get("segment_sha256"), str) else ""
     )
@@ -571,6 +567,7 @@ def _attribution_from_dict(data: Mapping[str, Any]) -> SegmentAttribution:
         segment_index=int(data["segment_index"]),
         segment_text=segment_text,
         segment_sha256=segment_sha256,
+        segment_length=segment_length,
         original_score=data["original_score"],
         perturbed_score=data["perturbed_score"],
         delta=data["delta"],
@@ -580,11 +577,19 @@ def _attribution_from_dict(data: Mapping[str, Any]) -> SegmentAttribution:
 
 
 def load_explanation_report(path: str) -> ExplanationReport:
-    """Load an explanation report from a JSON file.
+    """Read an explanation report from a UTF-8 JSON file.
 
-    Files written before the IF-19 completeness split carry no
-    ``completeness`` / ``unscored_segments`` keys; they load with
-    ``completeness=None`` and the stored ``n_scored`` untouched.
+    Args:
+        path: Existing report file.
+
+    Returns:
+        The stored attribution and coverage. Older reports without
+        completeness retain their original scored count.
+
+    Raises:
+        OSError: The source could not be opened or read.
+        json.JSONDecodeError: The source contains invalid JSON.
+        KeyError: A required report or attribution field is missing.
     """
     with open(path, encoding="utf-8") as f:
         data = json.load(f)

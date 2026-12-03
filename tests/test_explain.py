@@ -220,6 +220,23 @@ class TestCounterfactualExplainer:
         assert events[0] == (1, 4)
         assert events[-1] == (4, 4)
 
+    @pytest.mark.parametrize("merge_short_segments", [True, False])
+    def test_explain_honors_short_segment_setting(self, merge_short_segments):
+        text = "The crew measured the river. Wait. They wrote the result."
+        events = []
+        explainer = CounterfactualExplainer(
+            lambda value: float(len(value.split())),
+            merge_short_segments=merge_short_segments,
+        )
+        report = explainer.explain(text, progress=lambda done, total: events.append((done, total)))
+        expected = ["The crew measured the river. Wait.", "They wrote the result."]
+        if not merge_short_segments:
+            expected = ["The crew measured the river.", "Wait.", "They wrote the result."]
+
+        assert [row.segment_text for row in report.segment_attribution] == expected
+        assert report.n_segments == report.n_scored == len(expected)
+        assert events == [(i + 1, len(expected)) for i in range(len(expected))]
+
     def test_explain_ranked(self):
         """explain_ranked returns segments sorted by |delta| descending."""
 
@@ -343,6 +360,28 @@ class TestExplanationReport:
         assert loaded.explanation_id == report.explanation_id
         assert len(loaded.segment_attribution) == len(report.segment_attribution)
         assert loaded.limitations == report.limitations
+
+    @pytest.mark.parametrize("include_raw_text", [True, False])
+    def test_save_load_preserves_full_payload(self, tmp_path, include_raw_text):
+        def score_fn(text):
+            return float(text.count("café") - text.count("river"))
+
+        text = "The café opened. The river rose. Neighbors took notes."
+        report = explain_verdict(text, score_fn)
+        first = tmp_path / "first.json"
+        replay = tmp_path / "replay.json"
+        save_explanation_report(report, str(first), include_raw_text=include_raw_text)
+        loaded = load_explanation_report(str(first))
+        save_explanation_report(loaded, str(replay), include_raw_text=include_raw_text)
+
+        assert replay.read_bytes() == first.read_bytes()
+        payload = json.loads(replay.read_bytes())
+        assert payload["top_ai_driving"][0]["segment_length"] == len("The café opened.")
+        assert payload["top_human_driving"][0]["segment_length"] == len("The river rose.")
+        assert all(
+            ("segment_text" in value) is include_raw_text
+            for value in payload["segment_attribution"]
+        )
 
 
 class TestExplainabilityInvariants:

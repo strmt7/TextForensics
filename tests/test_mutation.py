@@ -1063,7 +1063,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.explain": (
             12,
-            "1e3c97882051f9968b4e45f4ae8297cb74899b5d7d16d3dc2f02c32bf53b2333",
+            "06427998872d1778ad40bb8d66933f60bb685e3ed6ae4e7f9c7966e4ab0866a4",
         ),
         "textforensics.ledger": (
             24,
@@ -1127,7 +1127,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.semantic": (
             48,
-            "9ea25cdff65a7c380ddb6939facc9b1acd79cff0912e6afeceb01ec8df259dc1",
+            "eaa136a6f1c953124c1f0a2fa805e3cdb28b8a3030400413fd7e4dfe2223832a",
         ),
         "textforensics.timestamp": (
             8,

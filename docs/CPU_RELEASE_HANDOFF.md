@@ -1686,7 +1686,9 @@ The dataset pass documents 17 catalogue, viewer, normalization, and
 sample-cache contracts. The Python guide uses a synthetic upstream row
 to demonstrate normalization, cache replay, and binary benchmark export
 without requiring a network service. It records source identifiers and
-the distinction between raw sample rows and evaluation labels.
+the distinction between raw sample rows and evaluation labels. The exact
+CPU suite passed 7,623 tests and 8,751 subtests with five skips. All six
+installed packages ran the six guide examples and the three reader checks.
 [Dataset example](PYTHON_API.md#prepare-a-dataset-row-for-a-local-benchmark)
 
 The detector pass documents 19 protocol, discovery, execution, and
@@ -1695,6 +1697,19 @@ and shows how to handle the returned prediction or failure. It keeps
 this operation separate from attaching the Trust Map and validation
 evidence in a forensic report.
 [Local detector example](PYTHON_API.md#run-one-local-detector)
+
+The explanation and consistency pass documents 16 public contracts. It
+fixes two explanation issues through `CounterfactualExplainer` and the JSON
+save and load functions. Setting `merge_short_segments=False` now retains
+one-word fragments as separate perturbations. Reopening and re-saving an
+explanation without raw text preserves character counts for the attribution
+and both ranked lists. In-memory raw reports and older files still load.
+Two focused assertions first reproduced the issues on the preceding
+revision. The regression and proof checks passed 151 tests and 8,171
+subtests, preserving the existing proof identifiers. The architecture guide
+now describes the ten current Trust Map dimensions, report entry points,
+and independent threshold and probability workflows.
+[Reviewer API example](PYTHON_API.md#review-a-detector-explanation) · [Architecture](ARCHITECTURE.md)
 
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style

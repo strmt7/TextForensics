@@ -102,37 +102,15 @@ controls.
 
 ## 1. Component Map
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  TextForensics                                                         │
-│                                                                         │
-│  ┌──────────┐  ┌───────────┐  ┌───────────┐  ┌──────────┐             │
-│  │ Detectors │  │ Analyzers │  │  Trust    │  │Consensus │             │
-│  │ (TFDP/2)  │  │ (Feature  │  │  Map      │  │(Family-  │             │
-│  │           │  │  extract) │  │           │  │ balanced)│             │
-│  └─────┬─────┘  └─────┬─────┘  └─────┬─────┘  └─────┬─────┘             │
-│        │              │              │              │                   │
-│  ┌─────▼──────────────▼──┐  ┌───────▼──────────────▼───────┐          │
-│  │    Forensic Engine    │  │     Report Builder           │          │
-│  │  (analyze_text,       │  │  (build_forensic_bundle)     │          │
-│  │   execute_detector)   │  │                              │          │
-│  └─────┬─────────────────┘  └───────┬──────────────────────┘          │
-│        │                            │                                  │
-│  ┌─────▼────────────────────────────▼───────────────────────────┐     │
-│  │                   Forensic Bundle / Case File               │     │
-│  │  (portable, raw-text-free, hash-sealed)                     │     │
-│  └────────────────────────┬────────────────────────────────────┘     │
-│                           │                                          │
-│  ┌──────────┐  ┌──────────▼──────┐  ┌─────────────┐                 │
-│  │Provenance│  │ Drift           │  │  Calibration│                 │
-│  │ Ledger   │  │ Observatory     │  │  Registry   │                 │
-│  └──────────┘  └─────────────────┘  └─────────────┘                 │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐  │
-│  │  Integration Layer: CLI │ API (FastAPI) │ MCP │ Browser UI     │  │
-│  └─────────────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+| Layer | Responsibility | Main modules |
+| --- | --- | --- |
+| Input | Prepare the text representation, extract features and record known operating conditions. | `analysis_input`, `features`, `conditions` |
+| Observation | Run versioned adapters, validate observations and collect categorical family votes and benign-variant measurements. | `detectors`, `engine`, `consensus`, `report` |
+| Evaluation | Bind a dataset or split to reproducible measurements and match eligible records to the current input. | `datasets`, `benchmark`, `calibration`, `evidence`, `validation`, `trust` |
+| Review | Join observations, applicability and limitations in a forensic bundle. On request, analyze score sensitivity or inspect boundaries. | `report`, `explain`, `semantic`, `mixed_origin`, `sentence_boundaries` |
+| Longitudinal monitoring | Compare paired snapshots and track versioned probe runs. | `observatory`, `probe_runs`, `probe_metrics` |
+| Case portability | Export the report and its replay context, and check JSON or archives on another installation. | `casefile`, `bundle`, `verify` |
+| Interfaces | Connect Python, command-line, HTTP, MCP and browser workflows to the same analysis and evidence layers. | `cli`, `api`, `mcp_tools`, `mcp_server`, `web_ui` |
 
 ### 1.1 Detectors (`src/textforensics/detectors.py`)
 
@@ -168,30 +146,21 @@ The **TFDP/2 (TextForensics Detector Protocol v2)** defines a strict contract be
 
 ### 1.3 Trust Map (`src/textforensics/trust.py`)
 
-Evaluates whether a given input falls within validated operating conditions.
+The Trust Map assesses evidence coverage across ten dimensions for the
+current v2 and v3 workflows. It includes language, length, genre, editing,
+generator and human population, held-out human false-positive evidence,
+version stability, detector diversity, and benign stability.
 
-**Dimensions (8 total):**
-| Dimension | What it measures |
-|---|---|
-| `language` | Language coverage of detectors vs. input |
-| `text_length` | Word count vs. each detector's `min_words` |
-| `domain_genre` | Domain/genre match against benchmark evidence |
-| `editing_revision` | Robustness to paraphrase/editing regimes |
-| `human_false_positive_evidence` | Nearest-slice held-out human FPR |
-| `detector_diversity` | Methodological family diversity of observations |
-| `benign_stability` | Verdict consistency under harmless normalization |
-| `temporal_version_stability` | Longitudinal provider/detector version stability |
+- `assess_trust_map` builds v2 from prepared input conditions, observations,
+  optional evidence registry records, and any supplied verification.
+- `derive_trust_map` in `validation.py` builds v3 against a validation
+  registry for an exact detector version, with optional longitudinal data.
+- `trust_map_from_capability_ledger` builds the legacy v1 view for earlier
+  capability-ledger records.
 
-**States:** `supported`, `partial`, `unknown`, `out_of_scope`
-
-**Overall assessment:**
-- `strong` — all dimensions at least `supported` or `partial`, no `unknown`
-- `mixed` — some `unknown` or `partial` dimensions present
-- `insufficient` — any `out_of_scope` or ≥ 3 `unknown` dimensions
-
-**Two construction paths:**
-- `build_trust_map(predictions, word_count, robustness, failure_count)` — from live detector observations
-- `trust_map_from_capability_ledger(ledger)` — from registered capability claims
+Each supported dimension cites the applicable evidence or live measurement.
+The state and reason reflect missing, stale, or out-of-scope evidence when
+it affects the assessment. [Coverage states and evidence requirements](TRUST_MODEL.md)
 
 ### 1.4 Consensus (`src/textforensics/consensus.py`)
 
@@ -211,12 +180,17 @@ Family-balanced categorical consensus that does **not** fuse probabilities.
 
 ### 1.5 Calibration (`src/textforensics/calibration.py`, `benchmark.py`)
 
-**Separation of concerns:**
-- `select_threshold(calibration_path, target_fpr)` — selects threshold on calibration data only
-- `evaluate_threshold` applies a fixed cutoff. A held-out result requires a matching fit
-  fingerprint, a verified sample-and-group proof, and a score for every evaluation row.
-- `prove_disjointness(cal_path, test_path)` measures sample and source-group overlap
-- `run_calibration_evaluation(cal_path, eval_path, target_fpr)` — full pipeline with contamination check
+`select_threshold` fits a cutoff on the fit split at a declared human
+false-positive target. `prove_disjointness` checks both row identity and
+transitively linked source groups. `evaluate_threshold` applies the
+fixed cutoff and reports measured outcomes. Held-out results require a
+verified sample-and-source proof bound to the scored cohort and a score for
+every evaluation row. `run_calibration_evaluation` composes those operations
+and returns their separate records.
+
+Probability calibration has its own fit, validation and provenance. The
+threshold result supplies an operating point for the detector's native score.
+[Measurement and probability calibration](CALIBRATION.md) · [Executable Python workflow](PYTHON_API.md#check-a-dataset-before-measuring-an-operating-point)
 
 ### 1.6 Provenance (`src/textforensics/ledger.py`)
 
@@ -290,10 +264,10 @@ One bundle format, three layers (not three formats): the forensic
 bundle JSON is the data; the sealed case file is its integrity
 wrapper; the bundle archive (`bundle.py`: `.tar.gz`/`.zip` +
 manifest) is transport for case files, and the sealed bundle
-(`sealed_bundle.py`) is the MPL-conformant transport. The result codec
-speaks the current version for each format (case-file v3,
-forensic-bundle and detector-result v2, trust-map v2 with v3
-accepted); legacy v1 artifacts still decode, keeping their v1 label.
+(`sealed_bundle.py`) is the MPL-conformant transport. The generic result codec writes case-file v4, forensic-bundle and
+detector-result v2, and Trust Map v3 by default. It accepts all three
+registered Trust Map versions while preserving their labels. Use the case
+verification path for legacy case files.
 
 ### 1.8 Drift Observatory (`src/textforensics/observatory.py`)
 
@@ -314,130 +288,60 @@ Mechanical claim gating for detector capabilities:
 
 ### 1.10 Report Builder (`src/textforensics/report.py`)
 
-`build_forensic_bundle(text)` orchestrates the full pipeline:
-1. Discover detectors (or use provided list)
-2. Execute each detector → collect `DetectorPrediction` or `DetectorFailure`
-3. Run benign-variant robustness probes for each successful detector
-4. Build consensus via `family_balanced_consensus`
-5. Build Trust Map via `build_trust_map`
-6. Compute legacy `VerdictIntegrity` (deprecated heuristic)
-7. Assemble `ForensicBundle` with hash, metadata, limitations
+`build_forensic_bundle` takes text, optional detectors, declared conditions,
+and one evidence workflow. It prepares the input and resolves detector
+observations. The streaming route supplies its existing predictions and
+failures to this same builder. Each detector ID can have one base outcome.
 
-Detector IDs identify one base observation per report. The builder checks
-uniqueness before calling explicit adapters. The streaming route supplies
-its existing successes and failures to the same builder, which rejects a
-second outcome for the same detector ID before running robustness probes.
-Robustness probes remain separate measurements.
+The builder records benign-variant measurements, categorical consensus,
+the Trust Map, provenance, and limitations in a `ForensicBundle`. It uses
+v2 with the evidence registry or v3 when the caller provides a validation
+registry and identifies the assessed detector. The `include_legacy` option
+adds the older heuristic diagnostic for migration clients.
+[Python report inputs and example](PYTHON_API.md#build-a-report-and-package-a-case)
 
----
+### 1.11 Reviewer diagnostics
+
+`CounterfactualExplainer` repeats a caller-supplied scorer after removing
+each segment. A reviewer can inspect score changes and see which
+perturbations scored, abstained, or failed. The saved report carries segment
+indices, hashes, and character counts when the original sentences are
+excluded. `SemanticConsistencyChecker` records English-text variation and
+surfaces its support status and failed checks. These are standalone review
+operations with their own outputs. [Explanation API example](PYTHON_API.md#review-a-detector-explanation)
 
 ## 2. Data Flow
 
 ### 2.1 Primary Analysis Flow
 
-```
-User Input (text)
-       │
-       ▼
-┌──────────────────┐
-│  Emergency Stop  │── stopped? ──▶ abort
-└──────┬───────────┘
-       │
-       ▼
-┌──────────────────┐
-│  extract_features│ → word_count, sentence_count, punctuation_ratio, ...
-└──────┬───────────┘
-       │
-       ▼
-┌──────────────────┐     ┌───────────────────┐
-│ run_builtin_     │     │  BuiltinHeuristic │
-│ analyzers()      │────▶│  Detector         │
-│ (feature vector) │     │  .detect(text)    │
-└──────┬───────────┘     └────────┬──────────┘
-       │                          │
-       ▼                          ▼
-┌─────────────────────────────────────────────┐
-│         Detector Registry                   │
-│  (builtins + plugins via entry points)      │
-│                                             │
-│  For each detector: execute_detector()      │
-│    ├── validate_prediction()                │
-│    ├── _validate_no_source_echo()          │
-│    └── wrap failures as DetectorFailure     │
-└──────┬──────────────────────────────────────┘
-       │
-       ▼
-┌──────────────────┐  ┌──────────────────┐
-│ Benign Stability │  │  Robustness       │
-│ Probes           │  │  (per detector)   │
-│ (whitespace,     │  │  verdict_stability│
-│  punctuation,    │  │  native_score_    │
-│  markup)         │  │  range            │
-└──────┬───────────┘  └────────┬─────────┘
-       │                       │
-       ▼                       ▼
-┌─────────────────────────────────────────────┐
-│          Report Assembly                    │
-│                                             │
-│  1. family_balanced_consensus(predictions)  │
-│  2. build_trust_map(predictions,            │
-│       word_count, robustness, failures)     │
-│  3. _integrity(predictions, word_count,     │
-│       robustness) ← legacy heuristic        │
-│  4. ForensicBundle assembled                │
-└────────────────────────┬────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────┐
-│              Output Layer                   │
-│                                             │
-│  • CLI (JSON/JSONL/rich text)               │
-│  • API (FastAPI JSON response)              │
-│  • MCP (structured tool response)           │
-│  • Browser UI (HTML report)                 │
-│  • Case file (sealed, portable JSON)        │
-└─────────────────────────────────────────────┘
-```
+1. A client submits text and any known conditions. The selected analysis
+   profile determines the representation used for scoring and replay.
+2. The report builder resolves configured adapters and collects observations
+   and failures. The built-in adapter uses the feature extractor and engine.
+3. Successful base observations feed benign-variant measurements and
+   family-balanced categorical consensus. Predictions preserve native
+   score semantics and any applicable detector-local probability.
+4. The Trust Map checks the observed conditions against the supplied
+   registry and the live measurements. The bundle records the detector
+   versions, applicable evidence, provenance, and result limitations.
+5. Interfaces present the bundle or use it to create a portable case.
+   Case replay uses the recorded input representation and evidence context.
 
 ### 2.2 Calibration Flow
 
-```
-┌──────────────┐     ┌────────────────┐     ┌──────────────┐
-│ Calibration  │     │   Held-out     │     │  Production  │
-│   Dataset    │     │   Test Set     │     │   Text       │
-│ (labeled,    │     │  (disjoint,    │     │              │
-│  not used    │     │   labeled)     │     │              │
-│  for eval)   │     │                │     │              │
-└──────┬───────┘     └───────┬────────┘     └──────┬───────┘
-       │                     │                      │
-       ▼                     │                      │
-  select_threshold()         │                      │
-  → returns threshold        │                      │
-  → writes artifact          │                      │
-       │                     │                      │
-       │              evaluate_threshold()          │
-       │              → contamination check         │
-       │              → metrics (FPR, TPR,         │
-       │                AUPRC, Brier, etc.)        │
-       │                     │                      │
-       │                     ▼                      │
-       │              Threshold applied             │
-       │              to prediction                 │
-       │                     │                      │
-       │                     ▼                      │
-       │              calibrated_ai_probability     │
-       │              + calibration_id              │
-       │                     │                      │
-       │                     ▼                      │
-       │              DetectorPrediction            │
-       │                     │                      │
-       └─────────────────────┼──────────────────────┘
-                             │
-                             ▼
-                    Trust Map + Consensus
-```
+1. Prepare labeled fit and evaluation partitions. Verify that neither
+   normalized samples nor source groups connect the two partitions.
+2. Fit the operating threshold on the fit partition. Record the detector
+   version, fit fingerprint, target, counts and chosen cutoff.
+3. Evaluate the unchanged cutoff on the held-out partition using the recorded
+   proof. Publish confusion counts and the measured rates and uncertainty
+   for that cohort. Partial results require explicit diagnostic mode.
+4. Register the evaluation evidence for the detector and conditions it
+   actually measured. A report evaluates eligibility for the current text
+   and detector version when it builds the Trust Map.
 
----
+See the [calibration guide](CALIBRATION.md) for separate steps to qualify
+calibrated probabilities and native verdicts.
 
 ## 3. Trust Boundaries
 
@@ -535,45 +439,12 @@ User Input (text)
 
 ### 4.2 Calibration Flow
 
-```
-  ┌──────────────────┐
-  │ Calibration Data │
-  │ (labeled set)    │
-  └────────┬─────────┘
-           │
-  ┌────────▼───────────────────────┐
-  │  select_threshold()            │
-  │  → finds threshold at target   │
-  │    FPR on calibration data     │
-  │  → returns ThresholdSelection  │
-  │    Result with hash provenance │
-  └────────┬───────────────────────┘
-           │
-  ┌────────▼───────────────────────┐
-  │  write artifact                │
-  │  create_threshold_selection_artifact() │
-  │  → JSON with schema, hash,     │
-  │    dataset hash, method        │
-  └────────┬───────────────────────┘
-           │
-  ┌────────▼───────────────────────┐
-  │  prove_disjointness()          │
-  │  → fit and evaluation digests  │
-  │  → sample and source overlap   │
-  └────────┬───────────────────────┘
-           │
-  ┌────────▼───────────────────────┐
-  │  evaluate_threshold()          │
-  │  → evaluation metrics          │
-  │  → held-out or diagnostic mode  │
-  └────────┬───────────────────────┘
-           │
-  ┌────────▼───────────────────────┐
-  │  Applied to predictions        │
-  │  → calibrated_ai_probability   │
-  │  → calibration_id              │
-  └────────────────────────────────┘
-```
+For each operating point, keep the fit, evaluation and evidence registration
+artifacts linked by identity and fingerprint. A fixed operating point can
+carry held-out status only after split verification and complete scoring.
+An explicit diagnostic result remains available when data is partial. Keep
+that result's provenance and scope visible on replay.
+[Calibration flow](#22-calibration-flow) · [Benchmark data preparation](BENCHMARKING.md)
 
 ### 4.3 Case File Creation
 
@@ -631,14 +502,10 @@ Output formats: JSON, JSONL, and rich terminal output (when `rich` is available)
 
 ### 5.2 CLI implementation
 
-Single CLI implementation (argparse, zero extra dependencies). It owns the
-`scan`, `report`, `case`, `bundle` (including `check`), `capability`
-(including `policy`), `drift`, `verify`, `detectors`, `schema`, `serve`,
-`web`, `web-fastapi`, `emergency`, `build-info`, and audit-anchor commands.
-The former second CLI (`typer_cli.py`, Typer-based) was deleted in Phase 2;
-its only unique commands (`capability policy`, `bundle check`) and its
-`--text` input flag were ported into `cli.py`, and the `--typer` delegation
-flag and `TEXTFORENSICS_CLI` environment switch were removed.
+The CLI uses Python's `argparse` and the package's analysis and evidence
+operations. `textforensics --help` lists the installed commands. Each
+subcommand has its own `--help` and the CLI chooses the default output
+presentation for the operation. [Operator commands](OPERATIONS.md)
 
 ### 5.3 API / HTTP Server (`src/textforensics/api.py`)
 
@@ -690,20 +557,10 @@ Local browser-based interface (FastAPI + WebSocket), started with
 
 ### 5.6 Python Library API
 
-```python
-from textforensics import analyze_text, build_forensic_bundle, verify_case_file
-
-# Direct analysis
-result = analyze_text("The text to analyze...")
-
-# Full forensic bundle
-bundle = build_forensic_bundle("The text to analyze...")
-
-# Case file verification
-report = verify_case_file(case_payload)
-```
-
----
+Use `analyze_text` for direct heuristic analysis and `build_forensic_bundle`
+for the report workflow. The Python guide includes runnable examples and
+identifies the case verification and archive entry points.
+[Python API](PYTHON_API.md)
 
 ## 6. Schema Versions
 
@@ -726,4 +583,6 @@ report = verify_case_file(case_payload)
 | `textforensics.capability-ledger/v1` | (inline) | Capability claims registry |
 | `textforensics-ledger/v1` | (inline) | Provenance ledger record |
 
-All schemas are versioned with `/vN` suffixes. Changes to field meaning require version bump.
+Versioned payloads declare their schema identifier. Changes to field meaning
+require a schema version review. Use `textforensics schema list` for the
+installed schema inventory.

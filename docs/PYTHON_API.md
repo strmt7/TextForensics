@@ -187,3 +187,53 @@ print(observation["detector_id"], observation["verdict"], observation["native_sc
 Use `build_forensic_bundle` when you also need the applicable validation
 evidence, Trust Map, and report provenance.
 [Adapter result metadata](PROVIDERS.md#adapter-result-metadata)
+
+## Review a detector explanation
+
+Use `CounterfactualExplainer` with the exact detector scorer and version you
+want to inspect. Each successful perturbation records how the score changed
+when one segment was removed. Use `completeness` to check how many selected
+perturbations scored, abstained, or failed. The deltas describe detector
+sensitivity on this input. They do not establish authorship or carry
+sentence-level probabilities.
+
+This offline example uses a word-count scorer to illustrate the output
+shape and a round trip without source sentences.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from textforensics import (
+    CounterfactualExplainer,
+    load_explanation_report,
+    save_explanation_report,
+)
+
+
+def demo_score(value: str) -> float:
+    return float(len(value.split()))
+
+
+explainer = CounterfactualExplainer(
+    demo_score,
+    detector_id="documentation-demo",
+    detector_version="1",
+    merge_short_segments=False,
+)
+report = explainer.explain("The crew measured the river. Wait. They wrote the result.")
+assert report.n_scored == report.n_segments == 3
+
+with TemporaryDirectory() as work:
+    path = str(Path(work) / "explanation.json")
+    save_explanation_report(report, path)
+    reopened = load_explanation_report(path).to_dict()
+    assert reopened == report.to_dict()
+    assert all("segment_text" not in item for item in reopened["segment_attribution"])
+```
+
+The `analyze_semantic_consistency` API inspects variation in English text.
+Review its findings alongside `support_status`, `checks_failed`, and
+`limitations`. It returns unknown risk when the input has fewer than three
+segments, the language is unsupported, or a check fails. Its aggregate
+score, when available, expresses heuristic consistency.

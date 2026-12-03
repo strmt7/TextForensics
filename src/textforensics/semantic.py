@@ -60,6 +60,12 @@ class ConsistencyFinding:
     details: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Convert a consistency finding to report fields.
+
+        Returns:
+            The finding's category, heuristic weights, segment range, and
+            underlying details dictionary.
+        """
         return {
             "finding_id": self.finding_id,
             "category": self.category,
@@ -115,6 +121,12 @@ class SemanticConsistencyReport:
     created_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Export the complete consistency report.
+
+        Returns:
+            Report identifiers, support state, findings, and limitations.
+            The findings and metadata are shared with the report object.
+        """
         return {
             "text_sha256": self.text_sha256,
             "text_length": self.text_length,
@@ -133,6 +145,12 @@ class SemanticConsistencyReport:
         }
 
     def summary(self) -> dict[str, Any]:
+        """Summarize the consistency analysis for review.
+
+        Returns:
+            A shortened input hash, the assessment and support status,
+            the finding count, and any failed check names.
+        """
         return {
             "text_sha256": self.text_sha256[:16] + "...",
             "risk_level": self.risk_level,
@@ -485,6 +503,14 @@ class SemanticConsistencyChecker:
     """Measure variation across segments of English text."""
 
     def __init__(self, segment_word_target: int = 100):
+        """Configure a local consistency check.
+
+        Args:
+            segment_word_target: Approximate target words per segment.
+
+        Raises:
+            ValueError: The target is not a positive integer.
+        """
         if type(segment_word_target) is not int or segment_word_target < 1:
             raise ValueError("segment_word_target must be a positive integer.")
         self.segment_word_target = segment_word_target
@@ -492,22 +518,21 @@ class SemanticConsistencyChecker:
     def analyze(
         self, text: str, *, metadata: dict[str, Any] | None = None, language: str | None = None
     ) -> SemanticConsistencyReport:
-        """Analyze text for semantic consistency anomalies.
+        """Analyze variation across segments of English text.
 
         Args:
-            text: Text to analyze.
-            metadata: Additional report metadata. The checker records its own
-                segment_word_target and declared_language from the call.
-            language: Optional caller-declared language code (e.g.
-                ``"en"``). A declared non-English language abstains;
-                without a declaration, text with no Latin-script
-                letters is treated as unsupported.
+            text: Source text to segment and analyze.
+            metadata: Caller metadata, copied before recording the configured
+                segment target and any declared language.
+            language: Optional caller-declared language code such as ``"en"``.
+                The English-specific checks require text with ASCII Latin
+                letters and a compatible declaration when one is supplied.
 
-        The risk level is ``"unknown"`` with a ``None`` consistency
-        score and ``None`` confidence whenever the input has fewer
-        than three segments, is in an unsupported language, or a
-        consistency check failed. Observed findings stay visible;
-        they are observations, not a calibrated confidence.
+        Returns:
+            The observed findings and assessment. Inputs with fewer than
+            three segments, unsupported languages, or failed checks carry
+            unknown risk and no consistency score. The confidence field
+            has no calibrated value.
         """
         report_metadata = dict(metadata or {})
         report_metadata["segment_word_target"] = self.segment_word_target
@@ -706,15 +731,20 @@ def analyze_semantic_consistency(
     metadata: dict[str, Any] | None = None,
     language: str | None = None,
 ) -> SemanticConsistencyReport:
-    """Convenience function for one-shot semantic consistency analysis.
+    """Analyze consistency with a one-shot checker.
 
     Args:
-        text: Text to analyze.
-        segment_word_target: Target words per segment.
-        metadata: Additional metadata for the report.
-        language: Optional caller-declared language code; a declared
-            non-English language abstains (see
-            :meth:`SemanticConsistencyChecker.analyze`).
+        text: Source text to segment and analyze.
+        segment_word_target: Approximate target words per segment.
+        metadata: Additional metadata copied into the report.
+        language: Optional caller-declared language code, with the same
+            support rules as :meth:`SemanticConsistencyChecker.analyze`.
+
+    Returns:
+        The heuristic consistency report with support and observed findings.
+
+    Raises:
+        ValueError: The target is not a positive integer.
     """
     checker = SemanticConsistencyChecker(segment_word_target=segment_word_target)
     return checker.analyze(text, metadata=metadata, language=language)
