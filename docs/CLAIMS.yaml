@@ -360,14 +360,14 @@ claims:
     status: "verified"
     evidence_type: "doc"
     evidence_path: ".github/workflows/ci.yml"
-    doc_sha256: "222c87187f2f493bb46cd19a8c3788079c08346cd2156a740c76d4770af3444d"
-    doc_as_of_sha: "bb35e6d28c002a5373a7baee26d35060a3aab198"
+    doc_sha256: "6ce3e8962fdff13f9c058866a93eec1f2376c1ccde13b0ecf59d310ad9f56e01"
+    doc_as_of_sha: "adc8367db0246eb18abf598dcba6698f0a118aa0"
     doc_state: "implemented"
     owner: "dev"
     last_verified: "2026-12-03"
     notes: "The OS smoke matrix declares Linux, Windows, and macOS with Python 3.11 and 3.15. This record covers matrix configuration."
-    evidence_record_id: "EV-20261203-doc-ci-matrix"
-    run_artifact_sha256: "db6d5a484eac225ac696b12c00b2febc8842f6840b16e2487cef5290df16d499"
+    evidence_record_id: "EV-20261203-doc-ci-registry-matrix"
+    run_artifact_sha256: "f9d4a231427fce121c50a1289d4ef0476ed2439dcb020d0f5f4fbf2ccc0ca1cd"
     values:
       python_versions:
         - "3.11"

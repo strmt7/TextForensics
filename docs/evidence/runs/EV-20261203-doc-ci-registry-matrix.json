@@ -1,0 +1,44 @@
+{
+  "badge": "available",
+  "cited_content": "python-version: [\"3.11\", \"3.12\", \"3.13\", \"3.14\", \"3.15\"]",
+  "code_version": "adc8367db0246eb18abf598dcba6698f0a118aa0",
+  "command": "git show adc8367db0246eb18abf598dcba6698f0a118aa0:.github/workflows/ci.yml (parsed Core and OS smoke matrices and the registry publication step)",
+  "document": ".github/workflows/ci.yml",
+  "document_sha256": "6ce3e8962fdff13f9c058866a93eec1f2376c1ccde13b0ecf59d310ad9f56e01",
+  "drops": [
+    {
+      "item": "execution of the CI jobs",
+      "reason": "This record verifies workflow declarations."
+    }
+  ],
+  "environment": {
+    "platform": "linux",
+    "python": "3.12.14"
+  },
+  "evidence_record_id": "EV-20261203-doc-ci-registry-matrix",
+  "kind": "doc",
+  "results": {
+    "cited_content_present": true,
+    "os_smoke_matrix": {
+      "os": [
+        "ubuntu-latest",
+        "windows-latest",
+        "macos-latest"
+      ],
+      "python-version": [
+        "3.11",
+        "3.15"
+      ]
+    },
+    "python_versions": [
+      "3.11",
+      "3.12",
+      "3.13",
+      "3.14",
+      "3.15"
+    ],
+    "registry_publication_test": "python -m pytest -q tests/test_evidence_assessment.py::test_registry_publication_sync_and_retry"
+  },
+  "run_date": "2026-12-03",
+  "schema": "textforensics.run-artifact/v1"
+}

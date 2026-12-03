@@ -259,6 +259,11 @@
       "evidence_record_id": "EV-20261203-doc-ci-matrix",
       "run_artifact": "docs/evidence/runs/EV-20261203-doc-ci-matrix.json",
       "run_artifact_sha256": "db6d5a484eac225ac696b12c00b2febc8842f6840b16e2487cef5290df16d499"
+    },
+    {
+      "evidence_record_id": "EV-20261203-doc-ci-registry-matrix",
+      "run_artifact": "docs/evidence/runs/EV-20261203-doc-ci-registry-matrix.json",
+      "run_artifact_sha256": "f9d4a231427fce121c50a1289d4ef0476ed2439dcb020d0f5f4fbf2ccc0ca1cd"
     }
   ],
   "schema": "textforensics.evidence-registry/v1"

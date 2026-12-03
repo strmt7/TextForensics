@@ -31,7 +31,21 @@ The separate Sigstore release-signature check failed. It remains part
 of deferred release verification.
 [Hosted Repository Integrity run](https://github.com/strmt7/TextForensics/actions/runs/47178418015)
 
+The Python-support claim now references the workflow revision that added
+registry publication and retry to OS smoke. The updated record verifies
+the Core Python 3.11–3.15 matrix, the six declared OS smoke cells, and the
+registry test step. The claims check passed all 33 claims. Hosted CI
+for the December 3 terminal-report revision was queued at the last check.
+[Current matrix evidence](evidence/runs/EV-20261203-doc-ci-registry-matrix.json) · [Hosted terminal revision CI](https://github.com/strmt7/TextForensics/actions/runs/47210248458)
+
 ## Current CPU result and next implementation steps
+
+The December 3 agreement, corpus statistics, and drift-alert revision
+passed 7,737 CPU tests and 8,699 subtests with five Windows or optional-tool
+skips. Its 24 consecutive batches covered all 7,742 collected items across
+252 files. This revision retired two proofs for the removed agreement
+branch.
+[Verified agreement and drift revision](https://github.com/strmt7/TextForensics/commit/4e4e82c787878da068e26e227da89e2f073ac5fa)
 
 The December 3 health-report and span-reference revision passed 7,725
 CPU tests and 8,703 subtests with five Windows or optional-tool skips.
@@ -432,7 +446,10 @@ academic-domain declaration through `report --rich`. Existing console
 reports without input context kept their exact output. The Rich,
 workspace, and mutation suites passed 186 tests and 8,117 subtests,
 including all 13 Rich mutation proof positions.
-[Terminal report context](OPERATIONS.md#portable-analysis-input)
+Fresh CPython 3.15.2 installs from the reproducible wheel and source
+archive printed the declared domain and language and wrote the same
+analysis context to JSON.
+[Terminal report context](OPERATIONS.md#portable-analysis-input) · [Verified terminal revision](https://github.com/strmt7/TextForensics/commit/9d4048684179dbb565a87461e5394c00448002f5)
 
 ### Runnable Python documentation
 
@@ -2360,6 +2377,16 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 [Census revision](https://github.com/strmt7/TextForensics/commit/a69c9a613675f66a2263655250e6dd6937d8474c)
+
+At the later terminal-report revision, the census covered 406 Python
+files and 280,691 lines. It parsed 25 YAML, seven TOML, 121 JSON, one
+JSON Lines, and six JavaScript files. The argument check compared all
+438 documented `Args` sections in 67 runtime modules with their source
+signatures and found no mismatches. That inventory includes constructors
+and nested helpers. Of the 70 parameterized package-root functions, 68
+have an explicit `Args` section. The two remaining root contracts cover
+case sealing and verification.
+[Terminal-report census revision](https://github.com/strmt7/TextForensics/commit/9d4048684179dbb565a87461e5394c00448002f5)
 
 The documentation work covers 524 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
