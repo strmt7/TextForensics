@@ -89,6 +89,20 @@ def test_empty_decisions_and_failed_observations_remain_distinct(tmp_path, human
     assert coverage["passed"] is (None if human == "failed" else False)
 
 
+def test_assessment_counts_are_independent_of_the_benchmark(tmp_path):
+    paths = _holdout(tmp_path)
+    benchmark = _measure(paths, CategoricalFixture())
+    original = _assess(benchmark, paths)
+    assessment = _assess(benchmark, paths)
+
+    assessment["counts"]["human"]["ai_like"] = 3
+    assert benchmark["benchmark"]["counts"]["human"]["ai_like"] == 0
+
+    benchmark["benchmark"]["counts"]["ai"]["ai_like"] = 0
+    assert original["counts"]["ai"]["ai_like"] == 3
+    assert original["checks"]["ai_recall"]["numerator"] == 3
+
+
 @pytest.mark.parametrize("link", ["declared id", "normalized text"])
 def test_pair_ids_get_no_independent_credit_for_a_shared_source_link(tmp_path, link):
     def related(rows):

@@ -2542,6 +2542,13 @@ powered sample design. All six table values were checked at the boundary
 using both the implementation and a high-precision decimal calculation.
 [Operating-point example](PYTHON_API.md#replay-a-paired-operating-point-assessment) · [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 
+Operating-point assessments now own their nested verdict counts.
+A regression edits the assessment and the source benchmark independently.
+The native benchmark, assessment, and Python guide suites passed 53
+tests. Replaying the four OpAI-Bench assessments reproduced their exact
+files and the same `criteria_not_met` outcomes.
+[Operating-point replay](PYTHON_API.md#replay-a-paired-operating-point-assessment)
+
 The calibration guide also gives six fixed-size planning examples for
 nonzero human false-positive rates. Each uses the production test's
 per-criterion significance level and an 80% lower bound for every

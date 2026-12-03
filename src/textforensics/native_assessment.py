@@ -107,8 +107,8 @@ def assess_native_operating_point(
 
     Returns:
         The assessment, including detector and split identities, counts,
-        p-values, and the overall outcome. Failed detector calls make the
-        outcome incomplete.
+        p-values, and the overall outcome. The assessment owns its count
+        dictionaries. Failed detector calls make the outcome incomplete.
 
     Raises:
         ValueError: The inputs, benchmarks, split, or source-pair links
@@ -147,7 +147,8 @@ def assess_native_operating_point(
     base = benchmark["benchmark"]
     pair_count = benchmark["pair_count"]
     _check_distinct_pairs(Path(native_split[1]), benchmark["pair_by"], base["dataset_sha256"])
-    human, ai = base["counts"]["human"], base["counts"]["ai"]
+    counts = {label: outcomes.copy() for label, outcomes in base["counts"].items()}
+    human, ai = counts["human"], counts["ai"]
     complete = not (human["failed"] or ai["failed"])
     checks = {}
     for name, events, threshold, upper in (
@@ -203,7 +204,7 @@ def assess_native_operating_point(
             "The binomial tests assume independent source pairs.",
             "Corpus provenance and applicability to the intended use require review.",
         ],
-        "counts": base["counts"],
+        "counts": counts,
         "checks": checks,
         "outcome": (
             "incomplete"
