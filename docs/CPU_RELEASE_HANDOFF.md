@@ -28,18 +28,19 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 runtime checkpoint passed 7,615 CPU tests and 8,735
+The December 3 runtime checkpoint passed 7,616 CPU tests and 8,735
 subtests with five Windows or optional-tool skips. The installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/fe6da01c594e7e7f2694c879656aa04647d6cca1)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/db319b1f9f905bfbf05423b11ee3033ab06890d6)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
 [MCP response size](#mcp-response-size),
 [installed drift registry selection](#installed-drift-runs-without-a-registry),
-[held-out threshold cohort counts](#held-out-threshold-cohort-counts), and
-[dataset split proof allocations](#dataset-split-proof-allocations).
+[held-out threshold cohort counts](#held-out-threshold-cohort-counts),
+[dataset split proof allocations](#dataset-split-proof-allocations), and
+[streaming tar.gz archives](#streaming-tar-gz-archives).
 
 The published case-replay code at `854276c` passed 7,496 tests and 8,670
 subtests with five skips. It reproduced its wheel and source archive and
@@ -1461,6 +1462,46 @@ serialization. The historical sample-reader probes still check sample
 digests, row counts, errors, and complete input digests. Both distribution
 formats reproduced across two clean builds and passed strict metadata
 checks.
+
+##### Streaming tar.gz archives
+
+The plain bundle writer sends PAX tar blocks directly to gzip, using
+the same ordering, member metadata, and fixed gzip timestamp. In a
+synthetic 36.19 MB fixture, the two installed Python 3.12 wheels
+produced identical 4.26 MB archives. The peak allocations tracked
+during compression dropped from 46.36 MB to 4.96 MB. The measurement
+started after the member bytes were loaded. It measures compression
+allocations within the Python process.
+[Archive revision](https://github.com/strmt7/TextForensics/commit/db319b1f9f905bfbf05423b11ee3033ab06890d6) · [Python tar stream modes](https://docs.python.org/3/library/tarfile.html#tarfile.open)
+
+Each of six installations produced 120 identical deterministic
+archives with long Unicode paths, empty members, and lengths around
+tar record boundaries. The normal CLI paths matched 11 valid exports
+and 23 output path collisions per installation. The clean CPU run
+passed 7,616 tests and 8,735 subtests with five skips. Two clean builds
+produced matching wheel and source archives, and both formats passed
+strict package metadata checks.
+
+A simulated manifest write failure left a new archive beside the
+previous manifest after a replacement pack and left a lone archive
+on a first pack. Both failures reproduced with the installed ZIP
+and tar.gz writers. Stage both outputs and keep an intact recovery
+copy until publication succeeds.
+
+1. Preserve the existing archive and manifest names, archive bytes, and
+   manifest contract. Stage both byte sequences on the destination
+   filesystem. Resolve path aliases consistently with the current
+   destination rules.
+2. Serialize cooperating writers for the same archive destination.
+   On each staging or replacement failure, restore the previous pair
+   or remove any new output that was already published. Retain the
+   recovery files and expose their paths if restoration fails.
+3. Exercise first packs, replacement packs, concurrent packs, and
+   failures before and after each replacement. Check ZIP and tar.gz,
+   prior pairs, partially existing pairs, and recovery after an
+   interrupted writer. Document what readers can observe during
+   publication and after abrupt process termination.
+[Python file replacement](https://docs.python.org/3/library/os.html#os.replace)
 
 ##### Measuring the reviewer workflow
 

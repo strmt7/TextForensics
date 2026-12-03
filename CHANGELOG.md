@@ -108,6 +108,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 - Dataset split proofs use compact digests and store links only for declared
   source identifiers.
+- Plain tar.gz bundles stream tar blocks into gzip to reduce peak memory
+  during packaging while preserving archive bytes.
 
 - HTML reports show the full input SHA-256, native score direction
   and declared range. HTML reports and the browser Trust Map show
