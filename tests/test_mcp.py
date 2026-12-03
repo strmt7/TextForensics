@@ -4,6 +4,7 @@ import asyncio
 import importlib.util
 import json
 import unittest
+from unittest.mock import patch
 
 HAS_MCP = importlib.util.find_spec("mcp") is not None
 
@@ -73,6 +74,35 @@ class McpServerTests(unittest.TestCase):
         payload = json.loads(self._text(result))
         self.assertIn("diagnostic_reliability", payload)
         self.assertIn("confidence_semantics", payload)
+
+    def test_text_only_preserves_the_tool_inputs_and_removes_duplicate_output(self):
+        from textforensics.mcp_server import _server
+
+        async def _run():
+            text_only = _server(text_only=True)
+            defaults = {tool.name: tool for tool in await self.server.list_tools()}
+            compact = {tool.name: tool for tool in await text_only.list_tools()}
+            self.assertEqual(set(compact), set(defaults))
+            for name, tool in compact.items():
+                self.assertEqual(tool.input_schema, defaults[name].input_schema)
+                self.assertIsNone(tool.output_schema)
+            args = {"text": "A test sentence for the MCP analyze tool."}
+            original = await self.server.call_tool("analyze_ai_text", args)
+            selected = await text_only.call_tool("analyze_ai_text", args)
+            self.assertEqual(original.content, selected.content)
+            self.assertEqual(original.structured_content, {"result": self._text(original)})
+            self.assertIsNone(selected.structured_content)
+            self.assertEqual(len(selected.content), 1)
+
+        asyncio.run(_run())
+
+    def test_mcp_entry_point_forwards_the_text_only_option(self):
+        from textforensics.mcp_server import main
+
+        with patch("textforensics.mcp_server._server") as server:
+            main(["--text-only"])
+            server.assert_called_once_with(text_only=True)
+            server.return_value.run.assert_called_once_with()
 
     def test_forensic_report_tool_omits_raw_text(self):
         result = self._call(

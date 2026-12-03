@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from argparse import ArgumentParser
 from typing import Any
 
 from . import mcp_tools
@@ -48,7 +49,7 @@ def _policy_for_mcp(
     return policy
 
 
-def _server():
+def _server(*, text_only: bool = False):
     try:
         from mcp.server import MCPServer
     except ImportError as exc:  # pragma: no cover - optional dependency
@@ -65,6 +66,7 @@ def _server():
     from ._build_info import get_version
 
     mcp = MCPServer("TextForensics", version=get_version())
+    tool = mcp.tool(structured_output=False if text_only else None)
 
     def checked(text: str) -> str:
         return validate_text_input(
@@ -80,13 +82,13 @@ def _server():
             allow_nan=False,
         )
 
-    @mcp.tool()
+    @tool
     def analyze_ai_text(text: str) -> str:
         """Run the local alpha text-pattern baseline with explicit limitations."""
         assert_execution_allowed()
         return dumped(analyze_text(checked(text)).to_dict())
 
-    @mcp.tool()
+    @tool
     def build_forensic_report(
         text: str,
         remote_detector_ids: list[str] | None = None,
@@ -113,7 +115,7 @@ def _server():
         ).to_dict()
         return dumped(bundle)
 
-    @mcp.tool()
+    @tool
     def build_case_file(
         text: str,
         remote_detector_ids: list[str] | None = None,
@@ -139,7 +141,7 @@ def _server():
             seal_case_file(bundle, validation_registry=evidence.get("validation_registry"))
         )
 
-    @mcp.tool()
+    @tool
     def detector_health() -> str:
         """List detector adapters and plugin-loading health without analyzing text."""
         # Read-only introspection: not gated by emergency stop.
@@ -150,7 +152,7 @@ def _server():
             }
         )
 
-    @mcp.tool()
+    @tool
     def localize_text_patterns(
         text: str,
         sentences_per_segment: int = 4,
@@ -169,13 +171,13 @@ def _server():
             ]
         )
 
-    @mcp.tool()
+    @tool
     def compare_text_versions(before: str, after: str) -> str:
         """Compare two versions and their diagnostic baseline scores."""
         assert_execution_allowed()
         return dumped(compare_texts(checked(before), checked(after)).to_dict())
 
-    @mcp.tool()
+    @tool
     def audit_writing_naturalness(text: str) -> str:
         """Identify formulaic writing patterns without promising detector outcomes."""
         assert_execution_allowed()
@@ -183,60 +185,60 @@ def _server():
 
     # --- Capability Ledger tools ---
 
-    @mcp.tool()
+    @tool
     def capability_register(params: str) -> str:
         """Register a capability claim in the ledger."""
         return dumped(mcp_tools.capability_register(bounded_json_loads(params)))
 
-    @mcp.tool()
+    @tool
     def capability_check(params: str) -> str:
         """Check if a capability is validated."""
         return dumped(mcp_tools.capability_check(bounded_json_loads(params)))
 
-    @mcp.tool()
+    @tool
     def capability_list(params: str) -> str:
         """List all registered capabilities."""
         return dumped(mcp_tools.capability_list(bounded_json_loads(params)))
 
     # --- Verify tool ---
 
-    @mcp.tool()
+    @tool
     def verify_case_file(params: str) -> str:
         """Run N-version integrity replay on a case file."""
         return dumped(mcp_tools.verify_case_file(bounded_json_loads(params)))
 
     # --- Drift Observatory tools ---
 
-    @mcp.tool()
+    @tool
     def drift_snapshot(params: str) -> str:
         """Take a detector drift snapshot."""
         return dumped(mcp_tools.drift_snapshot(bounded_json_loads(params)))
 
-    @mcp.tool()
+    @tool
     def drift_compare(params: str) -> str:
         """Compare two drift snapshots."""
         return dumped(mcp_tools.drift_compare(bounded_json_loads(params)))
 
-    @mcp.tool()
+    @tool
     def drift_report(params: str) -> str:
         """Generate a drift report."""
         return dumped(mcp_tools.drift_report(bounded_json_loads(params)))
 
     # --- Benchmark fingerprint tools ---
 
-    @mcp.tool()
+    @tool
     def fingerprint_dataset(params: str) -> str:
         """Create a dataset fingerprint."""
         return dumped(mcp_tools.fingerprint_dataset(bounded_json_loads(params)))
 
-    @mcp.tool()
+    @tool
     def check_contamination(params: str) -> str:
         """Check for benchmark contamination."""
         return dumped(mcp_tools.check_contamination(bounded_json_loads(params)))
 
     # --- Result Codec tools (IF-16: registered as public tools in W5) ---
 
-    @mcp.tool()
+    @tool
     def result_encode(params: str) -> str:
         """Encode a forensic result object with schema validation.
 
@@ -248,7 +250,7 @@ def _server():
         """
         return dumped(mcp_tools.result_encode(bounded_json_loads(params)))
 
-    @mcp.tool()
+    @tool
     def result_decode(params: str) -> str:
         """Decode a forensic result object with schema validation.
 
@@ -261,7 +263,7 @@ def _server():
 
     # --- Capability Policy tools (IF-16: registered as a public tool in W5) ---
 
-    @mcp.tool()
+    @tool
     def capability_policy_evaluate(params: str) -> str:
         """Evaluate capability-ledger policies for a detector.
 
@@ -276,8 +278,15 @@ def _server():
     return mcp
 
 
-def main() -> None:  # pragma: no cover - integration entry point
-    _server().run()
+def main(argv: list[str] | None = None) -> None:
+    parser = ArgumentParser(prog="textforensics-mcp")
+    parser.add_argument(
+        "--text-only",
+        action="store_true",
+        help="Return tool JSON in one text content block.",
+    )
+    args = parser.parse_args(argv)
+    _server(text_only=args.text_only).run()
 
 
 if __name__ == "__main__":
