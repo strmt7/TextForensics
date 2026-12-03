@@ -79299,12 +79299,12 @@ id = "textforensics.rich_output:core/NumberReplacer:33"
 module = "textforensics.rich_output"
 operator = "core/NumberReplacer"
 occurrence = 29
-start_pos = [530, 17]
-end_pos = [530, 18]
+start_pos = [553, 17]
+end_pos = [553, 18]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "0"
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff table padding (line 467): (0, 1) -> (-1, 1). Rich clamps negative padding to 0, so the mutant renders byte-identically to the original (verified by rendering the same table with padding (-1, 1) vs (0, 1): identical export_text)."
 
 [[equivalent]]
@@ -79312,12 +79312,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_GtE:0"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 0
-start_pos = [429, 41]
-end_pos = [429, 43]
+start_pos = [438, 41]
+end_pos = [438, 43]
 function = "print_detector_health"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "baacab530a8b4f245aae7b072490831c493ec3a1a90b01aa6ea12139fcde9382"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "8635d05acb23a32e7fc2e94e1b0abb77df43ec86ac4582d70421785eb3c38f61"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "print_detector_health (line 412): status == 'ok' -> status >= 'ok'. PluginHealth.status is only ever 'ok' or 'error' (detectors.py): 'ok' >= 'ok' is True and 'error' >= 'ok' is False, so >= agrees with == on the whole status domain."
 
 [[equivalent]]
@@ -79325,12 +79325,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_GtE:3"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 2
-start_pos = [551, 17]
-end_pos = [551, 19]
+start_pos = [574, 17]
+end_pos = [574, 19]
 function = "print_diff"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff (line 488): tag == 'replace' -> tag >= 'replace'. The opcode tag domain is exactly equal / replace / delete / insert, and 'replace' is the lexicographic maximum of the four, so >= agrees with == on the whole tag domain."
 
 [[equivalent]]
@@ -79338,12 +79338,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_GtE:5"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 4
-start_pos = [569, 17]
-end_pos = [569, 19]
+start_pos = [592, 17]
+end_pos = [592, 19]
 function = "print_diff"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff (line 506): tag == 'insert' -> tag >= 'insert'. The only other tag >= 'insert' is 'replace', but 'replace' is caught by the earlier elif at line 488, so it never reaches this branch; on reachable inputs >= agrees with ==."
 
 [[equivalent]]
@@ -79351,12 +79351,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_LtE:4"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
 occurrence = 3
-start_pos = [561, 17]
-end_pos = [561, 19]
+start_pos = [584, 17]
+end_pos = [584, 19]
 function = "print_diff"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff (line 498): tag == 'delete' -> tag <= 'delete'. The opcode tag domain is exactly equal / replace / delete / insert, and 'delete' is the lexicographic minimum of the four, so <= agrees with == on the whole tag domain."
 
 [[equivalent]]
@@ -79364,12 +79364,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Eq_LtE:5"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
 occurrence = 4
-start_pos = [569, 17]
-end_pos = [569, 19]
+start_pos = [592, 17]
+end_pos = [592, 19]
 function = "print_diff"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff (line 506): tag == 'insert' -> tag <= 'insert'. The other tags <= 'insert' are 'equal' and 'delete', but both are caught by earlier branches (equal at line 478, delete at line 498), so they never reach this branch; on reachable inputs <= agrees with ==."
 
 [[equivalent]]
@@ -79377,12 +79377,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_IsNot:0"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_IsNot"
 occurrence = 1
-start_pos = [543, 42]
-end_pos = [543, 43]
+start_pos = [566, 42]
+end_pos = [566, 43]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff equal branch (line 480): k < len(left_lines) -> k is not len(left_lines). Equal opcodes have identical side lengths by construction, so k != len always; distinct int values are distinct objects, so 'is not' is always true, exactly like k < len. (Contrast the replace branch, where k can equal len and the mutant is killable -- see the 300-line re-prove tests.)"
 
 [[equivalent]]
@@ -79390,12 +79390,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_IsNot:1"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_IsNot"
 occurrence = 2
-start_pos = [544, 44]
-end_pos = [544, 45]
+start_pos = [567, 44]
+end_pos = [567, 45]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff equal branch (line 481): k < len(right_lines) -> k is not len(right_lines). Same argument as occ 0, mirrored to the right side."
 
 [[equivalent]]
@@ -79403,12 +79403,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_LtE:0"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_LtE"
 occurrence = 1
-start_pos = [543, 42]
-end_pos = [543, 43]
+start_pos = [566, 42]
+end_pos = [566, 43]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff equal branch (line 480): k < len(left_lines) -> k <= len(left_lines). Equal opcodes have identical side lengths by construction, so k < len always and <= agrees with < on every reachable input."
 
 [[equivalent]]
@@ -79416,12 +79416,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_LtE:1"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_LtE"
 occurrence = 2
-start_pos = [544, 44]
-end_pos = [544, 45]
+start_pos = [567, 44]
+end_pos = [567, 45]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff equal branch (line 481): k < len(right_lines) -> k <= len(right_lines). Same argument as occ 0, mirrored to the right side."
 
 [[equivalent]]
@@ -79429,12 +79429,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_NotEq:0"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_NotEq"
 occurrence = 1
-start_pos = [543, 42]
-end_pos = [543, 43]
+start_pos = [566, 42]
+end_pos = [566, 43]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff equal branch (line 480): k < len(left_lines) -> k != len(left_lines). Equal opcodes have identical side lengths by construction, so k != len is always true, exactly like k < len."
 
 [[equivalent]]
@@ -79442,12 +79442,12 @@ id = "textforensics.rich_output:core/ReplaceComparisonOperator_Lt_NotEq:1"
 module = "textforensics.rich_output"
 operator = "core/ReplaceComparisonOperator_Lt_NotEq"
 occurrence = 2
-start_pos = [544, 44]
-end_pos = [544, 45]
+start_pos = [567, 44]
+end_pos = [567, 45]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "<"
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff equal branch (line 481): k < len(right_lines) -> k != len(right_lines). Same argument as occ 0, mirrored to the right side."
 
 [[equivalent]]
@@ -79455,12 +79455,12 @@ id = "textforensics.rich_output:core/ReplaceTrueWithFalse:9"
 module = "textforensics.rich_output"
 operator = "core/ReplaceTrueWithFalse"
 occurrence = 9
-start_pos = [534, 57]
-end_pos = [534, 61]
+start_pos = [557, 57]
+end_pos = [557, 61]
 function = "print_diff"
 kind = "unobservable-value"
 source_text = "True"
-source_fingerprint = "7f952d9beee7f156b8fee8910bf4d5c9dcb620bf7972e090f485548d9811411a"
+source_fingerprint = "01446c4bd5077e37885be2060db41e6e7027f8ea4a9a1192ceca87a272abc091"
 reason = "print_diff Status column (line 471): no_wrap=True -> False. The column's cells are single characters ('~', '-', '+'), two spaces, or empty, and its header 'Status' is kept intact by Rich's table layout at every probed console width (10-200); no_wrap therefore never changes the rendered output. (Contrast the Detector/Dimension/Entry Point/Line columns, whose long or multi-char contents do wrap and are killed by tests.)"
 
 [[equivalent]]

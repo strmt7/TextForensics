@@ -31,6 +31,10 @@ reproducing the detector output may require the original line endings even
 when the canonical hash matches. Inspect the text and detector checks
 individually when evaluating replay.
 
+The terminal summary from `report --rich` displays the stored profile
+and any caller-declared conditions alongside the content hash. HTML and
+browser CSV reports carry the same fields when present.
+
 ## Case replay
 
 `case verify` accepts a JSON case or its sealed ZIP. Adding `--text` or

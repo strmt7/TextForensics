@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
+
+from ._report_render import _input_description
 
 try:
     from rich.console import Console
@@ -20,9 +22,6 @@ try:
     HAS_RICH = True
 except ImportError:
     HAS_RICH = False
-
-if TYPE_CHECKING:
-    pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -72,10 +71,10 @@ def print_scan_results(
 ) -> None:
     """Print scan results as a Rich table.
 
-    Accepts either an AnalysisResult object or a dict with ``analyzers``,
-    ``verdict``, ``score``, ``confidence`` (or ``diagnostic_reliability``),
-    ``disagreement``, ``robustness_stability``, ``word_count``, and
-    ``warnings`` keys.
+    Args:
+        results: Analysis result or its dictionary with verdict, score,
+            diagnostic reliability, analyzer details, and warnings.
+        console: Optional Rich console. Defaults to standard output.
     """
     if not HAS_RICH:
         return None
@@ -162,9 +161,11 @@ def print_report_summary(
     report: Any,
     console: Any = None,
 ) -> None:
-    """Print forensic bundle report as Rich panels.
+    """Print a summary of a forensic bundle when Rich is installed.
 
-    Accepts either a ForensicBundle object or its ``to_dict()`` output.
+    Args:
+        report: Forensic bundle or its serialized dictionary.
+        console: Optional Rich console. Defaults to standard output.
     """
     if not HAS_RICH:
         return None
@@ -194,6 +195,8 @@ def print_report_summary(
         f"[bold]Word count:[/] {escape(str(word_count))}\n"
         f"[bold]Trust Map overall:[/] [bold]{escape(str(overall))}[/]"
     )
+    for label, value in _input_description(data):
+        summary += f"\n[bold]{label}:[/] {escape(value)}"
     legacy = data.get("legacy")
     integrity = data.get("verdict_integrity")
     if integrity is None and isinstance(legacy, dict):
@@ -265,9 +268,11 @@ def print_case_summary(
     case: Any,
     console: Any = None,
 ) -> None:
-    """Print case file structure as a Rich tree.
+    """Print a case file summary as a Rich tree.
 
-    Accepts a dict representing a sealed case file.
+    Args:
+        case: Serialized case file with its bundle and evidence.
+        console: Optional Rich console. Defaults to standard output.
     """
     if not HAS_RICH:
         return None
@@ -347,7 +352,9 @@ def print_trust_map(
 ) -> None:
     """Print Trust Map dimensions as a Rich table.
 
-    Accepts either a TrustMap object or a dict with ``dimensions``.
+    Args:
+        trust_map: Trust Map object or its dictionary with dimensions.
+        console: Optional Rich console. Defaults to standard output.
     """
     if not HAS_RICH:
         return None
@@ -398,7 +405,9 @@ def print_detector_health(
 ) -> None:
     """Print detector health status as a Rich table.
 
-    Accepts a list of health dicts (from ``list_detector_health()``).
+    Args:
+        health: Adapter availability records from ``list_detector_health()``.
+        console: Optional Rich console. Defaults to standard output.
     """
     if not HAS_RICH:
         return None
@@ -440,7 +449,12 @@ def print_detector_health(
 
 
 def print_drift_report(report: dict[str, Any], console: Any = None) -> None:
-    """Print the outcomes, paired sample counts, and limitations of a drift report."""
+    """Print the outcomes, paired sample counts, and limitations of a drift report.
+
+    Args:
+        report: Snapshot comparison with detector results and limitations.
+        console: Optional Rich console. Defaults to standard output.
+    """
     if not HAS_RICH:
         return
 
@@ -497,9 +511,18 @@ def print_diff(
     style: str = "side_by_side",
     console: Any = None,
 ) -> None:
-    """Print a Rich diff between two texts.
+    """Print a comparison of two texts.
 
-    Falls back to plain text diff if Rich is not installed.
+    Args:
+        text1: Original text.
+        text2: Revised text.
+        style: Comparison style accepted by ``localize.visual_diff()``.
+        console: Optional Rich console. Defaults to standard output.
+
+    Raises:
+        ValueError: The comparison style is unsupported.
+
+    The formatter writes to plain standard output when Rich is unavailable.
     """
     from .localize import _line_opcodes, visual_diff
 
@@ -581,7 +604,8 @@ def print_diff(
 def create_progress_bar() -> Any:
     """Create a Rich Progress instance for long operations.
 
-    Returns ``None`` when Rich is not installed.
+    Returns:
+        A terminal progress display, or None when Rich is unavailable.
     """
     if not HAS_RICH:
         return None

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 # Test that rich_output can be imported and functions gracefully when Rich is not installed
@@ -130,6 +133,35 @@ def test_rich_output_report_summary() -> None:
 
     result = print_report_summary(data)
     assert result is None
+
+
+def test_report_cli_summary_includes_analysis_context(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("rich")
+    from textforensics.cli import main
+
+    conditions = tmp_path / "conditions.json"
+    conditions.write_text(json.dumps({"domain_genre": "academic"}), encoding="utf-8")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "textforensics",
+            "report",
+            "--rich",
+            "--text",
+            "The team validated the results.\r\nThe final report is ready.",
+            "--analysis-profile",
+            "canonical-lf/v1",
+            "--declared-conditions",
+            str(conditions),
+        ],
+    )
+
+    assert main() == 0
+    output = capsys.readouterr().out
+    assert "Analysis Profile: canonical-lf/v1" in output
+    assert "Declared Domain: academic" in output
 
 
 def test_rich_output_case_summary() -> None:

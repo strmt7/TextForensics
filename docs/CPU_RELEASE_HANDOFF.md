@@ -426,6 +426,14 @@ served the profile and declared domain over the documented HTML and CSV
 routes and passed build provenance verification.
 [Verified input-context revision](https://github.com/strmt7/TextForensics/commit/55b0ccd2c5738311a8e54cb76a6a631ec1eb2a5b)
 
+The Rich terminal summary now uses the same input-description fields.
+A CLI regression sends CRLF text, the canonical-LF profile, and an
+academic-domain declaration through `report --rich`. Existing console
+reports without input context kept their exact output. The Rich,
+workspace, and mutation suites passed 186 tests and 8,117 subtests,
+including all 13 Rich mutation proof positions.
+[Terminal report context](OPERATIONS.md#portable-analysis-input)
+
 ### Runnable Python documentation
 
 The source test suite executes every fenced Python example in the API
@@ -2332,7 +2340,10 @@ metadata, and the builder computes the fingerprint without creating a
 second manifest. The saved 400-item v1.0.0 manifest reproduced its exact
 file bytes, item-list digest, and validation result. The corpus, replay,
 and runnable-example checks passed 110 tests.
-[Manifest contract](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
+CPython 3.15.2 installs from each reproducible archive reloaded the
+tracked manifest, kept its bytes and fingerprint, and returned an
+independent provenance dictionary.
+[Manifest contract](OBSERVATORY.md#prepare-a-frozen-probe-corpus) · [Verified manifest revision](https://github.com/strmt7/TextForensics/commit/2103b1286b9b6c33200fd100f1e5373b3f869795)
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.

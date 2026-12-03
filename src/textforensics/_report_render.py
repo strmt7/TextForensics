@@ -127,7 +127,8 @@ def _input_description(data: dict[str, Any]) -> list[tuple[str, str]]:
         Display labels with the stored profile and declared condition values.
     """
     fields = []
-    profile = data.get("input", {}).get("analysis_profile")
+    input_info = data.get("input")
+    profile = input_info.get("analysis_profile") if isinstance(input_info, dict) else None
     if isinstance(profile, str) and profile:
         fields.append(("Analysis Profile", profile))
 
