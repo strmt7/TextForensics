@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/strmt7/TextForensics/schemas/input-conditions.schema.json",
+  "title": "TextForensics Input Conditions",
+  "description": "The observed and caller-declared conditions used to select validation evidence for a report.",
+  "type": "object",
+  "required": [
+    "schema", "language", "language_confidence", "domain_genre", "domain_confidence",
+    "word_count", "char_count"
+  ],
+  "properties": {
+    "schema": {
+      "enum": ["textforensics.input-conditions/v1", "textforensics.input-conditions/v2"]
+    },
+    "language": {"type": "string", "minLength": 1},
+    "language_confidence": {"enum": ["high", "medium", "low", "declared", "unknown"]},
+    "script": {"type": "string"},
+    "word_count": {"type": "integer", "minimum": 0},
+    "char_count": {"type": "integer", "minimum": 0},
+    "length_band": {"type": "string"},
+    "domain_genre": {
+      "enum": ["academic", "business", "email", "fiction", "general", "legal", "news", "social_media", "student_essay", "technical", "unknown"]
+    },
+    "domain_confidence": {"enum": ["high", "medium", "low", "declared", "unknown"]},
+    "editing_regime": {
+      "enum": ["human_only", "human_then_machine_edited", "machine_only", "machine_then_human_edited", "machine_then_machine_paraphrased", "mixed", "unknown"]
+    },
+    "generator": {"type": ["string", "null"]},
+    "human_population": {"type": "string"},
+    "declared": {"type": "object"},
+    "cues": {"type": "object"},
+    "extraction_version": {"type": "string"}
+  },
+  "if": {"properties": {"schema": {"const": "textforensics.input-conditions/v1"}}},
+  "then": {"properties": {"editing_regime": {"not": {"const": "human_then_machine_edited"}}}}
+}

@@ -83,3 +83,20 @@ def test_ai_editing_of_human_writing_uses_a_versioned_declaration():
     assert conditions.conditions_from_dict(saved) == declared
     with pytest.raises(ValueError, match="editing_regime"):
         conditions.conditions_from_dict({**saved, "schema": original.schema})
+
+
+def test_packaged_input_conditions_schema_checks_the_direction_by_version():
+    pytest.importorskip("jsonschema")
+    from textforensics.schema import load_schema, validate
+
+    text = "The technician entered the measurements before lunch."
+    old = conditions.extract_conditions(text).to_dict()
+    edited = conditions.extract_conditions(
+        text, declared={"editing_regime": "human_then_machine_edited"}
+    ).to_dict()
+    name = "input-conditions"
+    schema = load_schema(name)
+    assert set(schema["properties"]["editing_regime"]["enum"]) == conditions.EDITING_REGIMES
+    assert validate(old, name) == validate(edited, name) == []
+    assert validate({**edited, "schema": old["schema"]}, name)
+    assert validate({**edited, "word_count": -1}, name)

@@ -68,6 +68,7 @@ _SCHEMA_NAMES = {
     "evidence-record": "evidence-record.schema.json",
     "evidence-registry": "evidence-registry.schema.json",
     "forensic-bundle": "forensic-bundle.schema.json",
+    "input-conditions": "input-conditions.schema.json",
     "mixed-origin-report": "mixed-origin-report.schema.json",
     "probe-run": "probe-run.schema.json",
     "run-artifact": "run-artifact.schema.json",

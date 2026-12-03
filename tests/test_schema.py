@@ -465,9 +465,11 @@ SCHEMAS_DIR = REPO_ROOT / "src" / "textforensics" / "schemas"
 
 def _valid_payloads() -> dict[str, dict]:
     """One minimal valid synthetic payload per shipped schema."""
+    from textforensics.conditions import extract_conditions
     from textforensics.localize import assess_segment_anomalies
 
     return {
+        "input-conditions": extract_conditions("One sentence.").to_dict(),
         "segment-anomaly-assessment": assess_segment_anomalies("One sentence.", threshold=0),
         "runtime-evidence-registry": {
             "schema": "textforensics.evidence-registry/v1",

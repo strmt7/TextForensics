@@ -114,6 +114,10 @@ in `--declared-conditions`. HTTP and MCP accept it in `declared_conditions`,
 and the browser lists it under **Editing regime**. Reports record the
 declaration as `textforensics.input-conditions/v2`. The reader also
 accepts archived v1 conditions, which use their recorded vocabulary.
+To check an extracted report field, save its `input_conditions` object
+as JSON and run `textforensics schema validate --type input-conditions`
+with that file. `--declared-conditions` takes the caller's declarations
+before analysis and has its own CLI input format.
 
 A v3 Trust Map looks for the exact validation record regime
 `human-then-LLM-edited`. That record needs the same held-out measurements,
