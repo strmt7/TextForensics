@@ -342,6 +342,22 @@ textforensics report --file draft.txt --output report.json
 textforensics benchmark-native evaluation.jsonl --development-dataset development.jsonl -o results.json
 ```
 
+### Saving cases and archives
+
+Save `case export` to a separate file. It protects the draft, ledger,
+declared conditions and the evidence files used for analysis, including
+paths selected through an evidence configuration.
+
+For `bundle pack`, choose an archive path and companion manifest location
+outside the source directory. When packing a single file, keep both
+outputs separate from the input file. A file linked into the source is
+also an input, even if its other path is outside the directory.
+
+```bash
+textforensics case export --file draft.txt --output case.json
+textforensics bundle pack case.json exports/case.zip
+```
+
 ## Locating a mixed-origin report's source spans
 
 `mixed-origin` hashes the exact UTF-8 input from a file, an argument

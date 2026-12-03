@@ -163,6 +163,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   reserves `run-*.json` in its history directory for the append-only publisher.
 - `drift run` records the verified source revision of the running package
   in `code_sha`, regardless of the working directory.
+- `case export` protects its analysis inputs. `bundle pack` rejects an
+  archive or companion manifest destination that overlaps the source.
 
 - Input condition extraction v2 matches domain cues on word boundaries.
   Archived conditions retain their recorded extraction version.

@@ -1320,13 +1320,34 @@ Disposable fixtures reproduced file replacement in plain `case export`
 when `--output` was the draft path. A second `bundle pack` into the source
 directory included the previous archive and its companion manifest. A
 separate single-file pack replaced the source when it was named as the
-companion manifest. Extend the report input guard to the plain case export
-path. It must cover the draft, ledger, conditions, config, validation data,
-split files and the benchmark and run artifacts selected for verification.
-Check both destinations at the plain archive packing entry point and
-exercise repeated pack operations with a separate output directory. Add
-source-preservation tests and compare successful outputs from installed
-packages for JSON, ZIP and tar.gz exports.
+companion manifest. The report and case paths now share checks for drafts,
+ledgers, conditions, configuration paths, validation data, split files and
+the benchmark and run artifacts selected for verification. The archive
+packer protects both destinations and checks file identity when an existing
+destination could also be selected as input through another path.
+[Case and archive revision](https://github.com/strmt7/TextForensics/commit/f96a93c29cd0902373f36eadf61fcb2906caf58e) · [Output guidance](OPERATIONS.md#saving-cases-and-archives) · [Python file identity](https://docs.python.org/3/library/pathlib.html#pathlib.Path.samefile)
+
+Wheels on Python 3.11–3.15 and a source install on 3.12 matched eleven valid
+outputs per install. Deterministic case and report JSON matched byte for
+byte, including both evidence configurations. ZIP and tar.gz archive bytes
+matched on single files and directories and on repeated packing to a
+separate destination. Each install rejected 23 source collisions and
+preserved the original files. All 99 CLI and bundle mutation sites
+validated at the new coordinates, and six affected CLI mutants passed the
+targeted suite. The clean CPU suite passed 7,607 tests and 8,737 subtests
+with five Windows or optional-tool skips. Two clean builds produced
+identical wheels and source archives, and both passed strict package
+metadata checks.
+
+##### MCP response size
+
+The installed MCP 2.3.0 stdio server sends compact JSON as a text block and
+again as a string in `structuredContent.result`. The latter representation
+is advertised in `tools/list` under `outputSchema`. Keep the original
+response mode for existing clients and provide a text-only launch option.
+Check that all 19 tools keep their input schemas, verify that text-only
+clients receive the same complete JSON, and measure successful calls over
+stdio with an installed wheel. [MCP tool results](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#tool-result)
 
 ##### Measuring the reviewer workflow
 
