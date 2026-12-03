@@ -28,6 +28,17 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
+The December 3 runtime checkpoint passed 7,613 CPU tests and 8,737
+subtests with five Windows or optional-tool skips. The installed matrix
+covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/500fcd63303612a1d3d3cfd1f6f0db2d5292bb1e)
+
+December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
+[probe-run provenance](#probe-run-source-revision),
+[case and archive exports](#plain-case-and-archive-output-paths),
+[MCP response size](#mcp-response-size), and
+[installed drift registry selection](#installed-drift-runs-without-a-registry).
+
 The published case-replay code at `854276c` passed 7,496 tests and 8,670
 subtests with five skips. It reproduced its wheel and source archive and
 passed 20 JSON/ZIP replay scenarios on each of six clean installations.
@@ -1376,14 +1387,27 @@ passed strict package metadata checks.
 The installed `drift run` default looks for the repository validation
 registry under the environment's Python library directory. A complete
 400-item synthetic run failed there after scoring, and an incomplete run
-created a lock file beside the missing registry. The complete run passed
-with an explicit registry. Use the actual source checkout's registry when
-it exists and allow an installed run to publish when it can operate without
-a registry. Preserve the existing requirement for a supplied registry when
-a Tier-1 alert calls for a demotion. Give installed `run` and `status` the
-same registry selection rules. Test both outcomes with the same frozen
-fixture and confirm the installed environment remains free of registry
-state files.
+created a lock file beside the missing registry. `run` and `status` now
+share registry selection. They use the actual checkout's registry when
+it exists and honor explicit `--registry` paths. Ordinary runs can publish
+history in an installed environment without a registry. Tier-1 dry runs
+show the alert, and publication requires a registry when a Tier-1 alert
+calls for a demotion.
+[Registry selection revision](https://github.com/strmt7/TextForensics/commit/500fcd63303612a1d3d3cfd1f6f0db2d5292bb1e) · [Drift operator guide](OBSERVATORY.md#cli-reference)
+
+Wheels on Python 3.11–3.15 and a source install on 3.12 each completed
+a 470-item synthetic run, wrote an identical explicit export, reported
+the saved run through `status`, and completed a run with an explicit
+registry. Each showed the Tier-1 alert on a dry run and refused Tier-1
+publication without a registry. With an explicit registry, each published
+the Tier-1 run and showed its demotion through `status`. The checks found
+no automatic registry state files under the Python environment.
+
+The Python 3.12 wheel and source install also repeated the previous drift,
+case, archive and MCP compatibility checks. All ten CLI mutation sites
+validated at the new coordinates. Six affected equivalent CLI mutants
+passed the targeted suite. Two clean builds produced identical wheels and
+source archives, and both passed strict package metadata checks.
 
 ##### Measuring the reviewer workflow
 

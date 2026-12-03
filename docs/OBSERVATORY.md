@@ -199,19 +199,23 @@ includes runs with timestamps at or before that UTC instant and records
 the assessment time in the output. For historical registry demotions,
 supply the registry saved at that time through `--registry`.
 
-Exit codes for `drift run`: 0 the run completed (a Tier-1
-demotion is an expected outcome, not a failure); 1 with
-`--fail-on-tier1` when a Tier-1 alert fired; 2 when the
-probe-corpus module is not available yet (it merges separately from
-branch `u3-corpus`); 3 on input errors (unknown detector, version
-mismatch, corpus verification failure).
+`drift run` returns 0 after a successful run. `--fail-on-tier1` returns 1
+when a Tier-1 alert fires. An unavailable probe-corpus module returns 2.
+Invalid inputs, an unknown detector, a version mismatch or a Tier-1
+demotion with no registry return 3.
 
-Options: `--detector-id` (default `textforensics/builtin-heuristic`),
-`--detector-version` (must match the detector), `--runs-dir`,
-`--registry` (default `docs/validation/registry.json`),
-`--output` (also write the run manifest to a file),
-`--allow-remote` (off by default; core is local-first),
-`--dry-run`.
+`--detector-id` defaults to `textforensics/builtin-heuristic`.
+`--detector-version` checks the detected version. `--runs-dir` selects the
+history directory, `--output` writes an extra manifest, and `--dry-run`
+computes the result without updating history or the registry. Remote
+adapters require `--allow-remote`.
+
+Run and status commands accept `--registry FILE`. When TextForensics runs
+from its source checkout, they select that checkout's
+`docs/validation/registry.json` by default when it exists. An installed
+command can publish and read ordinary run history without a registry. Use
+`--registry FILE` to apply a Tier-1 demotion, or use `--dry-run` to inspect
+the alert before choosing a registry.
 
 ### Saving drift output
 
