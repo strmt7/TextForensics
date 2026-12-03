@@ -269,7 +269,10 @@ produce alerts, and a separate test checks the custom critical label on
 probability shifts and human false-positive increases. Summary JSON
 matched 1,000 generated alert lists byte for byte. The focused suites
 passed 190 tests and 8,124 subtests, with 299 observatory proofs checked.
-[Drift alert guidance](OBSERVATORY.md#compare-two-snapshots)
+The wheel and source archive reproduced on clean builds. Fresh CPython
+3.15.2 installs each executed 25 guide examples and emitted the two
+configuration alerts from a synthetic snapshot comparison.
+[Drift alert guidance](OBSERVATORY.md#compare-two-snapshots) · [Verified drift revision](https://github.com/strmt7/TextForensics/commit/4e4e82c787878da068e26e227da89e2f073ac5fa)
 
 Each health report now retains its state, measurements, and alerts when
 later reports are read. A regression held a healthy report while adding
@@ -2322,6 +2325,14 @@ run IDs, and source revision fields. The 400-item synthetic corpus also
 passed full, monthly, dry-run, and historical status checks. The focused
 suite passed 118 tests and 8,171 subtests before the exact full run.
 [Frozen corpus workflow](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
+
+The frozen manifest now owns nested source and generator metadata from
+construction through reload. Its exported dictionary has independent
+metadata, and the builder computes the fingerprint without creating a
+second manifest. The saved 400-item v1.0.0 manifest reproduced its exact
+file bytes, item-list digest, and validation result. The corpus, replay,
+and runnable-example checks passed 110 tests.
+[Manifest contract](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.

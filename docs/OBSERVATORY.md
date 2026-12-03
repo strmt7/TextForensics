@@ -44,6 +44,11 @@ Both use UTF-8 JSON Lines. End each record with LF or CRLF. Unicode line
 and paragraph separators inside string values remain part of the saved text.
 [JSON Lines format](https://jsonlines.org/) · [JSON string grammar](https://www.rfc-editor.org/rfc/rfc8259#section-7)
 
+The manifest's `items_sha256` fingerprints the sorted item metadata.
+The corpus and holdback file digests identify their separate byte streams.
+Python callers can use `load_manifest()` to inspect the metadata and
+`to_dict()` to work with a copy of the source and generator records.
+
 `drift run` verifies the three files together. It checks the digest again
 on the exact text-file bytes it loads for scoring and on the holdback bytes
 it reads after scoring. A read that differs from the manifest stops the

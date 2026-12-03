@@ -120,6 +120,34 @@ def test_manifest_round_trip_and_fingerprint():
     assert pc.ProbeCorpusManifest.from_dict(data) == manifest
 
 
+@pytest.mark.parametrize("reloaded", [False, True])
+def test_manifest_owns_nested_provenance(reloaded):
+    sources = {"human-native": {"sampling": {"domains": ["news"]}}}
+    generators = {"generators": ["example/model"]}
+    manifest = _manifest([_item()], sources=sources, current_generators=generators)
+    if reloaded:
+        data = manifest.to_dict()
+        manifest = pc.ProbeCorpusManifest.from_dict(data)
+        sources = data["sources"]
+        generators = data["current_generators"]
+
+    sources["human-native"]["sampling"]["domains"].append("fiction")
+    generators["generators"].clear()
+
+    assert manifest.sources == {"human-native": {"sampling": {"domains": ["news"]}}}
+    assert manifest.current_generators == {"generators": ["example/model"]}
+
+
+def test_manifest_export_preserves_nested_provenance():
+    manifest = _manifest([_item()])
+    original = pc.canonical_json(manifest.to_dict())
+    data = manifest.to_dict()
+    data["sources"]["human-native"]["dataset"] = "other"
+    data["current_generators"]["generators"].append("example/other")
+
+    assert pc.canonical_json(manifest.to_dict()) == original
+
+
 def test_verify_manifest_catches_tamper():
     manifest = _full_manifest()
     tampered = pc.ProbeCorpusManifest(

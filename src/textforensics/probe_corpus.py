@@ -76,6 +76,8 @@ import hashlib
 import json
 import re
 import unicodedata
+from collections.abc import Iterable
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -164,22 +166,55 @@ def canonical_json(obj: Any) -> str:
 
 
 def content_sha256(text: str) -> str:
-    """SHA-256 of the exact item text bytes (UTF-8)."""
+    """Hash an item's UTF-8 text as supplied.
+
+    Args:
+        text: Item text in its recorded representation.
+
+    Returns:
+        Hexadecimal SHA-256 of the UTF-8 bytes.
+
+    Raises:
+        UnicodeError: The supplied text cannot be encoded as UTF-8.
+    """
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def word_count(text: str) -> int:
-    """Word count: whitespace-split tokens. One definition, used everywhere."""
+    """Count whitespace-delimited tokens in one item.
+
+    Args:
+        text: Item text.
+
+    Returns:
+        Number of tokens produced by Python's whitespace split.
+    """
     return len(text.split())
 
 
 def char_count(text: str) -> int:
-    """Character count (Unicode code points)."""
+    """Count Unicode code points in one item.
+
+    Args:
+        text: Item text.
+
+    Returns:
+        Number of code points in the supplied representation.
+    """
     return len(text)
 
 
 def item_id(slice_name: str, text_hash: str) -> str:
-    """Stable, content-addressed item id: ``pc100-<slice>-<sha16>``."""
+    """Build one stable item identifier.
+
+    Args:
+        slice_name: Corpus slice assigned to the item.
+        text_hash: Hexadecimal SHA-256 of the item's text bytes.
+
+    Returns:
+        A ``pc100-<slice>-<sha16>`` identifier using the first 16 digest
+        characters.
+    """
     return f"pc100-{slice_name}-{text_hash[:16]}"
 
 
@@ -284,7 +319,19 @@ class ProbeCorpusItem:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ProbeCorpusItem:
-        """Parse one manifest item; unknown keys fail closed."""
+        """Parse one item from a stored corpus manifest.
+
+        Args:
+            data: Item metadata from the v1 manifest object.
+
+        Returns:
+            A record with normalized strings and integer counts.
+
+        Raises:
+            KeyError: Required item metadata is missing.
+            TypeError: A count cannot be converted to an integer.
+            ValueError: A field is unknown or a numeric value is invalid.
+        """
         known = {
             "item_id",
             "slice",
@@ -318,6 +365,11 @@ class ProbeCorpusItem:
         )
 
 
+def _fingerprint_ordered_items(items: Iterable[ProbeCorpusItem]) -> str:
+    payload = canonical_json([item.to_dict() for item in items])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 @dataclass(frozen=True)
 class ProbeCorpusManifest:
     """The frozen manifest for one probe-corpus version.
@@ -343,10 +395,13 @@ class ProbeCorpusManifest:
     current_generators: dict[str, Any]
     notes: tuple[str, ...] = ()
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "sources", deepcopy(self.sources))
+        object.__setattr__(self, "current_generators", deepcopy(self.current_generators))
+
     def compute_items_sha256(self) -> str:
         """Recompute the freeze fingerprint from the item list."""
-        ordered = sorted((item.to_dict() for item in self.items), key=lambda d: d["item_id"])
-        return hashlib.sha256(canonical_json(ordered).encode("utf-8")).hexdigest()
+        return _fingerprint_ordered_items(sorted(self.items, key=lambda item: item.item_id))
 
     def slice_counts(self) -> dict[str, int]:
         """Item count per slice (slices with zero items included)."""
@@ -356,7 +411,11 @@ class ProbeCorpusManifest:
         return counts
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialise for the manifest file (canonical JSON sorts keys)."""
+        """Serialize the manifest with its canonical item order.
+
+        Returns:
+            A v1 manifest dictionary with independent provenance metadata.
+        """
         return {
             "version": self.version,
             "created_at_utc": self.created_at_utc,
@@ -365,14 +424,26 @@ class ProbeCorpusManifest:
             "items_sha256": self.items_sha256,
             "holdback_sha256": self.holdback_sha256,
             "corpus_file_sha256": self.corpus_file_sha256,
-            "sources": self.sources,
-            "current_generators": self.current_generators,
+            "sources": deepcopy(self.sources),
+            "current_generators": deepcopy(self.current_generators),
             "notes": list(self.notes),
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ProbeCorpusManifest:
-        """Parse a manifest dict; unknown top-level keys fail closed."""
+        """Load a stored v1 corpus manifest.
+
+        Args:
+            data: Manifest fields, items, and provenance metadata.
+
+        Returns:
+            A manifest ordered by item ID with independent provenance.
+
+        Raises:
+            KeyError: Required manifest or item metadata is missing.
+            TypeError: A field has a type that cannot be converted.
+            ValueError: The format, a field name, or a numeric value is invalid.
+        """
         known = {
             "version",
             "created_at_utc",
@@ -433,30 +504,20 @@ def build_manifest(
         version: Frozen corpus version identifier.
 
     Returns:
-        A manifest ordered by item ID with the computed fingerprint.
+        A manifest ordered by item ID with the computed fingerprint and
+        independent copies of the supplied provenance metadata.
     """
-    manifest = ProbeCorpusManifest(
+    ordered_items = tuple(sorted(items, key=lambda item: item.item_id))
+    return ProbeCorpusManifest(
         version=version,
         created_at_utc=created_at_utc,
-        items=tuple(sorted(items, key=lambda item: item.item_id)),
-        items_sha256="",
+        items=ordered_items,
+        items_sha256=_fingerprint_ordered_items(ordered_items),
         holdback_sha256=holdback_sha256,
         corpus_file_sha256=corpus_file_sha256,
         sources=sources,
         current_generators=current_generators,
         notes=tuple(notes),
-    )
-    fingerprint = manifest.compute_items_sha256()
-    return ProbeCorpusManifest(
-        version=manifest.version,
-        created_at_utc=manifest.created_at_utc,
-        items=manifest.items,
-        items_sha256=fingerprint,
-        holdback_sha256=manifest.holdback_sha256,
-        corpus_file_sha256=manifest.corpus_file_sha256,
-        sources=manifest.sources,
-        current_generators=manifest.current_generators,
-        notes=manifest.notes,
     )
 
 
@@ -679,16 +740,18 @@ def load_manifest(path: Path) -> ProbeCorpusManifest:
 
 
 def write_manifest(path: Path, manifest: ProbeCorpusManifest) -> None:
-    """Write a manifest as sorted, indented JSON + trailing newline.
+    """Write a frozen corpus manifest as indented UTF-8 JSON.
 
-    The freeze fingerprint (``items_sha256``) is computed over the
-    canonical JSON of the item list, not over the file bytes, so the
-    file formatting is free — indented JSON keeps per-item diffs
-    readable and gives each hash its own line (the detect-secrets
-    baseline audit keys entries by filename + line number).
+    Args:
+        path: Destination for the manifest.
+        manifest: Frozen corpus metadata to publish.
 
-    Publication is atomic (W5 item 4): a failed write leaves the
-    previous manifest untouched, never half-written.
+    Raises:
+        OSError: Staging or replacement fails. A failure before
+            replacement leaves the prior manifest intact.
+
+    The item-list fingerprint uses compact canonical JSON. This file has
+    sorted keys, indentation, and a final newline for review.
     """
     atomic_write_text(
         path,
