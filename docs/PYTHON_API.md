@@ -489,6 +489,31 @@ its window. Async callers can await `quick_health_check()` from
 `textforensics.diagnostics` to run the default filesystem and resource
 checks off the event loop.
 
+## Compare paired scores with known source groups
+
+Use the paired KS diagnostic when two runs have matched scores on a common
+scale and the study design justifies exchanging run labels independently
+across known source groups. An exchange swaps every item in that group.
+The result reports the tail probability under that design.
+[Observatory alert rule](OBSERVATORY.md#interpret-score-shift-and-verdict-intervals)
+
+```python
+from textforensics.paired_shift import paired_ks_test
+
+pairs = [(0.1, 0.7), (0.2, 0.6), (0.3, 0.8)]
+result = paired_ks_test(pairs, ["source-a", "source-a", "source-b"])
+assert result.distance == 1.0
+assert (result.groups, result.active_groups) == (2, 2)
+assert result.exact and result.assignments == 4
+assert result.p_value == 0.5
+```
+
+The budget determines whether to enumerate all exchanges or sample them.
+Sampled results report the seed and include the observed assignment in the
+tail calculation. The frozen v1 manifest records row identities. Group-level
+inference requires a study with defensible source-group identifiers.
+[Paired score-shift research](RESEARCH.md#score-shift-in-paired-and-grouped-probe-runs)
+
 ## Profile a local text corpus
 
 Use descriptive corpus statistics to check text lengths and recurring

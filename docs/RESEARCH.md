@@ -159,6 +159,15 @@ python scripts/reproduce_paired_score_shift.py
 
 [Reproduction script](../scripts/reproduce_paired_score_shift.py) · [Paired probe implementation steps](CPU_RELEASE_HANDOFF.md#qualify-score-shift-alerts-for-paired-probes)
 
+The reusable paired KS diagnostic shares its score-event calculation with
+the reproduction script. It enumerates the assignments when they fit the
+budget and reports a seeded Monte Carlo tail otherwise. A group whose
+reference and current score distributions are identical contributes zero
+to the statistic for either assignment. The diagnostic tracks these groups
+in the reported cohort size and leaves their redundant signs out of the
+enumeration.
+[Paired score example](PYTHON_API.md#compare-paired-scores-with-known-source-groups)
+
 #### Source grouping in the frozen v1.0.0 manifest
 
 The December 3 metadata audit found 400 item hashes and 400 distinct

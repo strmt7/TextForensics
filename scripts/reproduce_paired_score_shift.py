@@ -3,33 +3,10 @@
 from __future__ import annotations
 
 import json
-from itertools import groupby
 from random import Random
 
+from textforensics.paired_shift import _gap_count, _score_events
 from textforensics.probe_metrics import ks_pvalue
-
-
-def _score_events(
-    pairs: list[tuple[float, float]], groups: list[int]
-) -> list[tuple[tuple[int, int], ...]]:
-    events = sorted(
-        (score, sign, group)
-        for pair, group in zip(pairs, groups, strict=True)
-        for score, sign in zip(pair, (1, -1), strict=True)
-    )
-    return [
-        tuple((sign, group) for _, sign, group in tied)
-        for _, tied in groupby(events, key=lambda event: event[0])
-    ]
-
-
-def _gap_count(events: list[tuple[tuple[int, int], ...]], signs: list[int]) -> int:
-    gap = maximum = 0
-    for tied in events:
-        for side, index in tied:
-            gap += side * signs[index]
-        maximum = max(maximum, abs(gap))
-    return maximum
 
 
 def _permutation_pvalue(

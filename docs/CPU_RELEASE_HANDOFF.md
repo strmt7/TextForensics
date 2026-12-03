@@ -550,6 +550,16 @@ for byte. An independent check matched 3,200 exact assignments across
 200 small cohorts with tied scores.
 [Grouped score-shift experiment](RESEARCH.md#score-shift-in-paired-and-grouped-probe-runs)
 
+The paired KS diagnostic now has a Python entry point with explicit group
+identifiers, a bound on evaluated assignments, and a seed for sampling.
+It reports the distance, pair and group counts, evaluated assignments,
+exceedances, and the exact or sampled tail. It collapses tied scores by
+group before evaluating assignments. The original simulation reproduced
+its output byte for byte, and independent ECDF calculations matched the
+exact tail on 100 generated cohorts with ties and repeated source IDs.
+The runnable guide exercises joint exchanges within a source.
+[Paired KS Python example](PYTHON_API.md#compare-paired-scores-with-known-source-groups)
+
 1. Define the paired null and show when exchanging run labels within an
    item is valid. When related items share a source group, plan assignment
    at that level and record how unknown grouping limits the analysis.
