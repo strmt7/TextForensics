@@ -1170,18 +1170,6 @@ two existing test-fixture warnings. JSON, JSONL, YAML, TOML and JavaScript
 syntax checks also passed. The clean Linux CPU suite passed 7,586 tests
 and 8,713 subtests with five Windows or optional-tool skips.
 
-The next CLI review can start with `localize`. The dispatcher contains
-an implicit diff branch for two positional files. The parser rejects the
-first path in the subcommand position, so normal CLI calls require
-`localize diff BEFORE AFTER`. Capture that output and the existing
-`segments`, `anomalies` and `boundaries` results before extracting the
-command from the main dispatcher. Verify successful and invalid argument
-combinations through the installed entry point. The current baseline
-covers 23 combinations, with 14 successes and 9 parser or validation
-errors. Separate synthetic-file cases confirmed that `diff`, `segments`
-and `anomalies` accept an input path as the output and replace that input.
-Extend the existing boundary-map path check across those operations.
-
 1. Compare the ICU and pure-Python prototypes in size and latency on
    independent annotated text that includes abbreviations, quotes and
    line breaks. Keep the source code point offsets and check their
@@ -1216,6 +1204,53 @@ Extend the existing boundary-map path check across those operations.
    uncertainty. Report the resulting recall, false flags and decision
    coverage with their denominators before enabling the candidate in
    reports.
+
+##### Localize command and output paths
+
+`localize` now has a dedicated dispatcher and a shared destination check
+for `diff`, `segments`, `anomalies` and `boundaries`. The extraction
+reduced the main dispatcher from 611 to 535 lines. The command rejects
+an output that resolves to an input before writing. A diff checks both
+sources. Regression cases cover explicit and default segment commands,
+an anomaly report with its reference included, and a symlink to a source.
+The 23-case baseline preserved exact outputs and statuses, including
+14 successes and 9 parser or validation errors. The documented CLI form
+for a diff remains `localize diff BEFORE AFTER`.
+[CLI revision](https://github.com/strmt7/TextForensics/commit/3acb1cb7643ca69dda46eae1aa21e7344035a2b6) · [Output guidance](OPERATIONS.md#inspecting-sentence-boundaries)
+
+All ten CLI mutation coordinates were revalidated. Running the focused
+CLI tests against each of the six affected equivalent mutants confirmed
+their behavior. Build-identity checks ran separately on the clean source.
+Each wheel on Python 3.11–3.15 and a source install on 3.12 reproduced
+all 23 existing cases and rejected seven same-source destinations. Those
+cases covered both diff inputs, a relative alias and a symbolic link.
+Another 48 seeded multilingual CLI operations preserved their original
+outputs, including inputs with mixed line endings. On Linux, all four
+operations also preserved output to an explicit standard-output device.
+The clean CPU suite passed 7,588 tests and 8,718 subtests with five Windows
+or optional-tool skips.
+
+Synthetic inputs also confirmed same-path replacement in `mixed-origin`,
+`report`, `calibrate`, `benchmark-native`, `fingerprint`, `check` and
+`select-threshold`. The comparison command can replace either dataset,
+and the native benchmark can replace its optional development dataset.
+Report tests also reproduced replacement of a declared-conditions file,
+a configuration file, and a registry supplied directly or by configuration.
+Apply the resolved-path check before analysis or export. Use the same
+input path selection as the reader.
+
+| CLI path | Inputs to include in the destination check |
+|---|---|
+| `mixed-origin` | The source file and the selected validation registry. |
+| `report` | The text file, declared conditions, ledger, and report evidence files. Reuse the evidence loader's resolved configuration paths for registry and split files. |
+| `calibrate`, `fingerprint`, `select-threshold` | The supplied JSONL dataset. |
+| `check` | Both the calibration and evaluation datasets. |
+| `benchmark-native` | The evaluation dataset and the optional development dataset. |
+
+For each command, verify the input bytes after a rejected same-path
+destination, including an alias. Compare stdout and distinct-file
+outputs with the previous build. Keep the saved-bundle HTML and native
+assessment commands' existing input protections as controls.
 
 ##### Measuring the reviewer workflow
 
@@ -1297,6 +1332,9 @@ See [installation profiles](INSTALLATION.md) and
    and digest. Refresh the tuple after reviewing the coordinates against
    source and passing the live proof checks. The digest covers the sorted
    unique `[line, column]` pairs as compact ASCII JSON.
+   Run `EquivalentBaselineTests::test_runtime_entries` before the full
+   suite after moving a dispatcher. It checks the occurrence and function
+   inventories separately from the coordinates.
 3. Run the full suite with temporary outputs outside the repository.
    Check every packaged schema and build the docs with warnings treated as
    errors. Retain test counts and explain skips. If the CI workflow changes,

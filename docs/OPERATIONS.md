@@ -373,6 +373,11 @@ In JavaScript, build `Array.from(text)` once and slice that array with
 each range to select the original code points.
 The named validator checks range order and bounds against the character count.
 The Python API is `textforensics.sentence_boundaries.build_sentence_boundary_map`.
+Choose a destination distinct from the input when using `--output` with
+`localize`. For `localize diff`, the destination must differ from both
+inputs. TextForensics resolves relative paths and symbolic links before
+checking the destination.
+[Python path resolution](https://docs.python.org/3/library/pathlib.html#pathlib.Path.resolve)
 
 ## Interpreting localized anomalies
 

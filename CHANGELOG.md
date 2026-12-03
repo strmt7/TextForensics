@@ -153,6 +153,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- `localize diff`, `segments` and `anomalies` reject output paths that
+  resolve to an input file. A diff protects both inputs.
+
 - Input condition extraction v2 matches domain cues on word boundaries.
   Archived conditions retain their recorded extraction version.
 
