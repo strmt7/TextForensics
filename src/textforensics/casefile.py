@@ -2044,7 +2044,7 @@ def _replay_trust_map_v3(
     Use the original detector, ceiling and any bound probe summary. Older
     maps identify their detector through the records cited in their dimensions.
     """
-    from .validation import ValidationDerivation, derive_trust_map
+    from .validation import VALIDATION_DERIVATION_V1, ValidationDerivation, derive_trust_map
 
     errors: list[str] = []
     warnings: list[str] = []
@@ -2059,7 +2059,7 @@ def _replay_trust_map_v3(
     if not _v3_registry_matches(sealed_trust, validation_registry):
         return not_rederived("registry_id_mismatch")
 
-    options: dict[str, Any] = {}
+    options: dict[str, Any] = {"derivation_schema": VALIDATION_DERIVATION_V1}
     if "derivation" in summary:
         if not summary.get("registry_id"):
             return not_rederived("validation_registry_id_missing")
@@ -2069,6 +2069,7 @@ def _replay_trust_map_v3(
             return not_rederived("invalid_validation_derivation", detail=str(exc))
         detector_id, detector_version = context.detector_id, context.detector_version
         options["fpr_ceiling"] = context.fpr_ceiling
+        options["derivation_schema"] = context.schema
         if context.longitudinal_sha256 is not None:
             if longitudinal is None:
                 return not_rederived(

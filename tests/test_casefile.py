@@ -2491,6 +2491,46 @@ class CasefileMutationKillTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             _replay_trust_map(bundle, None, None)
 
+    def test_case_replays_each_false_positive_qualification_version(self):
+        from tests.test_validation_trustmap import make_record_dict, registry_of
+        from textforensics.sealed_bundle import pack_sealed_bundle, verify_sealed_bundle
+        from textforensics.validation import VALIDATION_DERIVATION_SCHEMA, VALIDATION_DERIVATION_V1
+
+        registry = registry_of(make_record_dict(domain=("news",), fpr_value=0, fpr_ci=(0, 0)))
+        for schema, state in (
+            (VALIDATION_DERIVATION_V1, "supported"),
+            (VALIDATION_DERIVATION_SCHEMA, "partial"),
+        ):
+            with self.subTest(schema=schema):
+                bundle = _matching_bundle()
+                trust = derive_trust_map(
+                    conditions_from_dict(bundle["input_conditions"]),
+                    registry,
+                    detector_id="textforensics/builtin-heuristic",
+                    detector_version="0.1.0",
+                    now="2026-11-07T00:00:00Z",
+                    fpr_ceiling=0.01,
+                    derivation_schema=schema,
+                    predictions=[
+                        _prediction_from_dict(item) for item in bundle["detector_results"]
+                    ],
+                    robustness=(bundle.get("robustness") or {}).get("detectors", []),
+                    failure_count=len(bundle.get("detector_failures", [])),
+                )
+                self.assertEqual(trust.dimension("human_false_positive_evidence").state, state)
+                bundle["trust_map"] = trust.to_dict()
+                case = seal_case_file(bundle, deterministic=True, validation_registry=registry)
+                self.assertEqual(
+                    replay_case_file(case, validation_registry=registry)["scope"][
+                        "trust_map_states"
+                    ],
+                    "rederived",
+                )
+                archive, _ = pack_sealed_bundle(case)
+                replayed = verify_sealed_bundle(archive, validation_registry=registry)
+                self.assertEqual(replayed["exit_code"], 0)
+                self.assertEqual(replayed["replay"]["scope"]["trust_map_states"], "rederived")
+
     def test_replay_trust_map_v3_without_validation_registry(self):
         registry, bundle, _, _ = self._v3_replay_inputs()
         errors, warnings, checks = _replay_trust_map(bundle, None)

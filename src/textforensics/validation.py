@@ -78,7 +78,8 @@ from .trust import (
 
 EVIDENCE_RECORD_SCHEMA = "textforensics.evidence-record/v1"
 VALIDATION_REGISTRY_SCHEMA = "textforensics.validation-registry/v1"
-VALIDATION_DERIVATION_SCHEMA = "textforensics.validation-derivation/v1"
+VALIDATION_DERIVATION_V1 = "textforensics.validation-derivation/v1"
+VALIDATION_DERIVATION_SCHEMA = "textforensics.validation-derivation/v2"
 
 VALIDATION_STATUSES = ("supported", "partial", "unknown", "stale", "contested")
 CONTAMINATION_FLAGS = ("yes", "no", "unknown")
@@ -2012,7 +2013,14 @@ def worst_fpr_upper(
     return uppers[worst_slice], worst_slice, tuple(missing)
 
 
-def _fpr_blockers(record: ValidationRecord, fpr_ceiling: float) -> list[str]:
+def _zero_event_upper_95(n: int) -> float:
+    """One-sided exact binomial upper limit for zero flags in n independent observations."""
+    return -math.expm1(math.log(0.05) * (1 / n))
+
+
+def _fpr_blockers(
+    record: ValidationRecord, fpr_ceiling: float, *, finite_sample_fpr: bool = True
+) -> list[str]:
     """Blockers to ``supported`` for human_false_positive_evidence.
 
     Worst-required-slice rule (CORE-02): every required slice (see
@@ -2034,7 +2042,25 @@ def _fpr_blockers(record: ValidationRecord, fpr_ceiling: float) -> list[str]:
             f"worst required-slice fpr_native ci_upper is {worst} "
             f"(slice {worst_slice}), which exceeds the ceiling {fpr_ceiling}"
         ]
-    return []
+    blockers = []
+    if finite_sample_fpr:
+        for item in required_fpr_slices(record):
+            metric = item.fpr_native
+            if metric.n < MIN_HUMAN_SAMPLES:
+                blockers.append(
+                    f"slice {item.slice_id} measured {metric.n} human outcomes for fpr_native; at least {MIN_HUMAN_SAMPLES} are required"
+                )
+            if metric.value == 0:
+                if metric.ci_upper == 0:
+                    blockers.append(
+                        f"slice {item.slice_id} reports a zero-width interval after zero human flags"
+                    )
+                minimum_upper = _zero_event_upper_95(metric.n)
+                if minimum_upper > fpr_ceiling:
+                    blockers.append(
+                        f"slice {item.slice_id} has zero flags in {metric.n} human outcomes; its one-sided 95% exact upper {minimum_upper:.6g} exceeds the ceiling {fpr_ceiling}"
+                    )
+    return blockers
 
 
 def _common_support_blockers(
@@ -2075,6 +2101,7 @@ def _support_blockers(
     now: datetime | str | None,
     fpr_ceiling: float,
     longitudinal_clean_runs: int = 0,
+    finite_sample_fpr: bool = True,
 ) -> list[str]:
     """Reasons a fresh matching record cannot yield ``supported``.
 
@@ -2082,7 +2109,7 @@ def _support_blockers(
     """
     blockers = _common_support_blockers(record, detector_version=detector_version, now=now)
     if dimension == "human_false_positive_evidence":
-        blockers.extend(_fpr_blockers(record, fpr_ceiling))
+        blockers.extend(_fpr_blockers(record, fpr_ceiling, finite_sample_fpr=finite_sample_fpr))
     if (
         dimension == "temporal_version_stability"
         and longitudinal_clean_runs < MIN_CLEAN_FULL_RUNS_FOR_TEMPORAL_SUPPORT
@@ -2169,10 +2196,13 @@ class ValidationDerivation:
     detector_version: str
     fpr_ceiling: float
     longitudinal_sha256: str | None
+    schema: str = VALIDATION_DERIVATION_SCHEMA
 
     def __post_init__(self) -> None:
         _require_nonempty_string(self.detector_id, "detector_id")
         _require_nonempty_string(self.detector_version, "detector_version")
+        if self.schema not in (VALIDATION_DERIVATION_V1, VALIDATION_DERIVATION_SCHEMA):
+            raise ValidationError("Unsupported validation derivation.")
         if _require_number(self.fpr_ceiling, "fpr_ceiling", minimum=0) > 1:
             raise ValidationError("fpr_ceiling must be between 0 and 1.")
         if self.longitudinal_sha256 is not None:
@@ -2180,7 +2210,7 @@ class ValidationDerivation:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema": VALIDATION_DERIVATION_SCHEMA,
+            "schema": self.schema,
             "detector_id": self.detector_id,
             "detector_version": self.detector_version,
             "fpr_ceiling": self.fpr_ceiling,
@@ -2191,7 +2221,7 @@ class ValidationDerivation:
     def from_dict(cls, data: Any) -> ValidationDerivation:
         if (
             not isinstance(data, Mapping)
-            or data.get("schema") != VALIDATION_DERIVATION_SCHEMA
+            or data.get("schema") not in (VALIDATION_DERIVATION_V1, VALIDATION_DERIVATION_SCHEMA)
             or set(data)
             != {"schema", "detector_id", "detector_version", "fpr_ceiling", "longitudinal_sha256"}
         ):
@@ -2201,7 +2231,54 @@ class ValidationDerivation:
             data["detector_version"],
             data["fpr_ceiling"],
             data["longitudinal_sha256"],
+            data["schema"],
         )
+
+
+def _fpr_observations(
+    records: tuple[ValidationRecord, ...], ceiling: float, *, finite_sample_fpr: bool
+) -> dict[str, Any]:
+    """Keep the worst reported upper bound when different records reuse a slice name."""
+    upper_by_slice: dict[str, float] = {}
+    by_record: dict[str, dict[str, float]] = {}
+    zero_event_uppers: dict[str, dict[str, float]] = {}
+    conflicting_slice_ids = set()
+    for record in records:
+        measured = {}
+        for item in required_fpr_slices(record):
+            if finite_sample_fpr and item.fpr_native.value == 0:
+                zero_event_uppers.setdefault(record.record_id, {})[item.slice_id] = (
+                    _zero_event_upper_95(item.fpr_native.n)
+                )
+            upper = item.fpr_native.ci_upper
+            if upper is None:
+                continue
+            measured[item.slice_id] = upper
+            if finite_sample_fpr and item.slice_id in upper_by_slice:
+                prior = upper_by_slice[item.slice_id]
+                if prior != upper:
+                    conflicting_slice_ids.add(item.slice_id)
+                upper = max(prior, upper)
+            upper_by_slice[item.slice_id] = upper
+        if measured:
+            by_record[record.record_id] = measured
+    observed: dict[str, Any] = {}
+    if zero_event_uppers:
+        observed["zero_event_upper_95_by_record"] = zero_event_uppers
+    if not upper_by_slice:
+        return observed
+    worst = max(upper_by_slice, key=lambda key: upper_by_slice[key])
+    observed.update(
+        {
+            "fpr_ci_upper": upper_by_slice[worst],
+            "fpr_ci_upper_worst_slice": worst,
+            "fpr_ci_uppers_by_slice": upper_by_slice,
+            "fpr_ceiling": ceiling,
+        }
+    )
+    if conflicting_slice_ids:
+        observed["fpr_ci_uppers_by_record"] = by_record
+    return observed
 
 
 def _derive_evidence_dimension(
@@ -2218,6 +2295,7 @@ def _derive_evidence_dimension(
     out_of_scope_reason: str,
     out_of_scope_observed: dict[str, Any],
     longitudinal: dict[str, Any] | None = None,
+    finite_sample_fpr: bool = True,
 ) -> TrustDimension:
     """Derive one evidence dimension from its regime-matching records.
 
@@ -2311,6 +2389,7 @@ def _derive_evidence_dimension(
             now=now,
             fpr_ceiling=fpr_ceiling,
             longitudinal_clean_runs=clean_runs,
+            finite_sample_fpr=finite_sample_fpr,
         )
     )
     if name == "human_false_positive_evidence" and supporting:
@@ -2323,7 +2402,7 @@ def _derive_evidence_dimension(
             record
             for record in fresh
             if not _common_support_blockers(record, detector_version=detector_version, now=now)
-            and _fpr_blockers(record, fpr_ceiling)
+            and _fpr_blockers(record, fpr_ceiling, finite_sample_fpr=finite_sample_fpr)
         )
         if vetoed:
             supporting = ()
@@ -2347,20 +2426,11 @@ def _derive_evidence_dimension(
             if longitudinal.get("watch") is not None:
                 observed["u3_watch"] = dict(longitudinal["watch"])
         if name == "human_false_positive_evidence":
-            # Worst required-slice statistic (CORE-02): the largest CI
-            # upper across every required slice of every supporting
-            # record — never the best slice.
-            uppers: dict[str, float] = {}
-            for record in supporting:
-                for item in required_fpr_slices(record):
-                    if item.fpr_native.has_ci and item.fpr_native.ci_upper is not None:
-                        uppers[item.slice_id] = item.fpr_native.ci_upper
-            worst_slice = max(uppers, key=lambda slice_id: uppers[slice_id])
-            worst_upper = uppers[worst_slice]
-            observed["fpr_ci_upper"] = worst_upper
-            observed["fpr_ci_upper_worst_slice"] = worst_slice
-            observed["fpr_ci_uppers_by_slice"] = dict(uppers)
-            observed["fpr_ceiling"] = fpr_ceiling
+            observed.update(
+                _fpr_observations(supporting, fpr_ceiling, finite_sample_fpr=finite_sample_fpr)
+            )
+            worst_slice = observed["fpr_ci_upper_worst_slice"]
+            worst_upper = observed["fpr_ci_upper"]
             reason += (
                 f" Worst required-slice fpr_native ci_upper is {worst_upper} "
                 f"(slice {worst_slice}; ceiling {fpr_ceiling})."
@@ -2384,24 +2454,14 @@ def _derive_evidence_dimension(
             now=now,
             fpr_ceiling=fpr_ceiling,
             longitudinal_clean_runs=clean_runs,
+            finite_sample_fpr=finite_sample_fpr,
         )
         details.append(f"{record.record_id}: {'; '.join(blockers)}")
     observed_partial: dict[str, Any] = {"record_ids": record_ids}
     if name == "human_false_positive_evidence":
-        # The worst applicable statistic stays visible even when the
-        # dimension is partial: conflicting evidence is preserved, not
-        # hidden behind the favorable slice.
-        uppers: dict[str, float] = {}
-        for record in fresh:
-            for item in required_fpr_slices(record):
-                if item.fpr_native.has_ci and item.fpr_native.ci_upper is not None:
-                    uppers[item.slice_id] = item.fpr_native.ci_upper
-        if uppers:
-            worst_slice = max(uppers, key=lambda slice_id: uppers[slice_id])
-            observed_partial["fpr_ci_upper"] = uppers[worst_slice]
-            observed_partial["fpr_ci_upper_worst_slice"] = worst_slice
-            observed_partial["fpr_ci_uppers_by_slice"] = dict(uppers)
-            observed_partial["fpr_ceiling"] = fpr_ceiling
+        observed_partial.update(
+            _fpr_observations(fresh, fpr_ceiling, finite_sample_fpr=finite_sample_fpr)
+        )
     if name == "temporal_version_stability" and longitudinal is not None:
         observed_partial["u3_clean_full_runs"] = clean_runs
         observed_partial["u3_clean_full_run_ids"] = list(longitudinal["clean_full_run_ids"])
@@ -2504,6 +2564,7 @@ def derive_trust_map(
     robustness: Iterable[Mapping[str, Any]] = (),
     failure_count: int = 0,
     longitudinal: Mapping[str, Any] | None = None,
+    derivation_schema: str = VALIDATION_DERIVATION_SCHEMA,
 ) -> TrustMap:
     """Derive a Trust Map v3 for one input condition set from U1 records.
 
@@ -2592,6 +2653,7 @@ def derive_trust_map(
         "now": now,
         "fpr_ceiling": fpr_ceiling,
         "longitudinal": longitudinal,
+        "finite_sample_fpr": derivation_schema != VALIDATION_DERIVATION_V1,
     }
 
     dimensions: list[TrustDimension] = []
@@ -2860,6 +2922,7 @@ def derive_trust_map(
                 detector_version,
                 float(fpr_ceiling),
                 _sha256_payload(longitudinal) if longitudinal is not None else None,
+                derivation_schema,
             ).to_dict(),
             "verified": False,
             "verification_status": "not_checked",

@@ -27,6 +27,8 @@ from textforensics.validation import (
     CONTAMINATED_LABEL,
     CONTAMINATION_UNKNOWN_LABEL,
     INPUT_EDITING_REGIME_MAP,
+    VALIDATION_DERIVATION_SCHEMA,
+    VALIDATION_DERIVATION_V1,
     ValidationRecord,
     ValidationRegistry,
     _overall_state_v3,
@@ -686,6 +688,61 @@ class FprGatingTests(unittest.TestCase):
         self.assertEqual(strict.dimension("human_false_positive_evidence").state, "partial")
         loose = derive(make_conditions(), registry, fpr_ceiling=0.10)
         self.assertEqual(loose.dimension("human_false_positive_evidence").state, "supported")
+
+    def test_native_fpr_uses_measured_count_and_exact_limit_after_zero_flags(self):
+        for n, upper, ceiling, state, reason in (
+            (1, 0.005, 0.99, "partial", "measured 1 human outcomes"),
+            (120, 0.0, 0.05, "partial", "zero-width interval"),
+            (298, 0.009, 0.01, "partial", "one-sided 95% exact upper"),
+            (299, 0.009, 0.01, "supported", "Matching record(s)"),
+            (120, 0.05, 0.05, "supported", "Matching record(s)"),
+        ):
+            with self.subTest(n=n, upper=upper, ceiling=ceiling):
+                record = make_record_dict(n_human=max(n, 120), fpr_value=0, fpr_ci=(0, upper))
+                record["metrics"][0]["fpr_native"]["n"] = n
+                record["signature"] = compute_signature(record)
+                registry = registry_of(record)
+                latest = derive(make_conditions(), registry, fpr_ceiling=ceiling)
+                dim = latest.dimension("human_false_positive_evidence")
+                self.assertEqual(dim.state, state)
+                self.assertIn(reason, dim.reason)
+                upper_by_record = dim.observed["zero_event_upper_95_by_record"]
+                self.assertAlmostEqual(
+                    upper_by_record[RECORD_ID]["synthetic-test"], 1 - 0.05 ** (1 / n)
+                )
+                self.assertEqual(
+                    latest.to_dict()["evidence_registry"]["derivation"]["schema"],
+                    VALIDATION_DERIVATION_SCHEMA,
+                )
+                self.assertEqual(
+                    derive(
+                        make_conditions(),
+                        registry,
+                        fpr_ceiling=ceiling,
+                        derivation_schema=VALIDATION_DERIVATION_V1,
+                    )
+                    .dimension("human_false_positive_evidence")
+                    .state,
+                    "supported",
+                )
+
+    def test_same_named_slices_keep_worst_upper_in_both_record_orders(self):
+        lower = make_record_dict(record_id="evr-20261106-lower", fpr_ci=(0, 0.03))
+        higher = make_record_dict(record_id="evr-20261106-higher", fpr_ci=(0, 0.06))
+        for ceiling in (0.05, 0.10):
+            for records in ((higher, lower), (lower, higher)):
+                dim = derive(
+                    make_conditions(), registry_of(*records), fpr_ceiling=ceiling
+                ).dimension("human_false_positive_evidence")
+                self.assertEqual(dim.state, "partial" if ceiling == 0.05 else "supported")
+                self.assertEqual(dim.observed["fpr_ci_upper"], 0.06)
+                self.assertEqual(
+                    dim.observed["fpr_ci_uppers_by_record"],
+                    {
+                        higher["record_id"]: {"synthetic-test": 0.06},
+                        lower["record_id"]: {"synthetic-test": 0.03},
+                    },
+                )
 
 
 class EditingMappingTests(unittest.TestCase):

@@ -393,6 +393,23 @@ textforensics verify --benchmark pairs.json
 textforensics verify --benchmark docs/validation/opai-native-pilot.json
 ```
 
+### 3.6 Qualifying native false-positive evidence
+
+Trust Map v3 derivation v2 evaluates the human sample count of each
+required `fpr_native` metric. A reviewed record can describe a larger
+slice than the subset with completed measurements. The FPR gate uses
+its measured denominator and requires at least 100 human outcomes.
+
+For zero flags in `n` independent human outcomes, the one-sided 95%
+exact upper limit solves `(1 - p)^n = 0.05`. It first falls below 1% at
+299 outcomes. The gate rejects a zero-width interval after zero flags
+and evaluates the exact upper limit alongside the recorded interval.
+Both must clear the ceiling. `zero_event_upper_95_by_record` retains
+the computed bounds by record and slice for inspection. Repeated texts
+from the same source need a sampling and uncertainty plan before their
+measurements can support a population claim.
+[NIST binomial confidence limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm)
+
 ## 4. Artifact Format
 
 ### 4.1 Calibration Artifact

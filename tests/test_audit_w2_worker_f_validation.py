@@ -356,7 +356,7 @@ def _expected_fpr_derivation(ceiling):
     return (
         "derivation",
         {
-            "schema": "textforensics.validation-derivation/v1",
+            "schema": "textforensics.validation-derivation/v2",
             "detector_id": "textforensics/builtin-heuristic",
             "detector_version": "0.1.0",
             "fpr_ceiling": ceiling,

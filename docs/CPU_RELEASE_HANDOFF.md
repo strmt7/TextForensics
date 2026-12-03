@@ -54,6 +54,21 @@ source assignment digest and evaluated bytes. Each domain has only 32
 pairs. Use these observations to design a new independent evaluation.
 [Matched-source command and measured tables](CALIBRATION.md#comparing-matched-source-documents)
 
+The clean run at `6973a7e` passed 7,514 tests and 8,683 subtests with five
+skips. The 16 packaged schemas passed structural checks in all six
+installations. The installed registry summaries agreed with reference
+UTC instants on 500 generated histories, including 385 on which lexical
+sorting gave a different earliest or latest timestamp.
+
+The native FPR gate previously accepted a synthetic reviewed record
+with one measured human outcome, zero flags and an interval of `[0, 0]`
+at a 1% ceiling. Trust Map derivation v2 checks the actual metric
+sample count, the reported interval, and the one-sided exact limit
+when zero flags occur. Results preserve the largest measured upper
+bound across records that happen to name their slices identically.
+Both derivations are covered by JSON and ZIP historical replay checks.
+[Native FPR qualification](CALIBRATION.md#36-qualifying-native-false-positive-evidence)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.

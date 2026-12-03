@@ -149,6 +149,18 @@ the assessed detector, version, false-positive ceiling and optional
 longitudinal evidence digest. A map with a bound digest also needs the
 original probe summary from `summarize_longitudinal`.
 
+New Trust Maps record `textforensics.validation-derivation/v2`. To support
+native human false-positive evidence, each required slice must include
+at least 100 measured human outcomes and meet the specified ceiling.
+When there are zero flags, the qualification also requires a positive
+reported interval upper bound and checks the one-sided 95% exact binomial
+upper limit. It records that limit separately from the reported interval.
+The calculation assumes independent outcomes. Where records reuse a
+slice name with different reported bounds, the larger bound stays visible
+alongside each record's measurement. Cases that recorded v1, and earlier
+cases without the derivation field, replay with their original rule.
+[Confidence limits for zero events](CALIBRATION.md#36-qualifying-native-false-positive-evidence)
+
 ```bash
 textforensics case verify case.json --validation-registry validation.json
 textforensics case verify case.zip --validation-registry validation.json --longitudinal-evidence probe-summary.json
