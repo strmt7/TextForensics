@@ -523,6 +523,39 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 The script can reuse the OpAI shard cache with `--shards DIRECTORY` and
 the verified MAGE file with `--mage-csv FILE`.
 
+#### Native stability under fixed-width wrapping
+
+This diagnostic holds the detector and documents fixed. Within each
+paragraph, it collapses existing whitespace, then wraps at 72 columns
+without splitting words or hyphenated terms. The script confirms that the
+whitespace-delimited token sequence survives and compares original and
+wrapped inputs with `canonical-lf/v1`.
+
+| Cohort | Reference class | Inputs | Rewrapped | Score changes | Verdict changes |
+|---|---|---:|---:|---:|---:|
+| MAGE test slice | Human | 7,680 | 7,484 | 79 | 12 |
+| MAGE test slice | Generated | 7,680 | 7,657 | 106 | 11 |
+| OpAI-Bench follow-up | Human | 512 | 512 | 28 | 1 |
+| OpAI-Bench follow-up | Fully edited | 512 | 512 | 28 | 2 |
+
+Every verdict change was between `human_like` and `abstain`. There were
+no failed pairs. Eleven of the 23 MAGE verdict changes came from the
+`sci_gen` slice. This measures sensitivity to one representation change.
+It does not estimate stability for PDF extraction, other formatting
+operations, or new populations. The artifact records both directions
+of change by class and domain.
+[Measured transitions](validation/native-line-wrap.json)
+
+```bash
+python -m pip install pyarrow==24.0.0
+python scripts/reproduce_native_line_wrap.py \
+  --shards /path/to/opai-cache --mage-csv /path/to/mage/test.csv
+```
+
+Omit either cache argument to download that corpus inside a temporary
+directory. The script checks selected input bytes against the original
+benchmarks before comparing the aggregate results.
+
 ### 3.6 Qualifying native false-positive evidence
 
 Trust Map v3 derivation v2 evaluates the human sample count of each

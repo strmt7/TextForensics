@@ -1,0 +1,289 @@
+{
+  "analysis_profile": "canonical-lf/v1",
+  "detector_id": "textforensics/builtin-heuristic",
+  "detector_version": "0.1.0",
+  "mage": {
+    "cmv": {
+      "ai": {
+        "changed_score": 21,
+        "changed_verdict": 1,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 767,
+        "transitions": {
+          "abstain->human_like": 1
+        }
+      },
+      "human": {
+        "changed_score": 15,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 767,
+        "transitions": {}
+      }
+    },
+    "eli5": {
+      "ai": {
+        "changed_score": 3,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 764,
+        "transitions": {}
+      },
+      "human": {
+        "changed_score": 24,
+        "changed_verdict": 2,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 761,
+        "transitions": {
+          "abstain->human_like": 1,
+          "human_like->abstain": 1
+        }
+      }
+    },
+    "hswag": {
+      "ai": {
+        "changed_score": 4,
+        "changed_verdict": 1,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 752,
+        "transitions": {
+          "abstain->human_like": 1
+        }
+      },
+      "human": {
+        "changed_score": 1,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 597,
+        "transitions": {}
+      }
+    },
+    "roct": {
+      "ai": {
+        "changed_score": 1,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {}
+      },
+      "human": {
+        "changed_score": 2,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {}
+      }
+    },
+    "sci_gen": {
+      "ai": {
+        "changed_score": 31,
+        "changed_verdict": 6,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {
+          "abstain->human_like": 6
+        }
+      },
+      "human": {
+        "changed_score": 14,
+        "changed_verdict": 5,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {
+          "abstain->human_like": 5
+        }
+      }
+    },
+    "squad": {
+      "ai": {
+        "changed_score": 22,
+        "changed_verdict": 1,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {
+          "abstain->human_like": 1
+        }
+      },
+      "human": {
+        "changed_score": 11,
+        "changed_verdict": 3,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {
+          "abstain->human_like": 3
+        }
+      }
+    },
+    "tldr": {
+      "ai": {
+        "changed_score": 15,
+        "changed_verdict": 2,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {
+          "abstain->human_like": 2
+        }
+      },
+      "human": {
+        "changed_score": 4,
+        "changed_verdict": 1,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 766,
+        "transitions": {
+          "abstain->human_like": 1
+        }
+      }
+    },
+    "wp": {
+      "ai": {
+        "changed_score": 4,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {}
+      },
+      "human": {
+        "changed_score": 1,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {}
+      }
+    },
+    "xsum": {
+      "ai": {
+        "changed_score": 4,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {}
+      },
+      "human": {
+        "changed_score": 7,
+        "changed_verdict": 1,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 768,
+        "transitions": {
+          "abstain->human_like": 1
+        }
+      }
+    },
+    "yelp": {
+      "ai": {
+        "changed_score": 1,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 766,
+        "transitions": {}
+      },
+      "human": {
+        "changed_score": 0,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 768,
+        "rewrapped_count": 753,
+        "transitions": {}
+      }
+    }
+  },
+  "opai": {
+    "abstracts": {
+      "ai": {
+        "changed_score": 5,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 128,
+        "rewrapped_count": 128,
+        "transitions": {}
+      },
+      "human": {
+        "changed_score": 7,
+        "changed_verdict": 1,
+        "failed_pairs": 0,
+        "input_count": 128,
+        "rewrapped_count": 128,
+        "transitions": {
+          "human_like->abstain": 1
+        }
+      }
+    },
+    "essays": {
+      "ai": {
+        "changed_score": 7,
+        "changed_verdict": 1,
+        "failed_pairs": 0,
+        "input_count": 128,
+        "rewrapped_count": 128,
+        "transitions": {
+          "abstain->human_like": 1
+        }
+      },
+      "human": {
+        "changed_score": 1,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 128,
+        "rewrapped_count": 128,
+        "transitions": {}
+      }
+    },
+    "news": {
+      "ai": {
+        "changed_score": 0,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 128,
+        "rewrapped_count": 128,
+        "transitions": {}
+      },
+      "human": {
+        "changed_score": 1,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 128,
+        "rewrapped_count": 128,
+        "transitions": {}
+      }
+    },
+    "reports": {
+      "ai": {
+        "changed_score": 16,
+        "changed_verdict": 1,
+        "failed_pairs": 0,
+        "input_count": 128,
+        "rewrapped_count": 128,
+        "transitions": {
+          "abstain->human_like": 1
+        }
+      },
+      "human": {
+        "changed_score": 19,
+        "changed_verdict": 0,
+        "failed_pairs": 0,
+        "input_count": 128,
+        "rewrapped_count": 128,
+        "transitions": {}
+      }
+    }
+  },
+  "wrap_width": 72
+}

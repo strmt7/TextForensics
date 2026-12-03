@@ -73,6 +73,23 @@ acceptance check for a subsequent candidate. Independent editorial
 cohorts are needed to distinguish transferable signals from corpus cues.
 [CPU evaluation and exact counts](CALIBRATION.md#exploratory-lexical-classifiers)
 
+Shan, Lee and Hao found that entropy and lexical diversity separated
+directly generated text from human text across their studied settings.
+The same stylometric features separated edited human writing much less
+effectively. Jung and colleagues designed an evaluation that controls
+genre and surface cues. Together these results motivate keeping editing
+and direct generation distinct and checking that source and formatting
+signals cannot account for the reported separation.
+[Shan et al., EMNLP 2026](https://aclanthology.org/2026.emnlp-main.1725/) · [Jung et al., EMNLP 2026](https://aclanthology.org/2026.emnlp-main.2177/)
+
+Voznyuk and Grabovoy found that a PDF line-break artifact helped separate
+the source classes in several scientific-document benchmarks. On two
+TextForensics cohorts, a separate fixed-width wrapping study found 26
+changes in 16,384 native verdict comparisons, all between human-like and
+abstention. Test extraction and typography separately when these differ
+between the human and generated sources.
+[Document Insights 2026](https://aclanthology.org/2026.docinsights-1.13/) · [TextForensics wrapping study](CALIBRATION.md#native-stability-under-fixed-width-wrapping)
+
 Abubakar and colleagues found that generalization in their Hausa news
 experiment depended on the generator family. Stowe and Patil compared
 detectors across English test sets and creative human writing. These

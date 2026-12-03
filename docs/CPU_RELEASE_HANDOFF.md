@@ -161,12 +161,28 @@ claim-bearing comparison needs independent sources within the intended
 editing regime and a candidate using evidence beyond corpus vocabulary.
 [Sampling, bounds and reproduction](CALIBRATION.md#transfer-to-a-separate-corpus)
 
+Both pinned cohorts have a representation-stability diagnostic. Wrapping
+to 72 columns changed 23 of 15,360 MAGE verdicts and three of 1,024
+OpAI-Bench verdicts. All changes were between human-like and abstention.
+The script reproduces the source cohort digests before tallying stratum
+counts. Use the same paired design to check extraction formats before
+qualifying a new candidate on scientific or other converted documents.
+[Measured changes and reproduction](CALIBRATION.md#native-stability-under-fixed-width-wrapping)
+
 Native split verification now also checks the evaluation labels and
 reference-class totals against the recorded attempts. The original bytes
 and source split can agree even when a result puts observations in the
 wrong class. The verifier reports a mismatch for inconsistent labels or
 counts. A separate detector rerun checks the actual verdicts.
 [Native benchmark verification](CALIBRATION.md#35-measuring-detector-native-decisions)
+
+The clean `6392e12` checkout passed 7,537 tests and 8,692 subtests with five
+skips. Its reproduced wheel passed on Python 3.11–3.15 and its source
+archive passed on 3.12. All six installations verified the original split,
+rejected wrong reference-class totals and reproduced the earlier case and
+native benchmark checks. The installed 3.12 wheel reproduced the lexical
+and native transfer results.
+[Transfer and verifier checkpoint](https://github.com/strmt7/TextForensics/commit/6392e12365d11bac3a8b0238a21c8b28e58f3774)
 
 The corpus analyzer now imports a JSONL file only once every row has
 loaded. Failed imports can be corrected and retried without counting
