@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import shutil
 import sys
 import tempfile
@@ -20,7 +21,7 @@ from reproduce_native_opai import DOMAINS, OUTCOMES, REVISION, SPLIT_ROWS, write
 from reproduce_native_opai import REFERENCE as PILOT_REFERENCE
 
 from textforensics.analysis_input import CANONICAL_LF
-from textforensics.benchmark import benchmark_native_jsonl, dataset_sha256
+from textforensics.benchmark import benchmark_native_jsonl, dataset_sha256, prove_disjointness
 from textforensics.datasets import get_spec, map_row
 from textforensics.verify import verify_benchmark
 
@@ -28,6 +29,7 @@ SHARDS_PER_SPLIT = {"dev": 12, "test": 16}
 BLOCKS = 160
 PAIRS_PER_DOMAIN = 128
 SELECTION_SEED = "textforensics-opai-extension-20261203:"
+LINEAR_SEED = "textforensics-cpu-linear-feasibility-20261203:"
 REFERENCE = PILOT_REFERENCE.with_name("opai-native-extension.json")
 
 
@@ -200,12 +202,95 @@ def measure_extension(client: ParquetRows, work: Path) -> dict:
     return report
 
 
+def _read_rows(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle]
+
+
+def measure_linear_feasibility(work: Path) -> dict:
+    """Measure frozen lexical baselines using pilot development sources for fit and cutoff."""
+    try:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.metrics import roc_auc_score
+        from sklearn.pipeline import make_pipeline
+    except ImportError as exc:
+        raise ValueError(
+            "Install scikit-learn to reproduce the lexical feasibility study."
+        ) from exc
+
+    def text(row: dict) -> str:
+        return row["text"].replace("\r\n", "\n").replace("\r", "\n")
+
+    parents: dict[str, dict[str, dict]] = {}
+    for row in _read_rows(work / "dev.jsonl"):
+        parents.setdefault(row["source_document_id"], {}).setdefault(row["label"], row)
+    ordered = sorted(
+        parents, key=lambda source: hashlib.sha256((LINEAR_SEED + source).encode()).hexdigest()
+    )
+    cutoff_count = len(ordered) // 4
+    fit = [row for source in ordered[cutoff_count:] for row in parents[source].values()]
+    calibration = [row for source in ordered[:cutoff_count] for row in parents[source].values()]
+    fit_path, calibration_path = work / "linear-fit.jsonl", work / "linear-calibration.jsonl"
+    for path, rows in ((fit_path, fit), (calibration_path, calibration)):
+        with path.open("x", encoding="utf-8", newline="\n") as handle:
+            for row in rows:
+                handle.write(json.dumps(row, sort_keys=True, ensure_ascii=False) + "\n")
+    if prove_disjointness(fit_path, calibration_path).status != "verified":
+        raise ValueError("Lexical classifier fit and cutoff sources overlap.")
+    evaluations = {}
+    for domain in DOMAINS:
+        path = work / f"{domain}.jsonl"
+        if any(
+            prove_disjointness(split, path).status != "verified"
+            for split in (fit_path, calibration_path)
+        ):
+            raise ValueError(f"Lexical classifier development overlaps {domain} evaluation.")
+        evaluations[domain] = _read_rows(path)
+
+    results = {}
+    for analyzer, grams in (("char", (3, 5)), ("word", (1, 2))):
+        model = make_pipeline(
+            TfidfVectorizer(analyzer=analyzer, ngram_range=grams, min_df=2),
+            LogisticRegression(C=1, max_iter=2000, random_state=0),
+        )
+        model.fit([text(row) for row in fit], [int(row["label"] == "ai") for row in fit])
+        max_human = max(
+            model.decision_function([text(row) for row in calibration if row["label"] == "human"])
+        )
+        cutoff = math.nextafter(max_human, math.inf)
+        slices = {}
+        for domain, rows in evaluations.items():
+            labels = [int(row["label"] == "ai") for row in rows]
+            scores = model.decision_function([text(row) for row in rows])
+            flags = [label for label, score in zip(labels, scores, strict=True) if score >= cutoff]
+            slices[domain] = {
+                "auroc": round(roc_auc_score(labels, scores), 6),
+                "human_flags": flags.count(0),
+                "ai_flags": flags.count(1),
+                "n_human": labels.count(0),
+                "n_ai": labels.count(1),
+            }
+        results[analyzer] = {
+            "fit_sources": len(ordered) - cutoff_count,
+            "calibration_sources": cutoff_count,
+            "cutoff": round(cutoff, 10),
+            "slices": slices,
+        }
+    return results
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--shards",
         type=Path,
         help="Use this directory to cache the pinned dev and test Parquet shards.",
+    )
+    parser.add_argument(
+        "--linear-feasibility",
+        action="store_true",
+        help="Also reproduce the two exploratory scikit-learn baselines.",
     )
     args = parser.parse_args()
     expected = json.loads(REFERENCE.read_text(encoding="utf-8"))
@@ -214,9 +299,20 @@ def main() -> int:
         shards = work / "shards" if args.shards is None else args.shards
         load_shards(shards)
         actual = measure_extension(ParquetRows(shards), work)
-    if actual != expected:
-        print("The follow-up differs from the recorded split or paired verdicts.", file=sys.stderr)
-        return 1
+        if actual != expected:
+            print(
+                "The follow-up differs from the recorded split or paired verdicts.", file=sys.stderr
+            )
+            return 1
+        if args.linear_feasibility:
+            linear_reference = REFERENCE.with_name("opai-linear-feasibility.json")
+            reference = json.loads(linear_reference.read_text(encoding="utf-8"))
+            if measure_linear_feasibility(work) != reference:
+                print(
+                    "The exploratory classifiers differ from the recorded results.", file=sys.stderr
+                )
+                return 1
+            print("Reproduced both exploratory classifiers and their four domain results.")
     print("Reproduced all four verdict matrices for 512 additional OpAI-Bench source pairs.")
     return 0
 

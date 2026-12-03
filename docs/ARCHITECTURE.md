@@ -25,32 +25,32 @@ The case records the policy, assessment instant and proof digest. A holder
 with the same inputs can reproduce its Trust Map on another installation.
 [Configuration and replay](OPERATIONS.md#configuring-evidence-for-a-service)
 
-At `334685c` the source census parsed, tokenized and compiled all 388
-tracked Python files (270,853 lines). These include 64 package files
-(59,840 lines), 52 engineering scripts (37,186), 270 test files (173,427),
+At `ac02479` the source census parsed, tokenized and compiled all 389
+tracked Python files (271,325 lines). These include 64 package files
+(59,959 lines), 53 engineering scripts (37,417), 270 test files (173,549),
 the build entry point (392) and the documentation configuration (8).
-All 109 JSON files, the JSONL fixture, seven TOML files, 25 YAML files,
+All 110 JSON files, the JSONL fixture, seven TOML files, 25 YAML files,
 six JavaScript files and the browser template passed their syntax checks.
 The installed browser tests exercised the template and stylesheet at
 desktop and mobile widths. The census covers file structure. Runtime
 and compatibility checks exercise particular paths through those files.
-[Source checkpoint](https://github.com/strmt7/TextForensics/commit/334685c2204fa3adc9b1634cf41b48bac1344d3d)
+[Source checkpoint](https://github.com/strmt7/TextForensics/commit/ac024792c8333ac26b2c37f90fd61d5f491c562e)
 
 The package has 178 distinct internal import edges at module or class
 scope, including conditional imports, with no cycle. Including imports
-inside functions gives 225 edges and one mutually reachable group of 11
+inside functions gives 226 edges and one mutually reachable group of 11
 modules spanning analysis input, benchmarking, calibration, cases,
 detectors, the ledger, policy, schemas, trust, validation and verification.
-The CLI parser (891 lines), web app factory (804) and CLI dispatcher
-(576) are substantial user-facing entry points. Keep command inputs,
+The CLI parser (896 lines), web app factory (804) and CLI dispatcher
+(577) are substantial user-facing entry points. Keep command inputs,
 outputs and exit codes covered when extracting behavior from them.
 
-The clean CPython 3.12.3 coverage run at `77cd3c4` passed 7,502 tests
-and 8,679 subtests with five skips. Parent-process coverage exercised
-21,175 of 23,878 package statements (88.68%) and 8,057 of 9,710 branches
-(82.98%). The CLI had 173 uncovered statements. The report builder
-covered 293 of 298, and the in-process verifier covered 532 of 543.
-The standalone verifier executes in subprocesses outside this measurement.
+The clean CPython 3.12.3 coverage run at `ac02479` passed 7,533 tests
+and 8,692 subtests with five skips. Parent-process coverage exercised
+21,440 of 24,170 package statements (88.71%) and 8,193 of 9,866 branches
+(83.04%). The CLI covered 1,130 of 1,308 statements, the report builder
+312 of 320, and the in-process verifier 593 of 608. The standalone
+verifier executes in subprocesses outside this measurement.
 [CPU verification and limitations](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 
 | Area | Finding and next implementation check |

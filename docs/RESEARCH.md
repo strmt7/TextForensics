@@ -17,6 +17,14 @@ performance claims require its own versioned runs.
 | ACL 2025 reports false-positive control through multiscaled conformal calibration in its evaluation. A November 2026 preprint analyzes length-conditioned calibration and abstention with exchangeable calibration and test passages. [Zhu et al.](https://aclanthology.org/2025.acl-long.601/) · [Janga and Zhan, preprint v1](https://arxiv.org/abs/2611.10901v1) | Measure coverage and false positives by length. Document the assumptions of a calibration guarantee and preserve an unknown state for unqualified regimes. |
 | A July 2026 matched-authorship preprint evaluates direct generation and AI rewriting under separate provenance labels at a fixed human FPR. [ARB, preprint v1](https://arxiv.org/abs/2607.29539v1) | Record what changed during editing and which source document it came from. Report mixed-origin evidence separately from document-level binary rates. |
 
+The ongoing 2026 NIST GenAI Text discriminator track specifies separate
+measures for ranking, probability quality and audience believability.
+TextForensics likewise needs distinct outcomes for ranking quality,
+calibrated probability and the categorical detector decision. The CPU
+OpAI-Bench follow-up measures the last of those at the built-in adapter's
+native rule. The NIST track describes its protocol for a different text
+setting. [NIST 2026 Text Discriminators](https://ai-challenges.nist.gov/challenges/4?track=14) · [CPU follow-up](CALIBRATION.md#follow-up-on-512-previously-unused-sources)
+
 ### Operating-point evidence
 
 MLCommons' Croissant 1.1 uses W3C PROV-O to describe derivation at
@@ -56,6 +64,14 @@ TextForensics records the joint verdicts, including abstentions and
 failures. In the OpAI-Bench endpoint pilot, the two marginal decision
 counts differed by two while 34 of 128 paired sources changed verdict.
 [Findings of ACL, July 2025](https://aclanthology.org/2025.findings-acl.1303/) · [Paired measurements](CALIBRATION.md#opai-bench-endpoint-pilot)
+
+The TextForensics follow-up also explored fixed character and word
+TF-IDF classifiers. Both ranked edited endpoints well in this corpus,
+but their global cutoffs flagged 15 and two of 128 human reports. This
+makes report compliance with a 1% human false-positive ceiling a concrete
+acceptance check for a subsequent candidate. Independent editorial
+cohorts are needed to distinguish transferable signals from corpus cues.
+[CPU evaluation and exact counts](CALIBRATION.md#exploratory-lexical-classifiers)
 
 Abubakar and colleagues found that generalization in their Hausa news
 experiment depended on the generator family. Stowe and Patil compared

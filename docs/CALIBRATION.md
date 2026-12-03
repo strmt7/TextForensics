@@ -434,6 +434,41 @@ python -m pip install pyarrow
 python scripts/reproduce_native_opai_extension.py
 ```
 
+#### Exploratory lexical classifiers
+
+Two CPU baselines use TF-IDF and logistic regression. One uses character
+3–5-grams and the other word unigrams and bigrams. They share lowercasing,
+a minimum document frequency of two, `C=1`, and the same grouped fit and
+cutoff sets. The script orders source IDs by a fixed seeded hash. It
+uses 87 distinct pilot development sources for fitting and the remaining
+28 for cutoff selection. The cutoff is the next float above the largest
+human calibration score. Each model decides on every evaluated row.
+The script measures raw decision scores and categorical flags. It leaves
+authorship probability calibration outside this experiment.
+
+Each cell below shows AUROC and the number of human and edited endpoints
+flagged out of 128 per class. The false-positive rate rises in the report domain even though both
+models rank its endpoints well.
+
+| Domain | Character AUROC | Character human / edited flags | Word AUROC | Word human / edited flags |
+|---|---:|---:|---:|---:|
+| Abstracts | 0.981 | 0 / 78 | 0.964 | 0 / 66 |
+| Essays | 0.979 | 0 / 72 | 0.963 | 0 / 62 |
+| News | 0.914 | 0 / 47 | 0.915 | 0 / 22 |
+| Reports | 0.894 | 15 / 92 | 0.933 | 2 / 78 |
+
+Both measured report-slice false-positive rates exceed 1%. The 28-source
+cutoff set and 128-source per-domain checks also leave substantial
+uncertainty. These lexical baselines are candidates for an experiment on
+unseen corpora with a larger cutoff cohort. They remain research code.
+[Exact exploratory metrics](validation/opai-linear-feasibility.json)
+
+```bash
+python -m pip install pyarrow==24.0.0 scikit-learn==1.9.1
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python scripts/reproduce_native_opai_extension.py --linear-feasibility
+```
+
 ### 3.6 Qualifying native false-positive evidence
 
 Trust Map v3 derivation v2 evaluates the human sample count of each

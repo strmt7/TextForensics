@@ -132,6 +132,26 @@ microsecond beyond the assessment. The reader retains v1 and v2
 historical derivation rules.
 [Dated probe evidence](OPERATIONS.md#creating-a-v3-trust-map)
 
+Two exploratory CPU classifiers establish a measurable alternative to the
+shipped heuristic on these edited documents. The character model flagged
+289 of 512 edited endpoints and 15 human originals. The word model flagged
+228 edited endpoints and two human originals. All false flags came from
+reports. The development cutoff used only 28 human sources, and the same
+benchmark supplied both fit and evaluation domains. Keep these models in
+the research path until a prospectively specified rule passes a stronger
+independent evaluation.
+[Lexical classifier design and results](CALIBRATION.md#exploratory-lexical-classifiers)
+
+The clean coverage run at `ac02479` passed 7,533 tests and 8,692
+subtests with five skips. Two package builds produced byte-identical
+wheels and source archives. Clean installs on Python 3.11–3.15 and a
+3.12 source install verified all 16 packaged schemas, held-out native
+reruns and dated probe replay. The skips cover two Windows-only checks
+and three tests whose optional tool was unavailable. The local container
+used the exact wheel and the pinned dependency files from a cache.
+Its health endpoint, v3 HTTP report, case export and replay passed.
+[Source inventory and coverage](ARCHITECTURE.md#december-2026-architecture-review)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.
@@ -758,6 +778,41 @@ still requires an independent evaluation.
 The [implementation roadmap](IMPLEMENTATION_PLAN.md#p2-detector-families)
 describes the family order. The [evidence report card](evidence/report-card.md)
 records the current gaps in qualified sample counts and confidence intervals.
+
+#### Prospective CPU qualification procedure
+
+1. Define the supported use case and its population before choosing the
+   evaluation corpus. Treat human originals, human-edited originals,
+   AI-edited originals and direct generation as separate regimes. Choose
+   the candidate detector identity, version, configuration, input profile
+   and categorical rule. Record the human FPR ceiling, minimum useful edited
+   recall and minimum decision coverage before opening the final holdout.
+2. Record the source release, license, collection date, each independent
+   original document ID and the provenance of any edits. Protect the
+   development, threshold, calibration and final split boundaries with
+   the file and source-group checks. Reserve genuinely unused sources
+   from another corpus for transfer. The two OpAI-Bench samples are
+   available for development decisions about the next rule.
+3. Set the confidence policy for the scope of the intended claim. With
+   zero flags, one independent human outcome per source and a one-sided
+   95% limit, a single 1% claim needs at least 299 human sources. A
+   simultaneous 95% claim across four predeclared domains needs at least
+   437 human sources per domain under the Bonferroni allocation. Plan
+   additional sources for nonzero events, failures, exclusions and the
+   required precision of recall and coverage. Record the actual analysis
+   when repeated source variants require a different uncertainty method.
+4. Save the original split proof and paired outcomes. Verify the full
+   result with `verify --benchmark RESULT --native-split DEV EVAL
+   --rerun-native` for the installed built-in adapter. Create a versioned
+   validation record only once the measured result clears the stated
+   decision, confidence, scope and provenance requirements. Preserve
+   unsupported results and the exact causes of withheld support.
+5. Run the resulting registry through `schema validate`, `report`, JSON
+   case export, ZIP case export and replay. Use the same input conditions
+   and evidence time across interfaces. The release claim should link the
+   measured artifact, reproducible command, supported slices and limits.
+
+[Exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm) · [Named schema and replay commands](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
 ### 5. Use one verified installed artifact in the release inputs
 
