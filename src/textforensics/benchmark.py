@@ -260,18 +260,17 @@ def benchmark_with_calibration_jsonl(
 ) -> dict[str, Any]:
     """Evaluate a fitted threshold on evaluation data.
 
-    The run is labelled ``held_out_evaluation`` only when the caller
-    supplies a :class:`DisjointnessProof` with status ``"verified"``
-    for exactly this evaluation file (and for the calibration file's
-    hash), with group overlap evaluated and zero. A verified
-    sample-only proof (``group_overlap_count == -1``: group
-    disjointness never evaluated) never yields a held-out label — it
-    raises unless ``diagnostic=True``, like an unknown proof. Without
-    a proof the result is ``diagnostic`` with
-    ``disjointness_status`` ``"unknown"``; a contaminated or unknown
-    proof raises unless ``diagnostic=True``, in which case the result
-    is diagnostic and records the actual overlap.  ``allow_same_dataset``
-    is a diagnostic override and likewise never yields a held-out label.
+    A ``held_out_evaluation`` requires a verified sample-and-group proof
+    for both file fingerprints and a score for every evaluation row.
+    With no proof, the mode is ``diagnostic`` and disjointness is unknown.
+    A sample-only, contaminated, or unknown proof requires
+    ``diagnostic=True``, which records the available overlap. A lenient
+    run with skipped rows also requires ``diagnostic=True`` when using a
+    verified sample-and-group proof. ``allow_same_dataset`` requests a
+    diagnostic evaluation.
+
+    The verified evaluation count must account for both scored and
+    skipped rows in a file evaluated against its split proof.
     """
     validate_calibration_artifact(calibration)
     evaluation_sha = dataset_sha256(path)
@@ -313,9 +312,7 @@ def benchmark_with_calibration_jsonl(
         overlap = -1
     elif disjointness_proof.status == "verified":
         if disjointness_proof.group_overlap_count == -1:
-            # Sample-only proof: group disjointness was never evaluated,
-            # so "verified" covers samples only and cannot authorise a
-            # held-out label (W2 defect fix, 2026-11-12).
+            # Held-out mode requires verification at both sample and group level.
             if not diagnostic:
                 raise ValueError(
                     "Disjointness group overlap was not evaluated "
@@ -328,7 +325,10 @@ def benchmark_with_calibration_jsonl(
         else:
             if not (disjointness_proof.training_hash and disjointness_proof.evaluation_hash):
                 raise ValueError("Held-out evaluation requires both dataset fingerprints.")
-            mode = "held_out_evaluation"
+            complete = _all_evaluation_rows_scored(
+                disjointness_proof, len(rows), skipped, diagnostic=diagnostic
+            )
+            mode = "held_out_evaluation" if complete else "diagnostic"
             status = "verified"
             overlap = 0
     elif disjointness_proof.status == "contaminated":
@@ -1403,3 +1403,14 @@ def _threshold_points(
         fp = human_count - bisect.bisect_left(humans, threshold)
         tp = ai_count - bisect.bisect_left(ais, threshold)
         yield threshold, fp / human_count, tp / ai_count
+
+
+def _all_evaluation_rows_scored(
+    proof: DisjointnessProof, evaluated: int, skipped: int, *, diagnostic: bool
+) -> bool:
+    """Check that scored and skipped rows account for the verified split."""
+    if evaluated + skipped != proof.evaluation_count:
+        raise DatasetFormatError("Evaluation row count differs from the verified split.")
+    if skipped and not diagnostic:
+        raise DatasetFormatError("Held-out evaluation requires a score for every evaluation row.")
+    return skipped == 0

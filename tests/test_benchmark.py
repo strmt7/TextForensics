@@ -1737,6 +1737,64 @@ def test_held_out_evaluation_requires_both_fingerprints(tmp_path, missing):
         )
 
 
+def test_fitted_threshold_evaluations_bind_the_scored_rows_to_the_proof(tmp_path):
+    training = tmp_path / "training.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    _write_proof_rows(training, [{"label": "human", "text": HUMAN}, {"label": "ai", "text": AI}])
+    _write_proof_rows(
+        evaluation,
+        [
+            {"label": "human", "text": "The first evaluation record has a label."},
+            {"text": "The second evaluation record has no label."},
+        ],
+    )
+    fitted = calibrate_threshold_jsonl(training)
+    proof = benchmark.prove_disjointness(training, evaluation)
+    assert proof.status == "verified"
+    assert proof.evaluation_count == 2
+
+    def benchmark_scores(**options):
+        return benchmark_with_calibration_jsonl(evaluation, fitted, strict=False, **options)
+
+    def evaluate_scores(**options):
+        return calibration.evaluate_threshold(
+            evaluation,
+            fitted["recommended_threshold"],
+            calibration_dataset_hash=fitted["calibration_dataset_sha256"],
+            strict=False,
+            **options,
+        ).to_dict(result_version=2)
+
+    evaluators = (
+        (benchmark_scores, "mode", "held_out_evaluation"),
+        (evaluate_scores, "evaluation_mode", "held_out"),
+    )
+    for score, mode_key, _ in evaluators:
+        with pytest.raises(DatasetFormatError, match="requires a score for every evaluation row"):
+            score(disjointness_proof=proof)
+        report = score(disjointness_proof=proof, diagnostic=True)
+        assert report[mode_key] == "diagnostic"
+        assert report["disjointness_status"] == "verified"
+        assert report["evaluated"] == 1
+        assert report["skipped"] == 1
+
+    _write_proof_rows(
+        evaluation,
+        [
+            {"label": "human", "text": "The first evaluation record has a label."},
+            {"label": "ai", "text": "The second evaluation record now has a label."},
+        ],
+    )
+    proof = benchmark.prove_disjointness(training, evaluation)
+    for score, mode_key, held_out in evaluators:
+        report = score(disjointness_proof=proof)
+        assert report[mode_key] == held_out
+        assert report["evaluated"] == proof.evaluation_count == 2
+        assert report["skipped"] == 0
+        with pytest.raises(DatasetFormatError, match="row count differs from the verified split"):
+            score(disjointness_proof=replace(proof, evaluation_count=30), diagnostic=True)
+
+
 @pytest.mark.parametrize("legacy", [False, True])
 def test_sample_only_proof_requires_explicit_diagnostic_mode(tmp_path, legacy):
     training = tmp_path / "training.jsonl"

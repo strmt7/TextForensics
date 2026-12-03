@@ -37,8 +37,7 @@ Held-out evaluation requires a :class:`DisjointnessProof` (see
 ``benchmark.prove_disjointness``) — without a verified proof an
 evaluation is diagnostic, never held out.
 
-This module never produces an ensemble probability.  Detector-local
-calibration is not ensemble calibration (AGENTS.md, hard rule 3).
+Detector-local calibration applies to one detector (AGENTS.md, hard rule 3).
 """
 
 from __future__ import annotations
@@ -58,6 +57,7 @@ from ._bounded_json import bounded_json_loads
 from .atomic_io import atomic_write_text, write_text_output
 from .benchmark import (
     DatasetFormatError,
+    _all_evaluation_rows_scored,
     _compute_sample_hashes,
     _describe_overlap,
     _explicit_rate_fields,
@@ -1928,20 +1928,13 @@ def evaluate_threshold(
 
     This is the EVALUATION step that must use data separate from calibration.
 
-    The result is labelled ``held_out`` only when the caller supplies a
-    :class:`DisjointnessProof` with status ``"verified"`` for exactly
-    this evaluation file and the supplied fit dataset fingerprint, with
-    group overlap evaluated and zero. Pass ``diagnostic=True`` to
-    inspect a threshold with no recorded fit fingerprint. A
-    verified sample-only proof (``group_overlap_count == -1``: group
-    disjointness never evaluated) never yields ``held_out`` — it raises
-    unless ``diagnostic=True``, like an unknown proof. Without a proof
-    the result is ``diagnostic`` with ``disjointness_status``
-    ``"unknown"``.  A contaminated or unknown proof raises
-    :class:`ValueError` unless ``diagnostic=True``, in which case the
-    result is diagnostic and records the actual overlap (or ``"unknown"``
-    status).  ``allow_same_dataset=True`` is likewise a diagnostic
-    override and never yields a held-out label.
+    A ``held_out`` result requires a verified sample-and-group proof for
+    the recorded fit fingerprint and the test file. Every test row must
+    produce a score. With no proof, the mode is ``diagnostic`` and
+    disjointness is unknown. Use ``diagnostic=True`` when the supplied
+    proof is sample-only, contaminated, or unknown, when its verified
+    split lacks a fit fingerprint, or when a lenient run skips rows.
+    ``allow_same_dataset=True`` requests a diagnostic evaluation.
 
     Args:
         test_path: Path to test/evaluation JSONL dataset
@@ -2027,7 +2020,10 @@ def evaluate_threshold(
                 raise ValueError("Held-out evaluation requires both dataset fingerprints.")
             if not calibration_dataset_hash and not diagnostic:
                 raise ValueError("Held-out evaluation requires the threshold's fit fingerprint.")
-            evaluation_mode = "held_out" if calibration_dataset_hash else "diagnostic"
+            complete = _all_evaluation_rows_scored(
+                disjointness_proof, len(rows), skipped, diagnostic=diagnostic
+            )
+            evaluation_mode = "held_out" if calibration_dataset_hash and complete else "diagnostic"
             disjointness_status = "verified"
             overlap_count = 0
             contamination_detected = False

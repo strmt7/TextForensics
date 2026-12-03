@@ -995,7 +995,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.benchmark": (
             45,
-            "90eef10ec6743ed2a2888d1bf8233dc041a06d3bc198bd6a0f6a785b44774f43",
+            "a5c3df986bcadea74d7cf367a78aa48fb4ce9812b2395e3eb18b902346a5d5e2",
         ),
         "textforensics.bundle": (
             18,
@@ -1007,7 +1007,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "59400f5f3f165f7b6051b8a3fa8882fdb79baa8620118a501080104a599943d1",
+            "133b0b5f76b3e5764242388562926264f67c98fee81c4c2789042c56111b3246",
         ),
         "textforensics.casefile": (
             96,
@@ -2299,8 +2299,8 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (179, 51),
                 (186, 36),
                 (187, 41),
-                (314, 35),
-                (315, 50),
+                (313, 35),
+                (314, 50),
                 (334, 35),
                 (441, 4),
                 (488, 34),
