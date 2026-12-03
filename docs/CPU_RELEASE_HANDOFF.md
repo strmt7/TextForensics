@@ -361,7 +361,9 @@ Both views now read the bounds in the same way. The observations retain
 their separate calibration values and identities. The focused workspace,
 report and mutation suites passed 217 tests and 8,127 subtests. The 116
 workspace mutation entries retain the same operators and source text.
-[Workspace download behavior](INSTALLATION.md#using-the-browser-workspace)
+Both CPython 3.15.2 installations served the report routes and returned
+CSV rows for the native scale of the installed detector.
+[Workspace download behavior](INSTALLATION.md#using-the-browser-workspace) · [Installed export revision](https://github.com/strmt7/TextForensics/commit/f98453eb43064da0fcfd239a92cdba51a09b5e28)
 
 ### Unicode text in cached JSON Lines
 
@@ -2221,7 +2223,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 362 local links and headings. The
+The active Markdown audit checked 363 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2235,7 +2237,7 @@ compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 [Census revision](https://github.com/strmt7/TextForensics/commit/a69c9a613675f66a2263655250e6dd6937d8474c)
 
-The documentation work covers 520 function contracts across the recorded
+The documentation work covers 523 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
@@ -2286,6 +2288,13 @@ weight bounds, interpolation, and the three native observations. The
 executable syntax tree matches the preceding revision. All four analyzer
 mutation entries retain their operators and occurrences. The focused suites
 passed 168 tests and 8,112 subtests.
+
+The service settings pass documents three contracts for environment
+loading, UTF-8 input limits, and line-ending handling. The executable
+syntax tree is unchanged. The configuration and HTTP suites passed
+52 tests. Use a fresh checkout or freshly built wheel to verify the
+build identity for a new revision. Generated provenance in an existing
+source directory can still refer to an earlier build.
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented

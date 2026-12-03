@@ -83,6 +83,17 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
+        """Load service settings from the current environment.
+
+        Returns:
+            Settings using the ``TEXTFORENSICS_`` variables and class defaults.
+            Port and input byte limits are inclusive. Log level names are
+            normalized to uppercase.
+
+        Raises:
+            ValueError: An environment value has an invalid type or range,
+                or an unsupported log level was supplied.
+        """
         defaults = cls()
         host = os.getenv(_ENV_PREFIX + "HOST", defaults.host).strip()
         host = host or defaults.host
@@ -134,6 +145,19 @@ def validate_text_input(
     *,
     max_input_bytes: int,
 ) -> str:
+    """Check text against the service's input byte limit.
+
+    Args:
+        text: Submitted text with at least one non-whitespace character.
+        max_input_bytes: Maximum UTF-8 byte length, inclusive.
+
+    Returns:
+        The submitted text with its whitespace and line endings preserved.
+
+    Raises:
+        ValueError: The text is empty, cannot be encoded in UTF-8, exceeds
+            the limit, or has a non-string input type.
+    """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must be a non-empty string.")
     encoded_size = len(text.encode("utf-8"))
@@ -145,6 +169,21 @@ def validate_text_input(
 def read_text_file(
     path: str | os.PathLike[str], *, max_input_bytes: int, preserve_newlines: bool = False
 ) -> str:
+    """Read a nonempty local UTF-8 text file within the input byte limit.
+
+    Args:
+        path: Local input file to read.
+        max_input_bytes: Maximum file size and decoded text size in UTF-8 bytes.
+        preserve_newlines: Keep original line endings. Otherwise convert
+            CRLF and CR line endings to LF while reading.
+
+    Returns:
+        The validated input text in the requested newline representation.
+
+    Raises:
+        OSError: The file cannot be opened or read.
+        ValueError: File size, encoding, or text violates the input contract.
+    """
     from pathlib import Path
 
     target = Path(path)

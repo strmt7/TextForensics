@@ -273,8 +273,12 @@ Environment variables:
 | `TEXTFORENSICS_ACCESS_LOG` | `0` | Uvicorn access log |
 | `TEXTFORENSICS_LOG_LEVEL` | `INFO` | Process log level |
 | `TEXTFORENSICS_HISTORY_MAX` | `100` | Maximum saved analyses per browser workspace process, with zero disabling history |
+| `TEXTFORENSICS_EVIDENCE_CONFIG` | Unset | Path to the service's local evidence configuration |
 
-Invalid configuration fails fast.
+Environment values allow ports from 1 to 65,535 and input limits from
+1,024 to 100,000,000 UTF-8 bytes. Choose `CRITICAL`, `ERROR`, `WARNING`,
+`INFO`, or `DEBUG` for the log level. Invalid values fail during startup.
+[Evidence configuration](OPERATIONS.md#configuring-evidence-for-a-service)
 
 ## Offline environments
 
