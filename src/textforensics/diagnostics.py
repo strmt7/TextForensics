@@ -31,11 +31,13 @@ import statistics
 import sys
 import tempfile
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
+from threading import Lock
 from typing import TYPE_CHECKING, Any
 
 try:
@@ -350,70 +352,106 @@ class ReadinessAssessor:
 
 
 class MetricsCollector:
-    """Collects and aggregates runtime metrics."""
+    """Collect bounded runtime samples and summarize the active window."""
 
     def __init__(self, window_seconds: int = 300):
+        """Set up the rolling metrics window.
+
+        Args:
+            window_seconds: Age limit for retained samples in seconds.
+        """
         self.window_seconds = window_seconds
-        self._latencies: list[float] = []
-        self._errors: list[float] = []  # timestamps of errors
-        self._requests: list[float] = []  # timestamps of requests
-        self._max_samples = 10000
+        max_samples = 10_000
+        self._latencies: deque[tuple[float, float]] = deque(maxlen=max_samples)
+        self._errors: deque[float] = deque(maxlen=max_samples)
+        self._requests: deque[float] = deque(maxlen=max_samples)
+        self._lock = Lock()
 
     def record_latency(self, latency_ms: float) -> None:
-        """Record a latency measurement."""
-        now = time.time()
-        self._latencies.append((now, latency_ms))
-        self._trim_old()
+        """Record a latency measurement.
+
+        Args:
+            latency_ms: Measured latency in milliseconds.
+        """
+        with self._lock:
+            now = time.monotonic()
+            self._latencies.append((now, latency_ms))
+            self._trim_old(now)
 
     def record_error(self) -> None:
         """Record an error occurrence."""
-        self._errors.append(time.time())
-        self._trim_old()
+        with self._lock:
+            now = time.monotonic()
+            self._errors.append(now)
+            self._trim_old(now)
 
     def record_request(self) -> None:
         """Record a request."""
-        self._requests.append(time.time())
-        self._trim_old()
+        with self._lock:
+            now = time.monotonic()
+            self._requests.append(now)
+            self._trim_old(now)
 
-    def _trim_old(self) -> None:
-        cutoff = time.time() - self.window_seconds
-        self._latencies = [(t, v) for t, v in self._latencies if t > cutoff]
-        self._errors = [t for t in self._errors if t > cutoff]
-        self._requests = [t for t in self._requests if t > cutoff]
+    def _trim_old(self, now: float) -> None:
+        cutoff = now - self.window_seconds
+        while self._latencies and self._latencies[0][0] <= cutoff:
+            self._latencies.popleft()
+        for timestamps in (self._errors, self._requests):
+            while timestamps and timestamps[0] <= cutoff:
+                timestamps.popleft()
 
-        if len(self._latencies) > self._max_samples:
-            self._latencies = self._latencies[-self._max_samples :]
-        if len(self._errors) > self._max_samples:
-            self._errors = self._errors[-self._max_samples :]
-        if len(self._requests) > self._max_samples:
-            self._requests = self._requests[-self._max_samples :]
-
-    def get_percentile(self, percentile: float) -> float:
-        """Get percentile of latencies."""
-        if not self._latencies:
+    @staticmethod
+    def _percentile(values: list[float], percentile: float) -> float:
+        if not values:
             return 0.0
-        values = sorted(v for _, v in self._latencies)
         idx = int(len(values) * percentile / 100)
         return values[min(idx, len(values) - 1)]
 
+    def get_percentile(self, percentile: float) -> float:
+        """Read a percentile from the active latency samples.
+
+        Args:
+            percentile: Percentile from zero to 100.
+
+        Returns:
+            Latency in milliseconds, or zero when no samples remain.
+        """
+        with self._lock:
+            self._trim_old(time.monotonic())
+            values = [value for _, value in self._latencies]
+        values.sort()
+        return self._percentile(values, percentile)
+
     def get_stats(self) -> dict[str, Any]:
-        now = time.time()
-        cutoff = now - 60  # Last minute
-        recent_requests = sum(1 for t in self._requests if t > cutoff)
-        recent_errors = sum(1 for t in self._errors if t > cutoff)
+        """Summarize the samples in the rolling window.
+
+        Returns:
+            Latency statistics, retained counts, and request and error rates
+            covering up to the last minute.
+        """
+        with self._lock:
+            now = time.monotonic()
+            self._trim_old(now)
+            values = [value for _, value in self._latencies]
+            window = self.window_seconds
+            rate_window = min(60, window)
+            cutoff = now - rate_window
+            recent_requests = sum(1 for t in self._requests if t > cutoff)
+            recent_errors = sum(1 for t in self._errors if t > cutoff)
+            total_requests = len(self._requests)
+            total_errors = len(self._errors)
+        values.sort()
 
         return {
-            "avg_latency_ms": statistics.mean(v for _, v in self._latencies)
-            if self._latencies
-            else 0.0,
-            "p50_latency_ms": self.get_percentile(50),
-            "p95_latency_ms": self.get_percentile(95),
-            "p99_latency_ms": self.get_percentile(99),
-            "requests_per_second": recent_requests / 60.0,
+            "avg_latency_ms": statistics.mean(values) if values else 0.0,
+            "p50_latency_ms": self._percentile(values, 50),
+            "p95_latency_ms": self._percentile(values, 95),
+            "p99_latency_ms": self._percentile(values, 99),
+            "requests_per_second": recent_requests / rate_window if rate_window > 0 else 0.0,
             "error_rate": recent_errors / max(1, recent_requests),
-            "total_requests": len(self._requests),
-            "total_errors": len(self._errors),
-            "window_seconds": self.window_seconds,
+            "total_requests": total_requests,
+            "total_errors": total_errors,
+            "window_seconds": window,
         }
 
 

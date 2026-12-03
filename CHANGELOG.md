@@ -162,6 +162,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Local diagnostics expire old latency and event samples during idle reads.
+  Request rates account for configured windows shorter than one minute.
 - Drift runs verify the corpus and holdback bytes used for scoring and
   evaluation. A mismatched digest on either read stops the run before it
   updates the history or validation registry.

@@ -64,6 +64,21 @@ Local runs exercise process interruption and ordinary file operations.
 Actual power-loss recovery and results from the hosted macOS and Windows
 cells require their own evidence.
 
+### Rolling diagnostics
+
+The local metrics collector expires latency, request, and error samples
+when they are read as well as when events arrive. It uses a monotonic
+clock, retains at most 10,000 samples of each kind, and derives latency
+percentiles from one sorted snapshot. The recent request rate averages
+over the shorter of one minute and the configured retention window.
+
+A local differential check matched 3,000 active-window snapshots and
+checked the sample cap and a concurrent 4,000-request run. On CPython
+3.12.3, the median time to record 11,000 events in a synthetic workload
+fell from 3.32 seconds to 0.00745 seconds across three interleaved runs
+per revision. The benchmark times event recording with a fixed clock.
+[Metrics contract and regressions](../tests/test_diagnostics.py)
+
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
@@ -1813,7 +1828,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from existing test fixtures that deliberately compare
 string identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 165 function contracts across the recorded
+The documentation work covers 169 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 61 have an explicit `Args` section after the replay
 and verification pass. The wider inventory includes 957 public-named

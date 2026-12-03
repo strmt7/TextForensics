@@ -186,16 +186,43 @@ class TestMetricsCollector:
         assert stats["total_errors"] == 1
         assert stats["error_rate"] == 0.5
 
-    def test_trim_old(self):
+    def test_expired_values_disappear_on_an_idle_read(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from textforensics import diagnostics
+
+        clock = SimpleNamespace(monotonic=lambda: 10.0, time=lambda: 10.0)
+        monkeypatch.setattr(diagnostics, "time", clock)
         collector = MetricsCollector(window_seconds=1)
         collector.record_latency(100.0)
-        import time
+        collector.record_request()
+        collector.record_error()
+        clock.monotonic = lambda: 11.0
+        clock.time = lambda: 1.0
+        assert collector.get_percentile(95) == 0.0
+        stats = collector.get_stats()
+        assert stats["avg_latency_ms"] == 0.0
+        assert stats["total_requests"] == 0
+        assert stats["total_errors"] == 0
+        assert stats["requests_per_second"] == 0.0
 
-        time.sleep(1.1)  # Wait for window to expire
         collector.record_latency(200.0)
-        collector._trim_old()
-        assert len(collector._latencies) == 1
-        assert collector._latencies[0][1] == 200.0
+        assert collector.get_stats()["avg_latency_ms"] == 200.0
+
+    def test_request_rate_respects_short_windows(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from textforensics import diagnostics
+
+        clock = SimpleNamespace(monotonic=lambda: 10.0, time=lambda: 10.0)
+        monkeypatch.setattr(diagnostics, "time", clock)
+        collector = MetricsCollector(window_seconds=10)
+        collector.record_request()
+        collector.record_request()
+        collector.record_error()
+        stats = collector.get_stats()
+        assert stats["requests_per_second"] == 0.2
+        assert stats["error_rate"] == 0.5
 
 
 class TestDiagnosticsEngine:
