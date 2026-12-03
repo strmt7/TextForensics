@@ -28,13 +28,13 @@ import math
 import random
 import threading
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import Any, TypeVar
 
-if TYPE_CHECKING:
-    pass
+_Result = TypeVar("_Result")
 
 __all__ = [
     "CircuitState",
@@ -337,19 +337,29 @@ class RetryGate:
             return delay, transition
 
     def get_status(self) -> dict[str, Any]:
-        """Get current gate status."""
+        """Read circuit state, failures, and expected availability.
+
+        Returns:
+            A status snapshot including the half-open probe flag, policy
+            values, and the estimated next allowed instant as a UTC timestamp.
+            An immediately available gate uses ``None`` for that timestamp.
+        """
         with self._lock:
-            probe_in_flight = (
-                self._state == CircuitState.HALF_OPEN
-                and self._half_open_probe_until > time.monotonic()
+            now = time.monotonic()
+            half_open = self._state == CircuitState.HALF_OPEN
+            probe_in_flight = half_open and self._half_open_probe_until > now
+            gate_deadline = self._half_open_probe_until if half_open else self._next_allowed
+            remaining = max(gate_deadline, self._provider_not_before) - now
+            next_allowed_at = (
+                (datetime.now(UTC) + timedelta(seconds=remaining)).isoformat()
+                if remaining > 0.0
+                else None
             )
             return {
                 "state": self.state.value,
                 "failures": self._failures,
                 "half_open_probe_in_flight": probe_in_flight,
-                "next_allowed_at": datetime.fromtimestamp(self._next_allowed, UTC).isoformat()
-                if self._next_allowed > time.monotonic()
-                else None,
+                "next_allowed_at": next_allowed_at,
                 "last_transition": self._last_transition.value,
                 "policy": {
                     "base_delay": self.policy.base_delay,
@@ -369,7 +379,22 @@ def create_retry_gate(
     circuit_reset_timeout: float = 60.0,
     jitter_factor: float = 0.1,
 ) -> RetryGate:
-    """Create a retry gate with common defaults."""
+    """Create a retry gate with backoff and a circuit breaker.
+
+    Args:
+        base_delay: Initial retry delay in seconds.
+        max_delay: Maximum exponential backoff in seconds.
+        max_retries: Number of retries allowed after an initial attempt.
+        circuit_open_after: Consecutive failures needed to open the circuit.
+        circuit_reset_timeout: Seconds before probing an open circuit again.
+        jitter_factor: Fraction in [0, 1] used to vary the retry delay.
+
+    Returns:
+        A closed gate using the supplied policy.
+
+    Raises:
+        ValueError: The retry policy contains an invalid count or duration.
+    """
     policy = RetryPolicy(
         base_delay=base_delay,
         max_delay=max_delay,
@@ -384,26 +409,30 @@ def create_retry_gate(
 # Convenience function for detector operations
 async def with_retry_gate(
     gate: RetryGate,
-    operation: callable,
+    operation: Callable[..., Awaitable[_Result]],
     *args,
     max_retries: int | None = None,
     retry_on: tuple[type[Exception], ...] = (Exception,),
     **kwargs,
-) -> Any:
-    """Execute an operation with retry gate protection.
+) -> _Result:
+    """Await an operation and retry eligible failures through the gate.
 
     Args:
-        gate: RetryGate instance
-        operation: Async callable to execute
-        max_retries: Override gate's max_retries
-        retry_on: Exception types to retry on
-        **kwargs: Arguments passed to operation
+        gate: Gate that controls when the next attempt is allowed.
+        operation: Callable returning an awaitable result.
+        *args: Positional arguments passed to the operation.
+        max_retries: Optional nonnegative limit after the initial attempt.
+            Defaults to the gate's retry policy. Gate waits consume no retry.
+        retry_on: Exception types eligible for retry.
+        **kwargs: Keyword arguments passed to the operation.
 
     Returns:
-        Result of operation
+        The successful operation result.
 
     Raises:
-        Last exception if all retries exhausted
+        ValueError: The retry limit is invalid.
+        Exception: The operation failed with an ineligible exception or
+            its retry allowance was exhausted.
     """
     max_attempts = max_retries if max_retries is not None else gate.policy.max_retries
     if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or max_attempts < 0:

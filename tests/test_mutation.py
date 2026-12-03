@@ -1107,7 +1107,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.retry": (
             18,
-            "93fd8e5dc29e9c08b918f342fd439211d080567791cb19702833bae605986268",
+            "b98e86724587291a483c5e1c2e2bbd7d952c808cb71b25b7e74ffff8cf93c825",
         ),
         "textforensics.rich_output": (
             8,

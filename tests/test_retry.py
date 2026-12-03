@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -177,6 +178,40 @@ class TestRetryGate:
         assert "next_allowed_at" in status
         assert "last_transition" in status
         assert "policy" in status
+
+    @pytest.mark.parametrize(
+        ("open_after", "retry_after", "grant_probe", "now", "delay"),
+        [
+            (5, None, False, 100.5, 0.5),
+            (1, 20.0, False, 104.0, 16.0),
+            (1, None, True, 103.0, 1.0),
+        ],
+    )
+    def test_status_uses_utc_and_effective_deadline(
+        self, monkeypatch, open_after, retry_after, grant_probe, now, delay
+    ):
+        from textforensics import retry
+
+        wall_now = datetime(2026, 12, 3, 16, 0, tzinfo=UTC)
+
+        class FixedDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return wall_now.astimezone(tz)
+
+        gate = create_retry_gate(
+            circuit_open_after=open_after, circuit_reset_timeout=2.0, jitter_factor=0.0
+        )
+        gate.failure(now=100.0, retry_after=retry_after)
+        if grant_probe:
+            assert gate.ready(now=102.0) == (True, 0.0)
+        monkeypatch.setattr(retry, "datetime", FixedDateTime)
+        monkeypatch.setattr(retry.time, "monotonic", lambda: now)
+
+        status = gate.get_status()
+        assert status["next_allowed_at"] == (wall_now + timedelta(seconds=delay)).isoformat()
+        assert status["half_open_probe_in_flight"] is grant_probe
+        assert gate.ready(now=now) == (False, delay)
 
 
 class TestCreateRetryGate:

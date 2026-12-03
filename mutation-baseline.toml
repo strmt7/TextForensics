@@ -73521,7 +73521,7 @@ end_pos = [136, 53]
 function = "<module>"
 kind = "domain-equivalent"
 source_text = "0.0"
-source_fingerprint = "0836d021f39134aa1c1fab619b574a1ca699a115c344d67da831ed9993c253ba"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "5933467790c98a7c081c36a4a7963abf85d312999fd2f4d13edbea083acdf7ae"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (RetryGate): `_half_open_probe_until: float = field(default=0.0, ...)` -> default `-1.0`. The claim deadline is observed only through `self._half_open_probe_until == 0.0 or now >= self._half_open_probe_until` (ready) and `... > time.monotonic()` (get_status); `now` is a monotonic clock (>= 0), so `now >= -1.0` is always True and the mutant's disjunction is True exactly when the original's is (via the first disjunct at 0.0, via the second at -1.0), and both -1.0 and 0.0 are below every monotonic reading in get_status. No in-domain input distinguishes the mutant. Module-level entry (function \"<module>\", fingerprint of the enclosing ClassDef statement)."
 
 [[equivalent]]
@@ -73534,7 +73534,7 @@ end_pos = [145, 51]
 function = "<module>"
 kind = "domain-equivalent"
 source_text = "0.0"
-source_fingerprint = "0836d021f39134aa1c1fab619b574a1ca699a115c344d67da831ed9993c253ba"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "5933467790c98a7c081c36a4a7963abf85d312999fd2f4d13edbea083acdf7ae"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (RetryGate): `_provider_not_before: float = field(default=0.0, ...)` -> default `-1.0`. The deadline is observed only through max(_next_allowed, _provider_not_before) and `now < _provider_not_before`; _next_allowed is set to time.monotonic() at construction and to now + delay (>= 0) afterwards, so max() returns _next_allowed under both defaults, and `now < -1.0` is False for every monotonic now, exactly like `now < 0.0`. No in-domain input distinguishes the mutant. Module-level entry (function \"<module>\", fingerprint of the enclosing ClassDef statement)."
 
 [[equivalent]]
@@ -73642,8 +73642,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_Add:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_Add"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -73702,8 +73702,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_BitAnd:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_BitAnd"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -73762,8 +73762,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_BitXor:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_BitXor"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -73822,8 +73822,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_Div:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_Div"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -73882,8 +73882,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_FloorDiv:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_FloorDiv"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -73942,8 +73942,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_LShift:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_LShift"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -74002,8 +74002,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_Mod:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_Mod"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -74062,8 +74062,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_Mul:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_Mul"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -74122,8 +74122,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_Pow:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_Pow"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -74182,8 +74182,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_RShift:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_RShift"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -74242,8 +74242,8 @@ id = "textforensics.retry:core/ReplaceBinaryOperator_BitOr_Sub:4"
 module = "textforensics.retry"
 operator = "core/ReplaceBinaryOperator_BitOr_Sub"
 occurrence = 4
-start_pos = [389, 21]
-end_pos = [389, 22]
+start_pos = [414, 21]
+end_pos = [414, 22]
 function = "with_retry_gate"
 kind = "arg"
 annotation = "int | None"
@@ -74280,12 +74280,12 @@ id = "textforensics.retry:core/ReplaceComparisonOperator_Eq_GtE:4"
 module = "textforensics.retry"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 4
-start_pos = [343, 28]
-end_pos = [343, 30]
+start_pos = [349, 36]
+end_pos = [349, 38]
 function = "RetryGate.get_status"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "805c2a9225bce0c65a1421a4c1b3edda86d07773236f3afb7bd09fe1ff6262ce"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3f8d9952fcecee00ef1ae3c51ee50392685b6bb4caa9c87e832f5c20a3a886f1"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (RetryGate.get_status): `self._state == CircuitState.HALF_OPEN` -> `>=` in probe_in_flight. A probe claim is only ever live in HALF_OPEN (grants happen only on the HALF_OPEN transition; success/failure release it on leaving); among the states, `>= HALF_OPEN` differs from `== HALF_OPEN` only for OPEN, where the claim deadline is 0.0 and the second conjunct (`until > monotonic`) is False either way. No input distinguishes the mutant."
 
 [[equivalent]]
@@ -74332,12 +74332,12 @@ id = "textforensics.retry:core/ReplaceComparisonOperator_Eq_Is:3"
 module = "textforensics.retry"
 operator = "core/ReplaceComparisonOperator_Eq_Is"
 occurrence = 3
-start_pos = [343, 28]
-end_pos = [343, 30]
+start_pos = [349, 36]
+end_pos = [349, 38]
 function = "RetryGate.get_status"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "805c2a9225bce0c65a1421a4c1b3edda86d07773236f3afb7bd09fe1ff6262ce"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3f8d9952fcecee00ef1ae3c51ee50392685b6bb4caa9c87e832f5c20a3a886f1"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (RetryGate.get_status): `self._state == CircuitState.HALF_OPEN` -> `is` in probe_in_flight. _state is only ever assigned CircuitState members (the field default and every assignment in ready/success/failure use members); `==` and `is` coincide on enum members. Only a plain-str assignment ('half_open') -- outside the declared CircuitState type -- would distinguish. No in-domain input distinguishes the mutant."
 
 [[equivalent]]
@@ -74371,12 +74371,12 @@ id = "textforensics.retry:core/ReplaceComparisonOperator_Eq_LtE:4"
 module = "textforensics.retry"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
 occurrence = 4
-start_pos = [343, 28]
-end_pos = [343, 30]
+start_pos = [349, 36]
+end_pos = [349, 38]
 function = "RetryGate.get_status"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "805c2a9225bce0c65a1421a4c1b3edda86d07773236f3afb7bd09fe1ff6262ce"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3f8d9952fcecee00ef1ae3c51ee50392685b6bb4caa9c87e832f5c20a3a886f1"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (RetryGate.get_status): `self._state == CircuitState.HALF_OPEN` -> `<=` in probe_in_flight. A probe claim is only ever live in HALF_OPEN; among the states, `<= HALF_OPEN` differs from `== HALF_OPEN` only for CLOSED, where the claim deadline is 0.0 and the second conjunct (`until > monotonic`) is False either way. No input distinguishes the mutant."
 
 [[equivalent]]

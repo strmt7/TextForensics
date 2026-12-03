@@ -461,6 +461,35 @@ its window. Async callers can await `quick_health_check()` from
 `textforensics.diagnostics` to run the default filesystem and resource
 checks off the event loop.
 
+## Read a retry gate's next available time
+
+Retry gates use monotonic time to schedule attempts. The status snapshot
+estimates the next available UTC time from the remaining wait. It accounts
+for the provider's retry hint and an active half-open probe.
+
+```python
+from datetime import datetime, timedelta
+from time import monotonic
+
+from textforensics.retry import CircuitTransition, create_retry_gate
+
+gate = create_retry_gate(circuit_open_after=1, circuit_reset_timeout=2)
+now = monotonic()
+delay, change = gate.failure(now=now, retry_after=30)
+assert delay == 30
+assert change is CircuitTransition.OPENED
+assert gate.ready(now=now) == (False, 30)
+
+status = gate.get_status()
+assert status["state"] == "open"
+deadline = datetime.fromisoformat(status["next_allowed_at"])
+assert deadline.utcoffset() == timedelta(0)
+```
+
+Use `ready()` before each scheduled attempt. When the gate is ready to
+probe an open circuit, the caller receives the single half-open probe.
+Use `get_status()` for display and inspection.
+
 ## Inspect registered capability claims
 
 Use a `CapabilityLedger` when an integration already records claims about

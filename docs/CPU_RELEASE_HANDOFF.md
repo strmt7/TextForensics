@@ -281,6 +281,18 @@ after. Both versions ended with the same hit and size accounting in
 that workload.
 [Cache example](PYTHON_API.md#cache-local-detector-observations)
 
+### Retry status timestamps
+
+The retry status now estimates the next available UTC time by adding the
+remaining monotonic wait to the current wall clock. The estimate accounts
+for the provider's backoff and the deadline of a live half-open probe.
+Reproductions exposed a 1970 timestamp during ordinary backoff and absent
+timestamps for the provider and probe waits. The regression tests now
+check the UTC estimate and the corresponding readiness delay for all
+three cases. The focused retry and mutation suites passed 158 tests and
+8,121 subtests, with all 75 retry mutation entries re-anchored.
+[Retry gate example](PYTHON_API.md#read-a-retry-gates-next-available-time) · [Python monotonic clock](https://docs.python.org/3.14/library/time.html#time.monotonic)
+
 ### Qualify score-shift alerts for paired probes
 
 The current score-shift rule combines a KS distance with an approximate
@@ -2075,18 +2087,18 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 329 local links and headings. The
+The active Markdown audit checked 330 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 405 tracked
-Python files with 278,829 lines. It also checked 121 JSON files, one JSONL
+Python files with 278,893 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 420 function contracts across the recorded
+The documentation work covers 423 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
