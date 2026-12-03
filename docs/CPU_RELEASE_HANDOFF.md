@@ -33,24 +33,21 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 registry publication checkpoint passed 7,658 CPU tests and 8,703
-subtests with five Windows or optional-tool skips. Its installed matrix
-covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-All six validated both registry formats, legacy line endings, replacement
-retry, and 14 general guide examples. All 18 schemas passed validation,
-strict package metadata passed, and two clean builds produced identical
-wheel and source archive bytes. The local release verifier passed the
-selected lint, golden, scan, and bundle gates. The earlier detector-result
-checkpoint passed 7,656 CPU tests and 8,703 subtests, and its six installs
-ran the observatory examples and callback checks.
-[Verified registry revision](https://github.com/strmt7/TextForensics/commit/83276c909ae3e3b4fed0b99bbe6fe25edff76878) · [Verified observatory revision](https://github.com/strmt7/TextForensics/commit/10b00a94366b20d9cb57ff74b8ea8f1edabee3ba)
+The December 3 cache checkpoint passed 7,664 CPU tests and 8,703
+subtests with five Windows or optional-tool skips. Two continuous
+attempts at earlier revisions ended before pytest reported a result.
+Verification then ran every collected test file at one committed
+revision in 24 consecutive batches. The batch totals cover all 7,669
+collected items across 251 files.
 
-The next two continuous full-suite runs ended before pytest reported a
-result. The probe checkpoint passed its focused suites, all six
-installed checks, strict Sphinx, all 18 schema checks, reproducible
-packaging, and the same four local release gates. The next complete
-verification should run the collected files in consecutive batches at
-one committed revision and record every batch result.
+All six installations of that revision passed the cache, probe,
+diagnostics, and live health checks. The matrix used wheels on Python
+3.11–3.15 and a source install on Python 3.12. Strict Sphinx, all 18
+schema checks, strict package metadata, two byte-identical builds, and
+the selected lint, golden, scan, and bundle gates also passed. The
+subsequent dataset and conditions update preserves the executable
+syntax trees and adds the eighteenth runnable guide example.
+[Verified cache revision](https://github.com/strmt7/TextForensics/commit/989ad9f7a25179acdcf0e2681e0128440c3645a1) · [Dataset documentation revision](https://github.com/strmt7/TextForensics/commit/cc5499f98806fdfb751e1fe7d15426df68fa3b8d)
 
 The formatting follow-up passed all 33 claims and regenerated the report
 card byte for byte. Every installed package from the later CPU checkpoint
