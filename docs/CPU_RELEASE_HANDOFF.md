@@ -28,10 +28,10 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 runtime checkpoint passed 7,616 CPU tests and 8,735
+The December 3 runtime checkpoint passed 7,617 CPU tests and 8,723
 subtests with five Windows or optional-tool skips. The installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/db319b1f9f905bfbf05423b11ee3033ab06890d6)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/4fc35d5d75700e48d260763c9074273239830207)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
@@ -39,8 +39,9 @@ December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-his
 [MCP response size](#mcp-response-size),
 [installed drift registry selection](#installed-drift-runs-without-a-registry),
 [held-out threshold cohort counts](#held-out-threshold-cohort-counts),
-[dataset split proof allocations](#dataset-split-proof-allocations), and
-[streaming tar.gz archives](#streaming-tar-gz-archives).
+[dataset split proof allocations](#dataset-split-proof-allocations),
+[streaming tar.gz archives](#streaming-tar-gz-archives), and
+[archive verification throughput](#archive-verification-throughput).
 
 The published case-replay code at `854276c` passed 7,496 tests and 8,670
 subtests with five skips. It reproduced its wheel and source archive and
@@ -1502,6 +1503,33 @@ copy until publication succeeds.
    interrupted writer. Document what readers can observe during
    publication and after abrupt process termination.
 [Python file replacement](https://docs.python.org/3/library/os.html#os.replace)
+
+##### Archive verification throughput
+
+Plain bundle verification now hashes the archive in blocks and rewinds its
+open file handle before checking the member list and member contents.
+The same ZIP or tar.gz reader serves every member. A regression test
+checks that multi-member verification opens each kind of reader once.
+
+Three interleaved timing trials per revision used installed Python 3.12
+wheels and two archives with 192 members of 64 KiB each. Both versions
+returned identical results. The archives contained seeded synthetic
+bytes and were about 12.61 MB each.
+
+| Format | Previous median | Current median | Previous peak Python allocations | Current peak Python allocations |
+| --- | ---: | ---: | ---: | ---: |
+| tar.gz | 11.62 s | 0.10 s | 14.35 MB | 2.14 MB |
+| ZIP | 0.183 s | 0.040 s | 13.18 MB | 2.14 MB |
+
+Each of six installs matched 360 verification results, covering valid
+packs, supplied digest mismatches, and per-member digest mismatches.
+They also replayed the installed case and archive export scenarios.
+The verifier retires six mutation entries tied to format checks and
+the repeated ZIP reader. The remaining 83 bundle entries validate
+against the source. The clean CPU run passed 7,617 tests and 8,723
+subtests with five skips. Both distribution formats reproduced across
+two clean builds and passed strict metadata checks.
+[Verifier revision](https://github.com/strmt7/TextForensics/commit/4fc35d5d75700e48d260763c9074273239830207) · [Python ZIP reader](https://docs.python.org/3/library/zipfile.html#zipfile.ZipFile.open)
 
 ##### Measuring the reviewer workflow
 

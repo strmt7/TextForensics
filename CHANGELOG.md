@@ -110,6 +110,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   source identifiers.
 - Plain tar.gz bundles stream tar blocks into gzip to reduce peak memory
   during packaging while preserving archive bytes.
+- Plain ZIP and tar.gz verification reads the archive digest in blocks
+  and reuses a single archive reader for the member checks.
 
 - HTML reports show the full input SHA-256, native score direction
   and declared range. HTML reports and the browser Trust Map show
