@@ -178,6 +178,8 @@ jobs:
           # JSON. It must assert the scan content (verdict/score) is
           # present — an empty object parses too.
           python -c "import json; data = json.load(open('output.json', encoding='utf-8')); assert 'verdict' in data, data; assert 'score' in data, data"
+      - name: Bundle publication and restart recovery
+        run: python -m unittest -v tests.test_bundle.BundlePublicationTests
 
   package:
     name: Build and wheel-install

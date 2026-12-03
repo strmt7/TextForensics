@@ -442,6 +442,110 @@ class BundlePublicationTests(unittest.TestCase):
                 self.assertEqual(verify_bundle(archive).valid, preexisting)
                 self.assertEqual(list(root.glob(".bundle-*")), [])
 
+                pack_bundle(source, archive)
+                self.assertTrue(verify_bundle(archive).valid)
+                self.assertEqual(
+                    json.loads(manifest.read_bytes())["per_file_digests"],
+                    {source.name: _sha256(source.read_bytes())},
+                )
+                self.assertEqual(list(root.glob(".bundle-*")), [])
+
+    def test_competing_writer_waits_for_both_outputs(self):
+        for ext in ("zip", "tar.gz"):
+            with self.subTest(format=ext):
+                self._assert_competing_writer_waits(ext)
+
+    def _assert_competing_writer_waits(self, ext):
+        import os
+        import subprocess
+        import sys
+        import textwrap
+        import time
+
+        from textforensics import bundle
+
+        child = textwrap.dedent(
+            """
+            from contextlib import contextmanager
+            from pathlib import Path
+            import sys
+            from unittest.mock import patch
+            from textforensics import bundle
+
+            source, archive, waiting = map(Path, sys.argv[1:])
+            lock = bundle.file_lock
+
+            @contextmanager
+            def observed_lock(path):
+                waiting.touch()
+                with lock(path):
+                    yield
+
+            with patch.object(bundle, "file_lock", observed_lock):
+                bundle.pack_bundle(source, archive)
+            """
+        )
+        env = {**os.environ, "PYTHONPATH": str(Path(bundle.__file__).resolve().parents[1])}
+        replace = os.replace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / "first.txt"
+            second = root / "second.txt"
+            archive = root / f"case.{ext}"
+            manifest = root / f"{archive.name}.manifest.json"
+            waiting = root / "second-writer-waiting"
+            first.write_bytes(b"Earlier set of field notes.\n")
+            second.write_bytes(b"Second set of field notes.\n")
+            pack_bundle(first, archive)
+            initial_manifest = manifest.read_bytes()
+            first.write_bytes(b"Revised set of field notes.\n")
+            competing = None
+
+            def start_competitor_after_archive_replace(src, dst):
+                nonlocal competing
+                replace(src, dst)
+                if dst != archive:
+                    return
+                self.assertFalse(verify_bundle(archive).valid)
+                competing = subprocess.Popen(
+                    [sys.executable, "-c", child, second, archive, waiting],
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
+                deadline = time.monotonic() + 8
+                while not waiting.exists():
+                    if competing.poll() is not None:
+                        self.fail(competing.communicate()[0])
+                    if time.monotonic() > deadline:
+                        self.fail("The competing writer did not reach the lock")
+                    time.sleep(0.01)
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    competing.wait(timeout=0.25)
+                self.assertEqual(manifest.read_bytes(), initial_manifest)
+
+            try:
+                with patch.object(
+                    os, "replace", side_effect=start_competitor_after_archive_replace
+                ):
+                    pack_bundle(first, archive)
+                assert competing is not None
+                output, _ = competing.communicate(timeout=15)
+                self.assertEqual(competing.returncode, 0, output)
+            finally:
+                if competing is not None:
+                    if competing.poll() is None:
+                        competing.kill()
+                    competing.communicate()
+
+            self.assertTrue(verify_bundle(archive).valid)
+            self.assertEqual(
+                json.loads(manifest.read_bytes())["per_file_digests"],
+                {second.name: _sha256(second.read_bytes())},
+            )
+            self.assertEqual(list(root.glob(".bundle-*")), [])
+
 
 class TamperingTests(unittest.TestCase):
     """Tests for detecting tampered bundles."""

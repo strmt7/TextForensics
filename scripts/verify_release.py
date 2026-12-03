@@ -1332,6 +1332,15 @@ GATE_DEFS = [
         timeout_s=300,
     ),
     subprocess_gate(
+        "bundle-publication-smoke",
+        ".github/workflows/ci.yml",
+        "os-smoke",
+        ["{python}", "-m", "unittest", "-v", "tests.test_bundle.BundlePublicationTests"],
+        {"type": "regex_sum", "patterns": [r"Ran (\d+) tests?"]},
+        required=True,
+        timeout_s=120,
+    ),
+    subprocess_gate(
         "claims",
         ".github/workflows/ci.yml",
         "claims-gate",

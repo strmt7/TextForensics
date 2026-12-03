@@ -36,6 +36,34 @@ Sphinx build passed. Two clean builds produced identical wheel and source
 archive bytes for that source revision.
 [Verified runtime revision](https://github.com/strmt7/TextForensics/commit/b22a5e86d36c1ee858ff79a4114b62611afdc830)
 
+### Archive publication qualification
+
+The OS smoke matrix for Linux, macOS, and Windows now runs the same
+archive publication tests as the local release verifier. The tests cover
+both ZIP and tar.gz, replacement failures, rollback after interruption,
+and recovery of a previously empty or populated destination. The restart
+check verifies the restored state and the digest from the subsequent
+successful write. A separate process attempts to publish a second archive
+while the first writer has swapped the archive and still holds the lock.
+The test checks that the old companion stays in place during the wait and
+that the second writer leaves a valid archive and its own member digest.
+
+All five publication tests passed locally on Linux against installed wheels
+on CPython 3.11–3.15 and the CPython 3.12 source installation. The relevant
+local suite passed 97 tests and 29 subtests. With the first writer's lock
+bypassed in a local test control, the new test detected concurrent
+publication in both archive formats.
+
+Use the common command when comparing filesystems or installed builds.
+
+```bash
+python -m unittest -v tests.test_bundle.BundlePublicationTests
+```
+
+Local runs exercise process interruption and ordinary file operations.
+Actual power-loss recovery and results from the hosted macOS and Windows
+cells require their own evidence.
+
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
