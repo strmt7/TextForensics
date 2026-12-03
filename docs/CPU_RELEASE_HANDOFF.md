@@ -1109,6 +1109,25 @@ subtests. Two tests required Windows and three required an unavailable
 optional tool. All 18 named schemas passed validation.
 [Interval evaluation code revision](https://github.com/strmt7/TextForensics/commit/1f88d2754ff82bdd8fc114e6f504552f08ee711d)
 
+The validation-only window diagnostic separates geometry, length eligibility
+and observed flags. At 0.50 IoU, the one-, two- and four-sentence partitions
+could match at most 791, 1,749 and 1,110 of the 4,725 annotated mixed intervals
+after the length rule. The current score cutoffs yielded zero, one and two
+matches. At 0.75 IoU, the length-eligible counts dropped to 442, 523 and 280,
+with zero observed matches. Both larger windows also reduced the geometric
+limit at 0.90 IoU. These measurements justify evaluating target offsets
+independently of score context before widening the ranges shown in reports.
+[Window protocol and reproduction](RESEARCH.md#window-geometry-and-score-limitations)
+
+An independent dynamic program reconciled 57,402 comparisons across mixed
+documents, widths, candidate sets and overlap thresholds. At a width of one,
+it used the mixed-origin report's sentence ranges, word counts and flags.
+All 90 width, class and genre slices reconciled with their aggregates.
+Clean wheels on Python 3.11–3.15 and a source install on 3.12 reproduced
+the output byte for byte. Independent package builds produced identical
+wheels and source archives. The clean Linux CPU suite passed 7,583 tests
+and 8,713 subtests with five Windows or optional-tool skips.
+
 1. Compare the ICU and pure-Python prototypes in size and latency on
    independent annotated text that includes abbreviations, quotes and
    line breaks. Keep the source code point offsets and check their
@@ -1133,6 +1152,9 @@ optional tool. All 18 named schemas passed validation.
    diverge. Summarize misses by original character length, genre and
    whether the annotation starts or ends inside a candidate sentence.
    Record the geometry, detector version and thresholds for each run.
+   Compare scoring a fixed target range with and without adjacent context.
+   Retain the target offsets in both cases so the comparison isolates the
+   effect of context on the score.
    Use these results to choose a candidate rule and freeze it for the
    unseen evaluation. Keep related variants together when computing
    uncertainty. Report the resulting recall, false flags and decision

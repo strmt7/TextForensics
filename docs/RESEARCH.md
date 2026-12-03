@@ -243,25 +243,14 @@ On the English mixed validation rows, 546,490 of 924,824 annotated AI
 code points fell in sentences shorter than 20 words. The remaining
 code points fell in longer human-consistent sentences (291,941),
 longer insufficient sentences (81,460), or whitespace outside the report's
-sentence ranges (4,933). A follow-up should compare larger context
-windows and report the resulting boundary errors and false flags.
+sentence ranges (4,933).
 
-A local validation-only check grouped consecutive legacy sentences
-into non-overlapping windows of one, two or four. It scored each original
-substring at the existing minimum length and score cutoffs. The same
-2,126 English mixed documents supplied 924,824 annotated AI code points.
-
-| Sentences per window | Code points receiving a decision | Documents with an AI indication | Annotated AI code points overlapped |
-|---|---:|---:|---:|
-| 1 | 50.3% | 0 | 0 |
-| 2 | 57.0% | 1 | 137 |
-| 4 | 65.9% | 2 | 349 |
-
-No width produced an AI indication on the 2,056 human or 1,352 fully
-AI English validation documents. Larger windows gave the method enough
-text to issue more decisions, with overlap below 0.04% at every width.
-Treat the window widths and decision cutoffs as development choices
-for a future evaluation on independent data.
+Grouping one, two or four consecutive sentences increased character-level
+decision coverage on mixed English validation documents from 50.3% to
+57.0% and 65.9%. At most 349 of 924,824 annotated AI code points overlapped
+a flag. The [window diagnostic](#window-geometry-and-score-limitations)
+measures how many intervals each candidate set could match and how many
+matched the observed flags.
 
 GigaCheck evaluates native character intervals using intersection over
 union at several thresholds. Its RoFT evaluation also projects those
@@ -360,6 +349,46 @@ diagnostic to reproduce these counts.
 ```bash
 python scripts/reproduce_llmtrace_interval_metrics.py /path/to/valid.jsonl /path/to/test.jsonl > intervals.json
 cmp intervals.json docs/validation/llmtrace-interval-evaluation.json
+```
+
+#### Window geometry and score limitations
+
+The diagnostic scores only the English validation split. It groups consecutive
+legacy sentences into non-overlapping windows of one, two or four original
+sentences. It retains the text between sentences and any final partial group. At
+each overlap threshold, it counts maximum one-to-one matches for all windows,
+then for windows with at least 20 words, then for observed flags. The first
+two counts use the annotations to calculate upper bounds for those candidate
+sets. The flag counts come from the existing segment rule applied to each
+window. Omitted counts represent zero events. A scoring error stops the
+reproduction before it writes a result.
+
+| Sentences per window | Possible matches at IoU 0.50 / 0.75 / 0.90 | Possible after minimum length | Observed matches |
+|---|---:|---:|---:|
+| 1 | 3,391 / 2,343 / 2,277 | 791 / 442 / 412 | 0 / 0 / 0 |
+| 2 | 2,170 / 689 / 540 | 1,749 / 523 / 420 | 1 / 0 / 0 |
+| 4 | 1,180 / 310 / 121 | 1,110 / 280 / 102 | 2 / 0 / 0 |
+
+The table covers 4,725 annotated intervals in 2,126 mixed documents.
+Two-sentence windows made more length-eligible matches possible at 0.50 IoU,
+while both larger widths reduced the number of geometrically possible matches
+at 0.75 and 0.90. The gap between possible and observed matches persisted
+after the length rule. All widths produced zero flags on 2,056 human topics
+and 1,352 fully AI documents. Human-topic abstentions were 404, 418, and 422,
+respectively. The script excluded two English rows with invalid annotations
+and 5,907 Russian rows. The counts inform development of an alternative rule.
+[Aggregate development diagnostic](validation/llmtrace-window-diagnostic.json) · [Measured revision](https://github.com/strmt7/TextForensics/commit/d6c186e1956089ded6f729010dc49d393085a660)
+
+An alternative can score a target sentence with neighboring context and retain
+the target sentence's offsets. SenDetEX provides a published example of
+combining style and context for sentence-level classification. The LLMTrace
+character annotations still require an explicit projection or interval
+selection rule when a target sentence spans more than one origin.
+[SenDetEX, EMNLP 2025](https://aclanthology.org/2025.emnlp-main.268/) · [LLMTrace, EMNLP Findings 2026](https://aclanthology.org/2026.findings-emnlp.1951/)
+
+```bash
+python scripts/reproduce_llmtrace_window_diagnostic.py /path/to/valid.jsonl /path/to/test.jsonl > windows.json
+cmp windows.json docs/validation/llmtrace-window-diagnostic.json
 ```
 
 ### Reproducible installed artifacts
