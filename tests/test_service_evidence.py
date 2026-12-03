@@ -242,7 +242,13 @@ def test_shared_inputs_are_read_once_per_check_and_rechecked_later(configured, m
     )
 
 
-def test_v3_service_context_matches_http_browser_mcp_and_cli(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize(
+    ("regime", "record_regime", "schema_version"),
+    [("human_only", "raw", "v1"), ("human_then_machine_edited", "human-then-LLM-edited", "v2")],
+)
+def test_v3_service_context_matches_http_browser_mcp_and_cli(
+    tmp_path, monkeypatch, capsys, regime, record_regime, schema_version
+):
     pytest.importorskip("fastapi")
     pytest.importorskip("mcp")
     from fastapi.testclient import TestClient
@@ -254,7 +260,13 @@ def test_v3_service_context_matches_http_browser_mcp_and_cli(tmp_path, monkeypat
     from textforensics.mcp_server import _server
     from textforensics.web_ui.main import create_web_app
 
-    record = make_record_dict(domain=("general",), fpr_value=0, fpr_ci=(0, 0), due="2099-12-31")
+    record = make_record_dict(
+        domain=("general",),
+        editing_regime=record_regime,
+        fpr_value=0,
+        fpr_ci=(0, 0),
+        due="2099-12-31",
+    )
     record["run"]["run_date"] = "2026-01-01"
     record["signature"] = compute_signature(record)
     registry = registry_of(record)
@@ -279,9 +291,14 @@ def test_v3_service_context_matches_http_browser_mcp_and_cli(tmp_path, monkeypat
     contents = f'version = 2\nvalidation_registry = "../validation.json"\ndetector_id = "{detector_id}"\nlongitudinal = "../probes.json"\nfpr_ceiling = 0.01\n'
     config.write_text(contents)
     monkeypatch.setenv("TEXTFORENSICS_EVIDENCE_CONFIG", str(config))
-    payload = {"text": TEXT, "declared_conditions": CONDITIONS}
+    payload = {"text": TEXT, "declared_conditions": {**CONDITIONS, "editing_regime": regime}}
 
     def check(bundle):
+        assert (
+            bundle["input_conditions"]["schema"]
+            == f"textforensics.input-conditions/{schema_version}"
+        )
+        assert bundle["input_conditions"]["editing_regime"] == regime
         trust = bundle["trust_map"]
         assert trust["schema"] == "textforensics.trust-map/v3"
         assert trust["evidence_registry"]["registry_id"] == registry.registry_id
@@ -333,6 +350,7 @@ def test_v3_service_context_matches_http_browser_mcp_and_cli(tmp_path, monkeypat
     for i, case in enumerate(cases):
         check(case["forensic_bundle"])
         assert case["validation_refs"][0]["registry_id"] == registry.registry_id
+        assert case["validation_refs"][0]["records"][0]["regime"]["editing_regime"] == record_regime
         path = tmp_path / f"case-{i}.json"
         path.write_text(json.dumps(case))
         args = [

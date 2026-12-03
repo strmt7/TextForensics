@@ -155,7 +155,7 @@ These are derived from `AGENTS.md` and are enforced in code and tests.
 - Language detection is conservative. If the margin between the top two languages is insufficient, return `language="und"` with `language_confidence="low"`.
 - Script is detected independently (Latin, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Han, Kana, Hangul, Thai, other).
 - Domains are heuristic (`news`, `academic`, `social_media`, `email`, `fiction`, `legal`, `business`, `technical`, `student_essay`, `general`, `unknown`). Low-confidence domains are treated as `unknown` by coverage assessment.
-- Editing regime is **never inferred from text**. It is `unknown` unless declared by the caller. Valid values: `human_only`, `machine_only`, `machine_then_human_edited`, `machine_then_machine_paraphrased`, `mixed`, `unknown`.
+- Editing regime is **never inferred from text**. It is `unknown` unless declared by the caller. Version 1 accepts `human_only`, `machine_only`, `machine_then_human_edited`, `machine_then_machine_paraphrased`, `mixed`, and `unknown`. A `human_then_machine_edited` declaration writes input conditions v2 and matches the explicit validation record regime `human-then-LLM-edited`.
 - Generator and human population are `null`/`unknown` unless declared. They are not guessed.
 - Length bands: `very_short` (<50 words), `short` (50–149), `medium` (150–499), `long` (500–999), `very_long` (>=1000).
 

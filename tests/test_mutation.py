@@ -1031,7 +1031,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.detectors": (
             23,
-            "ab12e4f7f28e56aa5f06295cd6fc98be8d3fe4796008e03fb2995f7c32b349e0",
+            "24e9a982ba407c9738af7b5dd7e470dd3b538b130ebf60609337abf45c55774d",
         ),
         "textforensics.diagnostics": (
             11,
@@ -1055,7 +1055,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "f476b015e725cf7c612f42fb77f0af610d30e2ef868f7fdb44304f963633fe5d",
+            "dbea6359e5e2555887fbeafd9756eb934fc3458522069e5d7299d2b751947158",
         ),
         "textforensics.execution_policy": (
             24,
@@ -1139,7 +1139,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.validation": (
             27,
-            "9078f8a477ec49ad210744f9a7341b5d826cbdcb85653fbe4bfef650cc97567f",
+            "ff0e99fc3bbc88aaac9a401b2270092b1efdb4b7a44496cc7a339a95fcc1372d",
         ),
         "textforensics.verify": (
             32,
@@ -2470,7 +2470,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in det_domain},
-            {(265, 75), (714, 4), (771, 28), (786, 4)},
+            {(257, 75), (706, 4), (763, 28), (778, 4)},
         )
         self.assertEqual(
             {e["id"] for e in det_domain},

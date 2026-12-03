@@ -325,7 +325,8 @@
             "human-edited",
             "LLM-edited",
             "humanised",
-            "mixed-origin"
+            "mixed-origin",
+            "human-then-LLM-edited"
           ],
           "type": "string"
         },

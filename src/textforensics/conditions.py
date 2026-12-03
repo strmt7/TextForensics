@@ -27,6 +27,8 @@ from typing import Any
 from .features import WORD_RE as _WORD_RE
 
 CONDITIONS_SCHEMA = "textforensics.input-conditions/v1"
+CONDITIONS_SCHEMA_V2 = "textforensics.input-conditions/v2"
+HUMAN_THEN_MACHINE_EDITED = "human_then_machine_edited"
 EXTRACTION_VERSION = "2"
 _LEGACY_EXTRACTION_VERSION = "1"
 
@@ -56,7 +58,7 @@ DOMAINS = frozenset(
     }
 )
 
-EDITING_REGIMES = frozenset(
+_LEGACY_EDITING_REGIMES = frozenset(
     {
         "human_only",
         "machine_only",
@@ -66,6 +68,7 @@ EDITING_REGIMES = frozenset(
         "unknown",
     }
 )
+EDITING_REGIMES = _LEGACY_EDITING_REGIMES | {HUMAN_THEN_MACHINE_EDITED}
 
 LANGUAGE_CONFIDENCE = frozenset({"high", "medium", "low", "declared", "unknown"})
 DOMAIN_CONFIDENCE = frozenset({"high", "medium", "low", "declared", "unknown"})
@@ -801,7 +804,10 @@ class InputConditions:
 
     @property
     def effective_editing_regime(self) -> str:
-        return self.editing_regime if self.editing_regime in EDITING_REGIMES else "unknown"
+        regimes = (
+            EDITING_REGIMES if self.schema == CONDITIONS_SCHEMA_V2 else _LEGACY_EDITING_REGIMES
+        )
+        return self.editing_regime if self.editing_regime in regimes else "unknown"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -856,7 +862,9 @@ def extract_conditions(
             cues["declared_domain_conflict"] = domain_cues.get("best_domain")
 
     return InputConditions(
-        schema=CONDITIONS_SCHEMA,
+        schema=CONDITIONS_SCHEMA_V2
+        if editing_regime == HUMAN_THEN_MACHINE_EDITED
+        else CONDITIONS_SCHEMA,
         language=language,
         language_confidence=language_confidence,
         script=script,
@@ -880,7 +888,8 @@ def extract_conditions(
 
 def conditions_from_dict(payload: Mapping[str, Any]) -> InputConditions:
     """Deserialize and validate an ``InputConditions`` payload."""
-    if payload.get("schema") != CONDITIONS_SCHEMA:
+    schema = payload.get("schema")
+    if schema not in (CONDITIONS_SCHEMA, CONDITIONS_SCHEMA_V2):
         raise ValueError("Unsupported input-conditions schema.")
     language = str(payload["language"])
     language_confidence = str(payload["language_confidence"])
@@ -893,7 +902,8 @@ def conditions_from_dict(payload: Mapping[str, Any]) -> InputConditions:
         raise ValueError("Invalid domain_confidence.")
     if domain not in DOMAINS:
         raise ValueError("Invalid domain_genre.")
-    if editing not in EDITING_REGIMES:
+    regimes = EDITING_REGIMES if schema == CONDITIONS_SCHEMA_V2 else _LEGACY_EDITING_REGIMES
+    if editing not in regimes:
         raise ValueError("Invalid editing_regime.")
     word_count = payload["word_count"]
     if isinstance(word_count, bool) or not isinstance(word_count, int) or word_count < 0:
@@ -902,7 +912,7 @@ def conditions_from_dict(payload: Mapping[str, Any]) -> InputConditions:
     if isinstance(char_count, bool) or not isinstance(char_count, int) or char_count < 0:
         raise ValueError("char_count must be a non-negative integer.")
     return InputConditions(
-        schema=CONDITIONS_SCHEMA,
+        schema=schema,
         language=language,
         language_confidence=language_confidence,
         script=str(payload.get("script", "unknown")),

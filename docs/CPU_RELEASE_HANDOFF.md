@@ -929,17 +929,14 @@ the existing verifier against the two original split files. Qualify only
 the domains that meet the prospective false-positive, recall, coverage
 and provenance requirements.
 
-The current declared condition `mixed` covers mixed-origin input at a
-coarse level. The v3 Trust Map stores and cites `LLM-edited` records, and
-the current condition mapping cannot select them for support. Carry the
-original writer category and the editing actor through a versioned
-condition and evidence contract before qualifying either direction of
-editing. Define both fields in the relevant schema, add one matching rule
-used by the report surfaces, and give new scoped records an explicit
-operating point. Test a human original revised by AI, an AI original
-revised by a human, and an unknown original with identical length and
-genre. Then replay older cases with their recorded condition version.
-[Current record mapping](../src/textforensics/validation.py) · [Condition extraction](../src/textforensics/conditions.py)
+Human writing revised by AI now has a direction-specific declaration in
+input conditions v2 and a corresponding validation record regime. The
+same declaration reaches the Trust Map through CLI, HTTP, browser and MCP
+reports. The runtime evidence reader requires the direction to be present
+in the slice. Earlier broad records retain their historical matching and
+case replay behavior. The remaining work is to populate the scoped records
+using the prospective editing evaluation and its native operating point.
+[Declaring editing direction](OPERATIONS.md#declaring-human-writing-edited-by-ai)
 
 ### 5. Use one verified installed artifact in the release inputs
 

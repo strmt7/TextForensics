@@ -55,7 +55,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .conditions import InputConditions
+from .conditions import HUMAN_THEN_MACHINE_EDITED, InputConditions
 from .detectors import DetectorPrediction
 from .evidence import (
     DEFAULT_FPR_CEILING,
@@ -89,7 +89,16 @@ _VALIDATION_DERIVATION_SCHEMAS = (
 
 VALIDATION_STATUSES = ("supported", "partial", "unknown", "stale", "contested")
 CONTAMINATION_FLAGS = ("yes", "no", "unknown")
-EDITING_REGIMES = ("raw", "paraphrased", "human-edited", "LLM-edited", "humanised", "mixed-origin")
+_HUMAN_ORIGINAL_EDITED_BY_LLM = "human-then-LLM-edited"
+EDITING_REGIMES = (
+    "raw",
+    "paraphrased",
+    "human-edited",
+    "LLM-edited",
+    "humanised",
+    "mixed-origin",
+    _HUMAN_ORIGINAL_EDITED_BY_LLM,
+)
 SPLIT_ROLES = ("fit", "threshold", "test")
 DEFAULT_REVALIDATION_DAYS = 90
 
@@ -1863,10 +1872,12 @@ class ValidationRegistry:
 #: vocabulary. Records with ``LLM-edited``/``humanised`` regimes are stored
 #: and citable but are NOT auto-matched by the v3 engine: no input
 #: condition maps onto them, so they can never make a dimension
-#: ``supported`` on their own. A future conditions extension can add them.
+#: ``supported`` on their own. The directional record regime names the
+#: original writer and editor explicitly.
 INPUT_EDITING_REGIME_MAP: dict[str, str] = {
     "machine_only": "raw",
     "human_only": "raw",
+    HUMAN_THEN_MACHINE_EDITED: _HUMAN_ORIGINAL_EDITED_BY_LLM,
     "machine_then_human_edited": "human-edited",
     "machine_then_machine_paraphrased": "paraphrased",
     "mixed": "mixed-origin",
@@ -2632,8 +2643,9 @@ def derive_trust_map(
 
     Input editing regimes are mapped onto the record vocabulary as
     machine_only/human_only -> raw, machine_then_human_edited ->
-    human-edited, machine_then_machine_paraphrased -> paraphrased, mixed
-    -> mixed-origin, unknown -> unknown. Records with ``LLM-edited`` or
+    human-edited, human_then_machine_edited -> human-then-LLM-edited,
+    machine_then_machine_paraphrased -> paraphrased, mixed -> mixed-origin,
+    unknown -> unknown. Records with ``LLM-edited`` or
     ``humanised`` regimes are stored but not auto-matched by this engine
     (documented limitation).
 

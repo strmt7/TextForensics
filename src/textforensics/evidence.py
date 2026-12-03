@@ -99,7 +99,7 @@ from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any
 
-from .conditions import InputConditions
+from .conditions import EDITING_REGIMES, HUMAN_THEN_MACHINE_EDITED, InputConditions
 
 EVIDENCE_SCHEMA = "textforensics.validation-evidence/v1"
 REGISTRY_SCHEMA = "textforensics.evidence-registry/v1"
@@ -137,16 +137,7 @@ ALLOWED_METRICS = frozenset(
     }
 )
 
-ALLOWED_EDITING_REGIMES = frozenset(
-    {
-        "human_only",
-        "machine_only",
-        "machine_then_human_edited",
-        "machine_then_machine_paraphrased",
-        "mixed",
-        "*",
-    }
-)
+ALLOWED_EDITING_REGIMES = EDITING_REGIMES - {"unknown"} | {"*"}
 
 ALLOWED_GENERATOR_SCOPES = frozenset({"single", "multi", "representative", "unknown"})
 
@@ -403,6 +394,12 @@ class SliceConditions:
         if self.notes is not None and (not isinstance(self.notes, str)):
             raise EvidenceError("slice notes must be a string or null.")
 
+    def _covers_editing_regime(self, regime: str) -> bool:
+        # Older wildcard slices did not attest this newly explicit direction.
+        return regime in self.editing_regimes or (
+            regime != HUMAN_THEN_MACHINE_EDITED and "*" in self.editing_regimes
+        )
+
     def matches(self, conditions: InputConditions) -> SliceMatch:
         reasons: list[str] = []
 
@@ -438,7 +435,7 @@ class SliceConditions:
         effective_editing = conditions.effective_editing_regime
         if effective_editing == "unknown":
             reasons.append("input editing regime is undeclared")
-        elif "*" in self.editing_regimes or effective_editing in self.editing_regimes:
+        elif self._covers_editing_regime(effective_editing):
             editing = "match"
         else:
             editing = "mismatch"
@@ -1347,9 +1344,7 @@ def check_record_eligibility(
             f"identity calibration_id {identity.calibration_id!r} is not listed by the record"
         )
     if identity.regime is not None and not any(
-        identity.regime in slice_.conditions.editing_regimes
-        or "*" in slice_.conditions.editing_regimes
-        for slice_ in record.slices
+        slice_.conditions._covers_editing_regime(identity.regime) for slice_ in record.slices
     ):
         reasons.append(f"identity regime {identity.regime!r} is not declared by any record slice")
     if record.benchmark.split not in APPROVED_HELD_OUT_SPLITS:

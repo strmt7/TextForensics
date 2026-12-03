@@ -106,6 +106,25 @@ the benchmark and run files referenced by that registry. The fit and
 evaluation arguments identify the JSONL documents used to compute sample
 and group disjointness. Each file stays on the machine running the command.
 
+#### Declaring human writing edited by AI
+
+Set `editing_regime` to `human_then_machine_edited` when you know a human
+wrote the original and a language model revised it. The CLI accepts this
+in `--declared-conditions`. HTTP and MCP accept it in `declared_conditions`,
+and the browser lists it under **Editing regime**. Reports record the
+declaration as `textforensics.input-conditions/v2`. The reader also
+accepts archived v1 conditions, which use their recorded vocabulary.
+
+A v3 Trust Map looks for the exact validation record regime
+`human-then-LLM-edited`. That record needs the same held-out measurements,
+detector identity, operating point and sample checks as other v3 evidence.
+An operator registry supplied through `--evidence-registry` must name
+`human_then_machine_edited` explicitly in `editing_regimes` for an
+applicable slice. Use a separate record to evaluate machine-written text
+edited by a human. The analysis treats the declaration as caller input.
+
+#### Assessment time and replay
+
 The portable `evidence_registry.assessment` records the UTC assessment
 instant, age limit, FPR ceiling, verification requirement and a digest of
 the split proof. By default the assessment uses the report timestamp.

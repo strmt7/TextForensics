@@ -65,3 +65,21 @@ def test_declared_and_archived_domains_keep_the_recorded_assessment():
     restored = conditions.conditions_from_dict(legacy)
     assert restored.effective_domain == "social_media"
     assert restored.extraction_version == "1"
+
+
+def test_ai_editing_of_human_writing_uses_a_versioned_declaration():
+    text = "The technician entered the measurements before lunch."
+    original = conditions.extract_conditions(text)
+    assert original.schema == "textforensics.input-conditions/v1"
+    assert original.effective_editing_regime == "unknown"
+
+    declared = conditions.extract_conditions(
+        text, declared={"editing_regime": "human_then_machine_edited"}
+    )
+    assert declared.schema == "textforensics.input-conditions/v2"
+    assert declared.effective_editing_regime == "human_then_machine_edited"
+    assert declared.declared["values"] == {"editing_regime": "human_then_machine_edited"}
+    saved = declared.to_dict()
+    assert conditions.conditions_from_dict(saved) == declared
+    with pytest.raises(ValueError, match="editing_regime"):
+        conditions.conditions_from_dict({**saved, "schema": original.schema})

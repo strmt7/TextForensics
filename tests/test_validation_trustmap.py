@@ -780,6 +780,32 @@ class EditingMappingTests(unittest.TestCase):
         )
         self.assertEqual(trust_map.dimension("editing_revision").state, "out_of_scope")
 
+    def test_human_writing_edited_by_ai_requires_directional_evidence(self):
+        edited = make_conditions(
+            schema="textforensics.input-conditions/v2", editing_regime="human_then_machine_edited"
+        )
+        for record_regime, expected in (
+            ("human-then-LLM-edited", "supported"),
+            ("human-edited", "out_of_scope"),
+            ("LLM-edited", "out_of_scope"),
+            ("mixed-origin", "out_of_scope"),
+        ):
+            with self.subTest(record_regime=record_regime):
+                trust = derive(edited, registry_of(make_record_dict(editing_regime=record_regime)))
+                self.assertEqual(trust.dimension("editing_revision").state, expected)
+                self.assertEqual(trust.dimension("human_false_positive_evidence").state, expected)
+
+        scoped = registry_of(make_record_dict(editing_regime="human-then-LLM-edited"))
+        for input_regime, expected in (
+            ("machine_then_human_edited", "out_of_scope"),
+            ("mixed", "out_of_scope"),
+            ("unknown", "unknown"),
+        ):
+            with self.subTest(input_regime=input_regime):
+                trust = derive(make_conditions(editing_regime=input_regime), scoped)
+                self.assertEqual(trust.dimension("editing_revision").state, expected)
+                self.assertEqual(trust.dimension("human_false_positive_evidence").state, expected)
+
 
 class LiveDimensionTests(unittest.TestCase):
     def test_live_dimensions_unknown_without_observations(self):

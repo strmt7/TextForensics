@@ -7,6 +7,7 @@ import time
 from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+from .conditions import EDITING_REGIMES
 from .engine import analyze_text
 from .execution_policy import (
     CancellationToken,
@@ -26,16 +27,7 @@ DETECTOR_EVIDENCE_SCHEMA = "textforensics.detector-evidence/v1"
 _NATIVE_SCORE_DIRECTIONS = frozenset(
     {"higher_means_ai", "lower_means_ai", "not_applicable", "unknown"}
 )
-_SUPPORTED_EDITING_REGIMES = frozenset(
-    {
-        "human_only",
-        "machine_only",
-        "machine_then_human_edited",
-        "machine_then_machine_paraphrased",
-        "mixed",
-        "*",
-    }
-)
+_SUPPORTED_EDITING_REGIMES = EDITING_REGIMES - {"unknown"} | {"*"}
 _CALIBRATION_METHODS = frozenset({"platt", "temperature", "isotonic", "beta", "identity"})
 
 

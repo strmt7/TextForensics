@@ -13,6 +13,7 @@ import pytest
 from tests.test_audit_w2_worker_a import _v2_record
 from textforensics.benchmark import prove_disjointness
 from textforensics.casefile import replay_case_file, seal_case_file
+from textforensics.conditions import extract_conditions
 from textforensics.detectors import BuiltinHeuristicDetector
 from textforensics.evidence import (
     ALLOWED_EDITING_REGIMES,
@@ -127,6 +128,24 @@ def test_runtime_registry_schema_accepts_the_writer_and_distinguishes_other_regi
     assert validate(runtime, name) == []
     with pytest.raises(EvidenceError, match="hash"):
         EvidenceRegistry.from_dict(runtime)
+
+
+def test_runtime_editing_scope_requires_the_explicit_direction():
+    pytest.importorskip("jsonschema")
+    declared = extract_conditions(
+        TEXT, declared={**CONDITIONS, "editing_regime": "human_then_machine_edited"}
+    )
+    broad = replace(_v2_record().slices[0].conditions, editing_regimes=("*",))
+    assert broad.matches(declared).editing == "mismatch"
+    assert broad.matches(extract_conditions(TEXT, declared=CONDITIONS)).editing == "match"
+
+    original = _v2_record()
+    scoped = replace(broad, editing_regimes=(declared.effective_editing_regime,))
+    record = replace(original, slices=(replace(original.slices[0], conditions=scoped),))
+    payload = EvidenceRegistry([record]).to_dict()
+    assert validate(payload, "runtime-evidence-registry") == []
+    loaded = EvidenceRegistry.from_dict(payload)
+    assert loaded.records[0].slices[0].conditions.matches(declared).editing == "match"
 
 
 @pytest.mark.parametrize(

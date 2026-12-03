@@ -42,7 +42,7 @@
       "properties": {
         "languages": {"$ref": "#/$defs/texts", "minItems": 1},
         "domains": {"$ref": "#/$defs/texts", "minItems": 1},
-        "editing_regimes": {"type": "array", "minItems": 1, "items": {"enum": ["*", "human_only", "machine_only", "machine_then_human_edited", "machine_then_machine_paraphrased", "mixed"]}},
+        "editing_regimes": {"type": "array", "minItems": 1, "items": {"enum": ["*", "human_only", "human_then_machine_edited", "machine_only", "machine_then_human_edited", "machine_then_machine_paraphrased", "mixed"]}},
         "min_words": {"type": ["integer", "null"], "minimum": 0},
         "max_words": {"type": ["integer", "null"], "minimum": 0},
         "generators": {"$ref": "#/$defs/texts"},
