@@ -44,6 +44,26 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+The grouped probe-corpus revision adds a local v2 builder and verification
+through the regular CLI. The exact CPU suite passed 7,767 tests and 8,699
+subtests. Its 24 consecutive batches covered all 7,772 collected items
+from 253 files, with two Windows and three optional-tool skips.
+The committed 400-item v1 manifest still serializes
+to its original bytes. A wheel on CPython 3.11–3.15 and source installs on
+3.12 and 3.15 each verified a 400-item synthetic v2 corpus, recorded both
+digests through `drift run --dry-run`, and rejected an edited group map.
+All five wheel installs and the Python 3.12 source install ran the 26
+documented Python examples.
+History selection used the corpus fingerprint to isolate the versions
+even when their item metadata agreed. The local cache lacked the licensed
+corpus data files. Group coverage on the real cohort remains unmeasured.
+Both distributions built byte for byte in two clean builds. Strict Twine
+checks, all 18 packaged schemas, and the strict Sphinx build passed.
+The dataset refactor preserved and re-anchored 90 existing mutation proofs.
+The 33 claim checks passed locally. The hosted jobs were queued at the
+December 3 check.
+[Grouped corpus revision](https://github.com/strmt7/TextForensics/commit/72b4b4f999b19b2e8121beec0d8fca051e2e80b8) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47218571300) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47218571278) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47218571184)
+
 The paired-inference and native-tail revision passed 7,761 CPU tests and
 8,699 subtests with five Windows or optional-tool skips. Its 24 consecutive
 batches covered all 7,766 items collected from 253 test files. All six
@@ -594,7 +614,15 @@ and 20.547 ms.
    Build v2 on the licensed corpus host and record known and unknown
    lineage counts by slice, group sizes, shared groups across slices,
    and the relevant upstream versions. Validate the documented origins
-   before deciding which paired comparisons can support inference.
+   before deciding which paired comparisons can support inference. Use
+   the builder's offline verification and a dry run to record both
+   corpus digests. Establish the new baseline through an eligible full
+   or event-driven run in the version-specific history.
+   Record the upstream dataset revision and the exact fetched sample
+   digest wherever available. For legacy raw caches, record which
+   source revisions can be recovered from the sampling records.
+   Split totals check the sampling plan, while corpus and holdback
+   digests identify the files used.
    [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest) · [Grouped corpus build and verification](probe-corpus/README.md#build-a-grouped-corpus)
 2. Compare exact assignments for small cohorts with deterministic sampled
    assignments for larger ones. Record the seed, computation budget,

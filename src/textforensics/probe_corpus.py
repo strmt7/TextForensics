@@ -1,73 +1,23 @@
-"""Frozen probe corpus for the U3 drift observatory — corpus half only.
+"""Frozen corpus manifests and input files for the drift observatory.
 
-The probe corpus is the labelled, frozen anchor set the drift observatory
-re-runs on its cadence. It is built once (``probe-corpus v1.0.0``) and never
-edited in place: any change produces a new version, never a mutation of
-this one (append-only versioning, research §7.6).
+A corpus version fixes its cohort. Each item records the SHA-256 of
+its original UTF-8 text, and its item ID includes the slice and a
+digest prefix. The v1 manifest fingerprints the sorted item list.
+V2 also fingerprints a dataset-scoped source-document group map
+with explicit null values for unknown document identity.
 
-Design rules
-------------
-* Content-addressed. Every item is identified by the SHA-256 of its exact
-  text bytes (UTF-8); the manifest records the SHA-256 of the canonical
-  JSON of the whole item list. Re-running the build from the manifest
-  must reproduce identical hashes — that is the freeze check.
-* Labels live in a separate holdback file. The corpus file carries item
-  id, slice, text and source metadata — never a binary label. The
-  holdback file (``holdback.jsonl``) carries ``item_id -> label`` and is
-  read only after scoring. Slice membership is a *selection* property
-  (the cadence needs it to pick attacked slices for a monthly run); the
-  binary ground-truth label is what is held back. Note the honest limit:
-  slice membership leaks the coarse label for most slices (a
-  ``human-native`` item is human); the holdback's job is to keep the
-  exact label and its provenance out of the scoring path, and to keep
-  the corpus file from being usable as a labelled training set.
-* Corpus data lives in the local cache, never in the repo. Only the
-  manifest (hashes, counts, slices, licences, sampling plan) is
-  committed — under ``docs/probe-corpus/v1.0.0/manifest.json``. Corpus
-  text is real text from licensed datasets; it is not a portable output
-  and must not leak into case files, bundles, or docs. No raw corpus
-  text appears in any report — item ids + hashes only.
-* Licence gate. Every corpus source passes through the datasets
-  licence gate (``textforensics.datasets.require_licence``) before any
-  row is fetched. The sources used in v1.0.0 are exactly the resolved
-  ones: RAID (MIT), MAGE (Apache-2.0), Beemo (MIT card + CC-BY-NC-4.0
-  carve-out), OpAI-Bench (Apache-2.0), DetectRL-X (non-commercial
-  academic research only — strictest reading governs). MixSet,
-  DetectRL, M4 and M4GT-Bench have no licence anywhere and are NOT
-  sourced. GhostWriter (per-domain licences) is a recorded alternate
-  source, unused in v1.0.0.
-* Disjoint from U1 validation samples. Corpus items are disjoint by
-  content hash from every row measured for a U1 validation record (the
-  cached U1 samples in ``~/.cache/textforensics/datasets``). The
-  observatory is an independent check on the validation evidence, not
-  a re-measurement of the same rows. The builder enforces this and
-  records the verified overlap (zero) in the manifest.
-* Slices. v1.0.0 ships 8 of the 9 prescribed slices at n=50 each
-  (n=400 total). The ninth slice, human-non-native/ESL, is CUT in
-  v1.0.0: no licensed source in the resolved set labels ESL ground
-  truth, and inventing ESL labels from unlabelled text would be a lie.
-  Cutting a slice is explicitly permitted by the research ("if budget
-  forces cuts, cut *slices*, never below n=50 within a retained
-  slice"). Resolving an ESL-labelled dataset (licence first) is a
-  defined follow-up for the full U3 coordinator. Per-slice n=50 meets
-  the drift-signal minimum; n>=100 per slice is required before any
-  human-FPR claim is attached to that slice (Wilson CI arithmetic) —
-  so v1.0.0 carries NO human-FPR claim on any slice.
-* Current-generator slice. The current-generator list is dated
-  ("current as of 2026-11-07") and re-checked monthly via the U3
-  cadence; a fixed list is a staleness bug by construction (research
-  §13 decision 8).
-* No 2026 source was found prescribing an exact probe-corpus size for
-  AI-text detectors specifically — n≈300–500 is judgement from
-  statistical constraints (Wilson CI, n>=100 for 1% FPR), not a
-  literature prescription. The report says so.
+The local corpus file holds text and source metadata. The separate
+holdback file holds ground-truth labels, including null for mixed-origin
+items. Slice membership can reveal coarse origin. The CLI verifies both
+files against their recorded digests, then the run joins labels to
+observations after scoring. Portable results identify the corpus by its
+fingerprint and the digest of the manifest used for the run.
 
-This module is the corpus half of U3 only. It does NOT implement
-alerting, demotion, cadence, or any observatory run — those belong to
-the full U3 coordinator (after U2 lands) and live in
-``observatory.py`` / ``validation.py``, which this module never touches.
-The per-run metric functions live in ``probe_metrics.py`` as pure
-functions over supplied scores.
+The builder draws from the documented, use-restricted data sources and
+checks local validation samples for exact text overlap. Only the v1
+manifest is tracked in the repository. See ``docs/probe-corpus/README.md``
+for the frozen cohort, data restrictions, and grouped build procedure.
+The observatory's monitoring and alert rules live in ``probe_runs.py``.
 """
 
 from __future__ import annotations

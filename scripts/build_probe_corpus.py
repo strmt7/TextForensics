@@ -1,73 +1,16 @@
-"""Build a versioned frozen probe corpus.
+"""Build or verify a versioned local drift probe corpus.
 
-One-time build: fetches strided samples from the licensed datasets,
-filters them into the 8 v1.0.0 slices, enforces content-hash
-disjointness from every U1 validation sample, and writes the cache
-files (corpus + holdback + manifest) under
-``~/.cache/textforensics/probe-corpus/v1.0.0/``. The manifest is then
-copied into the repo at ``docs/probe-corpus/v1.0.0/manifest.json`` by
-hand after verification — this script never writes into the repo.
+The builder uses a deterministic strided sample from each planned
+dataset, applies slice-specific quality filters, and excludes exact
+text matches with local validation samples and earlier selections.
+It writes a manifest, a corpus text file, and a separate holdback file.
 
-Sampling plan (deterministic striding, no randomness)
------------------------------------------------------
-* MAGE validation, n=401 strided over 56,792 rows — human-native
-  (50 human rows) + ai-legacy-generator (50 machine rows; every MAGE
-  generator is 2022-or-earlier, newest gpt-3.5-turbo) + benign-
-  transformed bases (25 human + 25 machine rows not used elsewhere).
-* RAID train, n=801 strided over 2,270,000 rows — ai-paraphrased
-  (50 machine rows, attack=paraphrase) + ai-humanized (50 machine
-  rows, attack=synonym; a lexical-evasion attack, i.e. machine text
-  processed to look human). (n=601 yielded only 48 paraphrase rows:
-  paraphrase is ~1/12 of attacks, so 601 strided rows is at the
-  margin; 801 gives ~67 expected.)
-* Beemo train, n=301 records strided over 2,187 records — human-short
-  (50 human rows, kind=human, <100 words).
-* OpAI-Bench dev, n=601 strided over 42,363 rows — mixed-origin
-  (50 partial rows, version=v4, ai_sentence_ratio 0.5–0.55).
-  (v4 is ~1/9 of rows; 503 strided rows would expect ~56, too
-  close to 50 for comfort — 601 expects ~67.)
-* DetectRL-X test, n=601 source rows strided over 48,000 (streaming
-  pass over the cached, hash-verified file) — ai-current-generator
-  (50 English machine rows; models deepseek-v3, gemini-2.5-flash,
-  gpt-4o, qwen-max — current as of 2026-11-07). (English is ~1/8
-  of source rows; 401 would expect ~50 with zero margin — 601
-  expects ~75.)
+The default build uses the v1.0.0 sampling plan. Use --version 2.0.0
+to publish a separate corpus with source-document groups. Use
+--verify-only to check the selected local files without network access.
 
-The ``n`` values are deliberately off by one from the U1 sample sizes
-(3000/400/100/500/400) so strided offsets almost never coincide with
-a U1 offset; the content-hash exclusion is the real guarantee, the
-``n`` choice only minimises wasted fetches.
-
-Quality floor. Every slice except human-short requires >= 80 words
-and >= 20 letter-tokens: the builtin detector warns below its
-80-word minimum, so shorter items are weak probes, and the
-letter-token floor rejects degenerate rows (a RAID row whose whole
-text is one Markdown image link). Human-short requires 5 <= words
-< 100 and >= 5 letter-tokens. Benign-transformed bases pass the same
-floor as the other non-short slices, and transforms are tried in
-round-robin order so the slice does not collapse onto one transform.
-
-Disjointness (research open question 4, decided: disjoint by content
-hash). The exclusion set is every normalised row text in the cached
-U1 samples (``~/.cache/textforensics/datasets/*/*.jsonl``). Any
-candidate whose content hash is in that set — or already used by an
-earlier slice — is dropped. The build refuses unless every slice
-reaches exactly 50 items and the verified overlap is zero.
-
-Licence gate. Every source passes ``require_licence`` before any row
-is fetched (RAID MIT; MAGE Apache-2.0; Beemo MIT card + CC-BY-NC-4.0
-carve-out; OpAI-Bench Apache-2.0; DetectRL-X non-commercial academic
-research only). MixSet, DetectRL, M4, M4GT-Bench are not sourced.
-
-Usage
------
-``python scripts/build_probe_corpus.py`` — full build (network).
-``python scripts/build_probe_corpus.py --verify-only`` — verify the
-existing cache files against the cached manifest (no network); this
-is the freeze check: re-running the build from the manifest must
-reproduce identical item hashes.
-``--version 2.0.0`` selects the grouped manifest and a separate cache
-directory. The v2 builder publishes a new directory after verification.
+See docs/probe-corpus/README.md for the selection rules, source
+restrictions, cache layout, and frozen v1.0.0 manifest.
 """
 
 from __future__ import annotations

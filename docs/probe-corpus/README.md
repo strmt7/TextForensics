@@ -54,18 +54,27 @@ RAID row whose whole text is one Markdown image link was found and
 excluded during the build). The human-short slice is the designated
 short-text regime.
 
+The v1 builder sampled 401 MAGE, 801 RAID, 301 Beemo, 601 OpAI-Bench,
+and 601 DetectRL-X source rows at deterministic strides. The larger
+upstream samples left room for the slice filters. The initial 601-row
+RAID trial yielded only 48 eligible paraphrases. Before using this plan
+with refreshed upstream data, verify the split totals and record the
+versions and verified item digests.
+[Frozen sampling record](v1.0.0/manifest.json)
+
 ## What is NOT in v1.0.0
 
 - **human-non-native/ESL slice — cut.** No licensed source in the
   resolved set labels ESL ground truth, and inventing ESL labels from
   unlabelled text would be a lie. Resolving an ESL-labelled dataset
   (licence first) is a defined follow-up for the full U3 coordinator.
-- **No human-FPR claim on any slice.** Per-slice n=50 meets the
-  drift-signal minimum; n≥100 per slice is required before any
-  human-FPR claim (Wilson CI arithmetic).
-- **No 2026 source prescribes this size.** n=400 is judgement from
-  statistical constraints (Wilson CI, n≥100 for 1% FPR), not a
-  literature prescription.
+- **Human-FPR scope.** The 50 items per slice meet the observatory's
+  drift-screening minimum. The human-FPR demotion rule requires at
+  least 100 human-labeled observations and a Wilson lower bound above
+  the configured cap.
+- **Cohort size.** The 400-item design was chosen for longitudinal
+  screening. It provides limited precision for rare false positives.
+  [Interpret the observatory's FPR measurements](../OBSERVATORY.md#interpret-human-false-positive-rates)
 
 ## Current-generator list (dated)
 
@@ -125,11 +134,13 @@ python scripts/build_probe_corpus.py --version 2.0.0
 python scripts/build_probe_corpus.py --version 2.0.0 --verify-only
 ```
 
-The build verifies all three files before publishing the directory at
-`~/.cache/textforensics/probe-corpus/2.0.0/`. The second command checks
-the files offline. Use that directory for the manifest, corpus, and
-holdback arguments to `drift run`. Keep its history in a version-specific
-directory. The default builder and the committed manifest use v1.0.0.
+The build verifies all three files before publishing the new directory.
+Its default location is `~/.cache/textforensics/probe-corpus/2.0.0/`.
+If you override the cache location, use the path printed by the
+builder. The second command checks the files offline. Use that
+directory for the manifest, corpus, and holdback arguments to
+`drift run`. Keep its history in a version-specific directory. The
+default builder and the committed manifest use v1.0.0.
 
 The v2 manifest maps each item ID to a key in
 `source_document_groups`. A known key is the lowercase SHA-256 of
@@ -138,8 +149,9 @@ The builder records `null` when the adapter cannot establish a source
 document identity. A transformed item inherits the identity of its base
 row when available. The fingerprint `items_sha256` hashes a canonical
 JSON object with the v2 `format`, the `items` sorted by item ID, and the
-`source_document_groups` mapping. The two data files have independent
-digests.
+`source_document_groups` mapping. Here canonical JSON uses sorted keys,
+compact separators, and ASCII escapes. The two data files have
+independent digests.
 
 Group metadata can inform a separate paired-score diagnostic. Before
 using it for inference, check the lineage and justify the assignment

@@ -60,6 +60,9 @@ run before publication or registry updates. The runner joins labels
 to observations after scoring and leaves mixed-origin items unlabeled for
 binary metrics. History manifests contain per-item observations and metrics
 bound to the measured cohort by its corpus fingerprint.
+Keep histories for different versions in separate directories. A
+changed corpus fingerprint starts a new comparison cohort and
+requires an eligible full or event-driven baseline for comparisons.
 
 Every recorded outcome must belong to the selected probe IDs. The run
 keeps missing, failed, and abstained IDs in its completeness record.
@@ -129,7 +132,7 @@ its manifest to a separate file.
 | Score shift | Kolmogorov–Smirnov (KS) and population stability index (PSI) compare matched scores. A shift alert needs at least 50 paired scores. |
 | Verdict flips | Wilson intervals and transitions report paired verdicts. The human-to-AI escalation uses paired human-labeled items on human slices. |
 | Calibration drift | Expected calibration error (ECE), Brier score, and calibration changes use the detector's calibrated probabilities when present. |
-| Human false-positive rate | Native verdicts determine false positives. A claimable slice needs at least 100 human observations. No v1.0.0 slice meets that floor. |
+| Human false-positive rate | AI-like verdicts on human-labeled observations count as false positives. The demotion rule requires at least 100 human observations in the slice. |
 | TPR at 1% FPR | A diagnostic for the edited-AI slices that uses human scores as its negative comparison group. |
 | Provider and detector revision | Changes are recorded with their current and previous metadata and the elapsed measurement time. |
 | Coverage gaps | Each run records unavailable MMD and conformal coverage measurements. |
@@ -152,6 +155,22 @@ Use the manifest thresholds, counts and limitations to audit each alert.
 A clean supported `full` run can clear a demotion applied by this
 observatory. Retain the saved evidence for each decision.
 [Metric and alert implementation](../src/textforensics/probe_runs.py)
+
+### Interpret human false-positive rates
+
+The 100-observation floor controls eligibility for the observatory's
+human-FPR demotion rule. The denominator counts present human-labeled
+observations, including recorded abstentions. The rule then compares
+the lower Wilson bound with the configured ceiling. With zero false
+positives in 100 independent human observations, the upper bound of
+a two-sided 95% Wilson interval is 3.70%. It takes 381 independent
+observations with zero false positives to bring that bound to 1% or lower.
+
+The release procedure uses prespecified independent human sources and a
+separate confidence policy that accounts for the planned checks across
+slices. Record the observed denominator and interval when reporting a
+measured FPR.
+[NIST Wilson interval](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm) · [Release qualification sample sizes](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 
 ### Interpret score-shift and verdict intervals
 

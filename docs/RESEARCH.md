@@ -179,16 +179,19 @@ item. These identifiers support exact linkage where it is available. The
 manifest provides no document-group field covering all 400 probes.
 [Frozen manifest](probe-corpus/v1.0.0/manifest.json) · [Probe corpus schema in Python](../src/textforensics/probe_corpus.py)
 
-The MAGE adapter derives its row key from text. The RAID and Beemo adapters
-carry lineage and prompt metadata through normalization, and DetectRL-X
-derives a shared source-document key from the human text. The v1 builder
-saves row keys and transformed base hashes. The opt-in v2 builder
-retains dataset-scoped document group digests when the adapter has
-document lineage and records unknown links as `null`. The v2 design has
-been exercised on synthetic inputs. Measure its group coverage on the
-licensed corpus before designing an operational comparison. Qualify
-exchanges at the level where run labels are exchangeable under the
-chosen null.
+The v1 builder saves row keys and transformed base hashes. The v2
+builder uses RAID's `source_id` for the human source document.
+OpAI-Bench provides `document_hash_id`, a grouping key derived from the
+domain and title. DetectRL-X groups through the canonical hash of the
+paired human text. A MAGE row key identifies text, and Beemo's prompt
+metadata identifies the prompt. Those rows have unknown document
+groups in the v2 build.
+[RAID data dictionary](https://huggingface.co/datasets/liamdugan/raid#data-fields) · [OpAI-Bench data card](https://huggingface.co/datasets/OpAI-Bench1/OpAI-Bench) · [DetectRL-X paper](https://aclanthology.org/2026.acl-long.1773/)
+
+The v2 design has been exercised on synthetic inputs. Measure group
+coverage on the licensed corpus and review the documented keys before
+designing an operational comparison. Qualify exchanges at the level
+where run labels are exchangeable under the chosen null.
 [Dataset adapters](../src/textforensics/datasets.py) · [Corpus builder](../scripts/build_probe_corpus.py) · [Winkler et al., multi-level block permutation](https://pubmed.ncbi.nlm.nih.gov/26074200/)
 
 Run this check from the checkout root. It reads the committed manifest.
