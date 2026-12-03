@@ -359,6 +359,10 @@ The optional `diagnostics` extra supports host readiness and resource
 checks through `DiagnosticsEngine`. `run_diagnostics()` uses one
 operational sample for the report's `operational` and `metrics` sections.
 Calling `get_metrics_snapshot()` separately takes a fresh sample.
+The rolling collector rejects invalid latency readings before updating
+its window. Async callers can await `quick_health_check()` from
+`textforensics.diagnostics` to run the default filesystem and resource
+checks off the event loop.
 
 ## Inspect registered capability claims
 

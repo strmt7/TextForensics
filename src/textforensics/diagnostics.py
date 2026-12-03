@@ -23,6 +23,7 @@ Design principles:
 
 from __future__ import annotations
 
+import asyncio
 import math
 import os
 import platform
@@ -50,6 +51,7 @@ except ImportError:  # pragma: no cover - optional dependency
     psutil = None  # type: ignore[assignment]
 
 from ._build_info import get_version
+from .probe_metrics import require_finite_number
 
 if TYPE_CHECKING:
     from textforensics.engine import Engine
@@ -121,6 +123,12 @@ class OperationalIndicators:
     last_calibration: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the current operational measurements.
+
+        Returns:
+            Readiness flags, activity counters, resource usage, latency and
+            rates, calibration status, alerts, and the last event times.
+        """
         return {
             "database_connected": self.database_connected,
             "storage_writeable": self.storage_writeable,
@@ -167,17 +175,26 @@ class StorageHealth:
 
     @property
     def free_gb(self) -> float:
+        """Report free space in gibibytes."""
         return self.free_bytes / (1024**3)
 
     @property
     def used_gb(self) -> float:
+        """Report used space in gibibytes."""
         return self.used_bytes / (1024**3)
 
     @property
     def total_gb(self) -> float:
+        """Report total capacity in gibibytes."""
         return self.total_bytes / (1024**3)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the health and capacity of a storage destination.
+
+        Returns:
+            Path, writability, capacity in bytes and gibibytes, utilization,
+            and any available filesystem and inode information.
+        """
         return {
             "path": self.path,
             "total_bytes": self.total_bytes,
@@ -213,6 +230,14 @@ class MetricsSnapshot:
         service_name: str = "textforensics",
         application_version: str | None = None,
     ):
+        """Initialize an empty metrics snapshot.
+
+        Args:
+            schema_version: Version recorded in the JSON export.
+            generated_at: Snapshot time. Defaults to the current UTC time.
+            service_name: Service identifier recorded in the export.
+            application_version: Version string. Defaults to the installed version.
+        """
         self.schema_version = schema_version
         self.generated_at = generated_at or datetime.now(UTC)
         self.service_name = service_name
@@ -296,6 +321,11 @@ class MetricsSnapshot:
         return "\n".join(lines) + "\n" if lines else ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the snapshot identity and recorded series.
+
+        Returns:
+            Version and time metadata with the original series-to-value mapping.
+        """
         return {
             "schema_version": self.schema_version,
             "generated_at": self.generated_at_iso,
@@ -323,11 +353,24 @@ class ReadinessAssessor:
         check_fn: Callable[[], tuple[bool, str]],
         critical: bool = True,
     ) -> None:
-        """Register a readiness check."""
+        """Register or replace one named readiness check.
+
+        Args:
+            name: Name shown in readiness reports.
+            check_fn: No-argument callable returning a pass flag and message.
+            critical: Whether failure makes overall readiness critical. An
+                optional failure makes readiness degraded.
+        """
         self._checks[name] = (check_fn, critical)
 
     def assess(self) -> tuple[ReadinessState, list[dict[str, Any]]]:
-        """Run all checks and return overall readiness state."""
+        """Run the registered checks and collect their reported outcomes.
+
+        Returns:
+            Overall readiness followed by the records in registration order.
+            Each record carries the result, failure message if applicable, and
+            criticality. A check exception is recorded as a failure.
+        """
         results = []
         critical_failed = False
         any_failed = False
@@ -378,8 +421,14 @@ class MetricsCollector:
         """Record a latency measurement.
 
         Args:
-            latency_ms: Measured latency in milliseconds.
+            latency_ms: Finite, nonnegative latency in milliseconds.
+
+        Raises:
+            ValueError: The latency is invalid.
+            OverflowError: An integer latency is too large to represent as a float.
         """
+        if require_finite_number(latency_ms, "latency_ms") < 0:
+            raise ValueError("latency_ms must be nonnegative.")
         with self._lock:
             now = time.monotonic()
             self._latencies.append((now, latency_ms))
@@ -483,6 +532,20 @@ class DiagnosticsEngine:
         database_check: Callable[[], tuple[bool, str]] | None = None,
         storage_check: Callable[[], tuple[bool, str]] | None = None,
     ):
+        """Initialize readiness checks and a rolling metrics collector.
+
+        Args:
+            engine: Optional reference to the application engine.
+            storage_paths: Paths to check. An empty or omitted list uses the
+                current working directory.
+            database_check: Optional database readiness callback returning a
+                pass flag and message. By default the database is unconfigured.
+            storage_check: Optional storage readiness callback returning a
+                pass flag and message. The default tests filesystem writability.
+
+        Raises:
+            RuntimeError: The diagnostics extra is unavailable.
+        """
         # Fail fast without the [diagnostics] extra (W9-D): every
         # default readiness check needs psutil, so an engine without it
         # cannot fulfil its contract. The hint names the extra instead
@@ -588,7 +651,15 @@ class DiagnosticsEngine:
         return True, f"Memory usage: {mem.percent:.1f}%"
 
     def record_latency(self, latency_ms: float) -> None:
-        """Record a latency measurement."""
+        """Add one measured latency to the rolling window.
+
+        Args:
+            latency_ms: Finite, nonnegative latency in milliseconds.
+
+        Raises:
+            ValueError: The latency is invalid.
+            OverflowError: An integer latency is too large to represent as a float.
+        """
         self.metrics_collector.record_latency(latency_ms)
 
     def record_error(self) -> None:
@@ -745,7 +816,11 @@ class DiagnosticsEngine:
         return report
 
     def get_metrics_prometheus(self) -> str:
-        """Get metrics in Prometheus format."""
+        """Sample fresh operational metrics for Prometheus.
+
+        Returns:
+            A Prometheus text representation of the current measurements.
+        """
         snapshot = self.get_metrics_snapshot()
         return snapshot.to_prometheus_format()
 
@@ -756,12 +831,32 @@ def create_diagnostics_engine(
     database_check: Callable[[], tuple[bool, str]] | None = None,
     storage_check: Callable[[], tuple[bool, str]] | None = None,
 ) -> DiagnosticsEngine:
-    """Create a diagnostics engine with default configuration."""
+    """Create a local diagnostics engine.
+
+    Args:
+        engine: Optional reference to the application engine.
+        storage_paths: Directories for storage checks. Defaults to the current
+            working directory.
+        database_check: Optional callback returning database readiness and a message.
+        storage_check: Optional callback returning storage readiness and a message.
+
+    Returns:
+        The engine with its readiness checks and rolling metrics collector.
+
+    Raises:
+        RuntimeError: The diagnostics extra is unavailable.
+    """
     return DiagnosticsEngine(engine, storage_paths, database_check, storage_check)
 
 
 # Convenience function for quick diagnostics
 async def quick_health_check() -> dict[str, Any]:
-    """Perform a quick health check."""
-    engine = create_diagnostics_engine()
-    return engine.run_diagnostics()
+    """Run the default diagnostic checks off the asyncio event loop.
+
+    Returns:
+        The readiness, storage, and operational report from one diagnostic run.
+
+    Raises:
+        RuntimeError: The diagnostics extra is unavailable.
+    """
+    return await asyncio.to_thread(lambda: create_diagnostics_engine().run_diagnostics())

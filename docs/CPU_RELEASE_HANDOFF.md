@@ -157,6 +157,16 @@ benchmark had 128 source pairs per slice and retained `criteria_not_met`
 in all four.
 [Installed diagnostics revision](https://github.com/strmt7/TextForensics/commit/9c69f8d1ebaa0b45a9500b042652f17d9ebf6263)
 
+The latency collector now rejects nonfinite, negative, and Boolean
+readings before changing the rolling window. The async health check
+runs both setup and sampling off the event loop. Regressions verified
+that invalid readings preserve the existing metrics and that the health
+check returns its report from outside the event loop thread.
+The targeted run passed 154 tests and 8,121 subtests, with two parser
+checks skipped. All 86 diagnostics and readiness tests passed when
+rerun with the Prometheus parser installed.
+[Diagnostics Python guide](PYTHON_API.md#record-local-diagnostics-and-export-metrics) · [Asyncio thread offload](https://docs.python.org/3.14/library/asyncio-task.html#asyncio.to_thread)
+
 ### Live detector health timestamps
 
 Throughput uses the observation instant for backfilled requests and counts
@@ -246,6 +256,14 @@ as large as observed in 256 assignments, for an exact paired tail of
 0.0078125 under pairwise exchangeability. The example is below the
 observatory's 50-pair alert floor and illustrates the difference between
 the two calculations.
+
+A second synthetic experiment applied the current KS screen and two
+permutation schemes to 200 runs with no mean shift. The independent
+approximation recorded 21 breaches, item-level permutations 83, and
+source-group permutations seven. The simulated items share source
+effects. The reproduction command also records sensitivity to a fixed
+score shift and the randomization seeds.
+[Grouped score-shift experiment](RESEARCH.md#score-shift-in-paired-and-grouped-probe-runs)
 
 1. Define the paired null and show when exchanging run labels within an
    item is valid. When related items share a source group, plan assignment
@@ -2013,25 +2031,26 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 320 local links and headings. The
+The active Markdown audit checked 324 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
-The December 3 source census tokenized, parsed, and compiled 404 tracked
-Python files with 278,228 lines. It also checked 121 JSON files, one JSONL
+The December 3 source census tokenized, parsed, and compiled 405 tracked
+Python files with 278,468 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 356 function contracts across the recorded
+The documentation work covers 371 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
-definitions across 67 modules, including nested helpers, with 169 missing
-docstrings. Use the same contract format next for the diagnostics
-interfaces and check their behavior and examples through the CLI and
-service entry points.
+definitions across 67 modules, including nested helpers, with 163 missing
+docstrings. The diagnostics pass documents another 15 function and method
+contracts, including readiness callback results and storage units.
+Use the same contract format next for probe-run and benchmark interfaces
+and check their examples through Python and the CLI.
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented

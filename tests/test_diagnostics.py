@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from threading import get_ident
 from types import SimpleNamespace
 
 import pytest
@@ -187,6 +188,16 @@ class TestMetricsCollector:
         collector.record_latency(100.0)
         collector.record_latency(200.0)
         assert len(collector._latencies) == 2
+
+    def test_invalid_latency_preserves_the_rolling_metrics(self):
+        collector = MetricsCollector()
+        collector.record_latency(50.0)
+        expected = collector.get_stats()
+
+        for value in (float("nan"), float("inf"), float("-inf"), -0.5, True):
+            with pytest.raises(ValueError, match="latency_ms"):
+                collector.record_latency(value)
+            assert collector.get_stats() == expected
 
     def test_record_error(self):
         collector = MetricsCollector()
@@ -426,6 +437,28 @@ class TestQuickHealthCheck:
         report = await quick_health_check()
         assert "readiness" in report
         assert "operational" in report
+
+    @pytest.mark.asyncio
+    async def test_quick_health_check_runs_off_the_event_loop(self, monkeypatch):
+        from textforensics import diagnostics
+
+        loop_thread = get_ident()
+        observed = []
+        report = {"readiness": {"state": "healthy"}}
+
+        def run_diagnostics():
+            observed.append(get_ident())
+            return report
+
+        def create_engine():
+            observed.append(get_ident())
+            return SimpleNamespace(run_diagnostics=run_diagnostics)
+
+        monkeypatch.setattr(diagnostics, "create_diagnostics_engine", create_engine)
+        assert await diagnostics.quick_health_check() == report
+        assert len(observed) == 2
+        assert observed[0] == observed[1]
+        assert observed[0] != loop_thread
 
 
 class TestMetricsSnapshotSerialization:
