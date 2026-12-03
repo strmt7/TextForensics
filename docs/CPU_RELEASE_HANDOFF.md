@@ -18,6 +18,14 @@ The working package and its regression tests establish software behavior.
 Detector performance claims require qualified, held-out scientific evidence.
 [Evidence report card](evidence/report-card.md)
 
+The December 3 hosted Core jobs stopped at pre-commit when the scanner
+flagged the public LLMTrace revision and split digests in the reproduction
+script and aggregate. Coverage upload then failed because the jobs had
+stopped before the tests generated `coverage.xml`. The local test counts
+in this handoff remain separate from that hosted check. A current green
+hosted run is still required for release verification.
+[Hosted Core run](https://github.com/strmt7/TextForensics/actions/runs/47094469887)
+
 ## Current CPU result and next implementation steps
 
 The published case-replay code at `854276c` passed 7,496 tests and 8,670
@@ -1128,6 +1136,22 @@ the output byte for byte. Independent package builds produced identical
 wheels and source archives. The clean Linux CPU suite passed 7,583 tests
 and 8,713 subtests with five Windows or optional-tool skips.
 
+The fixed-target diagnostic now compares no context with one or two
+neighboring sentences on each available side. All settings scored the same
+20,878 eligible targets and used the target sentence's own offsets and
+length. Each nonzero radius matched one of 4,725 mixed intervals and
+flagged one of 2,056 human topics. Both increased human-topic abstentions.
+The paired counts give little support for widening the scoring context
+of this heuristic at its current cutoffs.
+[Fixed-target protocol and reproduction](RESEARCH.md#scoring-context-with-fixed-targets)
+
+All 90 context, class and genre slices reconciled their paired transitions
+with the outcome totals and the archived baseline. An independent run
+agreed on mixed interval matches and human-topic outcomes. Wheels on
+Python 3.11–3.15 and a source install on 3.12 reproduced both window
+diagnostics byte for byte. The clean Linux CPU suite passed 7,584 tests
+and 8,713 subtests with five Windows or optional-tool skips.
+
 1. Compare the ICU and pure-Python prototypes in size and latency on
    independent annotated text that includes abbreviations, quotes and
    line breaks. Keep the source code point offsets and check their
@@ -1152,9 +1176,12 @@ and 8,713 subtests with five Windows or optional-tool skips.
    diverge. Summarize misses by original character length, genre and
    whether the annotation starts or ends inside a candidate sentence.
    Record the geometry, detector version and thresholds for each run.
-   Compare scoring a fixed target range with and without adjacent context.
-   Retain the target offsets in both cases so the comparison isolates the
-   effect of context on the score.
+   For another scoring method, compare each target with and without adjacent
+   context. Keep the target offsets fixed so the comparison isolates the
+   effect of context. On the development split, measure rank discrimination
+   for separately defined AI-covered and human-only targets before choosing
+   a fixed cutoff. Record and report how partially covered targets were
+   handled. Keep all variants from one original in the same split.
    Use these results to choose a candidate rule and freeze it for the
    unseen evaluation. Keep related variants together when computing
    uncertainty. Report the resulting recall, false flags and decision

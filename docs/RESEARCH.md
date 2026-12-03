@@ -391,6 +391,46 @@ python scripts/reproduce_llmtrace_window_diagnostic.py /path/to/valid.jsonl /pat
 cmp windows.json docs/validation/llmtrace-window-diagnostic.json
 ```
 
+#### Scoring context with fixed targets
+
+This comparison keeps the legacy sentence ranges, the target's 20-word
+minimum, and the detector's score cutoffs fixed. For each eligible target,
+it passes the target alone, the target plus one sentence on each available
+side, or the target plus two on each available side to the same scorer.
+It uses the original text between the selected offsets. Only the target's
+range can be flagged. The evaluator pairs the same 20,878 eligible validation
+targets across settings, including their abstentions. It reads the test file
+for the split overlap check.
+
+| Neighboring sentences per side | Mixed matches at each IoU threshold | Human topics flagged / abstained | Eligible targets changing human-like to abstain | Eligible targets changing abstain to human-like |
+|---|---:|---:|---:|---:|
+| 0 | 0 | 0 / 404 | 0 | 0 |
+| 1 | 1 | 1 / 460 | 2,622 | 1,298 |
+| 2 | 1 | 1 / 475 | 2,831 | 1,638 |
+
+The paired comparisons use the same English validation rows as the
+window diagnostic. The denominators include 4,725 annotated mixed intervals
+and 2,056 human topics. Each nonzero radius found one mixed interval at
+all three thresholds while increasing human-topic flags and abstentions.
+The one-sentence context also flagged a range in a fully AI document.
+That range was below 0.50 IoU with the full-document annotation. The
+comparison measures how the existing score responds to surrounding text
+at its fixed operating point. It gives no basis to promote either context.
+[Aggregate fixed-target diagnostic](validation/llmtrace-fixed-target-context.json) · [Measured revision](https://github.com/strmt7/TextForensics/commit/e1a48efd6a829f277ccafbd53bdd282e04ec4099)
+
+Recent sentence-level work explicitly tests additional context separately
+from an author's history of labeled documents. In PHAS-ID, the authors
+used that distinction to attribute measured gains to personalization on
+their benchmark. A TextForensics context assessment needs the same care
+about what additional evidence the method sees and what is available to
+the reviewer at inference time.
+[Adi et al., EMNLP 2026](https://aclanthology.org/2026.emnlp-main.1282/)
+
+```bash
+python scripts/reproduce_llmtrace_window_diagnostic.py --fixed-targets /path/to/valid.jsonl /path/to/test.jsonl > context.json
+cmp context.json docs/validation/llmtrace-fixed-target-context.json
+```
+
 ### Reproducible installed artifacts
 
 The Python packaging specification defines the source archive's root by
