@@ -1,0 +1,151 @@
+"""CPU operating-point checks on independently grouped native outcomes."""
+
+import json
+import math
+import subprocess
+import sys
+
+import pytest
+
+from tests.test_native_verdict_benchmark import CategoricalFixture
+from textforensics import native_assessment
+from textforensics.benchmark import benchmark_native_jsonl
+from textforensics.native_assessment import _binomial_lower_tail, assess_native_operating_point
+
+
+def _holdout(tmp_path, count=3, *, human="human_like", ai="ai_like", change=None):
+    development = tmp_path / "development.jsonl"
+    evaluation = tmp_path / "evaluation.jsonl"
+    development.write_text('{"text":"Unlabelled development source."}\n', encoding="utf-8")
+    rows = [
+        {"source_document_id": str(i), "label": label, "text": f"{outcome} {label} {i}"}
+        for i in range(count)
+        for label, outcome in (("human", human), ("ai", ai))
+    ]
+    if change:
+        change(rows)
+    evaluation.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return development, evaluation
+
+
+def _measure(paths, detector=None):
+    return benchmark_native_jsonl(
+        paths[1], detector=detector, development_path=paths[0], pair_by="source_document_id"
+    )
+
+
+def _assess(benchmark, paths, **options):
+    return assess_native_operating_point(
+        benchmark,
+        paths,
+        **{
+            "human_fpr_ceiling": 0.01,
+            "minimum_ai_recall": 0.5,
+            "minimum_decision_coverage": 0.8,
+            **options,
+        },
+    )
+
+
+def test_binomial_tail_matches_direct_sums_on_both_sides_of_the_mode():
+    for total in (1, 7, 40):
+        for rate in (0, 0.01, 0.25, 0.5, 0.8, 0.99, 1):
+            for events in range(total + 1):
+                reference = math.fsum(
+                    math.comb(total, i) * rate**i * (1 - rate) ** (total - i)
+                    for i in range(events + 1)
+                )
+                assert _binomial_lower_tail(events, total, rate) == pytest.approx(
+                    reference, rel=1e-12, abs=1e-14
+                )
+
+
+def test_predeclared_family_budget_changes_the_false_positive_check(tmp_path):
+    paths = _holdout(tmp_path, 512)
+    paired = _measure(paths, CategoricalFixture())
+    single = _assess(paired, paths)
+    assert single["outcome"] == "passed"
+    assert single["pair_count"] == 512
+    assert single["native_observations"] == "not_checked"
+    assert single["per_check_alpha"] == 0.05 / 4
+    assert single["checks"]["human_false_positive_rate"]["p_value"] == pytest.approx(0.99**512)
+    multiple = _assess(paired, paths, family_slices=4)
+    assert multiple["outcome"] == "criteria_not_met"
+    assert multiple["per_check_alpha"] == 0.05 / 16
+    assert not multiple["checks"]["human_false_positive_rate"]["passed"]
+    assert multiple["checks"]["ai_recall"]["passed"]
+
+
+@pytest.mark.parametrize(
+    "human, expected", [("abstain", "criteria_not_met"), ("failed", "incomplete")]
+)
+def test_empty_decisions_and_failed_observations_remain_distinct(tmp_path, human, expected):
+    paths = _holdout(tmp_path, human=human)
+    assessed = _assess(_measure(paths, CategoricalFixture()), paths)
+    assert assessed["outcome"] == expected
+    coverage = assessed["checks"]["human_decision_coverage"]
+    assert coverage["denominator"] == 3
+    assert coverage["value"] == (None if human == "failed" else 0)
+    assert coverage["passed"] is (None if human == "failed" else False)
+
+
+@pytest.mark.parametrize("link", ["declared id", "normalized text"])
+def test_pair_ids_get_no_independent_credit_for_a_shared_source_link(tmp_path, link):
+    def related(rows):
+        if link == "declared id":
+            rows[0]["document_id"] = rows[2]["document_id"] = "shared original"
+        else:
+            rows[2]["text"] = rows[0]["text"].upper().replace(" ", "  ")
+
+    paths = _holdout(tmp_path, change=related)
+    paired = _measure(paths, CategoricalFixture())
+    with pytest.raises(ValueError, match="shares a declared source or normalized text"):
+        _assess(paired, paths)
+
+
+def test_cli_reproduces_the_builtin_observations_before_assessment(tmp_path):
+    paths = _holdout(tmp_path)
+    result = tmp_path / "paired.json"
+    result.write_text(json.dumps(_measure(paths)), encoding="utf-8")
+    args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "assess-native",
+        str(result),
+        "--native-split",
+        *map(str, paths),
+        "--human-fpr-ceiling",
+        "0.01",
+        "--minimum-ai-recall",
+        "0.5",
+        "--minimum-decision-coverage",
+        "0.8",
+        "--rerun-native",
+    ]
+    run = subprocess.run(args, capture_output=True, check=False)
+    assert run.returncode == 2, run.stderr.decode()
+    assessment = json.loads(run.stdout)
+    assert assessment["native_observations"] == "reproduced"
+    assert assessment["outcome"] == "criteria_not_met"
+
+    original = paths[1].read_bytes()
+    refused = subprocess.run([*args, "-o", str(paths[1])], capture_output=True, check=False)
+    assert refused.returncode == 3
+    assert b"distinct from its input files" in refused.stderr
+    assert paths[1].read_bytes() == original
+
+
+def test_source_check_refuses_bytes_changed_after_verification(tmp_path, monkeypatch):
+    paths = _holdout(tmp_path)
+    paired = _measure(paths, CategoricalFixture())
+    verify = native_assessment.verify_benchmark
+
+    def check_then_change(*args, **kwargs):
+        report = verify(*args, **kwargs)
+        paths[1].write_bytes(paths[1].read_bytes() + b"\n")
+        return report
+
+    monkeypatch.setattr(native_assessment, "verify_benchmark", check_then_change)
+    with pytest.raises(ValueError, match="changed while checking distinct source pairs"):
+        _assess(paired, paths)

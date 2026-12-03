@@ -772,6 +772,33 @@ def build_parser() -> argparse.ArgumentParser:
     native.add_argument("--analysis-profile", choices=(CANONICAL_LF,))
     native.add_argument("--output", "-o")
 
+    native_assessment = sub.add_parser(
+        "assess-native",
+        help="Check a paired native holdout against predeclared FPR, recall and coverage targets.",
+    )
+    native_assessment.add_argument("benchmark", help="Paired native verdict benchmark JSON.")
+    native_assessment.add_argument(
+        "--native-split", nargs=2, required=True, metavar=("DEV", "EVAL")
+    )
+    native_assessment.add_argument("--human-fpr-ceiling", type=float, required=True)
+    native_assessment.add_argument("--minimum-ai-recall", type=float, required=True)
+    native_assessment.add_argument("--minimum-decision-coverage", type=float, required=True)
+    native_assessment.add_argument(
+        "--alpha", type=float, default=0.05, help="Familywise error allowance."
+    )
+    native_assessment.add_argument(
+        "--family-slices",
+        type=int,
+        default=1,
+        help="Planned number of slices in the comparison family.",
+    )
+    native_assessment.add_argument(
+        "--rerun-native",
+        action="store_true",
+        help="Reproduce the recorded decisions with the installed built-in detector.",
+    )
+    native_assessment.add_argument("--output", "-o")
+
     # Original benchmark command (backward compatible)
     bench = sub.add_parser(
         "benchmark",
@@ -2194,6 +2221,26 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(args.output, result)
         if any(row["failed"] for row in result.get("benchmark", result)["counts"].values()):
             return EXIT_INCOMPLETE
+
+    elif args.command == "assess-native":
+        from .native_assessment import assess_native_operating_point
+
+        if args.output is not None and Path(args.output).resolve() in {
+            Path(path).resolve() for path in (args.benchmark, *args.native_split)
+        }:
+            raise ValueError("Choose an assessment output path distinct from its input files.")
+        result = assess_native_operating_point(
+            bounded_json_loads(Path(args.benchmark).read_bytes()),
+            (args.native_split[0], args.native_split[1]),
+            human_fpr_ceiling=args.human_fpr_ceiling,
+            minimum_ai_recall=args.minimum_ai_recall,
+            minimum_decision_coverage=args.minimum_decision_coverage,
+            alpha=args.alpha,
+            family_slices=args.family_slices,
+            rerun_native=args.rerun_native,
+        )
+        _write_json(args.output, result)
+        return EXIT_OK if result["outcome"] == "passed" else EXIT_INCOMPLETE
 
     elif args.command == "benchmark":
         if args.calibration_dataset is not None:

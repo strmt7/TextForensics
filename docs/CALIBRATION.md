@@ -342,6 +342,45 @@ differ while preserving the same marginal counts. Read
 difference leaves the requested verification incomplete. Pairing describes the supplied source
 field. Population-level uncertainty also depends on the sampling design.
 
+#### Checking a predeclared operating point
+
+Use the paired holdout and its two original JSONL files to check a fixed
+human false-positive ceiling, AI recall floor and decision coverage floor.
+Choose these values and the number of slices in the comparison family
+before opening the held-out results.
+
+```bash
+textforensics assess-native pairs.json --native-split development.jsonl edits.jsonl \
+  --human-fpr-ceiling 0.01 --minimum-ai-recall 0.50 \
+  --minimum-decision-coverage 0.50 --family-slices 4 --rerun-native \
+  -o assessment.json
+```
+
+The command verifies the paired result and checks that different pair
+IDs have no shared declared source identifier or identical normalized
+text. The original source groups are the sampling units. Corpus
+construction still determines whether the groups are independent. With
+`--rerun-native` the installed built-in detector must reproduce the
+original verdicts. The Python API can assess recorded local adapter
+outcomes with the same split checks.
+
+Each slice gets four one-sided exact binomial tests. Human false flags
+and AI recall count abstentions in the denominator. The two coverage
+checks count AI-like and human-like decisions in each reference class.
+Each test uses the familywise allowance from `--alpha` (default 0.05)
+divided by four times `--family-slices`. The recorded p-value tests the
+specified ceiling or floor. The interval decision follows from
+inverting the corresponding exact binomial test.
+
+The resulting `textforensics.native-operating-point-assessment/v1`
+contains benchmark and split digests, counts, denominators, test targets
+and p-values. Exit code 0 means every criterion passed. Exit code 2
+means a criterion failed or detector failures left the observations
+incomplete. An invalid benchmark or source split exits with code 3.
+Use the statistical assessment with the provenance, scope and sample
+requirements of the validation registry for any Trust Map claim.
+[NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
+
 #### OpAI-Bench endpoint pilot
 
 The CPU pilot paired each human seed (`v0`) with its fully AI-edited

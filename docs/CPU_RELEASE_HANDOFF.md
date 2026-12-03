@@ -922,6 +922,24 @@ the binomial sampling model. A matched analysis that targets changes on the
 same sources needs its own decision rule and uncertainty estimate.
 [NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm) · [SciPy binomial distribution](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binom.html)
 
+`assess-native` applies the prespecified checks to a verified paired
+holdout. It checks human and AI decision coverage separately, so a
+family of four domains allocates `0.05 / 16` to each test. The tool
+rejects pairs that share a declared source or normalized text with a
+different pair ID. The checks keep abstentions in the denominator and
+leave the statistical outcome incomplete after any detector failure.
+
+A retrospective check reproduced the four OpAI-Bench follow-up slices
+with the built-in adapter at a 1% human false-positive ceiling, 50% AI
+recall floor and 50% coverage floor in each class. Each slice had 128
+paired sources. The false-positive p-value was 0.2763 in every slice
+after zero human flags. The detector flagged no edited endpoints, so
+the recall p-value was 1 in every slice. Both coverage checks cleared
+the threshold for news. The AI coverage check also cleared it for
+essays. No slice met all four criteria. The previous cohort results
+remain available to plan later evaluations.
+[Operating-point command and interpretation](CALIBRATION.md#checking-a-predeclared-operating-point)
+
 ##### Independent sources for an editing evaluation
 
 | Source | Available evidence | Use in the next study |
