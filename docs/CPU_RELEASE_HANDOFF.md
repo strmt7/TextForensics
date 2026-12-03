@@ -28,10 +28,10 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 runtime checkpoint passed 7,621 CPU tests and 8,743
+The December 3 runtime checkpoint passed 7,623 CPU tests and 8,751
 subtests with five Windows or optional-tool skips. The installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/b0605d770fc6a8c5317313adf74a845018dc30bb)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/2a60fd0c59ac6b61fa519498686939210b84276b)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
@@ -1674,6 +1674,13 @@ The archive reader now selects the case from archives that also contain
 a dataset fingerprint. In both formats, the CLI consistency result for
 a mixed archive matches directly checking the archived case.
 [Python archive operations](PYTHON_API.md#choose-a-verification-entry-point)
+
+All six installed packages ran the five documentation examples. Each
+also checked the malformed drift input and the two mixed archive
+formats through the CLI. The exact CPU run passed 7,623 tests and
+8,751 subtests with five skips. Two builds reproduced both package
+formats, strict metadata checks passed, and Sphinx built the guide
+with warnings treated as errors.
 
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style
