@@ -82,7 +82,7 @@ Two registries keep claims tied to measured evidence:
 
 - **Claim-to-evidence gate (U7).** Every documented claim in `docs/CLAIMS.yaml` (33 claims) is linked to a run artifact in the evidence registry (`docs/evidence/`), and `scripts/check_claims.py` re-verifies the linkage in CI — re-hashing artifacts, comparing recorded values, and checking staleness. See the [evidence report card](docs/evidence/report-card.md).
 - **Validation-evidence registry (U1).** The registry records measured conditions and operating points for specific detector versions. Trust Map v3 checks each record's current eligibility for the input being assessed. [Validation registry](docs/validation/registry.json) · [Trust Model](docs/TRUST_MODEL.md)
-- **Datasets measured (preliminary).** RAID, MAGE, Beemo, OpAI-Bench, GhostWriter, and DetectRL-X have been measured with the built-in heuristic; the measurements are preliminary and no new claims were made from them. MixSet, DetectRL, M4, and M4GT-Bench are licence-blocked — their loaders refuse to fetch until a licence is resolved — and PAN 2025 is pending registration. Worst-slice human false-positive rate is **unknown** (see the report card); no FPR is claimed anywhere in this repository.
+- **Datasets measured (preliminary).** The built-in heuristic has been measured on RAID, MAGE, Beemo, OpAI-Bench, GhostWriter, and DetectRL-X. The report card records **unknown** for the qualified worst-slice human false-positive rate. MixSet, DetectRL, M4, and M4GT-Bench await licence resolution. PAN 2025 awaits registration. [Evidence report card](docs/evidence/report-card.md)
 
 ### Safe consensus semantics
 
@@ -324,24 +324,27 @@ textforensics compare draft-v1.txt draft-v2.txt --json
 
 ## HTTP API
 
-Install the API extra and run:
+From a source checkout, install the API extra and start the local server.
 
 ```bash
+python -m pip install ".[api]"
 textforensics serve
 ```
 
-Default bind: `127.0.0.1:8765`.
+The server listens on `127.0.0.1:8765` by default. Read `/docs` or
+`/openapi.json` for the API contract.
 
-Selected endpoints:
-- `GET /healthz`
-- `GET /readyz`
-- `GET /version`
-- `GET /v1/detectors`
-- `POST /v1/analyze`
-- `POST /v1/report`
-- `POST /v1/case`
-- `POST /v1/audit`
-- `POST /v1/compare`
+| Route | Result |
+| --- | --- |
+| `GET /healthz`, `GET /readyz` | Process and application readiness |
+| `GET /version` | Installed version |
+| `GET /v1/detectors` | Detector catalog and plugin health |
+| `POST /v1/analyze` | Local baseline observations |
+| `POST /v1/report` | Detector observations and Trust Map |
+| `POST /v1/case` | Portable JSON case and evidence references |
+| `POST /v1/audit`, `POST /v1/compare` | Writing diagnostics and revision comparison |
+
+[Run the API in Python](docs/OPERATIONS.md#create-the-http-app-in-python)
 
 Non-loopback binding requires explicit acknowledgement:
 
@@ -362,10 +365,7 @@ The MCP surface uses the same core semantics as the CLI/API and includes tools f
 - version comparison;
 - naturalness auditing.
 
-Tool results use compact JSON text, including structured evidence and
-limitations.
-
-MCP is an integration surface, not the project's scientific novelty.
+Tool results use compact JSON text with structured evidence and limitations.
 
 ## OCI containers
 

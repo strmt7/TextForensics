@@ -350,6 +350,13 @@ through the CLI, HTTP and browser routes, and MCP. That revision passed
 7,648 CPU tests and 8,753 subtests with five skips.
 [HTTP application example](OPERATIONS.md#create-the-http-app-in-python)
 
+The operator guide now shows how to install the HTTP extra and request
+an explicit text representation and declared condition. The example
+ran through the ASGI app. The CLI produced the same content digest,
+input block, and input conditions for those exact inputs. The route
+list matched the generated OpenAPI schema, and both health endpoints
+returned their documented statuses.
+
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
@@ -2087,7 +2094,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 330 local links and headings. The
+The active Markdown audit checked 332 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
