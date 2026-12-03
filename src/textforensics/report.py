@@ -450,31 +450,58 @@ def build_forensic_bundle(
     validation_detector_id: str | None = None,
     longitudinal: Mapping[str, Any] | None = None,
 ) -> ForensicBundle:
-    """Build the forensic bundle for ``text``.
+    """Build a forensic report with detector and evidence provenance.
 
-    ``observations`` reuses already-collected base detector observations
-    (rows exactly as produced by :func:`detectors.run_all_detectors`:
-    prediction dicts, plus failure dicts carrying ``"failed": True``)
-    instead of running the base detectors a second time. The caller
-    owns those observations: one operation runs the base detectors and
-    hands the rows here. Each supplied detector ID identifies one base
-    success or failure.
-    Benign-variant robustness probes are separate measurements and
-    still run (the ``"original"`` variant reuses the base prediction
-    without re-calling the detector). An observation for a detector
-    the execution policy skips is dropped (it can only be a
-    ``RemoteNotConsented`` failure row); an observation for an unknown
-    detector, or a prediction row for a skipped detector, fails
-    closed with :class:`ValueError`.
+    If base observations were already collected, supply one prediction or
+    failure row per detector. Robustness probes still measure the other
+    variants. Observations must correspond to input already prepared for
+    the requested analysis profile.
 
-    With ``analysis_profile="canonical-lf/v1"``, CRLF and bare CR become
-    LF before detector execution, condition extraction, and robustness
-    probes. If supplying observations, prepare the text before collecting
-    them and pass that prepared text here.
+    Args:
+        text: Non-empty text to analyze.
+        detectors: Detector instances to run. The default uses the configured
+            detector registry.
+        ledger_path: Optional local provenance ledger to verify and summarize.
+        registry: Evidence registry used by the original Trust Map.
+        registry_path: Path to that registry, as an alternative to passing
+            the loaded registry.
+        declared_conditions: Caller-provided conditions used during input
+            condition extraction.
+        verify_evidence: Check the original registry's referenced artifacts
+            before using its evidence.
+        evidence_root: Directory used to resolve those artifact references.
+        deterministic: Use a fixed report timestamp and deterministic output
+            conventions.
+        fixed_timestamp: Optional ISO-8601 report timestamp in deterministic
+            mode.
+        include_legacy: Include legacy heuristic compatibility fields.
+        trust_max_age_days: Age limit for evidence from the original registry.
+        trust_fpr_ceiling: Human false-positive ceiling used in the applicable
+            Trust Map assessment.
+        execution_policy: Allowed detector execution and probe budget.
+            The default keeps execution local.
+        cancellation: Optional caller-provided cancellation token.
+        disjointness: Split proofs supplied with the original registry's
+            evidence.
+        evidence_as_of: Date-time at which to assess registry evidence.
+        observations: Base detector predictions and failure rows collected
+            by the caller for the prepared text.
+        analysis_profile: Representation to analyze, such as
+            ``canonical-lf/v1`` to normalize line endings before scoring.
+        validation_registry: Registry used to derive a v3 Trust Map.
+        validation_detector_id: Detector assessed against that registry.
+            Required when the registry applies to a selection with several
+            available detectors.
+        longitudinal: Matching probe summary used for longitudinal evidence
+            in the v3 Trust Map.
 
-    Supply a validation registry to derive a v3 Trust Map. When several
-    detectors can run, select the assessed detector by ID. A matching
-    longitudinal probe summary supplies stability evidence.
+    Returns:
+        A forensic bundle with observations, trust assessment, provenance,
+        and analysis limitations.
+
+    Raises:
+        ValueError: Inputs, detector IDs, observation rows, evidence options,
+            or the combination of registry options are invalid.
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")

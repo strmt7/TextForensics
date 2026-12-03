@@ -83,11 +83,19 @@ def _read_capped(stream: Any, *, limit: int, what: str) -> bytes:
 
 @dataclass(frozen=True)
 class BundleManifest:
-    """Per-file digests and total digest for a sealed bundle.
+    """Identify a plain archive and its members by their digests.
 
-    The manifest itself is not part of the bundled archive — it lives in a
-    companion ``.manifest.json`` file alongside the ``.tar.gz``/``.zip``
-    bundle.  This separation means the digest can be communicated out-of-band.
+    The companion file is named after the archive with ``.manifest.json``
+    appended. It records canonical JSON digests for JSON members that can be
+    canonicalized and raw byte digests for the other members.
+
+    Attributes:
+        schema: Version of the companion manifest contract.
+        created_at: UTC timestamp identifying when the manifest was made.
+        bundle_filename: Requested archive filename without its directory.
+        format: Container format, either ``tar.gz`` or ``zip``.
+        per_file_digests: SHA-256 digests indexed by archive member name.
+        bundle_digest: SHA-256 digest of the complete archive bytes.
     """
 
     schema: str = BUNDLE_SCHEMA
@@ -98,19 +106,47 @@ class BundleManifest:
     bundle_digest: str = ""  # SHA-256 of the archive bytes
 
     def to_dict(self) -> dict[str, Any]:
+        """Convert the manifest fields to a JSON-compatible dictionary.
+
+        Returns:
+            A new dictionary with a copy of the per-member digest mapping.
+        """
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> BundleManifest:
+        """Construct a manifest from fields already read into a dictionary.
+
+        Args:
+            data: Mapping of manifest fields. Extra keys are discarded and
+                omitted fields use their dataclass defaults.
+
+        Returns:
+            A manifest object carrying the supplied field values.
+        """
         return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
 
     def to_canonical_json(self) -> bytes:
+        """Encode the manifest in canonical JSON.
+
+        Returns:
+            UTF-8 bytes with sorted keys and compact separators.
+        """
         return _canonical_json_bytes(asdict(self))
 
 
 @dataclass(frozen=True)
 class BundleVerificationResult:
-    """Result of verifying a bundle against its manifest."""
+    """Describe the outcome of checking a plain archive and its manifest.
+
+    Attributes:
+        valid: Whether all applicable archive and manifest checks passed.
+        per_file_status: Verification status indexed by archive member name.
+        bundle_digest_match: Whether the archive matches the manifest digest.
+        expected_digest: Caller-supplied digest, or an empty string.
+        actual_digest: Digest of the archive bytes, when calculated.
+        errors: Diagnostics from unsuccessful checks.
+    """
 
     valid: bool
     per_file_status: dict[str, str] = field(default_factory=dict)
@@ -120,6 +156,11 @@ class BundleVerificationResult:
     errors: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Convert the verification result to a JSON-compatible dictionary.
+
+        Returns:
+            A copy of the result fields for serialization.
+        """
         return asdict(self)
 
 
@@ -370,15 +411,26 @@ def _publish_bundle_pair(
 
 
 def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleManifest:
-    """Seal a case file (or directory) into a bundle with a manifest.
+    """Package a case file or a directory with a companion manifest.
 
-    1. Collects all files from *case_file_path*.
-    2. Creates a deterministic archive (.tar.gz or .zip based on extension).
-    3. Computes per-file SHA-256 digests and an overall archive digest.
-    4. Writes the manifest as a companion ``.manifest.json`` file.
+    Packing uses a deterministic archive layout. The writer stages the
+    archive and companion before publishing them under the destination lock.
 
-    Returns the :class:`BundleManifest` so the caller may store the digest
-    separately.
+    Args:
+        case_file_path: A single input file or a directory of input files.
+            Directory members use paths relative to that directory.
+        output_path: Archive destination ending in ``.zip``, ``.tar.gz``, or
+            ``.tgz``. Its companion manifest is saved beside the requested
+            path. Keep both outputs outside the input directory.
+
+    Returns:
+        The published manifest, including the archive and member digests.
+
+    Raises:
+        FileNotFoundError: The source file or directory cannot be found.
+        ValueError: The source is empty, the extension is unsupported, or a
+            destination also identifies a source file or directory.
+        OSError: Reading, staging, publishing, or recovering local files fails.
     """
     fmt = _detect_format(output_path)
     target = Path(output_path)
@@ -539,21 +591,25 @@ def verify_bundle(
     bundle_path: str | Path,
     expected_digest: str | None = None,
 ) -> BundleVerificationResult:
-    """Verify a bundle against its companion manifest.
+    """Check a plain archive against its companion manifest.
 
-    Steps:
-    1. Locate the ``.manifest.json`` next to the bundle.
-    2. Validate the manifest contract (schema, format, file map,
-       digests) — an empty file map is malformed, not a valid empty
-       bundle.
-    3. Re-hash the archive bytes and compare with *bundle_digest*.
-    4. Open and validate the container regardless of file-map
-       emptiness: the member set must match the manifest map exactly
-       (no extra, missing, or duplicate members).
-    5. Extract and verify each file's per-file digest.
-    6. Optionally compare the archive digest with *expected_digest*.
+    Verification compares the archive digest, member inventory, and each
+    corresponding member digest. Contract and content mismatches are
+    available in the returned result.
 
-    Returns a :class:`BundleVerificationResult`.
+    Args:
+        bundle_path: Path to the archive. Its companion manifest must be
+            adjacent and named with the ``.manifest.json`` suffix.
+        expected_digest: An independently supplied archive SHA-256 digest,
+            compared with the same archive bytes if supplied.
+
+    Returns:
+        A verification result with validity, digest comparisons, member
+        statuses, and any diagnostics.
+
+    Raises:
+        OSError: An operating-system error prevents checking or reading the
+            requested files.
     """
     bundle_file = Path(bundle_path)
     if not bundle_file.exists():
@@ -714,9 +770,24 @@ def verify_bundle(
 
 
 def list_bundle(bundle_path: str | Path) -> list[dict[str, Any]]:
-    """List the contents of a bundle archive with sizes.
+    """List the members and sizes of a plain archive.
 
-    Returns a list of dicts with ``name``, ``size``, and ``compressed_size``.
+    Args:
+        bundle_path: Archive path ending in ``.zip``, ``.tar.gz``, or ``.tgz``.
+
+    Returns:
+        A list of dictionaries containing ``name``, ``size``, and
+        ``compressed_size`` in archive order. Sizes are in bytes. Tar entries
+        report their original size in both size fields.
+
+    Raises:
+        FileNotFoundError: The archive is missing.
+        ValueError: The suffix is unsupported or an archive size limit is
+            exceeded.
+        OSError: An operating-system error prevents opening or reading the
+            archive.
+        tarfile.TarError: The tar container cannot be read.
+        zipfile.BadZipFile: The ZIP container cannot be read.
     """
     bundle_file = Path(bundle_path)
     if not bundle_file.exists():
@@ -852,18 +923,23 @@ def _read_bundle_from_archive(bundle_file: Path) -> dict[str, Any]:
 
 
 def read_bundle(bundle_path: str | Path) -> dict[str, Any]:
-    """Read a forensic bundle from a JSON file, a sealed case file, or a bundle archive.
+    """Read the report mapping from a JSON file or a plain archive.
 
-    Accepts:
-    - a forensic-bundle JSON file (as written by ``report --output``),
-    - a sealed case file (as written by ``case export``; the inner
-      ``forensic_bundle`` is returned),
-    - a bundle archive (``.tar.gz`` / ``.zip`` as written by ``bundle pack``);
-      the first JSON member that parses to a bundle or case file is returned.
+    Args:
+        bundle_path: Path to a forensic report JSON file, a JSON case file,
+            or a plain ZIP or tar.gz archive. Archive members are inspected
+            in archive order and the first recognized JSON mapping is used.
 
-    Raises ``FileNotFoundError`` for a missing path, ``ValueError`` when the
-    file is too large, is not a bundle, or (for archives) contains no bundle,
-    and ``json.JSONDecodeError`` for a malformed plain JSON file.
+    Returns:
+        The inner ``forensic_bundle`` from a case file, or the recognized
+        report mapping itself. Read the mapping before running any separate
+        consistency or digest verification.
+
+    Raises:
+        FileNotFoundError: The input path is missing.
+        ValueError: A size limit is exceeded or no report mapping is found.
+        json.JSONDecodeError: The plain JSON document is malformed.
+        OSError: An operating-system error prevents reading the input.
     """
     bundle_file = Path(bundle_path)
     if not bundle_file.exists():

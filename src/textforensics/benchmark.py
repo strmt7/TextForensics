@@ -38,6 +38,17 @@ class DatasetFormatError(ValueError):
 
 
 def dataset_sha256(path: str | Path) -> str:
+    """Hash the exact bytes of a dataset file.
+
+    Args:
+        path: The dataset file to read.
+
+    Returns:
+        The hexadecimal SHA-256 digest of the complete file.
+
+    Raises:
+        OSError: The file cannot be opened or read.
+    """
     digest = hashlib.sha256()
     with Path(path).open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
@@ -519,16 +530,23 @@ def prove_disjointness(
     *,
     strict: bool = True,
 ) -> DisjointnessProof:
-    """Prove (or fail to prove) that two JSONL datasets are disjoint.
+    """Check whether two JSONL datasets share samples or source groups.
 
-    Sample-level overlap catches reordered, relabelled and duplicated
-    rows. Each declared source identifier links rows with the same value
-    in the same field. Normalized text also links rows across different
-    or absent identifiers. Version 2 counts each connected group that
-    spans both files once.
-    A read failure or empty side leaves the result unknown. With
-    ``strict=False``, readable rows can establish contamination. Skipped
-    malformed rows prevent a verified result even when those rows show no overlap.
+    Declared source IDs link rows within the same identifier field.
+    Normalized text can link rows with different or absent IDs. Each
+    connected group spanning both datasets is counted once.
+
+    Args:
+        training_path: The fit or development dataset.
+        evaluation_path: The held-out dataset to check.
+        strict: Whether a malformed row stops the scan. A lenient scan may
+            establish contamination from readable rows. Skipped rows prevent
+            a verified proof.
+
+    Returns:
+        A proof containing the split digests, row counts, overlap counts,
+        and status. An empty side or an unreadable input yields an unknown
+        status when overlap cannot be determined.
     """
     training_path = Path(training_path)
     evaluation_path = Path(evaluation_path)
@@ -827,22 +845,28 @@ def fingerprint_dataset(
     strict: bool = True,
     include_text: bool = False,
 ) -> DatasetFingerprint:
-    """Create an immutable fingerprint for a dataset.
+    """Fingerprint a JSONL dataset and its individual samples.
 
     Args:
-        path: Path to the JSONL dataset file
-        name: Dataset identifier (e.g., "RAID", "DetectRL")
-        version: Dataset version string
-        split: Dataset split type ("test", "calibration", "evaluation")
-        filters: Applied filters as a dictionary
-        strict: Whether to fail on invalid JSON lines
-        include_text: Whether to include text in sample hashes
+        path: The dataset file to read.
+        name: The dataset identifier stored in the fingerprint.
+        version: The recorded dataset version.
+        split: A descriptive split name, such as ``test`` or ``calibration``.
+        filters: Recorded selection metadata. The caller applies these
+            filters before writing the dataset file.
+        strict: Whether malformed JSON or non-object rows raise an error.
+        include_text: Include the string label as well as the text in sample
+            digests for string text. The default hashes text alone for rows
+            that carry a label.
 
     Returns:
-        DatasetFingerprint object
+        A fingerprint with the file digest, sorted sample digests, original
+        sample multiplicities, and recorded selection metadata.
 
     Raises:
-        ValueError: If the dataset cannot be read or parsed.
+        FileNotFoundError: The dataset path is missing.
+        ValueError: A row is malformed in strict mode.
+        OSError: The dataset file cannot be read.
     """
     path = Path(path)
 
@@ -900,12 +924,17 @@ def verify_fingerprint(
     *,
     strict: bool = True,
 ) -> dict[str, Any]:
-    """Verify that a dataset matches its fingerprint.
+    """Compare a dataset with its recorded fingerprint.
 
-    Returns a verification result dict with:
-        - valid: bool indicating if dataset matches fingerprint
-        - errors: list of error messages if not valid
-        - details: additional verification details
+    Args:
+        path: The JSONL dataset to verify.
+        fingerprint: The reference file digest, sample count, and sample
+            digests to compare.
+        strict: Whether malformed rows stop sample verification.
+
+    Returns:
+        A dictionary containing ``valid``, ``errors``, and ``details``.
+        File read failures and content mismatches appear in ``errors``.
     """
     path = Path(path)
     result: dict[str, Any] = {
@@ -970,25 +999,22 @@ def check_disjointness(
     *,
     strict: bool = True,
 ) -> dict[str, Any]:
-    """Check if two datasets are disjoint (no overlap).
+    """Check sample overlap between two fingerprinted JSONL datasets.
 
-    Compare sample hashes only after confirming that the rows and bytes
-    read from both paths match the supplied fingerprints.
+    Use ``prove_disjointness`` to check related-source groups as well as
+    individual samples.
 
-    Fail-closed: if the content hashes for either dataset cannot be
-    computed, the check is unverifiable and the result must NOT claim
-    disjointness. ``disjoint`` is False, ``verified`` is False, and the
-    reason is recorded in ``errors`` (and ``warnings``). A caller that
-    checks only ``disjoint`` therefore treats an unreadable dataset as
-    contaminated, never as clean.
+    Args:
+        path1: The first dataset file.
+        fp1: The fingerprint expected for the first file.
+        path2: The second dataset file.
+        fp2: The fingerprint expected for the second file.
+        strict: Whether malformed rows stop sample verification.
 
-    Returns a result dict with:
-        - disjoint: True if datasets have no overlapping samples
-        - shared_samples: count of overlapping samples
-        - shared_hashes: list of shared content hashes
-        - warnings: list of potential issues
-        - errors: list of failures that prevented verification
-        - verified: True only if both datasets match the supplied fingerprints
+    Returns:
+        A dictionary with the verification and disjointness flags, shared
+        sample hashes and count, any errors and warnings, and a sample-level
+        proof. Unverifiable inputs leave both flags false.
     """
     path1 = Path(path1)
     path2 = Path(path2)
@@ -1122,7 +1148,18 @@ def _sample_overlap_result(
 
 
 def load_fingerprint(path: str | Path) -> DatasetFingerprint:
-    """Load a fingerprint from a JSON file."""
+    """Load a dataset fingerprint from a UTF-8 JSON file.
+
+    Args:
+        path: The saved fingerprint file.
+
+    Returns:
+        The fingerprint reconstructed from the file's fields.
+
+    Raises:
+        OSError: The fingerprint file cannot be opened or read.
+        ValueError: The file does not describe a supported fingerprint.
+    """
     path = Path(path)
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
@@ -1134,11 +1171,17 @@ def save_fingerprint(
     fingerprint: DatasetFingerprint,
     path: str | Path,
 ) -> Path:
-    """Save a fingerprint to a JSON file.
+    """Write a dataset fingerprint as UTF-8 JSON with LF line endings.
 
-    Bytes, never text mode (audit W6/ENG-08): the fingerprint carries
-    the dataset and content digests, so its file bytes must be the
-    same canonical LF bytes on every host.
+    Args:
+        fingerprint: The dataset fingerprint to serialize.
+        path: Destination path. Missing parent directories are created.
+
+    Returns:
+        The path the fingerprint was saved to.
+
+    Raises:
+        OSError: The fingerprint cannot be staged or written.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1157,12 +1200,17 @@ def validate_disjointness(
     evaluation_path: str | Path,
     evaluation_fp: DatasetFingerprint,
 ) -> None:
-    """Validate that calibration and evaluation datasets are disjoint.
+    """Require sample separation between fingerprinted datasets.
+
+    Args:
+        calibration_path: The fit dataset file.
+        calibration_fp: The fingerprint expected for the fit file.
+        evaluation_path: The evaluation dataset file.
+        evaluation_fp: The fingerprint expected for the evaluation file.
 
     Raises:
-        ValueError: If datasets share samples (contamination detected),
-            or if disjointness could not be verified (fail-closed: an
-            unverifiable check is refused, never passed).
+        ValueError: The datasets share samples or sample separation cannot be
+            verified.
     """
     result = check_disjointness(
         calibration_path,

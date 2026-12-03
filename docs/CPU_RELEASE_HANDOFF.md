@@ -1639,6 +1639,41 @@ See [installation profiles](INSTALLATION.md) and
 | Corpus evidence | The owner decides which licensed data and registrations apply. Save the dataset provenance, role, split policy and sample counts before publishing a performance claim. |
 | Release scope | The owner approves the version, claim scope, and publication. The staged plan assigns multivariate detector validation and broader provenance to later milestones. |
 
+## Python API and documentation review
+
+The first documentation pass reviews the active contributor guide, plain
+bundle workflow, atomic outputs, and benchmark fingerprint APIs. The
+contributor example uses `prove_disjointness`, `fingerprint_dataset`, and
+`save_fingerprint` with their actual Python signatures. The Python guide
+follows one report through case export, archive publication, and verification.
+Both examples run against disposable fixtures.
+[Python API guide](PYTHON_API.md) · [Contributor guide](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md)
+
+A source inventory found 870 public-named functions and methods across
+67 Python modules. This count includes module helpers with public-style
+names. Of those definitions, 270 had no docstring. The package root
+re-exports 76 functions. Use the root exports and published interfaces
+to prioritize the following review.
+
+1. For each package export, read the implementation and its accepted
+   inputs, errors, and effects. Start with report building, analysis,
+   calibration, case replay, and evidence registry access. Follow the
+   contributor guide's `Args`, `Returns`, `Yields`, and `Raises` format.
+2. Compare the public docs with installed help, request models, and
+   the actual Python signatures. Run snippets against a clean wheel
+   with small input fixtures. Update example paths, output formats, and
+   evidence scope whenever the current commands or contracts differ.
+3. Review private helpers and stateful methods for input assumptions,
+   mutation of caller data, bytes written, and failure recovery. Record
+   information their callers need at the relevant function.
+4. Keep dated research, benchmark observations, and audit records tied
+   to the revisions that produced them. Use the operator guide for the
+   current procedure and retain archived evidence for replay.
+5. Check every moved docstring against the implementation and re-anchor
+   affected mutation records. Build Sphinx with warnings enabled, run
+   the documented examples, and distinguish reviewed APIs from the
+   remaining inventory in the handoff.
+
 ## Verification steps for subsequent changes
 
 1. Confirm that the working tree and remote head are the intended base.

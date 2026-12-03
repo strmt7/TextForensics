@@ -54,6 +54,21 @@ def analyze_text(
     *,
     include_robustness: bool = True,
 ) -> AnalysisResult:
+    """Analyze the pattern signals used by the built-in text engine.
+
+    Args:
+        text: Non-empty text to analyze.
+        include_robustness: Measure stability across benign formatting
+            variants. Disable this to skip those measurements.
+
+    Returns:
+        An analysis result with the aggregate score, individual signals,
+        verdict, diagnostic reliability, and warnings. Scores describe the
+        built-in heuristic scale.
+
+    Raises:
+        ValueError: The text is empty or is outside the expected input type.
+    """
     # Emergency stop gate: checked at dispatch entry before any analysis.
     assert_not_stopped()
     if not isinstance(text, str) or not text.strip():
@@ -159,6 +174,19 @@ class ComparisonResult:
 
 
 def compare_texts(before: str, after: str) -> ComparisonResult:
+    """Compare the pattern scores and word-level changes of two texts.
+
+    Args:
+        before: Non-empty original text.
+        after: Non-empty revised text.
+
+    Returns:
+        Both scores and verdicts, the score difference, a token-based
+        similarity ratio, and estimated added and removed word counts.
+
+    Raises:
+        ValueError: Either text is empty.
+    """
     before_words = WORD_RE.findall(before)
     after_words = WORD_RE.findall(after)
     similarity = 1.0

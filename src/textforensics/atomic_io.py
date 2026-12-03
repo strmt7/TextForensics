@@ -49,16 +49,19 @@ __all__ = ["atomic_write_bytes", "atomic_write_text", "file_lock", "sync_directo
 
 
 def atomic_write_bytes(path: str | Path, data: bytes, *, preserve_mode: bool = False) -> None:
-    """Publish ``data`` at ``path`` atomically.
+    """Stage and replace a single file with supplied bytes.
 
-    With ``preserve_mode``, retain an existing file's access bits on replacement.
-    New files use the temporary file's ordinary creation mode.
+    The staged file is flushed before replacement. Directory metadata is
+    flushed on filesystems that support it.
 
-    Raises
-    ------
-    OSError
-        If staging, syncing, or renaming fails. A previous file at
-        ``path`` is left untouched and the staged file is removed.
+    Args:
+        path: Destination path. Missing parent directories are created.
+        data: Bytes to publish.
+        preserve_mode: Keep existing access bits when replacing a file.
+
+    Raises:
+        OSError: Staging or replacement fails. An error before replacement
+            leaves an existing destination intact.
     """
     target = Path(path)
     temp_path: str | None = None
@@ -86,7 +89,12 @@ def atomic_write_bytes(path: str | Path, data: bytes, *, preserve_mode: bool = F
 
 
 def sync_directory(path: Path) -> None:
-    """Flush directory metadata on filesystems that support it."""
+    """Flush directory metadata on filesystems that support it.
+
+    Args:
+        path: The directory to flush. Filesystem errors are ignored because
+            directory synchronization is unavailable on some platforms.
+    """
     try:
         dir_fd = os.open(path, os.O_RDONLY)
         try:
@@ -98,12 +106,34 @@ def sync_directory(path: Path) -> None:
 
 
 def atomic_write_text(path: str | Path, text: str, *, encoding: str = "utf-8") -> None:
-    """Publish ``text`` at ``path`` atomically (UTF-8 bytes, see module docstring)."""
+    """Encode text and atomically replace a single file.
+
+    Args:
+        path: Destination path. Missing parent directories are created.
+        text: Text to publish.
+        encoding: Codec used to convert the text to bytes.
+
+    Raises:
+        UnicodeError: The requested encoding cannot represent the text.
+        OSError: Staging or replacement fails.
+    """
     atomic_write_bytes(path, text.encode(encoding))
 
 
 def write_text_output(path: str | Path, text: str, *, create_parents: bool = False) -> None:
-    """Publish a user-selected file, following symlinks and supporting stream paths."""
+    """Write a user-selected text output as UTF-8.
+
+    Existing regular-file symlinks are followed. Stream paths are written
+    directly, and regular files are replaced atomically when possible.
+
+    Args:
+        path: The requested output.
+        text: Text to publish.
+        create_parents: Create missing directories on the requested path.
+
+    Raises:
+        OSError: The destination cannot be opened, staged, or written.
+    """
     path = Path(path)
     if create_parents:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -121,12 +151,17 @@ def write_text_output(path: str | Path, text: str, *, create_parents: bool = Fal
 
 @contextmanager
 def file_lock(path: str | Path) -> Iterator[None]:
-    """Hold an exclusive cross-process lock for the file at ``path``.
+    """Hold the exclusive writer lock for a local path.
 
-    The lock is taken on a sidecar ``<path>.lock`` file, never on the
-    guarded file itself. Only one local process (or thread, via its own
-    file description) holds it at a time; a second acquirer blocks
-    until the holder releases it.
+    Args:
+        path: The protected path. The lock is stored in its persistent
+            ``<path>.lock`` sidecar.
+
+    Yields:
+        None after acquiring the lock. Leaving the context releases it.
+
+    Raises:
+        OSError: The lock cannot be opened or acquired.
     """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)

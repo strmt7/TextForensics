@@ -1829,6 +1829,22 @@ def write_case_file(
     fixed_timestamp: str | None = None,
     **kwargs: Any,
 ) -> dict[str, Any]:
+    """Seal and write a case file as UTF-8 JSON.
+
+    Args:
+        path: Destination path. Missing parent directories are created.
+        forensic_bundle: Report mapping to seal into the case.
+        deterministic: Use deterministic sealing behavior.
+        fixed_timestamp: Optional fixed case timestamp in deterministic mode.
+        **kwargs: Options forwarded to ``seal_case_file``.
+
+    Returns:
+        The sealed case mapping written to disk.
+
+    Raises:
+        ValueError: The report or sealing options cannot produce a case.
+        OSError: The case file cannot be staged or written.
+    """
     case = seal_case_file(
         forensic_bundle,
         deterministic=deterministic,
@@ -1852,6 +1868,20 @@ def write_case_file(
 
 
 def verify_case_file_path(path: str | Path, *, public_key: bytes | None = None) -> dict[str, Any]:
+    """Load and verify a case JSON file.
+
+    Args:
+        path: Path to the case file.
+        public_key: Optional key passed to the case verifier.
+
+    Returns:
+        A dictionary containing verification checks and diagnostics. A JSON
+        document with a non-object root produces an invalid result.
+
+    Raises:
+        OSError: The path cannot be opened or read.
+        json.JSONDecodeError: The file contains malformed JSON.
+    """
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         return {
@@ -2717,6 +2747,30 @@ def replay_case_file_path(
     atol: float = 1e-9,
     replay_local: bool = False,
 ) -> dict[str, Any]:
+    """Load a case from disk and replay the recorded analysis.
+
+    Args:
+        path: Path to the case JSON file.
+        text: Optional original input when it is stored outside the case.
+        detectors: Detector instances to use for replay, when the caller
+            supplies them.
+        registry: Original evidence registry used for the case.
+        validation_registry: Original validation registry for a v3 Trust Map.
+        longitudinal: Recorded longitudinal probe summary, when applicable.
+        evidence_root: Directory for resolving referenced evidence files.
+        disjointness: Any split proofs supplied with the original evidence.
+        atol: Absolute tolerance for comparing numeric replay values.
+        replay_local: Replay supported local observations using the local
+            registry. Choose this or supply detector instances explicitly.
+
+    Returns:
+        A dictionary with the replay outcome, checks, diagnostics, and scope.
+
+    Raises:
+        OSError: The path cannot be opened or read.
+        json.JSONDecodeError: The file contains malformed JSON.
+        ValueError: Detector replay options conflict or are invalid.
+    """
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         return {

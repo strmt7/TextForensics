@@ -214,7 +214,7 @@ Family-balanced categorical consensus that does **not** fuse probabilities.
 **Separation of concerns:**
 - `select_threshold(calibration_path, target_fpr)` — selects threshold on calibration data only
 - `evaluate_threshold(test_path, threshold)` — evaluates on held-out data
-- `validate_no_contamination(cal_path, test_path)` — ensures disjointness via dataset and sample-level hashing
+- `prove_disjointness(cal_path, test_path)` measures sample and source-group overlap
 - `run_calibration_evaluation(cal_path, eval_path, target_fpr)` — full pipeline with contamination check
 
 ### 1.6 Provenance (`src/textforensics/ledger.py`)
@@ -556,9 +556,9 @@ User Input (text)
   └────────┬───────────────────────┘
            │
   ┌────────▼───────────────────────┐
-  │  validate_no_contamination()   │
-  │  → calibration vs test hash    │
-  │  → sample-level overlap check  │
+  │  prove_disjointness()          │
+  │  → fit and evaluation digests  │
+  │  → sample and source overlap   │
   └────────┬───────────────────────┘
            │
   ┌────────▼───────────────────────┐

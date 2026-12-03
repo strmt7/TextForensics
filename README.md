@@ -483,8 +483,8 @@ See [Roadmap](ROADMAP.md).
 
 ```bash
 python -m pip install -e ".[dev]"
-python -m unittest discover -s tests -v
-ruff check src tests
+python -m pytest tests/
+python -m ruff check src tests
 ```
 
 Coding agents and human contributors should read [AGENTS.md](AGENTS.md) first.

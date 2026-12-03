@@ -7,6 +7,7 @@ TextForensics audits AI-text detection and records the evidence, coverage, and l
 :caption: Using TextForensics
 
 INSTALLATION
+PYTHON_API
 PRODUCT
 RESPONSIBLE_USE
 PROVIDERS

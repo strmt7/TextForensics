@@ -854,13 +854,14 @@ When a case file's provenance chain is broken:
 1. **Do not publish or use results from a contaminated benchmark**
 2. Identify the contamination source:
    ```python
-   from textforensics.calibration import validate_no_contamination
+   from textforensics import prove_disjointness
 
-   report = validate_no_contamination(cal_path, eval_path)
-   if report["contamination_detected"]:
-       print(f"Shared samples: {report['proof']['overlap_count']}")
-       print(f"Shared source groups: {report['group_overlap_count']}")
-       print(f"Shared sample hashes: {report['shared_hashes'][:5]}")
+   proof = prove_disjointness(cal_path, eval_path)
+   if proof.status == "contaminated":
+       print("Shared samples", proof.overlap_count)
+       print("Shared source groups", proof.group_overlap_count)
+   elif proof.status == "unknown":
+       print("Separation could not be established", proof.errors)
    ```
 3. Recreate disjoint datasets from authoritative source
 4. Re-run calibration and evaluation with fresh data
