@@ -77623,7 +77623,7 @@ function = "_scoped_slices"
 kind = "domain-equivalent"
 source_text = "=="
 source_fingerprint = "532132664212f924f18ae741e83c13d435151907c217d139427ce4a22200ce8a"
-reason = "Domain-equivalent mutant in _scoped_slices: both run callers validate scope against RUN_SCOPES. Among those values, only monthly-current-generator is lexicographically at or above monthly-current-generator. Rechecked every supported scope."
+reason = "Domain-equivalent mutant in _scoped_slices: both run callers validate scope against RUN_SCOPES. The == and >= comparisons to monthly-current-generator agree on all supported scopes because that value is lexicographically greatest."
 
 [[equivalent]]
 id = "textforensics.probe_runs:core/ReplaceComparisonOperator_Eq_GtE:35"
