@@ -196,19 +196,24 @@ textforensics benchmark held-out.jsonl --calibration-dataset calibration.jsonl
 
 ### Core
 
-The core has **no mandatory third-party runtime dependency**. `curl` is recommended as a system tool (ships with macOS, Windows 10+, and most Linux): large benchmark downloads fall back to it when the stdlib downloader cannot ride out an egress stall.
+The core supports Python 3.11–3.15 and has no mandatory third-party
+runtime dependency. Start from the source checkout.
 
 ```bash
 git clone https://github.com/strmt7/TextForensics.git
 cd TextForensics
 python -m venv .venv
+```
 
-# Windows
-.venv\Scripts\activate
+Activate the environment for your shell.
 
-# macOS/Linux
-source .venv/bin/activate
+| Shell | Command |
+| --- | --- |
+| Bash, Zsh | `source .venv/bin/activate` |
+| PowerShell | `.\.venv\Scripts\Activate.ps1` |
+| Command Prompt | `.venv\Scripts\activate.bat` |
 
+```bash
 python -m pip install .
 textforensics --version
 ```

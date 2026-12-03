@@ -1,18 +1,16 @@
 # Installation
 
-TextForensics is designed to avoid coupling to one package manager, operating system, container runtime, cloud provider, or orchestration platform.
+Install the local CLI from a source checkout, a wheel, or a container.
+The API extra includes the browser workspace. The MCP server has its own
+extra.
 
 ## Requirements
 
-Core:
-- Python 3.11–3.15
-- no mandatory runtime dependencies
-- curl (recommended system tool, not a Python dependency): large
-  benchmark downloads (DetectRL-X, ~879 MB) fall back to curl when
-  the stdlib downloader cannot ride out an egress stall. curl ships
-  with macOS, Windows 10+, and most Linux distributions; without it
-  the download fails with a clear error naming curl instead of
-  silently succeeding.
+The core package requires Python 3.11–3.15 and has no mandatory
+third-party runtime dependencies. Install `curl` as a system tool if you
+plan to fetch large benchmark corpora such as DetectRL-X (about 879 MB).
+The dataset downloader can fall back to `curl` when its Python downloader
+stalls.
 
 Optional surfaces:
 - API server and browser UI: `textforensics[api]`
@@ -27,9 +25,14 @@ Create a virtual environment from the root of the TextForensics checkout.
 python -m venv .venv
 ```
 
-Activate it with `source .venv/bin/activate` on macOS or Linux. On Windows,
-use `.venv\Scripts\activate.bat` in Command Prompt or
-`.\.venv\Scripts\Activate.ps1` in PowerShell. Then install TextForensics.
+Activate the environment with the script for your shell, then install
+TextForensics. [Python activation commands](https://docs.python.org/3/library/venv.html#how-venvs-work)
+
+| Shell | Command |
+| --- | --- |
+| Bash, Zsh | `source .venv/bin/activate` |
+| PowerShell | `.\.venv\Scripts\Activate.ps1` |
+| Command Prompt | `.venv\Scripts\activate.bat` |
 
 ```bash
 python -m pip install -U pip
