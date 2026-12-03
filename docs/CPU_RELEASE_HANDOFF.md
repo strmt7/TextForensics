@@ -724,6 +724,25 @@ values under a previously computed registry ID. Repeat this check through
 both the report command and the service configuration when changing the
 evidence reader. [Operator examples](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
+A CPU timing check used the installed `8f4a7f9` wheel on CPython 3.12.3
+and FastAPI's in-process test client. The fixture used the local evidence
+test's synthetic text and a shared 8 MiB JSON run artifact. The one-record
+and eight-record configurations pointed to the same run artifact and
+evaluation files. Each test used eight warmup requests and 48 measured
+requests per load level. The table gives the median of each percentile
+across three runs. All configured responses verified every record.
+
+| Registry records | p50 / p95, one request at a time | p50 / p95, four concurrent requests |
+|---:|---:|---:|
+| 0 | 9.75 / 11.89 ms | 58.22 / 79.19 ms |
+| 1 | 16.23 / 18.54 ms | 66.23 / 80.74 ms |
+| 8 | 17.61 / 21.98 ms | 73.73 / 98.25 ms |
+
+Repeat against the target runtime, storage, text lengths, registry and
+concurrency when sizing a deployment. The in-process fixture used warm
+filesystem reads and exercised report building and JSON serialization.
+[Evidence service fixtures](../tests/test_service_evidence.py) · [Artifact checks](../src/textforensics/evidence.py)
+
 1. The services verify the original artifacts at startup and for each
    report. Each unique file is hashed once per check. Measure request
    latency with the intended production registry and expected concurrency
@@ -910,6 +929,8 @@ same sources needs its own decision rule and uncertainty estimate.
 | GEN | The pinned card links human, directly generated and edited records by `prompt_id`. The editing cohort groups its variants through `seed_id` and supplies the original seed text. The card defines at most 980 seed IDs across the editing cohort. The released dataset is CC BY-NC 4.0, with underlying human texts retaining their source terms. | Consider a permitted noncommercial transfer study. Group all variants together and use the edited seed count when checking whether each domain can support a claim. Use direct generation as its own comparison. [Pinned dataset card](https://huggingface.co/datasets/szyszy/GEN/blob/a0f143c1ae9c35b684898a5f9c0ab6efb49be486/README.md) |
 | APT-Eval | The pinned card lists originals and polished texts and declares MIT. The paper traces the originals to MixSet and reports only 50 human documents per domain across six domains. | Verify the upstream human-text terms before processing the source data. The paper's 50 originals per domain support a diagnostic comparison. Even zero flags in all 50 leave a one-sided 95% upper limit of 5.82%. [Pinned dataset card](https://huggingface.co/datasets/smksaha/apt-eval/blob/1a183126ec24791c14c3a3254e8cdb5c58935d27/README.md) · [Paper, section 2.1](https://aclanthology.org/2025.findings-acl.1303/) |
 | WATTLE | The pinned project supplies a dataset card and a manifest with per-file hashes. Its repository omits the CSV files. The split is by source page URL and the study separately checks host-disjoint sensitivity. | Obtain a permitted copy matching its manifest. Keep continuation, editing and rewriting in separate slices. Use host grouping when estimating transfer to unseen sites. [Pinned dataset documentation](https://github.com/OlegHSE/PAWN-in-the-Wild/tree/7978484b58340a9b476620152d13578bddc0e73a/data/wattle) |
+| EditLens | The ICLR 2026 paper reports 3,809 distinct source texts in its test split. Its authors measure edit magnitude relative to human originals. The Hugging Face test data require authenticated access, and the project declares CC BY-NC-SA 4.0. | The published test size makes a noncommercial transfer study possible if access and source terms permit. Count eligible original sources per intended slice and keep editing magnitude separate from the detector's categorical decision. [ICLR paper](https://proceedings.iclr.cc/paper_files/paper/2026/hash/c7d936e696f57468b6b80a7b1463178c-Abstract-Conference.html) · [Pinned dataset](https://huggingface.co/datasets/pangram/editlens_iclr/tree/718b6da7ded8a5ce98a3a69928a55af7c336daf4) · [Project terms](https://github.com/pangramlabs/EditLens/tree/05a588f15d792330ccaf91be8ee4fdb54ce26835#license) |
+| AIGT-SignalBench | The pinned card records 1,260 distinct original references. Each generated-side variant has 10 pairs per domain and generator. Both edited variants start from a machine draft. The authors identify the source corpora and assert no blanket dataset license. | Consider the machine-draft editing directions and controlled formatting as a separate transfer diagnostic after verifying source permissions. Group each reference with its paired text and report the small cell counts. [Pinned data card](https://github.com/heeyoung37-37/shortcut-controlled-aigt-detection-eval/blob/a8ca012407493fb76581cfa47c42991c54c987c6/data/README.md) · [EMNLP paper](https://aclanthology.org/2026.emnlp-main.2177/) |
 
 Start with a source manifest containing the immutable release, permission
 terms, input file hashes, editing operation, language, genre, original
@@ -937,6 +958,29 @@ in the slice. Earlier broad records retain their historical matching and
 case replay behavior. The remaining work is to populate the scoped records
 using the prospective editing evaluation and its native operating point.
 [Declaring editing direction](OPERATIONS.md#declaring-human-writing-edited-by-ai)
+
+The directional checkpoint `ddbda43` passed 7,548 tests and 8,699
+subtests with five skips. The wheel on Python 3.11–3.15 and the source
+install on 3.12 agreed with an independent table on 240 combinations of
+language, length, genre, editing direction and record scope. Each install
+also checked 960 runtime-slice comparisons and reproduced both sealed
+case formats. A separate comparison preserved 144 deterministic reports
+with the older condition vocabulary byte for byte.
+[Directional evidence checkpoint](https://github.com/strmt7/TextForensics/commit/ddbda43f3f5e5a7641bd2fa10a754627ba4c372b)
+
+The package now ships 17 named schemas. Use `schema validate --type
+input-conditions` to check the extracted conditions in a saved report.
+The new editing direction requires version 2. Validation and replay
+also accept earlier version 1 objects with their original vocabulary.
+[Published schema](../src/textforensics/schemas/input-conditions.schema.json) · [Schema checkpoint](https://github.com/strmt7/TextForensics/commit/8f4a7f9f341ed92aa0c5c76475ed7232504eee63)
+
+The clean `8f4a7f9` checkout passed 7,549 tests and 8,703 subtests with
+five skips. Two package builds agreed byte for byte. All six installs
+checked the 17 schemas, directional conditions and earlier case formats.
+The exact wheel passed all eight installed HTTP, browser, MCP and CLI
+evidence tests. It reproduced the MAGE transfer and line-wrap studies.
+The local container confirmed the packaged schema list, HTTP report and
+case replay.
 
 ### 5. Use one verified installed artifact in the release inputs
 
