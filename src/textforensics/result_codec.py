@@ -87,7 +87,17 @@ class VersionMigrationError(CodecError):
 
 @dataclass(frozen=True, slots=True)
 class CodecConfig:
-    """Configuration for the result codec."""
+    """Configure JSON formatting, validation and migrations.
+
+    Attributes:
+        validate_on_encode: Validate objects before encoding by default.
+        validate_on_decode: Validate objects after decoding by default.
+        canonical_json: Use compact JSON with sorted object keys when true.
+        strict_version: Reject versions outside the codec's accepted set
+            instead of looking for a migration callback.
+        migrations: Callbacks indexed by source and target schema identifiers.
+            Each callback returns an object declaring the target version.
+    """
 
     validate_on_encode: bool = True
     validate_on_decode: bool = True
@@ -220,6 +230,12 @@ class ResultCodec:
     """Codec for encoding/decoding forensic results with schema validation."""
 
     def __init__(self, config: CodecConfig | None = None):
+        """Set the options shared by the codec operations.
+
+        Args:
+            config: Overrides for the default formatting, validation, and
+                migration options.
+        """
         self.config = config or DEFAULT_CONFIG
 
     @staticmethod
@@ -283,18 +299,18 @@ class ResultCodec:
         *,
         validate: bool | None = None,
     ) -> bytes:
-        """Encode a result dictionary to canonical JSON bytes.
+        """Encode a result as UTF-8 JSON.
 
         Args:
             data: Result dictionary to encode.
-            schema_name: Schema name (e.g., "forensic-bundle").
-            validate: Override validation setting.
+            schema_name: Codec format name, such as ``"forensic-bundle"``.
+            validate: Override the encoder's default schema validation.
 
         Returns:
-            Canonical JSON bytes.
+            JSON bytes in the selected compact sorted-key or default format.
 
         Raises:
-            CodecError: If validation fails or schema is unknown.
+            CodecError: The schema, version, or result cannot be encoded.
         """
         prepared = self._prepare_for_encode(data, schema_name, validate=validate)
         try:
@@ -318,15 +334,23 @@ class ResultCodec:
         validate: bool | None = None,
         chunk_size: int = 65536,
     ) -> Iterator[bytes]:
-        """Yield the canonical JSON encoding in bounded chunks.
+        """Prepare an iterator over UTF-8 JSON chunks.
 
-        Every yielded chunk is at most ``chunk_size`` bytes, and the
-        serialized byte string is never fully materialized — bytes are
-        produced incrementally from ``json.JSONEncoder.iterencode`` and
-        re-chunked after encoding, so even one huge string value is
-        emitted in ``chunk_size`` slices. Validation, version
-        stamping, and the unknown-schema check run eagerly (before the
-        first chunk), exactly as in :meth:`encode`.
+        Schema validation and version checks run before the iterator is
+        returned. The JSON encoder can build individual string tokens in
+        memory before their encoded bytes are returned in smaller pieces.
+
+        Args:
+            data: Result dictionary to encode.
+            schema_name: Codec format name.
+            validate: Override the encoder's default schema validation.
+            chunk_size: Positive maximum size of each returned byte chunk.
+
+        Returns:
+            An iterator over the encoding in output order.
+
+        Raises:
+            CodecError: The chunk size, schema, version, or result is invalid.
         """
         if not isinstance(chunk_size, int) or isinstance(chunk_size, bool) or chunk_size <= 0:
             raise CodecError(f"chunk_size must be a positive integer, got {chunk_size!r}.")
@@ -375,30 +399,30 @@ class ResultCodec:
         *,
         validate: bool | None = None,
     ) -> dict[str, Any]:
-        """Decode JSON bytes to result dictionary.
+        """Decode a UTF-8 JSON result and check its version.
 
         Args:
-            data: JSON bytes or string to decode.
-            schema_name: Expected schema name.
-            validate: Override validation setting.
+            data: UTF-8 bytes or a JSON string containing the result.
+            schema_name: Expected codec format.
+            validate: Override the decoder's default schema validation.
 
         Returns:
-            Decoded and validated result dictionary.
+            The decoded result dictionary.
 
         Raises:
-            CodecError: If decoding or validation fails.
-            VersionMigrationError: If the payload's version is outside
-                the accepted set and no registered migration callback
-                can move it to the current version.
+            CodecError: The input has invalid UTF-8, invalid JSON, or fails
+                the selected schema and numeric checks.
+            VersionMigrationError: The version is outside the accepted set
+                and migration is disabled or cannot produce a current result.
         """
         self._require_known_schema(schema_name)
         if validate is None:
             validate = self.config.validate_on_decode
 
-        if isinstance(data, bytes):
-            data = data.decode("utf-8")
-
         try:
+            if isinstance(data, bytes):
+                data = data.decode("utf-8")
+
             # S22: strict parsing — literal NaN/Infinity tokens and
             # overflowing floats (1e999) are rejected here, before any
             # schema validation. This rejection is transport-level: it
@@ -466,10 +490,17 @@ class ResultCodec:
         *,
         validate: bool | None = None,
     ) -> None:
-        """Encode and write result to file.
+        """Encode a result and publish it with atomic file replacement.
 
-        Publication is atomic (W5 item 4): a failed write leaves the
-        previous file untouched, never half-written.
+        Args:
+            data: Result dictionary to encode.
+            path: Destination file.
+            schema_name: Codec format name.
+            validate: Override the encoder's default schema validation.
+
+        Raises:
+            CodecError: The schema, version, or result cannot be encoded.
+            OSError: The destination could not be written or replaced.
         """
         encoded = self.encode(data, schema_name, validate=validate)
         atomic_write_bytes(path, encoded)
@@ -481,7 +512,20 @@ class ResultCodec:
         *,
         validate: bool | None = None,
     ) -> dict[str, Any]:
-        """Read and decode result from file."""
+        """Read and decode a UTF-8 JSON artifact.
+
+        Args:
+            path: Existing result file to read.
+            schema_name: Expected codec format.
+            validate: Override the decoder's default schema validation.
+
+        Returns:
+            The decoded result dictionary.
+
+        Raises:
+            OSError: The source file could not be read.
+            CodecError: The payload cannot be decoded or validated.
+        """
         data = Path(path).read_bytes()
         return self.decode(data, schema_name, validate=validate)
 
@@ -493,15 +537,20 @@ class ResultCodec:
         validate: bool | None = None,
         chunk_size: int = 65536,
     ) -> io.RawIOBase:
-        """Encode to a lazy binary stream.
+        """Expose the JSON encoding as a readable binary stream.
 
-        Returns a readable binary stream over :meth:`iter_encode`:
-        reading it never materializes the whole byte string. Supports
-        ``read(size)`` and ``readinto``; ``read()`` with no size
-        consumes the rest (and so does materialize it — the caller's
-        choice, not the stream's). Previously this returned a
-        ``BytesIO`` holding the entire encoding; the return type is
-        deliberately a lazy stream now (W5 item 5).
+        Args:
+            data: Result dictionary to encode.
+            schema_name: Codec format name.
+            validate: Override the encoder's default schema validation.
+            chunk_size: Positive maximum size of the underlying byte chunks.
+
+        Returns:
+            A stream supporting sized reads and ``readinto``. An unsized
+            read consumes and returns all remaining bytes.
+
+        Raises:
+            CodecError: The chunk size, schema, version, or result is invalid.
         """
         chunks = self.iter_encode(data, schema_name, validate=validate, chunk_size=chunk_size)
         return _ChunkedReader(chunks)
@@ -510,9 +559,8 @@ class ResultCodec:
 class _ChunkedReader(io.RawIOBase):
     """A readable binary stream backed by a bounded-chunk iterator.
 
-    Pulls from the iterator only as the caller reads, so peak memory
-    stays bounded by the chunk size plus one read buffer — never by
-    the total encoded size.
+    Pulls from the iterator as the caller reads. An unbounded read
+    assembles all remaining chunks.
     """
 
     def __init__(self, chunks: Iterator[bytes]):
@@ -575,7 +623,19 @@ def encode_result(
     *,
     config: CodecConfig | None = None,
 ) -> bytes:
-    """Encode a result with default codec."""
+    """Encode a result using the supplied or default codec configuration.
+
+    Args:
+        data: Result dictionary to encode.
+        schema_name: Codec format name.
+        config: Optional formatting, validation, and migration options.
+
+    Returns:
+        UTF-8 JSON bytes.
+
+    Raises:
+        CodecError: The schema, version, or result cannot be encoded.
+    """
     codec = ResultCodec(config)
     return codec.encode(data, schema_name)
 
@@ -586,7 +646,19 @@ def decode_result(
     *,
     config: CodecConfig | None = None,
 ) -> dict[str, Any]:
-    """Decode a result with default codec."""
+    """Decode a result using the supplied or default codec configuration.
+
+    Args:
+        data: UTF-8 bytes or a JSON string containing the result.
+        schema_name: Expected codec format.
+        config: Optional formatting, validation, and migration options.
+
+    Returns:
+        The decoded result dictionary.
+
+    Raises:
+        CodecError: The payload cannot be decoded or validated.
+    """
     codec = ResultCodec(config)
     return codec.decode(data, schema_name)
 
@@ -595,6 +667,15 @@ def validate_result(
     data: dict[str, Any],
     schema_name: str,
 ) -> list[str]:
-    """Validate a result against its schema."""
+    """Check a result object against its named packaged schema.
+
+    Args:
+        data: Result dictionary to validate.
+        schema_name: Published schema name.
+
+    Returns:
+        Errors from the schema and numeric checks, or an empty list when
+        the result passes. An unavailable validator is reported as an error.
+    """
     codec = ResultCodec()
     return codec._validate(data, schema_name)

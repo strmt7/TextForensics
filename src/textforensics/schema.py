@@ -129,15 +129,17 @@ def load_schema(name: str, *, version: str | None = None) -> dict[str, Any]:
 
 
 def supported_versions(name: str) -> frozenset[str]:
-    """Return the versions a named schema supports.
+    """Read the payload versions declared by a packaged schema.
 
-    The versions are read from the schema file itself — its top-level
-    ``schema`` property (``enum`` or ``const``) is the authority.  A
-    schema without a top-level version (``enterprise-policy``) returns
-    an empty frozenset: it is unversioned, not versioned-unknown.
+    Args:
+        name: Packaged schema name.
+
+    Returns:
+        Accepted version identifiers, or an empty set for an unversioned
+        schema.
 
     Raises:
-        ValueError: If the schema name is unknown.
+        ValueError: The schema name is unknown.
     """
     schema = load_schema(name)
     version_property = schema.get("properties", {}).get("schema", {})
@@ -235,7 +237,17 @@ def validate_case_file(case: dict[str, Any]) -> list[str]:
 
 
 def validate_candidate_manifest(manifest: dict[str, Any]) -> list[str]:
-    """Validate a W10 release-candidate manifest against its schema."""
+    """Validate a candidate release manifest.
+
+    Args:
+        manifest: Serialized object to check against its packaged schema.
+
+    Returns:
+        Validation errors, or an empty list when the object passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
+    """
     return _validate_named(manifest, "candidate-manifest")
 
 
@@ -276,17 +288,48 @@ def validate_enterprise_policy(policy: dict[str, Any]) -> list[str]:
 
 
 def validate_evidence_registry(registry: dict[str, Any]) -> list[str]:
-    """Validate a U7 evidence registry against its schema."""
+    """Validate a published evidence registry.
+
+    Args:
+        registry: Serialized object to check against its packaged schema.
+
+    Returns:
+        Validation errors, or an empty list when the object passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
+    """
     return _validate_named(registry, "evidence-registry")
 
 
 def validate_validation_registry(registry: dict[str, Any]) -> list[str]:
-    """Validate a U1 validation registry against its schema."""
-    return _validate_named(registry, "validation-registry")
+    """Validate a detector evidence registry and its nested records.
+
+    Args:
+        registry: Validation registry in its serialized object form.
+
+    Returns:
+        Validation errors, including the paths of invalid nested records.
+        An empty list means the registry and its records passed.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
+    """
+    return validate(registry, "validation-registry")
 
 
 def validate_run_artifact(artifact: dict[str, Any]) -> list[str]:
-    """Validate a U7 run artifact against its schema."""
+    """Validate a recorded run artifact.
+
+    Args:
+        artifact: Serialized object to check against its packaged schema.
+
+    Returns:
+        Validation errors, or an empty list when the object passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
+    """
     return _validate_named(artifact, "run-artifact")
 
 
@@ -296,17 +339,47 @@ def validate_sealed_bundle_manifest(manifest: dict[str, Any]) -> list[str]:
 
 
 def validate_evidence_manifest(manifest: dict[str, Any]) -> list[str]:
-    """Validate a candidate evidence manifest against its schema."""
+    """Validate a candidate evidence manifest.
+
+    Args:
+        manifest: Serialized object to check against its packaged schema.
+
+    Returns:
+        Validation errors, or an empty list when the object passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
+    """
     return _validate_named(manifest, "evidence-manifest")
 
 
 def validate_probe_run(run: dict[str, Any]) -> list[str]:
-    """Validate a U3 probe run against its schema."""
+    """Validate a longitudinal probe run record.
+
+    Args:
+        run: Serialized object to check against its packaged schema.
+
+    Returns:
+        Validation errors, or an empty list when the object passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
+    """
     return _validate_named(run, "probe-run")
 
 
 def validate_mixed_origin_report(report: dict[str, Any]) -> list[str]:
-    """Validate a mixed-origin report against its schema."""
+    """Validate a mixed-origin report.
+
+    Args:
+        report: Serialized object to check against its packaged schema.
+
+    Returns:
+        Validation errors, or an empty list when the object passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
+    """
     return _validate_named(report, "mixed-origin-report")
 
 
@@ -334,12 +407,8 @@ def get_schema_by_name(name: str) -> dict[str, Any]:
 def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
     """Validate a payload against a named schema.
 
-    This is the single generic dispatch surface: every listed name
-    dispatches to the same published contract as its per-schema
-    helper, and a payload carrying an unsupported schema version is
-    refused deliberately instead of being validated against another
-    version's contract. A validation registry also checks every entry
-    against the packaged evidence-record schema.
+    The same operation checks nested evidence records in a validation
+    registry and ordered source ranges in a sentence-boundary map.
 
     Args:
         bundle: The dictionary to validate.
@@ -349,7 +418,8 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
         List of validation error messages (empty if valid).
 
     Raises:
-        ValueError: If the schema name is unknown.
+        ValueError: The schema name is unknown.
+        RuntimeError: JSON Schema validation is unavailable.
     """
     if schema_name not in _SCHEMA_NAMES:
         raise ValueError(

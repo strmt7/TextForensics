@@ -40,7 +40,7 @@ December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-his
 [installed drift registry selection](#installed-drift-runs-without-a-registry),
 [held-out threshold cohort counts](#held-out-threshold-cohort-counts),
 [dataset split proof allocations](#dataset-split-proof-allocations),
-[streaming tar.gz archives](#streaming-tar-gz-archives),
+[streaming tar.gz archives](#streaming-tar-archives),
 [archive verification throughput](#archive-verification-throughput), and
 [bundle publication recovery](#bundle-publication-recovery).
 
@@ -879,7 +879,7 @@ still requires an independent evaluation.
    fusion. Independent families and an independently validated fusion are
    separate milestones.
 
-The [implementation roadmap](IMPLEMENTATION_PLAN.md#p2-detector-families)
+The [implementation roadmap](IMPLEMENTATION_PLAN.md#p2--detector-families)
 describes the family order. The [evidence report card](evidence/report-card.md)
 records the current gaps in qualified sample counts and confidence intervals.
 
@@ -1465,7 +1465,7 @@ digests, row counts, errors, and complete input digests. Both distribution
 formats reproduced across two clean builds and passed strict metadata
 checks.
 
-##### Streaming tar.gz archives
+##### Streaming tar archives
 
 The plain bundle writer sends PAX tar blocks directly to gzip, using
 the same ordering, member metadata, and fixed gzip timestamp. In a
@@ -1710,6 +1710,15 @@ subtests, preserving the existing proof identifiers. The architecture guide
 now describes the ten current Trust Map dimensions, report entry points,
 and independent threshold and probability workflows.
 [Reviewer API example](PYTHON_API.md#review-a-detector-explanation) · [Architecture](ARCHITECTURE.md)
+
+The schema and codec pass documents the serialized inputs, outputs, and
+errors for 19 functions. The validation-registry helper now applies the
+same nested evidence-record checks as the CLI. The codec normalizes
+invalid UTF-8 to `CodecError` regardless of schema validation settings.
+The Python example compares the streamed and one-shot encodings. An audit
+of relative links and anchors covered the active top-level Markdown guides
+and corrected two GitHub heading links in this handoff.
+[Artifact codec example](PYTHON_API.md#encode-and-inspect-an-interchange-artifact)
 
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style

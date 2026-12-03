@@ -237,3 +237,30 @@ Review its findings alongside `support_status`, `checks_failed`, and
 `limitations`. It returns unknown risk when the input has fewer than three
 segments, the language is unsupported, or a check fails. Its aggregate
 score, when available, expresses heuristic consistency.
+
+## Encode and inspect an interchange artifact
+
+Use `ResultCodec` when you need UTF-8 JSON bytes, an iterator of chunks,
+or a readable stream for a supported artifact type. The codec can validate
+against installed schemas when `jsonschema` is available. The example uses
+the zero-dependency install and skips the structural check. Version checks
+still apply.
+
+```python
+from textforensics import build_forensic_bundle
+from textforensics.result_codec import ResultCodec
+from textforensics.schema import supported_versions
+
+payload = build_forensic_bundle("The crew recorded the daily measurements.", deterministic=True)
+report = payload.to_dict()
+codec = ResultCodec()
+assert report["schema"] in supported_versions("forensic-bundle")
+chunks = codec.iter_encode(report, "forensic-bundle", validate=False, chunk_size=128)
+encoded = b"".join(chunks)
+assert encoded == codec.encode(report, "forensic-bundle", validate=False)
+assert codec.decode(encoded, "forensic-bundle", validate=False) == report
+```
+
+Malformed JSON and invalid UTF-8 raise `CodecError` at decode time. For a
+validation registry, the named Python validator and the CLI both check
+nested records against their declared evidence-record versions.

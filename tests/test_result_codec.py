@@ -164,6 +164,12 @@ class TestResultCodec:
         with pytest.raises(CodecError):
             codec.decode(b"not valid json", "forensic-bundle")
 
+    @pytest.mark.parametrize("validate", [True, False])
+    def test_decode_invalid_utf8_raises_codec_error(self, validate):
+        codec = ResultCodec()
+        with pytest.raises(CodecError, match="Invalid JSON"):
+            codec.decode(b'{"text":"\xff"}', "forensic-bundle", validate=validate)
+
     def test_non_object_json_raises(self):
         """Non-object JSON should raise CodecError."""
         codec = ResultCodec()

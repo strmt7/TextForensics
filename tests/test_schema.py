@@ -21,6 +21,7 @@ from textforensics.schema import (
     validate_evidence_record,
     validate_forensic_bundle,
     validate_trust_map,
+    validate_validation_registry,
 )
 
 TEXT = (
@@ -362,10 +363,12 @@ class SchemaValidationTests(unittest.TestCase):
             "records": [legacy, native],
         }
         self.assertEqual(validate(registry, "validation-registry"), [])
+        self.assertEqual(validate_validation_registry(registry), [])
 
         legacy["metrics"][0]["auroc"] = None
         del metric["tpr_native"]
         errors = validate(registry, "validation-registry")
+        self.assertEqual(validate_validation_registry(registry), errors)
         self.assertTrue(any(error.startswith("records.0.metrics.0.auroc:") for error in errors))
         self.assertTrue(any("records.1.metrics.0: 'tpr_native'" in error for error in errors))
 
