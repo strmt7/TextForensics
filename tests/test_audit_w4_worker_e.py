@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -310,6 +311,23 @@ class TestS17HealthThresholdDirection:
             m3.record_request("d1")
         assert m3.get_report("d1").overall_state == HealthState.HEALTHY
 
+    def test_throughput_counts_requests_by_observation_time(self, monkeypatch):
+        now = datetime.now(UTC)
+        monkeypatch.setattr(time, "time", lambda: now.timestamp())
+        monitor = DetectorHealthMonitor()
+        for _ in range(28):
+            monitor.record_request("d1", timestamp=now)
+        monitor.clear_alerts("d1")
+
+        older = (now - timedelta(seconds=90)).astimezone(timezone(timedelta(hours=2)))
+        monitor.record_request("d1", timestamp=older.isoformat())
+        monitor.record_request("d1", timestamp=(now + timedelta(seconds=15)).replace(tzinfo=None))
+
+        report = monitor.get_report("d1")
+        assert report.overall_state == HealthState.DEGRADED
+        assert report.alerts[-1].metric_value == pytest.approx(28 / 60)
+        assert report.metrics["request_timestamp"][-2].value == older.timestamp()
+
     def test_entropy_warning_between_0_3_and_0_5(self):
         # 17/1/1/1 across four bins: entropy ratio ~= 0.42, inside the
         # declared warning interval (critical 0.3, warning 0.5).
@@ -386,6 +404,16 @@ class TestS18HealthStalenessAndUnknown:
         r = m.get_report("d1")
         assert r.overall_state == HealthState.HEALTHY
         assert r.health_score == 1.0
+
+    def test_alert_cutoff_matches_equivalent_utc_instants(self):
+        monitor = DetectorHealthMonitor()
+        monitor.record_latency("d1", 10000.0)
+        alert = monitor.get_all_alerts()[0]
+        when = datetime.fromisoformat(alert.timestamp)
+        offset = when.astimezone(timezone(timedelta(hours=5, minutes=30)))
+        assert monitor.get_all_alerts(since=offset) == [alert]
+        assert monitor.get_all_alerts(since=when.replace(tzinfo=None)) == [alert]
+        assert monitor.get_all_alerts(since=offset + timedelta(microseconds=1)) == []
 
     def test_fewer_than_minimum_entropy_samples_is_not_a_pass(self):
         # 5 identical scores are below the entropy check's 10-sample

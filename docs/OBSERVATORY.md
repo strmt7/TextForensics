@@ -126,6 +126,38 @@ A clean supported `full` run can clear a demotion applied by this
 observatory. Retain the saved evidence for each decision.
 [Metric and alert implementation](../src/textforensics/probe_runs.py)
 
+## Monitor live detector health
+
+`DetectorHealthMonitor` records latency, error flags for individual calls,
+scores, and requests. Its alert history is bounded. An observation can carry
+its original timestamp, and throughput counts requests in the preceding
+minute by that timestamp. `get_all_alerts(since=...)` uses an inclusive UTC
+instant. It interprets a datetime without a time zone as UTC.
+
+```python
+from datetime import UTC, datetime, timedelta
+
+from textforensics.observatory import create_health_monitor
+
+monitor = create_health_monitor(max_history=60)
+detector_id = "example/local-review"
+now = datetime.now(UTC)
+request_at = now - timedelta(seconds=90)
+monitor.record_request(detector_id, timestamp=request_at)
+monitor.record_latency(detector_id, 125.0, timestamp=now)
+
+report = monitor.get_report(detector_id)
+assert report.metrics["request_timestamp"][0].timestamp == request_at.isoformat()
+assert report.metadata["last_observation_at"] == now.isoformat()
+assert monitor.get_all_alerts(since=now)[0].metric_value == 0.0
+```
+
+The recorded request is outside the throughput window, so the example
+produces a zero-throughput alert. The report lists any checks that lack
+sufficient fresh observations. Live operational health describes the
+recorded events. Corpus-level verdict stability and false-positive
+evidence come from scheduled probe runs.
+
 ## Trust Map threading
 
 Pass the result of `probe_runs.summarize_longitudinal` as `longitudinal`

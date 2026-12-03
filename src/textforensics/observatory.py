@@ -2368,7 +2368,7 @@ def _create_throughput_check() -> HealthCheck:
         # values are timestamps of requests
         # Calculate requests per second over last window
         now = time.time()
-        recent = [v for v in values if now - v < 60]  # Last minute
+        recent = [v for v in values if now - v < 60 and v <= now]  # Last minute
         throughput = len(recent) / 60.0  # req/s
         # Healthy at or above the declared warning threshold (0.5
         # rps); below it the check fails and evaluate() maps the
@@ -2464,6 +2464,21 @@ class DetectorHealthMonitor:
             parsed = parsed.replace(tzinfo=UTC)
         return parsed.astimezone(UTC)
 
+    @classmethod
+    def _observation_time(cls, timestamp: str | datetime | None) -> datetime:
+        if timestamp is None:
+            return datetime.now(UTC)
+        if isinstance(timestamp, datetime):
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=UTC)
+            return timestamp.astimezone(UTC)
+        if isinstance(timestamp, str):
+            parsed = cls._parse_metric_timestamp(timestamp)
+            if parsed is None:
+                raise ValueError(f"unparseable metric timestamp: {timestamp!r}")
+            return parsed
+        raise ValueError("timestamp must be an ISO string or datetime")
+
     def _fresh_values(
         self, detector_id: str, source_metric: str, *, now: datetime | None = None
     ) -> list[float]:
@@ -2509,11 +2524,17 @@ class DetectorHealthMonitor:
     ) -> None:
         """Record a metric value for a detector.
 
-        S18: nonfinite values are rejected — an undefined observation
-        must never be stored as if it were a measurement — and a
-        negative latency is physically impossible. ``timestamp`` is
-        the observation time (default now); it is stored as the
-        observation time, never rewritten by reporting.
+        Args:
+            detector_id: Identifier for the measured detector.
+            metric_name: Name of the series to update.
+            value: Finite measurement. Latency must be nonnegative.
+            unit: Unit recorded alongside the measurement.
+            metadata: Optional additional fields for this observation.
+            timestamp: Observation time as a datetime or ISO-8601 string.
+                Defaults to the current UTC time. Naive times are read as UTC.
+
+        Raises:
+            ValueError: The measurement or timestamp is invalid.
         """
         if not isinstance(value, (int, float)) or isinstance(value, bool):
             raise ValueError(f"metric {metric_name!r} value must be a number")
@@ -2521,20 +2542,7 @@ class DetectorHealthMonitor:
             raise ValueError(f"metric {metric_name!r} value must be finite")
         if metric_name == "latency_ms" and value < 0:
             raise ValueError("latency_ms must be non-negative")
-        if timestamp is None:
-            observed_at = datetime.now(UTC)
-        elif isinstance(timestamp, datetime):
-            observed_at = timestamp
-            if observed_at.tzinfo is None:
-                observed_at = observed_at.replace(tzinfo=UTC)
-            observed_at = observed_at.astimezone(UTC)
-        elif isinstance(timestamp, str):
-            parsed = self._parse_metric_timestamp(timestamp)
-            if parsed is None:
-                raise ValueError(f"unparseable metric timestamp: {timestamp!r}")
-            observed_at = parsed
-        else:
-            raise ValueError("timestamp must be an ISO string or datetime")
+        observed_at = self._observation_time(timestamp)
         metric = HealthMetric(
             name=metric_name,
             value=value,
@@ -2581,8 +2589,19 @@ class DetectorHealthMonitor:
         self.record_metric(detector_id, "score", score, "ratio", timestamp=timestamp)
 
     def record_request(self, detector_id: str, timestamp: str | datetime | None = None) -> None:
+        """Record one request for throughput measurements.
+
+        Args:
+            detector_id: Identifier for the detector that handled the request.
+            timestamp: Request time as a datetime or ISO-8601 string. Defaults
+                to the current UTC time. Naive times are read as UTC.
+
+        Raises:
+            ValueError: The supplied timestamp is invalid.
+        """
+        observed_at = self._observation_time(timestamp)
         self.record_metric(
-            detector_id, "request_timestamp", time.time(), "timestamp", timestamp=timestamp
+            detector_id, "request_timestamp", observed_at.timestamp(), "timestamp", timestamp=observed_at
         )
 
     def _append_alert(self, alert: HealthAlert) -> None:
@@ -2698,10 +2717,24 @@ class DetectorHealthMonitor:
             return HealthState.HEALTHY, 1.0
 
     def get_all_alerts(self, since: datetime | None = None) -> list[HealthAlert]:
+        """Read retained alerts in emission order.
+
+        Args:
+            since: Inclusive cutoff. Naive times are read as UTC.
+
+        Returns:
+            A list of retained alerts at or after the cutoff, or all retained
+            alerts when the cutoff is omitted.
+        """
         if since is None:
             return list(self._alerts)
-        cutoff = since.isoformat()
-        return [a for a in self._alerts if a.timestamp >= cutoff]
+        cutoff = self._observation_time(since)
+        return [
+            alert
+            for alert in self._alerts
+            if (emitted_at := self._parse_metric_timestamp(alert.timestamp)) is not None
+            and emitted_at >= cutoff
+        ]
 
     def clear_alerts(self, detector_id: str | None = None) -> int:
         if detector_id:

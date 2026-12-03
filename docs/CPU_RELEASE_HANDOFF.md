@@ -146,6 +146,17 @@ benchmark had 128 source pairs per slice and retained `criteria_not_met`
 in all four.
 [Installed diagnostics revision](https://github.com/strmt7/TextForensics/commit/9c69f8d1ebaa0b45a9500b042652f17d9ebf6263)
 
+### Live detector health timestamps
+
+Throughput uses the observation instant for backfilled requests and counts
+only requests in the preceding minute. Previously, 28 current requests
+and two observations outside that window appeared as 30 current requests
+and cleared the warning threshold. The regression exercises both older
+and future observations. Alert queries interpret time zones at the cutoff
+and include events recorded at that instant. The focused observatory and
+mutation suites passed 450 tests and 8,178 subtests.
+[Live health example](OBSERVATORY.md#monitor-live-detector-health) · [Python datetime comparisons](https://docs.python.org/3/library/datetime.html#datetime-objects)
+
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
@@ -1894,7 +1905,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 213 function contracts across the recorded
+The documentation work covers 216 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 64 have an explicit `Args` section. The remaining
 four are case sealing, case verification, and validation-record signature
