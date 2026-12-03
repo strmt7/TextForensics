@@ -227,6 +227,10 @@ python -m pip install ".[mcp]"
 textforensics-mcp
 ```
 
+Clients that read MCP text blocks can launch `textforensics-mcp --text-only`
+for one compact JSON copy per result. The default command also provides the
+SDK's structured result field.
+
 ### API + MCP surfaces
 
 ```bash

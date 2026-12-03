@@ -656,6 +656,8 @@ FastAPI-based HTTP server:
 Model Context Protocol integration for AI tooling:
 - Exposes analysis as MCP tools for LLM agents
 - Tools return compact JSON text with the schema for each operation
+- A standard launch includes the SDK's structured result field. Launch with
+  `--text-only` when the client consumes tool text blocks.
 - Same privacy guarantees as other interfaces
 
 ### 5.5 Browser UI (`src/textforensics/web_ui/`)

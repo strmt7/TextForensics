@@ -38,6 +38,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 - `scan --compact` and `report --compact` emit compact JSON for tools
   and model context. MCP tools use compact JSON text by default.
+- `textforensics-mcp --text-only` sends each tool result as one compact JSON
+  text block for clients that consume text content.
 
 - Render a saved JSON report as HTML with `report --from-bundle`.
   The export keeps the original timestamp and detector evidence.

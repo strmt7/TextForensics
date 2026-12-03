@@ -1343,11 +1343,47 @@ metadata checks.
 
 The installed MCP 2.3.0 stdio server sends compact JSON as a text block and
 again as a string in `structuredContent.result`. The latter representation
-is advertised in `tools/list` under `outputSchema`. Keep the original
-response mode for existing clients and provide a text-only launch option.
-Check that all 19 tools keep their input schemas, verify that text-only
-clients receive the same complete JSON, and measure successful calls over
-stdio with an installed wheel. [MCP tool results](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#tool-result)
+is advertised in `tools/list` under `outputSchema`. Launch
+`textforensics-mcp --text-only` for one complete compact JSON text block per
+result. The default launch provides both representations. Both modes expose
+the same 19 tools and input schemas. [MCP revision](https://github.com/strmt7/TextForensics/commit/c389889e0da8e4aee90c1be05ea0cfbee80f7ec5) · [MCP tool results](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#tool-result) · [Python SDK structured output](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/servers/structured-output.md)
+
+Stdio checks used the installed Python 3.12 wheel and source archive and
+the negotiated 2025-11-25 protocol. Each install ran three synthetic inputs
+through four tools. Decoded contents matched after accounting for timestamps,
+runtime measurements and the case digests that include those timestamps.
+The table measures serialized result bodies using `o200k_base`. Clients
+that already forward only the text block to a model send the same model
+text in either mode.
+
+| Tool | Serialized result tokens saved | Serialized result bytes saved |
+|---|---:|---:|
+| `analyze_ai_text` | 49.5% | 49.6% |
+| `build_forensic_report` | 49.9% | 49.9% |
+| `build_case_file` | 49.8–50.1% | 49.9% |
+| `localize_text_patterns` | 45.3–46.2% | 46.3–47.1% |
+
+The installed default launch matched the preceding wheel's tool
+descriptions, schemas and decoded results. Installed CLI smoke checks
+passed on Python 3.11–3.15 and a 3.12 source install. The clean CPU suite
+passed 7,609 tests and 8,737 subtests with five Windows or optional-tool
+skips. All 404 tracked Python files compiled, covering 274,423 lines.
+Two clean builds produced identical wheels and source archives, and both
+passed strict package metadata checks.
+
+##### Installed drift runs without a registry
+
+The installed `drift run` default looks for the repository validation
+registry under the environment's Python library directory. A complete
+400-item synthetic run failed there after scoring, and an incomplete run
+created a lock file beside the missing registry. The complete run passed
+with an explicit registry. Use the actual source checkout's registry when
+it exists and allow an installed run to publish when it can operate without
+a registry. Preserve the existing requirement for a supplied registry when
+a Tier-1 alert calls for a demotion. Give installed `run` and `status` the
+same registry selection rules. Test both outcomes with the same frozen
+fixture and confirm the installed environment remains free of registry
+state files.
 
 ##### Measuring the reviewer workflow
 
