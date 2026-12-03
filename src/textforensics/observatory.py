@@ -2423,7 +2423,6 @@ class DetectorHealthMonitor:
         self.alert_callback = alert_callback
         self._metrics: dict[str, dict[str, deque]] = defaultdict(lambda: defaultdict(deque))
         self._health_checks: dict[str, list[HealthCheck]] = defaultdict(list)
-        self._reports: dict[str, DetectorHealthReport] = {}
         self._alerts: list[HealthAlert] = []
         # S19: alert keys currently firing, per detector. An alert is
         # stored (and the callback fired) only on a state transition
@@ -2488,7 +2487,7 @@ class DetectorHealthMonitor:
         """
         now = now or datetime.now(UTC)
         values: list[float] = []
-        for metric in self._metrics[detector_id].get(source_metric, []):
+        for metric in self._metrics.get(detector_id, {}).get(source_metric, []):
             if not math.isfinite(metric.value):
                 continue
             if source_metric == "score" and not _is_unit_score(metric.value):
@@ -2504,11 +2503,14 @@ class DetectorHealthMonitor:
             values.append(metric.value)
         return values
 
-    def _checks_without_fresh_data(self, detector_id: str) -> list[str]:
+    def _checks_without_fresh_data(
+        self, detector_id: str, *, now: datetime | None = None
+    ) -> list[str]:
         """Names of registered checks with no fresh, sufficient data."""
+        now = now or datetime.now(UTC)
         missing: list[str] = []
         for check in self._health_checks.get(detector_id, []):
-            if len(self._fresh_values(detector_id, check.source_metric)) < check.min_samples:
+            if len(self._fresh_values(detector_id, check.source_metric, now=now)) < check.min_samples:
                 missing.append(check.name)
         return missing
 
@@ -2649,22 +2651,24 @@ class DetectorHealthMonitor:
                 active.difference_update({key for key in active if key[0] == check.name})
 
     def get_report(self, detector_id: str) -> DetectorHealthReport:
-        """Generate a health report for a detector.
+        """Take a snapshot of a detector's operational health.
 
-        ``last_updated`` is the latest *observation* time, not the
-        report-generation time: a fresh report timestamp must never
-        imply fresh measurements (S18). Checks without fresh,
-        sufficient data are named in the metadata instead of being
-        silently omitted from the assessment.
+        Args:
+            detector_id: Identifier for the detector to inspect.
+
+        Returns:
+            A report with the current state, retained observations, and
+            alerts. Metadata records the latest observation time when
+            available and names checks without sufficient fresh data.
         """
-        if detector_id not in self._reports:
-            self._reports[detector_id] = DetectorHealthReport(
-                detector_id=detector_id,
-                overall_state=HealthState.UNKNOWN,
-                health_score=0.0,
-            )
-
-        report = self._reports[detector_id]
+        now = datetime.now(UTC)
+        state, score = self._compute_overall_health(detector_id, now=now)
+        report = DetectorHealthReport(
+            detector_id=detector_id,
+            overall_state=state,
+            health_score=score,
+            last_updated=now.isoformat(),
+        )
         report.metrics = {k: list(v) for k, v in self._metrics.get(detector_id, {}).items()}
         report.alerts = [a for a in self._alerts if a.detector_id == detector_id]
         all_metrics = [m for series in report.metrics.values() for m in series]
@@ -2679,12 +2683,15 @@ class DetectorHealthMonitor:
             report.metadata["last_observation_at"] = latest.timestamp
         else:
             report.metadata["last_observation_at"] = None
-        report.metadata["checks_without_fresh_data"] = self._checks_without_fresh_data(detector_id)
-        report.overall_state, report.health_score = self._compute_overall_health(detector_id)
+        report.metadata["checks_without_fresh_data"] = self._checks_without_fresh_data(
+            detector_id, now=now
+        )
 
         return report
 
-    def _compute_overall_health(self, detector_id: str) -> tuple[HealthState, float]:
+    def _compute_overall_health(
+        self, detector_id: str, *, now: datetime | None = None
+    ) -> tuple[HealthState, float]:
         """Compute overall health state and score.
 
         Evaluates the checks for state/scoring only — it must not append to
@@ -2698,12 +2705,13 @@ class DetectorHealthMonitor:
         if not checks:
             return HealthState.UNKNOWN, 0.0
 
+        now = now or datetime.now(UTC)
         critical_count = 0
         warning_count = 0
         total_checks = 0
 
         for check in checks:
-            values = self._fresh_values(detector_id, check.source_metric)
+            values = self._fresh_values(detector_id, check.source_metric, now=now)
             if len(values) < check.min_samples:
                 continue
             total_checks += 1

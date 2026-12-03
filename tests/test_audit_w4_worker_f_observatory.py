@@ -1860,13 +1860,7 @@ def test_get_report_unparseable_timestamp_does_not_crash():
 
 
 def test_get_report_unknown_detector_score_zero():
-    """Guard for (2443,29) NumberReplacer#312/#313: an unknown
-    detector's report has health_score 0.0. The `0.0` -> `1.0` /
-    `-1.0` mutants are EQUIVALENT, not killable: the constructor
-    default is overwritten by _compute_overall_health on every
-    get_report call (which returns (UNKNOWN, 0.0) for a detector
-    with no checks) before the report is returned, so the initial
-    value is never observable. This test pins the final score."""
+    """An unobserved detector has unknown health and a zero score."""
     monitor = DetectorHealthMonitor()
     report = monitor.get_report("never-seen")
     assert report.health_score == 0.0

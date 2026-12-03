@@ -28,13 +28,12 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 diagnostics checkpoint passed 7,645 CPU tests and
-8,753 subtests with five Windows or optional-tool skips. All 33 claims
-passed and regenerated the report card byte for byte. Its installed
+The December 3 service inventory checkpoint passed 7,648 CPU tests and
+8,753 subtests with five Windows or optional-tool skips. Its installed
 matrix covered wheels on Python 3.11–3.15 and a source install on
 Python 3.12. All 18 schemas were present, strict package metadata passed,
 and two clean builds produced identical wheel and source archive bytes.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/9c69f8d1ebaa0b45a9500b042652f17d9ebf6263)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/2c53d43d92849e71cbb4d1a2382fa128fe20545c)
 
 The later registry and planning documentation checkpoint also produced
 byte-identical distributions. Its six installed variants ran all 13
@@ -77,7 +76,8 @@ fixtures compared the temporary-directory spelling against the resolved
 destination. A Linux run through a symlinked temporary directory reproduced
 all 24 assertion failures. Resolving each fixture root made all five tests
 pass under the same alias on each of the six local installations. The
-corrected hosted run passed macOS and Windows on Python 3.11 and 3.15.
+corrected hosted run passed all six cells on Linux, macOS, and Windows
+with Python 3.11 and 3.15.
 [First macOS job](https://github.com/strmt7/TextForensics/actions/runs/47162297810/job/144452829590) · [Hosted run for the fixture correction](https://github.com/strmt7/TextForensics/actions/runs/47165022263)
 
 Adding the archive job step changed the workflow bytes cited by the
@@ -154,7 +154,8 @@ and two observations outside that window appeared as 30 current requests
 and cleared the warning threshold. The regression exercises both older
 and future observations. Alert queries interpret time zones at the cutoff
 and include events recorded at that instant. The focused observatory and
-mutation suites passed 450 tests and 8,178 subtests.
+mutation suites passed 450 tests and 8,178 subtests. The live health example
+and offset cutoff checks also passed on all six local installations.
 [Live health example](OBSERVATORY.md#monitor-live-detector-health) · [Python datetime comparisons](https://docs.python.org/3/library/datetime.html#datetime-objects)
 
 The score entropy check now uses one histogram on fresh unit-scale
@@ -169,6 +170,14 @@ sites from the old histogram code and revalidated the 301 remaining
 observatory entries. The focused suites passed 453 tests and 8,132
 subtests.
 [Histogram interval convention](https://numpy.org/doc/stable/reference/generated/numpy.histogram.html#notes)
+
+Each health report now retains its state, measurements, and alerts when
+later reports are read. A regression held a healthy report while adding
+high-latency observations and reproduced its previous mutation into a
+critical report. The current report calculates its state and insufficient
+data markers from the same observation cutoff. The focused suites passed
+454 tests and 8,128 subtests. A fixed-clock check covers an observation
+at the freshness boundary.
 
 ### Detector catalog and HTTP API
 
@@ -1921,25 +1930,26 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 305 local links and headings. The
+The active Markdown audit checked 307 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 404 tracked
-Python files with 276,940 lines. It also checked 121 JSON files, one JSONL
+Python files with 277,135 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 231 function contracts across the recorded
-passes. The package root exports 76 distinct functions. Of the 68 that
-accept parameters, 64 have an explicit `Args` section. The remaining
+The documentation work covers 232 function contracts across the recorded
+passes. The package root exports 76 distinct functions. Of the 70 that
+accept parameters, 66 have an explicit `Args` section. The remaining
 four are case sealing, case verification, and validation-record signature
-helpers. The wider inventory counted 957 public-named definitions across
-67 modules, including nested helpers, with 259 missing docstrings. The
-next review should start with observatory and service methods, then the
-remaining record types and serializers in evidence and validation.
+helpers. The wider inventory counted 958 public-named definitions across
+67 modules, including nested helpers, with 245 missing docstrings. The
+next review should start with the remaining live health and service
+methods, then the remaining record types and serializers in evidence and
+validation.
 
 The capability-ledger and text-editing review documents 13 contracts,
 including date handling, effective-claim lookup, registration history,

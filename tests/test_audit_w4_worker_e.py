@@ -21,6 +21,7 @@ import pytest
 from textforensics.emergency_stop import EmergencyStopError
 from textforensics.execution_policy import CancellationToken, ExecutionCancelled
 from textforensics.observatory import (
+    HEALTH_OBSERVATION_MAX_AGE_SECONDS,
     AlertSeverity,
     DetectorHealthMonitor,
     DetectorHealthReport,
@@ -405,6 +406,36 @@ class TestS18HealthStalenessAndUnknown:
         r = m.get_report("d1")
         assert r.overall_state == HealthState.HEALTHY
         assert r.health_score == 1.0
+
+    def test_later_reads_preserve_an_earlier_health_report(self):
+        monitor = DetectorHealthMonitor()
+        monitor.record_latency("d1", 50.0)
+        first = monitor.get_report("d1")
+        first_snapshot = json.dumps(first.to_dict(), sort_keys=True)
+
+        for _ in range(25):
+            monitor.record_latency("d1", 10100.0)
+        latest = monitor.get_report("d1")
+
+        assert latest.overall_state == HealthState.CRITICAL
+        assert json.dumps(first.to_dict(), sort_keys=True) == first_snapshot
+
+    def test_report_uses_one_freshness_cutoff(self, monkeypatch):
+        monitor = DetectorHealthMonitor()
+        observed_at = datetime.now(UTC)
+        monitor.record_latency("d1", 50.0, timestamp=observed_at)
+        boundary = observed_at + timedelta(seconds=HEALTH_OBSERVATION_MAX_AGE_SECONDS)
+        ticks = iter((boundary, boundary + timedelta(microseconds=1)))
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return next(ticks)
+
+        monkeypatch.setattr("textforensics.observatory.datetime", Clock)
+        report = monitor.get_report("d1")
+        assert report.overall_state == HealthState.HEALTHY
+        assert "latency_p95" not in report.metadata["checks_without_fresh_data"]
 
     def test_alert_cutoff_matches_equivalent_utc_instants(self):
         monitor = DetectorHealthMonitor()

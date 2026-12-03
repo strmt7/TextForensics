@@ -160,6 +160,11 @@ for inspection. Live operational health describes the recorded events.
 Corpus-level verdict stability and false-positive evidence come from
 scheduled probe runs.
 
+Each call to `get_report()` takes a fresh snapshot. A report that you keep
+for comparison retains its state, observation list, and alerts after
+later measurements and reads. The health score and the list of checks
+awaiting observations share one freshness cutoff per report.
+
 ## Trust Map threading
 
 Pass the result of `probe_runs.summarize_longitudinal` as `longitudinal`
