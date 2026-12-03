@@ -179,7 +179,8 @@ def test_manifest_from_dict_rejects_unknown_format():
         pc.ProbeCorpusManifest.from_dict(data)
 
 
-def test_corpus_files_verify_exact_match(tmp_path: Path):
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str):
     # Build items from real texts, then write matching files: the
     # freeze check must pass end to end.
     items: list[pc.ProbeCorpusItem] = []
@@ -187,13 +188,21 @@ def test_corpus_files_verify_exact_match(tmp_path: Path):
     for name in pc.SLICES:
         for i in range(pc.MIN_SLICE_N):
             text = f"Exact probe text {name} {i}."
+            if i == 0:
+                text += " First\u0085second\u2028third\u2029fourth."
             items.append(_item(slice_name=name, text=text))
-            corpus_lines.append(json.dumps({"item_id": items[-1].item_id, "text": text}))
+            corpus_lines.append(
+                json.dumps({"item_id": items[-1].item_id, "text": text}, ensure_ascii=False)
+            )
     holdback_lines = [
-        json.dumps({"item_id": item.item_id, "label": 0, "regime": "raw"}) for item in items
+        json.dumps(
+            {"item_id": item.item_id, "label": 0, "regime": "raw", "note": "A\u2028B"},
+            ensure_ascii=False,
+        )
+        for item in items
     ]
-    corpus_bytes = ("\n".join(corpus_lines) + "\n").encode("utf-8")
-    holdback_bytes = ("\n".join(holdback_lines) + "\n").encode("utf-8")
+    corpus_bytes = (newline.join(corpus_lines) + newline).encode("utf-8")
+    holdback_bytes = (newline.join(holdback_lines) + newline).encode("utf-8")
     manifest = pc.build_manifest(
         items=items,
         created_at_utc="2026-11-07T00:00:00Z",
@@ -208,7 +217,9 @@ def test_corpus_files_verify_exact_match(tmp_path: Path):
     corpus_path.write_bytes(corpus_bytes)
     holdback_path.write_bytes(holdback_bytes)
     assert pc.verify_corpus_files(corpus_path, holdback_path, manifest) == []
-    assert pc.load_holdback(holdback_path).keys() == {item.item_id for item in items}
+    labels = pc.load_holdback(holdback_path)
+    assert labels.keys() == {item.item_id for item in items}
+    assert labels[items[0].item_id]["note"] == "A\u2028B"
     assert set(pc.load_corpus_texts(corpus_path)) == {item.item_id for item in items}
     # Tamper with one text byte: verification must fail.
     tampered = corpus_bytes.replace(b"Exact probe", b"Exacx probe", 1)
@@ -232,6 +243,32 @@ def test_holdback_labels_are_separate_from_corpus(tmp_path: Path):
         encoding="utf-8",
     )
     assert pc.load_holdback(holdback_path)["pc100-human-native-abc"]["label"] == 0
+
+
+def test_build_excludes_cached_unicode_text(tmp_path: Path, monkeypatch):
+    from scripts import build_probe_corpus as builder
+
+    cached = tmp_path / "example" / "default" / "test.jsonl"
+    cached.parent.mkdir(parents=True)
+    text = "Source first\u0085source second."
+    cached.write_bytes((json.dumps({"text": text}, ensure_ascii=False) + "\n").encode("utf-8"))
+    monkeypatch.setattr(builder, "default_cache_dir", lambda: tmp_path)
+    assert builder._u1_exclusion_hashes() == {pc.content_sha256(text)}
+
+
+def test_build_resumes_cached_unicode_text(tmp_path: Path, monkeypatch):
+    from scripts import build_probe_corpus as builder
+
+    rows = [{"text": "Source first\u2029source second."}]
+    cached = tmp_path / "fetch-mage-default-validation-n1.jsonl"
+    cached.write_bytes((json.dumps(rows[0], ensure_ascii=False) + "\n").encode("utf-8"))
+    monkeypatch.setattr(builder, "CACHE_VERSION_DIR", tmp_path)
+    assert (
+        builder._fetch_strided_cached(
+            "mage", "default", "validation", 1, 1, builder.DatasetsServerClient()
+        )
+        == rows
+    )
 
 
 def test_rebuild_from_manifest_reproduces_hashes(tmp_path: Path):

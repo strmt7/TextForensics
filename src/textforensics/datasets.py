@@ -2326,9 +2326,9 @@ def read_sample_cache(
 ) -> list[NormalizedRow]:
     """Read normalized JSONL rows from the local cache.
 
-    The reader checks a present manifest against the saved sample's
-    filename, digest, and row count. Earlier samples can have the JSONL
-    file alone.
+    Read UTF-8 JSON Lines with LF or CRLF record endings. If a companion
+    manifest exists, check its filename, digest and row count. Earlier
+    samples may contain the JSONL file alone.
 
     Args:
         spec: Dataset catalogue entry.
@@ -2402,7 +2402,7 @@ def read_sample_cache(
     else:
         declared_rows = None
     rows: list[NormalizedRow] = []
-    for line in raw.decode("utf-8").splitlines():
+    for line in raw.decode("utf-8").split("\n"):
         if not line.strip():
             continue
         data = json.loads(line)

@@ -31,6 +31,9 @@ items across eight slices. The [corpus guide](probe-corpus/README.md) lists
 the source datasets and use restrictions. An operator keeps the manifest,
 `corpus.jsonl`, and `holdback.jsonl` together on the corpus host. The last
 two files carry text and labels and are separate from portable run results.
+Both use UTF-8 JSON Lines. End each record with LF or CRLF. Unicode line
+and paragraph separators inside string values remain part of the saved text.
+[JSON Lines format](https://jsonlines.org/) · [JSON string grammar](https://www.rfc-editor.org/rfc/rfc8259#section-7)
 
 `drift run` verifies the three files together. It checks the digest again
 on the exact text-file bytes it loads for scoring and on the holdback bytes

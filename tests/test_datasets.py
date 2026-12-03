@@ -1375,7 +1375,10 @@ class FetchSampleTests(unittest.TestCase):
 class CacheTests(unittest.TestCase):
     def test_round_trip_and_manifest(self) -> None:
         spec = get_spec("beemo")
-        rows = [_row("hello world", LABEL_HUMAN), _row("machine text here", LABEL_MACHINE)]
+        rows = [
+            _row("First\u0085second\u2028third\u2029fourth", LABEL_HUMAN),
+            _row("machine text here", LABEL_MACHINE),
+        ]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             path, manifest_file = write_sample_cache(spec, "default", "train", rows, cache_dir=root)
@@ -1392,7 +1395,7 @@ class CacheTests(unittest.TestCase):
                 hashlib.sha256(path.read_bytes()).hexdigest(),
             )
             back = read_sample_cache(spec, "default", "train", cache_dir=root)
-            self.assertEqual([r.text for r in back], ["hello world", "machine text here"])
+            self.assertEqual([r.text for r in back], [r.text for r in rows])
             self.assertEqual([r.label for r in back], [LABEL_HUMAN, LABEL_MACHINE])
 
     def test_filename_override_coexists_with_default(self) -> None:

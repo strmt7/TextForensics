@@ -127,16 +127,19 @@ def _check_totals(client: DatasetsServerClient) -> None:
 
 
 def _u1_exclusion_hashes() -> set[str]:
-    """Content hashes of every cached U1 sample row (the exclusion set)."""
+    """Hash the exact text of every locally cached validation sample.
+
+    Returns:
+        Content hashes used to exclude previously evaluated texts.
+    """
     cache = default_cache_dir()
     excluded: set[str] = set()
     files = sorted(cache.glob("*/*/*.jsonl"))
     for path in files:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            text = json.loads(line)["text"]
-            excluded.add(pc.content_sha256(text))
+        with path.open(encoding="utf-8") as sample:
+            excluded.update(
+                pc.content_sha256(json.loads(line)["text"]) for line in sample if line.strip()
+            )
     print(f"  exclusion set: {len(excluded)} U1 row hashes from {len(files)} cache files")
     return excluded
 
@@ -219,25 +222,31 @@ def _label_entry(item: pc.ProbeCorpusItem, label, regime: str) -> dict:
 def _fetch_strided_cached(
     key: str, config: str, split: str, n: int, total: int, client: DatasetsServerClient
 ) -> list[dict]:
-    """Strided fetch with a local resume cache.
+    """Fetch a strided sample or reuse a complete local fetch.
 
-    A ~2,000-request strided build against a flaky server must not be
-    all-or-nothing: raw fetched rows are cached per (dataset, config,
-    split, n) under the probe-corpus cache dir, and a re-run reuses a
-    cache file with exactly ``n`` rows instead of re-fetching. The
-    cache file holds raw server rows (text lives in the local cache
-    only, never in the repo); a plan change (different ``n``) uses a
-    different filename, so a stale plan can never be reused silently.
+    Args:
+        key: Dataset catalogue key and component of the cache file name.
+        config: Dataset configuration to sample.
+        split: Dataset split to sample.
+        n: Number of rows requested and required in the cached file.
+        total: Number of rows in the source split for stride calculation.
+        client: Data service client used when the cache file is absent.
+
+    Returns:
+        Raw dataset rows in sample order. A fresh fetch is saved locally
+        under the probe-corpus cache directory.
+
+    Raises:
+        RuntimeError: The existing cache contains a different number of rows.
+        ValueError: A cached JSONL row cannot be decoded.
+        OSError: A cache file could not be read or written.
     """
     out_dir = CACHE_VERSION_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_path = out_dir / f"fetch-{key}-{config}-{split}-n{n}.jsonl"
     if cache_path.exists():
-        rows = [
-            json.loads(line)
-            for line in cache_path.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
+        with cache_path.open(encoding="utf-8") as sample:
+            rows = [json.loads(line) for line in sample if line.strip()]
         if len(rows) != n:
             raise RuntimeError(
                 f"fetch cache {cache_path} has {len(rows)} rows, expected {n} — "

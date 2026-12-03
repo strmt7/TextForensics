@@ -542,8 +542,16 @@ def load_corpus_texts(corpus_path: Path, *, expected_sha256: str | None = None) 
 
 
 def _parse_corpus_texts(document: str) -> dict[str, str]:
+    """Parse LF-delimited JSON records and keep Unicode separators in the text.
+
+    Args:
+        document: Decoded corpus JSONL, with LF or CRLF record endings.
+
+    Returns:
+        Exact text keyed by probe item ID.
+    """
     texts: dict[str, str] = {}
-    for line in document.splitlines():
+    for line in document.split("\n"):
         if not line.strip():
             continue
         record = json.loads(line)
@@ -578,8 +586,16 @@ def load_holdback(
 
 
 def _parse_holdback(document: str) -> dict[str, dict[str, Any]]:
+    """Parse holdback labels and their accompanying metadata.
+
+    Args:
+        document: Decoded holdback JSONL, with LF or CRLF record endings.
+
+    Returns:
+        Holdback records keyed by probe item ID.
+    """
     labels: dict[str, dict[str, Any]] = {}
-    for line in document.splitlines():
+    for line in document.split("\n"):
         if not line.strip():
             continue
         record = json.loads(line)

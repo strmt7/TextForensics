@@ -314,6 +314,22 @@ served the documented routes over loopback. Both passed history with
 retention enabled and disabled, comparison, and JSON, CSV and HTML export.
 [Workspace HTTP routes](INSTALLATION.md#browser-workspace-http-routes) · [Workspace code revision](https://github.com/strmt7/TextForensics/commit/877677e8c5ade484a5be8e402fc45ba8f11dbd67)
 
+### Unicode text in cached JSON Lines
+
+The dataset cache, frozen probe corpus, holdback reader, and corpus
+builder preserve Unicode separators inside JSON strings. The former
+line splitter cut valid records at U+0085, U+2028, and U+2029. The
+regressions cover a round trip through the dataset writer, corpus
+verification with LF and CRLF, restored holdback metadata, and both
+builder inputs for exclusions and fetch resumption. The focused
+suites passed 184 tests and 23 subtests.
+
+The corpus builder reads these files one record at a time. In five
+paired trials on a 16,818,890-byte synthetic cache, both versions
+computed the same 10,000 exclusion hashes. Median peak Python-traced
+allocation fell from 32.542 MiB to 1.526 MiB in that workload.
+[Frozen corpus formats](OBSERVATORY.md#prepare-a-frozen-probe-corpus) · [JSON Lines format](https://jsonlines.org/)
+
 ### Qualify score-shift alerts for paired probes
 
 The current score-shift rule combines a KS distance with an approximate
@@ -2115,7 +2131,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 338 local links and headings. The
+The active Markdown audit checked 350 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2128,7 +2144,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 448 function contracts across the recorded
+The documentation work covers 452 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
