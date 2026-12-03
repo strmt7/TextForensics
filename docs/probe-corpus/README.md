@@ -158,3 +158,31 @@ using it for inference, check the lineage and justify the assignment
 design for the selected probes. The operational score-shift rule is
 described in the operator guide.
 [Paired-score diagnostic](../PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Current alert method](../OBSERVATORY.md#interpret-score-shift-and-verdict-intervals)
+
+### Record and check source revisions
+
+To require a specific Hub commit, pass `--expect-revision DATASET=COMMIT`
+when building v2. Use the full lowercase commit ID. Repeat the option
+for any of `mage`, `raid`, `beemo`, and `opai_bench`.
+
+```sh
+python scripts/build_probe_corpus.py --version 2.0.0 \
+  --expect-revision "mage=${MAGE_REVISION}" \
+  --expect-revision "raid=${RAID_REVISION}"
+```
+
+The viewer's rows endpoint serves the revision available to the service.
+On a fresh fetch the builder checks the `x-revision` header on the size
+and every row response. A missing or different revision stops the build.
+A previously checked sample can be reused from its revision-specific
+cache after its sampling plan and digest verify. Sources without an
+expected revision can still use the earlier strided caches.
+[Hugging Face Dataset Viewer rows API](https://huggingface.co/docs/dataset-viewer/en/rows)
+
+Each v2 slice records a `source_input` with a format, SHA-256 digest,
+and upstream revision. For viewer samples, the digest covers the JSONL
+bytes used by the builder. An unpinned sample records `null` for the
+revision. DetectRL-X records the verified digest of the complete local
+dataset file. The run's manifest-file digest identifies the source
+records along with the rest of the manifest. The corpus fingerprint
+continues to identify the selected items and their groups.

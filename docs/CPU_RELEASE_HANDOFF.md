@@ -618,11 +618,12 @@ and 20.547 ms.
    the builder's offline verification and a dry run to record both
    corpus digests. Establish the new baseline through an eligible full
    or event-driven run in the version-specific history.
-   Record the upstream dataset revision and the exact fetched sample
-   digest wherever available. For legacy raw caches, record which
-   source revisions can be recovered from the sampling records.
-   Split totals check the sampling plan, while corpus and holdback
-   digests identify the files used.
+   Use `--expect-revision` to identify the viewer commits required for
+   a fresh build. The builder checks the reported revision for each
+   response and records source input digests. For legacy raw caches,
+   keep any independently recovered revision records with the
+   qualification evidence. Split totals check the sampling plan, while
+   the source input, corpus, and holdback digests identify the files used.
    [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest) · [Grouped corpus build and verification](probe-corpus/README.md#build-a-grouped-corpus)
 2. Compare exact assignments for small cohorts with deterministic sampled
    assignments for larger ones. Record the seed, computation budget,

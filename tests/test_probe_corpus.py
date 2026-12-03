@@ -334,6 +334,8 @@ def test_build_excludes_cached_unicode_text(tmp_path: Path, monkeypatch):
 
 @pytest.fixture
 def synthetic_probe_builder(tmp_path: Path, monkeypatch):
+    from types import SimpleNamespace
+
     from scripts import build_probe_corpus as builder
     from textforensics.datasets import NormalizedRow
 
@@ -375,10 +377,14 @@ def synthetic_probe_builder(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(builder, "CACHE_VERSION_DIR", v1)
     monkeypatch.setattr(builder, "SLICE_N", 2)
     monkeypatch.setattr(pc, "MIN_SLICE_N", 2)
-    monkeypatch.setattr(builder, "DatasetsServerClient", object)
-    monkeypatch.setattr(builder, "_check_totals", lambda client: None)
+    monkeypatch.setattr(builder, "DatasetsServerClient", SimpleNamespace)
+    monkeypatch.setattr(builder, "_check_totals", lambda client, *, pinned: None)
     monkeypatch.setattr(builder, "_u1_exclusion_hashes", set)
-    monkeypatch.setattr(builder, "_fetch_strided_cached", lambda key, *args, **kwargs: rows[key])
+    monkeypatch.setattr(
+        builder,
+        "_fetch_strided_cached",
+        lambda key, *args, **kwargs: (rows[key], pc.content_sha256(key)),
+    )
     monkeypatch.setattr(builder, "map_row", lambda dataset, raw, *args, **kwargs: [raw])
     monkeypatch.setattr(builder, "detectrl_x_raw_path", lambda: tmp_path / "unused.jsonl")
     monkeypatch.setattr(builder, "verify_detectrl_x_file", lambda path: path)
@@ -409,6 +415,17 @@ def test_builder_preserves_v1_and_publishes_verified_groups(
     for name in (pc.CORPUS_FILE_NAME, pc.HOLDBACK_FILE_NAME):
         assert (v2 / name).read_bytes() == original[name]
     assert grouped.source_document_groups is not None
+    assert grouped.sources["human-native"]["source_input"] == {
+        "format": "viewer-jsonl",
+        "sha256": pc.content_sha256("mage"),
+        "upstream_revision": None,
+    }
+    assert (
+        "source_input" not in pc.load_manifest(v1 / pc.MANIFEST_FILE_NAME).sources["human-native"]
+    )
+    assert grouped.sources["ai-current-generator"]["source_input"]["sha256"] == (
+        builder.DETECTRL_X_SHA256
+    )
     by_row = {
         item.source_id: grouped.source_document_groups[item.item_id]
         for item in grouped.items
@@ -437,8 +454,19 @@ def test_grouped_corpus_drift_run_binds_both_manifest_digests(
     from textforensics.config import Settings
 
     builder, _, v2 = synthetic_probe_builder
-    grouped = builder.build(version=pc.GROUPED_PROBE_CORPUS_VERSION)
+    revision = "a" * 40
+    assert builder.main(["--expect-revision", f"mage={revision}"]) == 1
+    assert not v2.exists()
+    assert (
+        builder.main(
+            ["--version", pc.GROUPED_PROBE_CORPUS_VERSION, "--expect-revision", f"mage={revision}"]
+        )
+        == 0
+    )
     manifest = v2 / pc.MANIFEST_FILE_NAME
+    grouped = pc.load_manifest(manifest)
+    assert grouped.sources["human-native"]["source_input"]["upstream_revision"] == revision
+    assert grouped.sources["ai-humanized"]["source_input"]["upstream_revision"] is None
     result_path = tmp_path / "run.json"
     runs = tmp_path / "runs"
     args = build_parser().parse_args(
@@ -481,20 +509,92 @@ def test_grouped_fetch_reuses_legacy_samples_and_writes_new_samples_separately(
     fresh_cache = tmp_path / "fetch"
     monkeypatch.setattr(builder, "CACHE_VERSION_DIR", legacy)
     monkeypatch.setattr(
-        builder, "fetch_strided_sample", lambda *args, **kwargs: [{"text": "new sample"}]
+        builder,
+        "fetch_strided_sample",
+        lambda *args, **kwargs: [{"text": "new sample"}, {"text": "second sample"}],
     )
     client = builder.DatasetsServerClient()
 
     assert builder._fetch_strided_cached(
         "mage", "default", "validation", 1, 10, client, cache_dir=fresh_cache
-    ) == [{"text": "cached sample"}]
+    ) == ([{"text": "cached sample"}], pc.content_sha256(data))
     assert not fresh_cache.exists()
-    assert builder._fetch_strided_cached(
+    rows, digest = builder._fetch_strided_cached(
         "mage", "default", "validation", 2, 10, client, cache_dir=fresh_cache
-    ) == [{"text": "new sample"}]
+    )
+    assert rows == [{"text": "new sample"}, {"text": "second sample"}]
     assert original.read_text(encoding="utf-8") == data
     assert list(legacy.iterdir()) == [original]
-    assert (fresh_cache / "fetch-mage-default-validation-n2.jsonl").is_file()
+    assert (
+        digest
+        == hashlib.sha256(
+            (fresh_cache / "fetch-mage-default-validation-n2.jsonl").read_bytes()
+        ).hexdigest()
+    )
+
+
+def test_pinned_sample_confirms_each_response_and_reuses_only_its_verified_cache(
+    tmp_path: Path, monkeypatch
+):
+    from io import BytesIO
+    from urllib.parse import parse_qs, urlsplit
+
+    from scripts import build_probe_corpus as builder
+    from textforensics import datasets
+
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    data = '{"text":"legacy row"}\n' * 2
+    original = legacy / "fetch-mage-default-validation-n2.jsonl"
+    original.write_text(data, encoding="utf-8")
+    monkeypatch.setattr(builder, "CACHE_VERSION_DIR", legacy)
+    revision = "a" * 40
+    changed_revision = "b" * 40
+    returned_revision = revision
+    calls = []
+
+    def respond(request, **kwargs):
+        url = urlsplit(request.full_url)
+        calls.append(url.path)
+        if url.path == "/size":
+            payload = {
+                "size": {"splits": [{"config": "default", "split": "validation", "num_rows": 10}]}
+            }
+            reported = revision
+        else:
+            index = int(parse_qs(url.query)["offset"][0])
+            payload = {"rows": [{"row_idx": index, "row": {"text": f"sample {index}"}}]}
+            reported = returned_revision if index else revision
+        result = BytesIO(json.dumps(payload).encode())
+        result.headers = {"x-revision": reported}
+        return result
+
+    monkeypatch.setattr(datasets, "_guarded_urlopen", respond)
+    client = builder.DatasetsServerClient(expected_revision=revision, retries=0)
+    cache = tmp_path / "fetch"
+    args = ("mage", "default", "validation", 2, 10, client)
+    returned_revision = changed_revision
+    with pytest.raises(datasets.DatasetFetchError, match="revision"):
+        builder._fetch_strided_cached(*args, cache_dir=cache)
+    assert not cache.exists()
+
+    returned_revision = revision
+    calls.clear()
+    rows, digest = builder._fetch_strided_cached(*args, cache_dir=cache)
+    assert calls == ["/size", "/rows", "/rows"]
+    assert rows == [{"text": "sample 0"}, {"text": "sample 5"}]
+    assert original.read_text(encoding="utf-8") == data
+
+    calls.clear()
+    assert builder._fetch_strided_cached(*args, cache_dir=cache) == (rows, digest)
+    assert calls == []
+    (stored,) = cache.rglob("*.json")
+    record = json.loads(stored.read_bytes())
+    record["rows"][0]["text"] = "changed sample"
+    stored.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="digest differs"):
+        builder._fetch_strided_cached(*args, cache_dir=cache)
+    assert calls == []
 
 
 def test_build_resumes_cached_unicode_text(tmp_path: Path, monkeypatch):
@@ -504,11 +604,11 @@ def test_build_resumes_cached_unicode_text(tmp_path: Path, monkeypatch):
     cached = tmp_path / "fetch-mage-default-validation-n1.jsonl"
     cached.write_bytes((json.dumps(rows[0], ensure_ascii=False) + "\n").encode("utf-8"))
     monkeypatch.setattr(builder, "CACHE_VERSION_DIR", tmp_path)
-    assert (
-        builder._fetch_strided_cached(
-            "mage", "default", "validation", 1, 1, builder.DatasetsServerClient()
-        )
-        == rows
+    assert builder._fetch_strided_cached(
+        "mage", "default", "validation", 1, 1, builder.DatasetsServerClient()
+    ) == (
+        rows,
+        hashlib.sha256(cached.read_bytes()).hexdigest(),
     )
 
 
