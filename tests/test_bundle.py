@@ -261,6 +261,115 @@ class MultiFileBundleTests(unittest.TestCase):
             self.assertFalse(archive.with_name(archive.name + ".manifest.json").exists())
 
 
+class BundlePublicationTests(unittest.TestCase):
+    def test_replace_failures_preserve_complete_and_partial_destinations(self):
+        import os
+        from itertools import product
+        from unittest.mock import patch
+
+        replace = os.replace
+        histories = ((), ("archive",), ("manifest",), ("archive", "manifest"))
+        for ext, published, failure in product(
+            ("zip", "tar.gz"), histories, ("archive", "manifest")
+        ):
+            with (
+                self.subTest(format=ext, published=published, failure=failure),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                root = Path(tmp)
+                source = root / "notes.txt"
+                archive = root / f"case.{ext}"
+                manifest = root / f"{archive.name}.manifest.json"
+                outputs = {"archive": archive, "manifest": manifest}
+                if published:
+                    source.write_bytes(b"First draft of the field notes.\n")
+                    pack_bundle(source, archive)
+                    for key in outputs.keys() - set(published):
+                        outputs[key].unlink()
+                previous = {outputs[key]: outputs[key].read_bytes() for key in published}
+                source.write_bytes(b"Second draft of the field notes.\n")
+
+                def fail_replace(src, dst, fail_path=outputs[failure]):
+                    if dst == fail_path:
+                        raise OSError("bundle publication failed")
+                    return replace(src, dst)
+
+                with (
+                    patch.object(os, "replace", side_effect=fail_replace),
+                    self.assertRaisesRegex(OSError, "bundle publication failed"),
+                ):
+                    pack_bundle(source, archive)
+
+                found = {path: path.read_bytes() for path in outputs.values() if path.exists()}
+                self.assertEqual(found, previous)
+                self.assertEqual(verify_bundle(archive).valid, len(published) == 2)
+                self.assertEqual(list(root.glob(".bundle-*")), [])
+
+    def test_interruption_after_archive_replace_restores_previous_pair(self):
+        import os
+        from unittest.mock import patch
+
+        replace = os.replace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "notes.txt"
+            archive = root / "case.zip"
+            manifest = root / "case.zip.manifest.json"
+            source.write_bytes(b"First draft of the field notes.\n")
+            pack_bundle(source, archive)
+            previous = (archive.read_bytes(), manifest.read_bytes())
+            source.write_bytes(b"Second draft of the field notes.\n")
+
+            def replace_then_interrupt(src, dst):
+                result = replace(src, dst)
+                if dst == archive and Path(src).name == "archive":
+                    raise KeyboardInterrupt
+                return result
+
+            with (
+                patch.object(os, "replace", side_effect=replace_then_interrupt),
+                self.assertRaises(KeyboardInterrupt),
+            ):
+                pack_bundle(source, archive)
+
+            self.assertEqual((archive.read_bytes(), manifest.read_bytes()), previous)
+            self.assertTrue(verify_bundle(archive).valid)
+            self.assertEqual(list(root.glob(".bundle-*")), [])
+
+    def test_failed_rollback_retains_the_original_archive(self):
+        import os
+        from unittest.mock import patch
+
+        replace = os.replace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "notes.txt"
+            archive = root / "case.zip"
+            manifest = root / "case.zip.manifest.json"
+            source.write_bytes(b"First draft of the field notes.\n")
+            pack_bundle(source, archive)
+            previous_archive, previous_manifest = archive.read_bytes(), manifest.read_bytes()
+            source.write_bytes(b"Second draft of the field notes.\n")
+
+            def reject_manifest_and_restore(src, dst):
+                if dst == manifest or Path(src).name == "previous":
+                    raise OSError("destination cannot be replaced")
+                return replace(src, dst)
+
+            with (
+                patch.object(os, "replace", side_effect=reject_manifest_and_restore),
+                self.assertRaisesRegex(OSError, "destination cannot be replaced") as error,
+            ):
+                pack_bundle(source, archive)
+
+            (preserved,) = root.glob(".bundle-archive-*/previous")
+            self.assertIn(str(preserved), str(error.exception))
+            self.assertEqual(preserved.read_bytes(), previous_archive)
+            self.assertEqual(manifest.read_bytes(), previous_manifest)
+            preserved.replace(archive)
+            self.assertTrue(verify_bundle(archive).valid)
+
+
 class TamperingTests(unittest.TestCase):
     """Tests for detecting tampered bundles."""
 

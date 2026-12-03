@@ -991,7 +991,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.atomic_io": (
             6,
-            "53f96a237fad2a96db83f959ddb61310c6f27d8717bca6192e238ce79daa2206",
+            "5dd4dce6c8265f2a20752bfd1428ac08886f2f8bee830db8c969a3092f62aedb",
         ),
         "textforensics.benchmark": (
             44,
@@ -999,7 +999,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.bundle": (
             13,
-            "8a864fcbbf8302a2a2ea0928569adfcbc38cffbbc26a2bbfccea7a1a2143bdbd",
+            "6f1ffe53b4775404d3eb6a8883316729622859c2b697b082e0866b9295e1bc9a",
         ),
         "textforensics.bundle_consistency": (
             6,

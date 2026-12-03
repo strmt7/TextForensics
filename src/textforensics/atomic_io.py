@@ -45,7 +45,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-__all__ = ["atomic_write_bytes", "atomic_write_text", "file_lock"]
+__all__ = ["atomic_write_bytes", "atomic_write_text", "file_lock", "sync_directory"]
 
 
 def atomic_write_bytes(path: str | Path, data: bytes, *, preserve_mode: bool = False) -> None:
@@ -82,10 +82,13 @@ def atomic_write_bytes(path: str | Path, data: bytes, *, preserve_mode: bool = F
         if temp_path is not None:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(temp_path)
-    # Make the rename itself durable; best effort — a directory
-    # fsync is unavailable on some platforms.
+    sync_directory(target.parent)
+
+
+def sync_directory(path: Path) -> None:
+    """Flush directory metadata on filesystems that support it."""
     try:
-        dir_fd = os.open(target.parent, os.O_RDONLY)
+        dir_fd = os.open(path, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
         finally:

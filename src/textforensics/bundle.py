@@ -13,16 +13,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
+import stat
 import tarfile
+import tempfile
 import zipfile
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from os.path import samestat
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from .atomic_io import atomic_write_bytes
+from .atomic_io import atomic_write_bytes, file_lock, sync_directory
 
 BUNDLE_SCHEMA = "textforensics.bundle-manifest/v1"
 _ArchiveReader = tarfile.TarFile | zipfile.ZipFile
@@ -136,7 +140,7 @@ def _detect_format(output_path: str | Path) -> str:
     )
 
 
-def _collect_files(case_file_path: str | Path, outputs: tuple[Path, Path]) -> dict[str, bytes]:
+def _collect_files(case_file_path: str | Path, outputs: tuple[Path, ...]) -> dict[str, bytes]:
     """Read a single case-file or a directory and return path->bytes mapping.
 
     When *case_file_path* is a directory, all files are collected recursively
@@ -170,24 +174,13 @@ def _collect_files(case_file_path: str | Path, outputs: tuple[Path, Path]) -> di
     return files
 
 
-def _create_archive(files: dict[str, bytes], output_path: str | Path, fmt: str) -> bytes:
-    """Pack *files* into an archive and write it to *output_path*.
-
-    Returns the raw bytes of the archive for digest computation.
-    """
-    target = Path(output_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-
+def _create_archive(files: dict[str, bytes], fmt: str) -> bytes:
+    """Render a deterministic archive for digest computation and staging."""
     if fmt == "tar.gz":
-        archive_bytes = _create_tar_gz(files)
-        target.write_bytes(archive_bytes)
-        return archive_bytes
-    elif fmt == "zip":
-        archive_bytes = _create_zip(files)
-        target.write_bytes(archive_bytes)
-        return archive_bytes
-    else:
-        raise ValueError(f"Unknown format: {fmt}")
+        return _create_tar_gz(files)
+    if fmt == "zip":
+        return _create_zip(files)
+    raise ValueError(f"Unknown format: {fmt}")
 
 
 def _create_tar_gz(files: dict[str, bytes]) -> bytes:
@@ -230,6 +223,79 @@ def _create_zip(files: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
+def _stage_archive(archive: Path, data: bytes, staged: Path, backup: Path) -> bool:
+    """Stage an archive and retain the original file if it exists."""
+    try:
+        mode = archive.stat().st_mode
+    except FileNotFoundError:
+        mode = None
+    if mode is not None:
+        if not stat.S_ISREG(mode):
+            raise OSError(f"Bundle archive destination must be a regular file: {archive}")
+        try:
+            os.link(archive, backup)
+        except OSError:
+            shutil.copy2(archive, backup)
+
+    with staged.open("wb") as stream:
+        stream.write(data)
+        if mode is not None:
+            staged.chmod(stat.S_IMODE(mode))
+        stream.flush()
+        os.fsync(stream.fileno())
+    return mode is not None
+
+
+def _publish_bundle_pair(
+    archive: Path, archive_data: bytes, manifest: Path, manifest_data: bytes
+) -> None:
+    """Stage both outputs and restore the old archive if publication fails."""
+    with (
+        file_lock(archive),
+        tempfile.TemporaryDirectory(
+            dir=manifest.parent, prefix=".bundle-manifest-", ignore_cleanup_errors=True
+        ) as folder,
+    ):
+        staged_manifest = Path(folder) / "manifest.json"
+        atomic_write_bytes(staged_manifest, manifest_data)
+        archive_folder = Path(tempfile.mkdtemp(dir=archive.parent, prefix=".bundle-archive-"))
+        staged_archive = archive_folder / "archive"
+        backup = archive_folder / "previous"
+        keep_recovery_copy = False
+        try:
+            existed = _stage_archive(archive, archive_data, staged_archive, backup)
+            try:
+                staged_archive.replace(archive)
+                staged_manifest.replace(manifest)
+            except BaseException:
+                # A successful replacement consumes its staged name. This also
+                # covers interruption immediately after either system call.
+                if staged_archive.exists() or not staged_manifest.exists():
+                    raise
+                try:
+                    if existed:
+                        backup.replace(archive)
+                    else:
+                        archive.unlink(missing_ok=True)
+                except BaseException as restore_error:
+                    if backup.exists():
+                        keep_recovery_copy = True
+                        message = f"The previous bundle archive is saved at {backup}"
+                        if isinstance(restore_error, OSError):
+                            raise OSError(f"{restore_error}. {message}") from restore_error
+                        restore_error.add_note(message)
+                    raise
+                sync_directory(archive.parent)
+                raise
+            sync_directory(archive.parent)
+            if manifest.parent != archive.parent:
+                sync_directory(manifest.parent)
+        finally:
+            if not keep_recovery_copy:
+                with suppress(OSError):
+                    shutil.rmtree(archive_folder)
+
+
 def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleManifest:
     """Seal a case file (or directory) into a bundle with a manifest.
 
@@ -243,8 +309,12 @@ def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleMa
     """
     fmt = _detect_format(output_path)
     target = Path(output_path)
-    manifest_path = target.with_name(target.name + ".manifest.json")
-    files = _collect_files(case_file_path, (target, manifest_path))
+    archive_path = target.resolve()
+    manifest_path = target.parent.resolve() / (target.name + ".manifest.json")
+    if manifest_path == archive_path:
+        raise ValueError("Choose distinct locations for the bundle and companion manifest.")
+    lock_path = archive_path.with_name(archive_path.name + ".lock")
+    files = _collect_files(case_file_path, (target, manifest_path, lock_path))
 
     if not files:
         raise ValueError("No files found to bundle.")
@@ -262,7 +332,7 @@ def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleMa
             per_file[rel] = _sha256(data)
 
     # Create archive and compute digest
-    archive_bytes = _create_archive(files, output_path, fmt)
+    archive_bytes = _create_archive(files, fmt)
     archive_digest = _sha256(archive_bytes)
 
     bundle_filename = target.name
@@ -280,7 +350,9 @@ def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleMa
     # with autocrlf on, so the manifest file bytes would differ per
     # host for the same bundle. The manifest carries the archive
     # digest; its bytes must be the same LF bytes everywhere.
-    atomic_write_bytes(
+    _publish_bundle_pair(
+        archive_path,
+        archive_bytes,
         manifest_path,
         (json.dumps(manifest.to_dict(), indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
     )
