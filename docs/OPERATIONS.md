@@ -265,10 +265,19 @@ the input and can select an evidence slice. It cannot establish authorship.
 ### Configuring evidence for a service
 
 Set `TEXTFORENSICS_EVIDENCE_CONFIG` to a local TOML file before starting
-the API, browser service or MCP server. Paths resolve from that file's
-directory. Use the detector validation registry accepted by
-`--evidence-registry`. The claim-to-evidence catalog in
-`docs/evidence/registry.json` serves the documentation gate.
+the API, browser service or MCP server. Relative paths resolve from the
+TOML file's directory. Choose the configuration version for the registry
+you have. [Registry loaders](PYTHON_API.md#load-and-inspect-evidence-registries)
+
+| Configuration | Registry field | Trust Map | Optional inputs |
+| --- | --- | --- | --- |
+| `version = 1` | `registry` accepted by `--evidence-registry` | v2 | Fit and evaluation paths for each record, evaluation age limit, FPR ceiling |
+| `version = 2` | `validation_registry` accepted by `--validation-registry` | v3 | Detector ID, probe summary, FPR ceiling |
+
+Version 1 also requires an existing `artifact_root` for referenced files.
+Its default age limit is 365 days. Both versions default to an FPR
+ceiling of 0.05. The ceiling is a policy input reported alongside the
+evidence assessment.
 
 ```toml
 version = 1
@@ -326,6 +335,7 @@ reads the registry and optional probe summary at startup. Restart when
 those files change. HTTP and MCP case exports include matching evidence
 references. Case verification loads the configuration's registry and
 summary and uses the assessment time and policy recorded by the case.
+[Run a configuration in Python](PYTHON_API.md#load-an-evidence-configuration-from-toml)
 
 ### Create the HTTP app in Python
 

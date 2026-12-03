@@ -308,7 +308,11 @@ The regression cases reproduced both conditions through `/api/analyze`
 and `/api/history`, then passed with the corrected order. The same save
 order determines which records are evicted at capacity. The focused
 workspace and mutation suites passed 290 tests and 8,121 subtests.
-[Workspace HTTP routes](INSTALLATION.md#browser-workspace-http-routes)
+Two clean builds produced identical archives, and strict metadata and all
+18 schemas passed. Fresh CPython 3.15.2 wheel and source installations
+served the documented routes over loopback. Both passed history with
+retention enabled and disabled, comparison, and JSON, CSV and HTML export.
+[Workspace HTTP routes](INSTALLATION.md#browser-workspace-http-routes) · [Workspace code revision](https://github.com/strmt7/TextForensics/commit/877677e8c5ade484a5be8e402fc45ba8f11dbd67)
 
 ### Qualify score-shift alerts for paired probes
 
@@ -2111,7 +2115,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 334 local links and headings. The
+The active Markdown audit checked 338 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2124,7 +2128,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 440 function contracts across the recorded
+The documentation work covers 448 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
@@ -2138,6 +2142,14 @@ creation, analysis, history, export, and comparison. It verified all 116
 mutation entries in the module against the live operators. Continue with
 the remaining dataset and service interfaces. Compare their examples with
 the Python, CLI and browser entry points.
+
+The evidence configuration pass documents eight function contracts and
+the attributes of both context objects. It describes when the service
+checks artifact bytes and how report and replay options use the
+configuration. The executable syntax tree is unchanged. The focused
+suites passed 143 tests and 17 subtests, and the new TOML example passed
+on all six prior CPU installations.
+[TOML example](PYTHON_API.md#load-an-evidence-configuration-from-toml)
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented

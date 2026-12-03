@@ -25,6 +25,17 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class LocalEvidenceContext:
+    """Hold resolved version 1 inputs and policy for a v2 Trust Map.
+
+    Attributes:
+        registry: Runtime evidence registry loaded from disk.
+        artifact_root: Base directory for paths in the registry.
+        splits: Verified or contaminated proofs keyed by evidence record ID.
+        max_age_days: Maximum age of supporting evaluations in days.
+        fpr_ceiling: Maximum qualifying human false-positive rate in [0, 1].
+        input_paths: Resolved registry and dataset split paths read at load time.
+    """
+
     registry: EvidenceRegistry
     artifact_root: Path
     splits: dict[str, DisjointnessProof]
@@ -33,6 +44,12 @@ class LocalEvidenceContext:
     input_paths: tuple[Path, ...] = field(default=(), compare=False, repr=False)
 
     def replay_options(self) -> dict[str, Any]:
+        """Return keyword arguments for replay with the original registry.
+
+        Returns:
+            The registry, artifact directory and split proofs when supplied.
+            Replay uses the policy stored in the case.
+        """
         return {
             "registry": self.registry,
             "evidence_root": str(self.artifact_root),
@@ -40,6 +57,12 @@ class LocalEvidenceContext:
         }
 
     def report_options(self) -> dict[str, Any]:
+        """Return keyword arguments for creating a report with this evidence.
+
+        Returns:
+            The resolved registry inputs with artifact verification enabled and
+            the configured age and human false-positive rate limits.
+        """
         return {
             **self.replay_options(),
             "verify_evidence": True,
@@ -50,6 +73,16 @@ class LocalEvidenceContext:
 
 @dataclass(frozen=True, slots=True)
 class LocalValidationContext:
+    """Hold resolved version 2 inputs and policy for a v3 Trust Map.
+
+    Attributes:
+        registry: Validation registry loaded from disk.
+        detector_id: Detector selected for the Trust Map, if specified.
+        longitudinal: Optional longitudinal probe summary for this detector.
+        fpr_ceiling: Maximum qualifying human false-positive rate in [0, 1].
+        input_paths: Resolved registry and optional probe summary paths.
+    """
+
     registry: ValidationRegistry
     detector_id: str | None
     longitudinal: dict[str, Any] | None
@@ -57,9 +90,21 @@ class LocalValidationContext:
     input_paths: tuple[Path, ...] = field(default=(), compare=False, repr=False)
 
     def replay_options(self) -> dict[str, Any]:
+        """Return keyword arguments for replay with the original validation inputs.
+
+        Returns:
+            The validation registry and optional probe summary. Replay reads the
+            detector identity and assessment policy from the case.
+        """
         return {"validation_registry": self.registry, "longitudinal": self.longitudinal}
 
     def report_options(self) -> dict[str, Any]:
+        """Return keyword arguments for creating a v3 Trust Map.
+
+        Returns:
+            The validation inputs, configured detector selection, and human
+            false-positive rate limit.
+        """
         return {
             **self.replay_options(),
             "validation_detector_id": self.detector_id,
@@ -68,12 +113,38 @@ class LocalValidationContext:
 
 
 def _local_path(directory: Path, value: Any, name: str) -> Path:
+    """Resolve a required file or directory value from a configuration table.
+
+    Args:
+        directory: Base directory for relative paths.
+        value: Non-blank path string from the configuration.
+        name: Field name used in diagnostics.
+
+    Returns:
+        An absolute resolved path. The caller checks whether it exists.
+
+    Raises:
+        ValueError: The path is missing, blank or supplied as a non-string value.
+    """
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"Evidence configuration requires a path for {name}.")
     return (directory / value).resolve()
 
 
 def _load_validation_context(settings: dict[str, Any], directory: Path) -> LocalValidationContext:
+    """Load the validation inputs for a version 2 evidence configuration.
+
+    Args:
+        settings: The parsed TOML configuration.
+        directory: Base directory for its registry and optional probe summary.
+
+    Returns:
+        The validation context and paths to the files read during loading.
+
+    Raises:
+        OSError: An input file could not be read.
+        ValueError: An input or a configuration field violates its contract.
+    """
     from .validation import _validate_longitudinal, load_validation_registry
 
     unknown = settings.keys() - {
@@ -120,7 +191,22 @@ def _load_validation_context(settings: dict[str, Any], directory: Path) -> Local
 
 
 def load_evidence_context(path: str | Path) -> LocalEvidenceContext | LocalValidationContext:
-    """Resolve the owner's TOML file and compute each distinct fit/evaluation proof."""
+    """Load the registry and evidence inputs named by an operator's TOML file.
+
+    Args:
+        path: Path to the configuration. Relative input paths inside it resolve
+            from the configuration file's directory.
+
+    Returns:
+        For version 1, a runtime evidence context with one proof per distinct
+        fit and evaluation path pair. For version 2, a validation context with
+        its optional longitudinal probe summary.
+
+    Raises:
+        OSError: A required file could not be opened or read.
+        ValueError: TOML, registry data, policy, or referenced inputs are invalid,
+            including a supplied split pair whose separation cannot be measured.
+    """
     config = Path(path).resolve()
     with config.open("rb") as stream:
         settings = tomllib.load(stream)
@@ -171,7 +257,21 @@ def load_evidence_context(path: str | Path) -> LocalEvidenceContext | LocalValid
 
 
 def service_evidence_options(path: str | Path | None) -> dict[str, Any]:
-    """Check original artifacts at service creation and require rechecking on each report."""
+    """Prepare evidence options for a service's report builder.
+
+    Args:
+        path: Local TOML configuration, or ``None`` for the default report.
+
+    Returns:
+        Report keyword arguments, or an empty dictionary for the default.
+        Version 1 checks the artifact bytes at startup and enables repeat
+        verification for each report.
+
+    Raises:
+        OSError: A required file could not be opened or read.
+        ValueError: Evidence or configuration is invalid, including when a
+            version 1 artifact fails verification.
+    """
     if path is None:
         return {}
     context = load_evidence_context(path)

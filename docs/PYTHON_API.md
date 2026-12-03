@@ -579,9 +579,42 @@ leaves the previous file available. The loaders also accept existing
 registry files with CRLF line endings.
 
 The empty registries are suitable for testing the file workflow and
-produce no supported coverage. See the operator guide for replaying a
+supply no held-out evidence. See the operator guide for replaying a
 case with its original populated registry and evidence files.
 [Replay with a local evidence registry](OPERATIONS.md#replay-with-a-local-evidence-registry)
+
+## Load an evidence configuration from TOML
+
+Use `service_evidence_options()` to prepare the same report options as
+the browser, HTTP, or MCP service. For replay, call `load_evidence_context()`
+and pass its `replay_options()` to the case replay function. The saved case
+provides its original assessment policy.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from textforensics import build_forensic_bundle, empty_registry, empty_validation_registry
+from textforensics.evidence_context import service_evidence_options
+
+text = "The workshop opens early on weekdays."
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    empty_registry().save(root / "runtime.json")
+    empty_validation_registry().save(root / "validation.json")
+    for version, fields in (
+        (1, 'registry = "runtime.json"\nartifact_root = "."\n'),
+        (2, 'validation_registry = "validation.json"\n'),
+    ):
+        config = root / f"evidence-v{version}.toml"
+        config.write_text(f"version = {version}\n{fields}", encoding="utf-8")
+        report = build_forensic_bundle(text, **service_evidence_options(config)).to_dict()
+        assert report["trust_map"]["schema"] == f"textforensics.trust-map/v{version + 1}"
+```
+
+The example uses empty registries to check file loading and the Trust Map
+version. Use populated, applicable records to assess empirical support.
+[Service configuration formats](OPERATIONS.md#configuring-evidence-for-a-service)
 
 ## Read native verdict metrics
 
