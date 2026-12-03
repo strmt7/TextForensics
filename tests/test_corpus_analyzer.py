@@ -144,6 +144,24 @@ class TestCorpusAnalyzer:
         with pytest.raises(CorpusError):
             analyzer.add_document(123)
 
+    def test_returned_document_statistics_do_not_change_the_corpus(self):
+        analyzer = CorpusAnalyzer()
+        document = analyzer.add_document("A short document.", document_id="original")
+        baseline = analyzer.compute_stats()
+        document.update(document_id="changed", word_count=900, sentence_count=900)
+
+        assert analyzer.compute_stats() == baseline
+
+    def test_document_with_unencodable_text_does_not_change_term_counts(self):
+        analyzer = CorpusAnalyzer()
+        analyzer.add_document("original")
+        baseline = analyzer.compute_stats()
+
+        with pytest.raises(CorpusError, match="UTF-8"):
+            analyzer.add_document("contaminating term\ud800")
+
+        assert analyzer.compute_stats() == baseline
+
 
 class TestOutlierDetection:
     def test_iqr_outliers(self):
@@ -207,6 +225,24 @@ class TestCorpusStats:
 
 
 class TestCorpusIO:
+    @pytest.mark.parametrize("invalid_row", ["{", "[]", "{}", '{"text":2}', '{"text":"\\ud800"}'])
+    def test_jsonl_import_is_retryable(self, tmp_path, invalid_row):
+        path = tmp_path / "corpus.jsonl"
+        valid_row = '{"id":"first","text":"new material"}\n'
+        path.write_text(valid_row + invalid_row + "\n", encoding="utf-8")
+        analyzer = CorpusAnalyzer()
+        analyzer.add_document("existing")
+        baseline = analyzer.compute_stats()
+
+        with pytest.raises(CorpusError, match="Line 2:"):
+            load_corpus_from_jsonl(str(path), analyzer)
+
+        assert analyzer.compute_stats() == baseline
+        path.write_text(valid_row, encoding="utf-8")
+        load_corpus_from_jsonl(str(path), analyzer)
+        assert analyzer.document_count() == 2
+        assert analyzer.term_frequency("new") == 1
+
     def test_jsonl_load(self):
         """Loading from JSONL should work."""
         analyzer = CorpusAnalyzer()

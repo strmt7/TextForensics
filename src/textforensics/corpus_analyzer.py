@@ -12,7 +12,7 @@ import json
 import statistics
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 __all__ = [
     "CorpusAnalyzer",
@@ -81,6 +81,13 @@ class CorpusStats:
         )
 
 
+class _DocumentCounts(NamedTuple):
+    document_id: str | None
+    word_count: int
+    sentence_count: int
+    character_count: int
+
+
 class CorpusAnalyzer:
     """Analyzer for text corpora with statistical and diversity metrics.
 
@@ -93,9 +100,8 @@ class CorpusAnalyzer:
 
     def __init__(self, *, top_n_terms: int = 20):
         self.top_n_terms = top_n_terms
-        self._documents: list[dict[str, Any]] = []
-        self._term_counter = Counter()
-        self._vocabulary: set[str] = set()
+        self._documents: list[_DocumentCounts] = []
+        self._term_counter: Counter[str] = Counter()
 
     def add_document(
         self,
@@ -116,12 +122,15 @@ class CorpusAnalyzer:
         """
         if not isinstance(text, str):
             raise CorpusError("Text must be a string")
+        try:
+            content_hash = self._hash_text(text)
+        except UnicodeEncodeError as exc:
+            raise CorpusError("Text must be encodable as UTF-8") from exc
 
         # Compute document statistics
         words = text.split()
         word_count = len(words)
-        sentences = self._split_sentences(text)
-        sentence_count = len(sentences)
+        sentence_count = len(self._split_sentences(text))
         char_count = len(text)
 
         # Update corpus-level tracking
@@ -129,19 +138,16 @@ class CorpusAnalyzer:
             normalized = word.lower().strip(".,!?;:'\"()[]{}")
             if normalized:
                 self._term_counter[normalized] += 1
-                self._vocabulary.add(normalized)
 
-        doc_stats = {
+        self._documents.append(_DocumentCounts(document_id, word_count, sentence_count, char_count))
+        return {
             "document_id": document_id,
             "word_count": word_count,
             "sentence_count": sentence_count,
             "character_count": char_count,
             "metadata": metadata or {},
-            "content_hash": self._hash_text(text),
+            "content_hash": content_hash,
         }
-
-        self._documents.append(doc_stats)
-        return doc_stats
 
     @staticmethod
     def _hash_text(text: str) -> str:
@@ -165,21 +171,21 @@ class CorpusAnalyzer:
         if not self._documents:
             return CorpusStats()
 
-        doc_lengths = [d["word_count"] for d in self._documents]
+        doc_lengths = [document.word_count for document in self._documents]
         total_words = sum(doc_lengths)
-        total_sentences = sum(d["sentence_count"] for d in self._documents)
-        total_chars = sum(d["character_count"] for d in self._documents)
+        total_sentences = sum(document.sentence_count for document in self._documents)
+        total_chars = sum(document.character_count for document in self._documents)
 
         # Vocabulary metrics
         total_terms = sum(self._term_counter.values())
         hapax_count = sum(1 for c in self._term_counter.values() if c == 1)
-        vocabulary_size = len(self._vocabulary)
+        vocabulary_size = len(self._term_counter)
         type_token_ratio = vocabulary_size / total_terms if total_terms > 0 else 0.0
         hapax_ratio = hapax_count / vocabulary_size if vocabulary_size > 0 else 0.0
 
         # Document length statistics
-        mean_length = statistics.mean(doc_lengths) if doc_lengths else 0.0
-        median_length = statistics.median(doc_lengths) if doc_lengths else 0.0
+        mean_length = statistics.mean(doc_lengths)
+        median_length = statistics.median(doc_lengths)
         stdev_length = statistics.stdev(doc_lengths) if len(doc_lengths) > 1 else 0.0
 
         # Sentence statistics
@@ -222,7 +228,7 @@ class CorpusAnalyzer:
         if not self._documents:
             return []
 
-        doc_lengths = [d["word_count"] for d in self._documents]
+        doc_lengths = [document.word_count for document in self._documents]
         outliers = []
 
         if method == "iqr":
@@ -236,13 +242,13 @@ class CorpusAnalyzer:
             lower_bound = q1 - threshold * iqr
             upper_bound = q3 + threshold * iqr
 
-            for i, d in enumerate(self._documents):
-                if doc_lengths[i] < lower_bound or doc_lengths[i] > upper_bound:
+            for document in self._documents:
+                if document.word_count < lower_bound or document.word_count > upper_bound:
                     outliers.append(
                         {
-                            "document_id": d["document_id"],
-                            "word_count": doc_lengths[i],
-                            "outlier_type": "low" if doc_lengths[i] < lower_bound else "high",
+                            "document_id": document.document_id,
+                            "word_count": document.word_count,
+                            "outlier_type": "low" if document.word_count < lower_bound else "high",
                             "bounds": (lower_bound, upper_bound),
                         }
                     )
@@ -255,13 +261,13 @@ class CorpusAnalyzer:
             if stdev == 0:
                 return []
 
-            for i, d in enumerate(self._documents):
-                z = (doc_lengths[i] - mean) / stdev
+            for document in self._documents:
+                z = (document.word_count - mean) / stdev
                 if abs(z) > threshold:
                     outliers.append(
                         {
-                            "document_id": d["document_id"],
-                            "word_count": doc_lengths[i],
+                            "document_id": document.document_id,
+                            "word_count": document.word_count,
                             "zscore": z,
                             "outlier_type": "low" if z < 0 else "high",
                         }
@@ -278,7 +284,7 @@ class CorpusAnalyzer:
 
     def get_vocabulary(self) -> set[str]:
         """Get the corpus vocabulary."""
-        return set(self._vocabulary)
+        return set(self._term_counter)
 
     def document_count(self) -> int:
         """Get the number of documents in the corpus."""
@@ -288,14 +294,15 @@ class CorpusAnalyzer:
         """Clear all documents and reset state."""
         self._documents.clear()
         self._term_counter.clear()
-        self._vocabulary.clear()
 
 
 def load_corpus_from_jsonl(path: str, analyzer: CorpusAnalyzer) -> None:
     """Load a corpus from a JSONL file.
 
     Expected format: one JSON object per line with 'text' field.
+    Documents are added only after the entire file has been read successfully.
     """
+    pending = CorpusAnalyzer()
     with open(path, encoding="utf-8") as f:
         for line_num, line in enumerate(f, 1):
             if not line.strip():
@@ -304,16 +311,20 @@ def load_corpus_from_jsonl(path: str, analyzer: CorpusAnalyzer) -> None:
                 row = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise CorpusError(f"Line {line_num}: invalid JSON") from exc
+            if not isinstance(row, dict):
+                raise CorpusError(f"Line {line_num}: expected a JSON object")
 
             text = row.get("text")
             if text is None:
                 raise CorpusError(f"Line {line_num}: missing 'text' field")
 
-            analyzer.add_document(
-                text,
-                document_id=row.get("id", f"doc_{line_num}"),
-                metadata={k: v for k, v in row.items() if k != "text"},
-            )
+            try:
+                pending.add_document(text, document_id=row.get("id", f"doc_{line_num}"))
+            except CorpusError as exc:
+                raise CorpusError(f"Line {line_num}: {exc}") from exc
+
+    analyzer._documents.extend(pending._documents)
+    analyzer._term_counter.update(pending._term_counter)
 
 
 def save_stats_to_json(stats: CorpusStats, path: str) -> None:

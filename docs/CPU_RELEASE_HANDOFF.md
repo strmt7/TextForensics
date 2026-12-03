@@ -168,6 +168,16 @@ wrong class. The verifier reports a mismatch for inconsistent labels or
 counts. A separate detector rerun checks the actual verdicts.
 [Native benchmark verification](CALIBRATION.md#35-measuring-detector-native-decisions)
 
+The corpus analyzer now imports a JSONL file only once every row has
+loaded. Failed imports can be corrected and retried without counting
+the readable prefix twice. Returned per-document statistics are independent
+of the internal aggregates. A differential check of 500 generated corpora
+preserved aggregate counts, vocabulary and both outlier methods. In a separate
+20,000-document CPython 3.12 fixture, peak Python allocations fell from
+13.74 MB to 4.09 MB. The analyzer retains compact document counts and derives
+the vocabulary from its term counter.
+[Corpus regression tests](../tests/test_corpus_analyzer.py)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.
@@ -829,6 +839,34 @@ records the current gaps in qualified sample counts and confidence intervals.
    measured artifact, reproducible command, supported slices and limits.
 
 [Exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm) · [Named schema and replay commands](OPERATIONS.md#replay-with-a-local-evidence-registry)
+
+##### Planning a powered evaluation
+
+For example, consider four domains and two simultaneous claims per domain.
+Allocate a one-sided error probability of `0.05 / 8` to each bound. In each
+domain test a human FPR ceiling of 1% and edited recall floor of 50%.
+For sample size `n` and `k` human flags, invert the exact test using
+`binom.cdf(k, n, 0.01) <= 0.05 / 8`. For `r` flagged edited samples, use
+`binom.sf(r - 1, n, 0.50) <= 0.05 / 8`. Count one independent observation
+per source in each class. Include abstentions in the denominator, and record
+failed attempts and a coverage requirement in the prospective analysis plan.
+
+| Outcome | Sources in one domain | Passing event count | Probability of passing under the stated alternative |
+|---|---:|---|---:|
+| Human FPR | 505 | Zero flags | 36.4% if true FPR is 0.2% |
+| Human FPR | 1,500 | At most 5 flags | 91.6% if true FPR is 0.2% |
+| Human FPR | 2,000 | At most 9 flags | 99.2% if true FPR is 0.2% |
+| Edited recall | 300 | At least 173 flags | 81.2% if true recall is 60% |
+| Edited recall | 500 | At least 279 flags | 97.5% if true recall is 60% |
+
+The probabilities describe the design under illustrative true rates. Report
+them separately from measured detector performance and from the joint
+probability of passing all domains. Choose planning alternatives justified by
+development results, and include any additional formal coverage bound in the
+error allocation before recalculating sample sizes. The counts apply under
+the binomial sampling model. A matched analysis that targets changes on the
+same sources needs its own decision rule and uncertainty estimate.
+[NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm) · [SciPy binomial distribution](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binom.html)
 
 ### 5. Use one verified installed artifact in the release inputs
 
