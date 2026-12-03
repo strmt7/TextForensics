@@ -113,7 +113,6 @@ import json
 import math
 import os
 import re
-import subprocess
 import tempfile
 import uuid
 from collections.abc import Mapping, Sequence
@@ -124,6 +123,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .execution_policy import CancellationToken, ExecutionPolicy
 
+from ._build_info import _get_source_commit, get_build_info
 from .atomic_io import atomic_write_bytes, file_lock
 from .datasets import default_cache_dir
 from .execution_policy import CompletenessAccounting
@@ -301,20 +301,20 @@ def default_probe_runs_dir(*, corpus_version: str = "1.0.0") -> Path:
 
 
 def git_code_sha(*, repo_root: Path | None = None) -> str:
-    """Best-effort git SHA for the code that produced a run, else ``unknown``."""
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=str(repo_root) if repo_root is not None else None,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return "unknown"
-    sha = (result.stdout or "").strip()
-    return sha if len(sha) == 40 and all(c in "0123456789abcdef" for c in sha) else "unknown"
+    """Return a verified source revision, or ``unknown``.
+
+    By default the identity belongs to the loaded package, independent of
+    the caller's working directory. An explicit root must be a checkout
+    of the TextForensics source.
+    """
+    if repo_root is None:
+        build = get_build_info()
+        sha, verified = build.get("source_commit"), build.get("source_commit_verified")
+    else:
+        sha, verified = _get_source_commit(repo_root)
+    if verified is True and isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha):
+        return sha
+    return "unknown"
 
 
 # ---------------------------------------------------------------------------

@@ -16,8 +16,10 @@ from pathlib import Path
 import pytest
 
 from tests.test_validation_trustmap import make_record_dict, registry_of
+from textforensics import _build_info
 from textforensics.detectors import DetectorPrediction
 from textforensics.probe_runs import (
+    git_code_sha,
     perform_probe_run,
     summarize_longitudinal,
     validate_run_manifest,
@@ -190,11 +192,38 @@ def primitives():
     return _make_stub_primitives()
 
 
-def test_first_run_is_baseline_and_clean(tmp_path, primitives):
+@pytest.mark.parametrize(
+    ("revision", "verified", "expected"),
+    [
+        ("a" * 40, True, "a" * 40),
+        ("a" * 40, False, "unknown"),
+        ("a" * 40, "true", "unknown"),
+        ("g" * 40, True, "unknown"),
+        ("a" * 39, True, "unknown"),
+        (None, True, "unknown"),
+    ],
+)
+def test_probe_code_sha_uses_verified_build_identity(monkeypatch, revision, verified, expected):
+    monkeypatch.setitem(_build_info.BUILD_INFO, "source_commit", revision)
+    monkeypatch.setitem(_build_info.BUILD_INFO, "source_commit_verified", verified)
+    assert git_code_sha() == expected
+
+
+def test_probe_code_sha_checks_an_explicit_source_root(tmp_path, monkeypatch):
+    monkeypatch.setitem(_build_info.BUILD_INFO, "source_commit", "a" * 40)
+    monkeypatch.setitem(_build_info.BUILD_INFO, "source_commit_verified", True)
+    assert git_code_sha(repo_root=tmp_path) == "unknown"
+
+
+def test_first_run_is_baseline_and_clean(tmp_path, primitives, monkeypatch):
+    code_sha = "b" * 40
+    monkeypatch.setitem(_build_info.BUILD_INFO, "source_commit", code_sha)
+    monkeypatch.setitem(_build_info.BUILD_INFO, "source_commit_verified", True)
     manifest, texts, holdback = _build_corpus()
     detector = StubDetector()
     run = _run(manifest, texts, holdback, detector, tmp_path, primitives=primitives)
     validate_run_manifest(run)
+    assert run["code_sha"] == code_sha
     assert run["is_baseline"] is True
     assert run["baseline_run_id"] == run["run_id"]
     assert run["previous_run_id"] is None
@@ -206,7 +235,7 @@ def test_first_run_is_baseline_and_clean(tmp_path, primitives):
     assert run["metrics"]["worst_slice_fpr"]["fpr"] == 0.0
     # No raw text anywhere in the manifest.
     assert "lorem ipsum" not in json.dumps(run)
-    assert (tmp_path / f"run-{run['run_id']}.json").exists()
+    assert json.loads((tmp_path / f"run-{run['run_id']}.json").read_bytes())["code_sha"] == code_sha
 
 
 def test_two_clean_runs_give_two_consecutive_clean_full_runs(tmp_path, primitives):
