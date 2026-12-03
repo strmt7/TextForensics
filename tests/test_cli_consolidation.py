@@ -372,6 +372,21 @@ class TestReadBundle(unittest.TestCase):
             result = read_bundle(archive_path)
             self.assertEqual(result["schema"], bundle["schema"])
 
+    def test_read_archive_selects_the_case_after_fingerprint_metadata(self):
+        for suffix in ("zip", "tar.gz"):
+            with self.subTest(format=suffix), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                inputs = root / "case-files"
+                inputs.mkdir()
+                case_path, _ = self._sealed_case(inputs)
+                (inputs / "00-fingerprint.json").write_text(
+                    json.dumps({"schema": "textforensics.dataset-fingerprint/v1"}),
+                    encoding="utf-8",
+                )
+                archive_path = root / f"case.{suffix}"
+                pack_bundle(inputs, archive_path)
+                self.assertEqual(read_bundle(archive_path), read_bundle(case_path))
+
     def test_read_missing_file_raises(self):
         with self.assertRaises(FileNotFoundError):
             read_bundle("/nonexistent/bundle.json")
@@ -379,9 +394,10 @@ class TestReadBundle(unittest.TestCase):
     def test_read_non_bundle_json_raises(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "other.json"
-            path.write_text(json.dumps({"hello": "world"}), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                read_bundle(path)
+            for data in ({"hello": "world"}, {"schema": "textforensics.dataset-fingerprint/v1"}):
+                path.write_text(json.dumps(data), encoding="utf-8")
+                with self.subTest(data=data), self.assertRaises(ValueError):
+                    read_bundle(path)
 
     def test_read_malformed_json_raises(self):
         with tempfile.TemporaryDirectory() as tmp:

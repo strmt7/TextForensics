@@ -847,18 +847,21 @@ def list_bundle(bundle_path: str | Path) -> list[dict[str, Any]]:
 def _unwrap_bundle_dict(data: Any) -> dict[str, Any] | None:
     """Return the forensic-bundle dict inside *data*, or None.
 
-    Accepts a bare forensic bundle (a dict carrying ``schema``,
-    ``consensus``, ``trust_map`` or ``detector_results``) or a sealed case
-    file (a dict whose ``forensic_bundle`` member is a dict). Anything else
-    returns None, so callers can distinguish "not a bundle" from a bundle
-    that merely fails validation.
+    Accepts a case containing a ``forensic_bundle`` mapping or a bare report
+    identified by its forensic-bundle schema or core report fields.
     """
     if not isinstance(data, dict):
         return None
     inner = data.get("forensic_bundle")
     if isinstance(inner, dict):
         return inner
-    if any(key in data for key in ("schema", "consensus", "trust_map", "detector_results")):
+    schema = data.get("schema")
+    has_report_schema = isinstance(schema, str) and schema.startswith(
+        "textforensics.forensic-bundle/"
+    )
+    if has_report_schema or any(
+        key in data for key in ("consensus", "trust_map", "detector_results")
+    ):
         return data
     return None
 

@@ -46,6 +46,10 @@ Keep the archive and companion together when moving or verifying it.
 | `list_bundle` | Plain ZIP or tar.gz archive | Member names and sizes in archive order |
 | `read_bundle` | Report JSON, case JSON, or an archive containing one | The report mapping used by the consistency checker |
 
+When a directory archive contains multiple JSON members, `read_bundle`
+walks the archive in order and selects the first report or case. It
+skips auxiliary metadata such as dataset fingerprints.
+
 Archive verification and case verification answer different questions.
 Use case verification to check the case itself. Use archive verification
 to check the package against the companion manifest or a separately

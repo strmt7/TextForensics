@@ -1670,6 +1670,11 @@ input-error exit code and leaves the selected output unwritten. Stores
 with a non-list snapshot collection fail the same shape check.
 [Python snapshot example](PYTHON_API.md#compare-two-drift-snapshots)
 
+The archive reader now selects the case from archives that also contain
+a dataset fingerprint. In both formats, the CLI consistency result for
+a mixed archive matches directly checking the archived case.
+[Python archive operations](PYTHON_API.md#choose-a-verification-entry-point)
+
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style
 names. Of those definitions, 270 had no docstring. The package root
