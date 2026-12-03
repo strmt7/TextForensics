@@ -33,6 +33,12 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
+The December 3 runnable-docs revision passed 7,715 CPU tests and 8,703
+subtests with five Windows or optional-tool skips. Its 24 consecutive
+batches covered 7,720 collected items across 252 files, including all
+21 Python guide examples in that revision.
+[Verified runnable-docs revision](https://github.com/strmt7/TextForensics/commit/818fb79b5e3defa85e9db9f804e44d3d0d2dc5fc)
+
 The December 3 CSV score-metadata revision passed 7,692 CPU tests and
 8,703 subtests with five Windows or optional-tool skips. Its 24
 consecutive batches covered 7,697 collected items across 251 files.
@@ -1016,6 +1022,19 @@ It checks one matched interval and one missed interval. The executable
 syntax of the three modules matches the previous revision. The focused
 suites passed 86 tests and seven subtests.
 [Python sentence range example](PYTHON_API.md#compare-sentence-ranges-in-one-representation)
+
+The agreement calculation processes one text's verdict counts at a
+time. It matched the previous statistics and warnings exactly for
+2,000 generated matrices and a separate 30,000-text matrix that included
+abstentions. On the large matrix, median runtime over seven alternating
+runs was 0.09709 seconds before and 0.09388 seconds after the change.
+Peak additional Python allocations fell from 9.330 MiB to 0.001 MiB
+for the Fleiss calculation itself. Pairwise exports now copy their
+confusion counts. The two mutation proofs for the removed redundant
+branch were retired, and the remaining 137 consensus proofs were
+re-anchored. The agreement, example, and mutation suites passed 216
+tests and 8,141 subtests.
+[Python detector agreement example](PYTHON_API.md#inspect-detector-agreement-on-shared-texts)
 
 The typed-registry checkpoint `3b215f9` passed 7,486 CPU tests and
 8,666 subtests with five skips. On each supported Python version, 600

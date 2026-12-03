@@ -489,6 +489,37 @@ its window. Async callers can await `quick_health_check()` from
 `textforensics.diagnostics` to run the default filesystem and resource
 checks off the event loop.
 
+## Inspect detector agreement on shared texts
+
+Align each detector's verdicts to the same text order. A pair contributes
+only when both detectors gave a verdict for that text. Pairwise kappa
+uses the two detectors' observed category frequencies to estimate chance
+agreement. The multi-detector calculation uses pooled verdict frequencies
+and weights each usable text equally. With abstentions it can use a
+different number of ratings per text. Fleiss' original formulation
+uses an equal number of ratings per text.
+[Cohen's kappa](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html) · [Fleiss, 1971](https://doi.org/10.1037/h0031619)
+
+```python
+from textforensics.consensus import build_agreement_matrix
+
+agreement = build_agreement_matrix(
+    {
+        "adapter-a": ["human_like", "ai_like", None, "human_like"],
+        "adapter-b": ["human_like", "ai_like", "ai_like", "ai_like"],
+        "adapter-c": ["human_like", None, "ai_like", "human_like"],
+    }
+)
+first_pair = agreement.pairwise[0]
+assert first_pair.paired_n == 3
+assert first_pair.percent_agreement == 2 / 3
+assert agreement.fleiss_n_texts == 4
+```
+
+Interpret these values alongside the usable counts and the detector
+families' documented methods. A separate labeled evaluation is needed
+to measure accuracy or shared errors on human texts.
+
 ## Compare sentence ranges in one representation
 
 Keep the same preparation profile for the source, reference and

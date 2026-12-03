@@ -1,15 +1,12 @@
-"""Combine detector verdicts: family-balanced consensus and agreement statistics.
+"""Combine detector verdicts by declared family and summarize agreement.
 
-Family-balanced consensus groups predictions by detector family so three
-correlated classifiers do not count as three independent evidence families
-(AGENTS.md rule 13). A top-level probability is emitted only when the caller
-provides a separately calibrated ensemble probability and calibration ID
-(rule 3: detector-local calibration is not ensemble calibration).
+Each declared detector family contributes at most one categorical vote.
+A top-level probability requires a separately calibrated ensemble
+probability and calibration ID supplied by the caller.
 
-Agreement statistics (Cohen's kappa, Fleiss' kappa, percentage agreement,
-pairwise agreement matrix) quantify whether detectors behave as independent
-evidence families or as correlated instruments. They are diagnostic only:
-consensus above deliberately does not use them to weight votes.
+Agreement statistics summarize verdict sharing on the supplied cohort.
+Family assignments come from detector metadata. Evaluating statistical
+dependence and shared errors requires separate evidence.
 """
 
 from __future__ import annotations
@@ -37,6 +34,8 @@ __all__ = [
 
 @dataclass(slots=True)
 class FamilyVote:
+    """One declared family's verdict and the detectors that contributed."""
+
     family: str
     detector_count: int
     verdict: str
@@ -47,6 +46,8 @@ class FamilyVote:
 
 @dataclass(slots=True)
 class ConsensusResult:
+    """Categorical consensus and any separately supplied calibration."""
+
     verdict: str
     family_agreement: float | None
     independent_families: int
@@ -57,6 +58,7 @@ class ConsensusResult:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
+        """Serialize the result with independent family votes and warnings."""
         return asdict(self)
 
 
@@ -102,10 +104,22 @@ def family_balanced_consensus(
     ensemble_probability: float | None = None,
     ensemble_calibration_id: str | None = None,
 ) -> ConsensusResult:
-    """Build categorical consensus without pretending it is calibrated inference.
+    """Build categorical consensus from detector families.
 
-    A top-level probability is emitted only when the caller provides a separately
-    calibrated ensemble probability and a calibration identifier.
+    Args:
+        predictions: Predictions for one text, grouped by declared family.
+        ensemble_probability: Separately calibrated ensemble probability in
+            the closed unit interval. Supply its calibration ID as well.
+        ensemble_calibration_id: Identifier of the calibration for the
+            provided ensemble probability.
+
+    Returns:
+        Family votes, agreement, warnings, and the overall verdict.
+        Ties or fewer than two voting families produce an abstention.
+
+    Raises:
+        ValueError: The probability is outside its range or its companion
+            calibration field is missing.
     """
     if (ensemble_probability is None) != (ensemble_calibration_id is None):
         raise ValueError(
@@ -189,6 +203,7 @@ class PairwiseAgreement:
     confusion: dict[str, int]
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize pairwise statistics with a copy of the confusion counts."""
         return {
             "detector_a": self.detector_a,
             "detector_b": self.detector_b,
@@ -196,7 +211,7 @@ class PairwiseAgreement:
             "percent_agreement": self.percent_agreement,
             "cohens_kappa": self.cohens_kappa,
             "kappa_interpretation": self.kappa_interpretation,
-            "confusion": self.confusion,
+            "confusion": self.confusion.copy(),
         }
 
 
@@ -212,6 +227,7 @@ class AgreementMatrix:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the agreement matrix as an independent snapshot."""
         return {
             "detectors": list(self.detectors),
             "pairwise": [p.to_dict() for p in self.pairwise],
@@ -222,11 +238,12 @@ class AgreementMatrix:
         }
 
     def summary(self) -> dict[str, Any]:
-        """Compact summary with independence hint.
+        """Summarize the observed agreement across detector pairs.
 
-        A mean pairwise kappa above ~0.8 suggests the detector set is highly
-        correlated and should NOT be treated as independent evidence families
-        (AGENTS.md rule 13).
+        Returns:
+            Detector and pair counts, mean defined pairwise kappa, Fleiss'
+            kappa, and a threshold-based label for the mean pairwise kappa
+            under the historical ``independence_hint`` key.
         """
         valid_kappas = [p.cohens_kappa for p in self.pairwise if p.cohens_kappa is not None]
         mean_kappa = sum(valid_kappas) / len(valid_kappas) if valid_kappas else None
@@ -276,12 +293,18 @@ def percent_agreement(
     verdicts_a: Sequence[str | None],
     verdicts_b: Sequence[str | None],
 ) -> tuple[float, int]:
-    """Raw percentage agreement between two verdict sequences.
+    """Measure observed agreement between detectors.
 
-    Abstaining entries are excluded from both sides before comparison.
+    Args:
+        verdicts_a: First detector's verdicts in text order.
+        verdicts_b: Second detector's verdicts in the same order.
 
     Returns:
-        (agreement_fraction, paired_n)
+        Agreement as a fraction and the number of pairs with two verdicts.
+        An empty paired cohort returns zero for both values.
+
+    Raises:
+        ValueError: The sequences have different lengths.
     """
     if len(verdicts_a) != len(verdicts_b):
         raise ValueError("verdict sequences must have equal length")
@@ -304,14 +327,19 @@ def cohens_kappa(
     verdicts_a: Sequence[str | None],
     verdicts_b: Sequence[str | None],
 ) -> tuple[float | None, float, int, dict[str, int]]:
-    """Cohen's kappa between two raters over paired verdicts.
+    """Measure Cohen's kappa over paired detector verdicts.
 
-    kappa = (p_o - p_e) / (1 - p_e), where p_o is observed agreement and
-    p_e is agreement expected by chance from the marginal distributions.
+    Args:
+        verdicts_a: First detector's verdicts in text order.
+        verdicts_b: Second detector's verdicts in the same order.
 
     Returns:
-        (kappa or None if undefined, percent_agreement, paired_n, confusion)
-        kappa is None when paired_n == 0 or p_e == 1 (degenerate marginals).
+        Kappa, observed agreement fraction, paired count, and confusion
+        counts keyed by normalized verdict pairs. Kappa is None when no
+        pairs remain after abstentions or chance agreement is one.
+
+    Raises:
+        ValueError: The sequences have different lengths.
     """
     if len(verdicts_a) != len(verdicts_b):
         raise ValueError("verdict sequences must have equal length")
@@ -356,17 +384,23 @@ def cohens_kappa(
 def fleiss_kappa(
     verdict_matrix: Sequence[Sequence[str | None]],
 ) -> tuple[float | None, int, int, list[str]]:
-    """Fleiss' kappa across multiple raters over shared items.
+    """Measure multi-detector agreement with Fleiss' kappa.
 
     Args:
-        verdict_matrix: rows = texts, columns = detectors (raters).
-                        Abstain/None cells are excluded: items are only
-                        counted when at least 2 raters gave a verdict, and
-                        category counts use only non-abstaining raters.
+        verdict_matrix: Rectangular matrix with a row per text and a column
+            per detector. Retain texts with at least two usable verdicts.
 
     Returns:
-        (kappa or None, n_usable_items, n_raters, warnings)
-        kappa is None when fewer than 2 usable items or degenerate marginals.
+        Kappa, usable text count, detector column count, and warnings.
+        Kappa is None when fewer than two texts qualify or when chance
+        agreement is one.
+
+    Raises:
+        ValueError: Rows have different numbers of detector columns.
+
+    With abstentions, observed agreement averages the available verdicts'
+    agreement fractions per text. Expected agreement uses the pooled
+    verdicts of the retained texts.
     """
     warnings: list[str] = []
     if not verdict_matrix:
@@ -377,45 +411,32 @@ def fleiss_kappa(
         if len(row) != n_raters:
             raise ValueError(f"Row {i} has {len(row)} raters, expected {n_raters}")
 
-    # Build per-item category counts excluding abstentions
-    item_counts: list[Counter[str]] = []
+    n_items = 0
+    totals: Counter[str] = Counter()
+    p_bar_sum = 0.0
     for row in verdict_matrix:
         counts: Counter[str] = Counter()
         for v in row:
             if not _is_abstain(v):
                 counts[str(v).strip().lower()] += 1
-        item_counts.append(counts)
+        n_i = sum(counts.values())
+        if n_i < 2:
+            continue
+        n_items += 1
+        totals.update(counts)
+        agree_pairs = sum(cnt * (cnt - 1) for cnt in counts.values())
+        p_i = agree_pairs / (n_i * (n_i - 1))
+        p_bar_sum += p_i
 
-    # Usable items: at least 2 non-abstaining raters
-    usable = [c for c in item_counts if sum(c.values()) >= 2]
-    if len(usable) < 2:
+    if n_items < 2:
         warnings.append("fewer than 2 usable items with >=2 non-abstaining raters")
-        return None, len(usable), n_raters, warnings
-
-    n_items = len(usable)
-
-    # Global category totals and proportions
-    totals: Counter[str] = Counter()
-    for c in usable:
-        totals.update(c)
+        return None, n_items, n_raters, warnings
 
     total_ratings = sum(totals.values())
     categories = sorted(totals)
     p_j = {cat: totals[cat] / total_ratings for cat in categories}
-
-    # Observed per-item agreement: P_i = (sum_j n_ij(n_ij - 1)) / (n(n-1))
-    # where n = number of non-abstaining raters for that item.
-    p_bar_sum = 0.0
-    for c in usable:
-        n_i = sum(c.values())
-        if n_i < 2:
-            continue
-        agree_pairs = sum(cnt * (cnt - 1) for cnt in c.values())
-        p_i = agree_pairs / (n_i * (n_i - 1))
-        p_bar_sum += p_i
     p_bar = p_bar_sum / n_items
 
-    # Chance agreement
     p_e = sum(p**2 for p in p_j.values())
 
     if math.isclose(p_e, 1.0):
@@ -429,15 +450,18 @@ def fleiss_kappa(
 def build_agreement_matrix(
     detector_verdicts: dict[str, Sequence[str | None]],
 ) -> AgreementMatrix:
-    """Build a full agreement analysis across detectors.
+    """Measure pairwise and multi-detector agreement.
 
     Args:
-        detector_verdicts: mapping detector_id -> per-text verdict sequence.
-                           All sequences must have equal length (one slot per
-                           text, abstain/None allowed).
+        detector_verdicts: Detector IDs mapped to aligned verdict sequences
+            with one slot per text. Use an abstention or None for a missing
+            verdict.
 
     Returns:
-        AgreementMatrix with pairwise stats and Fleiss' kappa.
+        Pairwise statistics and Fleiss' kappa, with detector IDs sorted.
+
+    Raises:
+        ValueError: The detectors' verdict sequences have different lengths.
     """
     if not detector_verdicts:
         return AgreementMatrix(

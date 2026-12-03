@@ -184,6 +184,17 @@ class TestFleissKappa:
         assert kappa is None
         assert n_items == 0
 
+    def test_varying_usable_raters_preserve_text_weighting(self):
+        verdicts = [
+            ["ai", "ai", "ai"],
+            ["human", None, "abstain"],
+            ["ai", "human", None],
+            ["human", "human", None],
+        ]
+        kappa, n_items, n_raters, warnings = fleiss_kappa(verdicts)
+        assert kappa == pytest.approx(23 / 72)
+        assert (n_items, n_raters, warnings) == (3, 3, [])
+
     def test_insufficient_items(self):
         matrix = [["ai", "ai", "ai"]]
         kappa, n_items, n_raters, warns = fleiss_kappa(matrix)
@@ -235,6 +246,14 @@ class TestBuildAgreementMatrix:
         pair = matrix.pairwise[0]
         assert pair.paired_n == 2  # 2nd pair excluded (a abstained)
         assert pair.cohens_kappa == 1.0
+
+    def test_serialized_pairwise_confusion_is_independent(self):
+        matrix = build_agreement_matrix({"a": ["ai", "human"], "b": ["ai", "ai"]})
+        first = matrix.to_dict()
+        first["pairwise"][0]["confusion"]["human|ai"] = 0
+
+        assert matrix.pairwise[0].confusion["human|ai"] == 1
+        assert matrix.to_dict()["pairwise"][0]["confusion"]["human|ai"] == 1
 
     def test_warning_for_few_detectors(self):
         det_verdicts = {"a": ["ai", "human"]}
