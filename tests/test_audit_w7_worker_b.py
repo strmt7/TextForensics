@@ -19,12 +19,17 @@ make a green run mean executed work:
 """
 
 import importlib.util
+import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
+import pytest
 import yaml
 
 SCRIPTS_DIR = Path(__file__).parent.parent / "scripts"
@@ -324,6 +329,79 @@ def test_observatory_probe_run_records_its_status():
     body = "\n".join(_run_text(step) for step in job.get("steps") or [])
     assert "probe-status.json" in body
     assert "corpus" in body.lower()
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or shutil.which("bash") is None,
+    reason="GitHub Actions step uses POSIX paths and bash",
+)
+def test_observatory_resolves_probe_directories(tmp_path):
+    workflow = _load_workflows()["observatory.yml"]
+    job = workflow["jobs"]["scheduled-probe-run"]
+    step = next(s for s in job["steps"] if s.get("name") == "Prepare probe directories")
+    github_env = tmp_path / "github-env"
+    runs_dir = tmp_path / "persistent history"
+    env = {
+        **os.environ,
+        "PROBE_CORPUS_DIR": workflow["env"]["PROBE_CORPUS_DIR"],
+        "PROBE_RUNS_DIR": str(runs_dir),
+        "RUNNER_TEMP": str(tmp_path),
+        "GITHUB_ENV": str(github_env),
+    }
+    subprocess.run(["bash", "-e", "-c", _run_text(step)], env=env, check=True)
+    variables = dict(line.split("=", 1) for line in github_env.read_text().splitlines())
+    assert (
+        Path(variables["PROBE_CORPUS_DIR"])
+        == Path.home() / ".cache/textforensics/probe-corpus/1.0.0"
+    )
+    assert Path(variables["PROBE_RUNS_DIR"]) == runs_dir
+    assert (tmp_path / "textforensics-probe-output").is_dir()
+
+
+@pytest.mark.parametrize(
+    "available,event,schedule,outputs,status,code",
+    [
+        (True, "schedule", "0 3 1 1,4,7,10 *", 0, "fail", 1),
+        (True, "schedule", "0 3 1 1,4,7,10 *", 1, "pass", 0),
+        (True, "schedule", "0 3 1 2,3,5,6,8,9,11,12 *", 1, "fail", 1),
+        (True, "schedule", "0 3 1 2,3,5,6,8,9,11,12 *", 2, "pass", 0),
+        (True, "workflow_dispatch", "", 1, "pass", 0),
+        (False, "schedule", "0 3 1 1,4,7,10 *", 0, "skipped", 0),
+        (False, "workflow_dispatch", "", 0, "skipped", 1),
+    ],
+)
+def test_observatory_status_counts_only_current_job_outputs(
+    tmp_path, available, event, schedule, outputs, status, code
+):
+    job = _load_workflows()["observatory.yml"]["jobs"]["scheduled-probe-run"]
+    step = next(s for s in job["steps"] if s.get("name") == "Record probe-run status")
+    body = _run_text(step).split("\n", 1)[1].removesuffix("PY\n")
+    history = tmp_path / "history"
+    history.mkdir()
+    (history / "run-existing.json").write_text("{}", encoding="utf-8")
+    output = tmp_path / "textforensics-probe-output"
+    output.mkdir()
+    for index in range(outputs):
+        (output / f"run-{index}.json").write_text("{}", encoding="utf-8")
+    proc = subprocess.run(
+        [sys.executable, "-c", body],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "RUNNER_TEMP": str(tmp_path),
+            "PROBE_RUNS_DIR": str(history),
+            "CORPUS_AVAILABLE": str(available).lower(),
+            "EVENT_NAME": event,
+            "EVENT_SCHEDULE": schedule,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == code, proc.stderr
+    report = json.loads((tmp_path / "probe-status.json").read_text(encoding="utf-8"))
+    assert report["status"] == status
+    assert report["runs_produced"] == outputs
 
 
 def test_performance_benchmark_failure_exits_nonzero():

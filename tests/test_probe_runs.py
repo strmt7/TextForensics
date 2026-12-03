@@ -908,7 +908,9 @@ def test_build_run_manifest_rejects_bad_fingerprint():
 def test_run_manifest_round_trip(tmp_path):
     manifest = _manifest()
     saved = save_run(manifest, tmp_path)
-    assert saved.exists()
+    assert list(tmp_path.iterdir()) == [saved]
+    assert save_run(manifest, tmp_path) == saved
+    assert list(tmp_path.iterdir()) == [saved]
     loaded = load_run(saved)
     assert loaded == manifest
     assert load_run_history(tmp_path) == [manifest]

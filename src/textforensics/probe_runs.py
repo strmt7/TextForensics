@@ -124,7 +124,7 @@ if TYPE_CHECKING:
     from .execution_policy import CancellationToken, ExecutionPolicy
 
 from ._build_info import _get_source_commit, get_build_info
-from .atomic_io import atomic_write_bytes, file_lock
+from .atomic_io import atomic_write_bytes, file_lock, sync_directory
 from .datasets import default_cache_dir
 from .execution_policy import CompletenessAccounting
 from .probe_metrics import (
@@ -291,11 +291,13 @@ def _require_hex64(value: Any, field_name: str) -> str:
 
 
 def default_probe_runs_dir(*, corpus_version: str = "1.0.0") -> Path:
-    """Local run-history directory for one corpus version (never in the repo).
+    """Locate the default history for one frozen corpus version.
 
-    Sits next to the probe corpus itself (``~/.cache/textforensics/``):
-    corpus text lives under ``probe-corpus/<version>/``, run manifests
-    (IDs + hashes + metrics, no raw text) under ``probe-runs/<version>/``.
+    Args:
+        corpus_version: Version identifier from the corpus manifest.
+
+    Returns:
+        Local cache directory for this corpus's run manifests.
     """
     return default_cache_dir().parent / "probe-runs" / corpus_version
 
@@ -939,17 +941,28 @@ def compute_run_metrics(
     calibration_created_at: Mapping[str, str] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Compute the §7.6 per-run metrics (per slice + overall).
+    """Compute the measurements for the current probe run.
 
-    ``current_records`` are this run's snapshot records,
-    ``baseline_records`` the baseline run's (None for the baseline run
-    itself), ``previous_records`` the previous run's (None on the first
-    run). ``labels`` maps item_id -> 0 (human) / 1 (machine) / None
-    (mixed-origin: no binary label exists) and is read from the
-    holdback file only after scoring. ``slices`` maps
-    item_id -> slice name from the corpus manifest. Scores are native
-    detector scores; only ``calibrated_ai_probability`` (when the
-    detector emits it) feeds ECE/Brier. The return value is JSON-safe.
+    Args:
+        current_records: Observations collected for this run.
+        baseline_records: Observations from the comparable baseline, when
+            one exists.
+        previous_records: Observations from the preceding comparable run.
+        labels: Mapping of item IDs to human (0), machine (1), or
+            unlabeled mixed-origin (``None``), joined after scoring.
+        slices: Mapping of item IDs to the manifest's slice names.
+        detector_id: Identifier of the detector being measured.
+        primitives: Optional alternative implementation of the metric
+            functions.
+        calibration_created_at: Optional timestamps keyed by calibration ID.
+        now: Instant used to assess calibration age.
+
+    Returns:
+        JSON-compatible per-slice and overall measurements with coverage.
+        Probability metrics use the detector's calibrated values.
+
+    Raises:
+        ProbeRunError: Required identities or score contracts are invalid.
     """
     primitives = load_probe_metrics(primitives)
     detector_id = _require_nonempty_string(detector_id, "detector_id")
@@ -1943,31 +1956,26 @@ def summarize_longitudinal(
     detector_version: str,
     corpus_fingerprint: str,
 ) -> dict[str, Any]:
-    """Summarise U3 longitudinal evidence for one detector/version/corpus.
+    """Summarize the current comparable history for one detector.
 
-    The summary is computed by ONE chronological state machine over
-    the detector's full run history, most recent first (audit W4/S06):
-    chronology is evaluated BEFORE any filtering, so nothing that
-    breaks a streak is filtered out of sight first.
+    Provider, detector-version, and corpus changes reset the comparable
+    history. Complete ``full`` runs without Tier-1 or Tier-2 alerts count
+    toward support. An incomplete full run or either alert tier breaks the
+    streak. A partial run with such an alert also breaks the streak.
 
-    * The current evidence epoch is fixed by the most recent run at
-      the requested detector version + corpus fingerprint. An earlier
-      run with a different detector version, a different corpus
-      fingerprint, or a different provider identity ends the epoch:
-      the walk stops there, however clean the older runs were
-      (``v1 -> v2 -> v1`` is one clean v1 run, not two).
-    * A run counts toward the clean-full-run streak only when it is a
-      ``full``-scope run with no Tier-1/2 alert AND a verified
-      complete run (``completeness.support_eligible`` — audit W4/S01).
-      The first run that fails any of those stops the walk.
-    * A partial-scope run never counts, but a partial-scope run that
-      carries a Tier-1/2 alert DOES break the streak: a current breach
-      cannot disappear because its scope is partial.
-    * The watch is the most recent Tier-2 alert in the current epoch
-      that fewer than ``MIN_CLEAN_FULL_RUNS_FOR_TEMPORAL_SUPPORT``
-      clean full runs have followed — i.e. the watch expires once the
-      streak that re-establishes temporal support is rebuilt. A Tier-1
-      breach supersedes any older watch.
+    Args:
+        history: Run manifests, including records before identity changes.
+        detector_id: Identifier of the detector to assess.
+        detector_version: Expected current detector version.
+        corpus_fingerprint: Fingerprint of the current probe cohort.
+
+    Returns:
+        Temporal support, successive clean run IDs, any current watch, and
+        the condition that ended the history or streak.
+
+    Raises:
+        ProbeRunError: The history contains invalid timestamps or run IDs,
+            including a repeated run identity.
     """
     detector_runs = [run for run in history if run.get("detector_id") == detector_id]
     _check_unique_run_ids(detector_runs)
@@ -2563,14 +2571,24 @@ def validate_run_manifest(manifest: Mapping[str, Any]) -> None:
 
 
 def save_run(run: Mapping[str, Any], directory: str | Path) -> Path:
-    """Atomically write one run manifest to the run-history directory.
+    """Publish one immutable run manifest in the history directory.
 
-    Append-only (S20): a run_id is an immutable identity. Saving a
-    different manifest under an existing run_id is refused — the old
-    file is left untouched. Saving the exact same bytes again is
-    idempotent. Concurrent duplicate saves are safe: the file is
-    published with an exclusive hard link, so at most one writer can
-    claim the name.
+    The publisher claims the filename with an exclusive hard link. A retry
+    with identical bytes returns the same file. The temporary name is
+    removed after the attempt and the new directory entry is synchronized
+    where the filesystem supports it.
+
+    Args:
+        run: Versioned run manifest to publish.
+        directory: History directory, created if needed.
+
+    Returns:
+        Path to the published run manifest.
+
+    Raises:
+        ProbeRunError: The manifest is invalid or its identity is already
+            used by an unreadable or different file.
+        OSError: Staging or publication failed.
     """
     validate_run_manifest(run)
     target_dir = Path(directory)
@@ -2609,16 +2627,27 @@ def save_run(run: Mapping[str, Any], directory: str | Path) -> Path:
                 "different content; run history is append-only and a run "
                 "is never overwritten. Record a correction as a new run."
             ) from None
-        temp_path = None
     finally:
         if temp_path is not None:
-            with contextlib.suppress(FileNotFoundError):
+            with contextlib.suppress(OSError):
                 os.unlink(temp_path)
+    sync_directory(target_dir)
     return target
 
 
 def load_run(path: str | Path) -> dict[str, Any]:
-    """Load and validate one run manifest file."""
+    """Load a run manifest and check its serialized contract.
+
+    Args:
+        path: UTF-8 JSON file containing the run.
+
+    Returns:
+        Validated run manifest.
+
+    Raises:
+        OSError: The source could not be read.
+        ProbeRunError: The JSON or run contract is invalid.
+    """
     # S10: strict parse — a NaN/Infinity token or an overflowing
     # literal (1e999) in a run file is rejected, not loaded.
     try:
@@ -2641,11 +2670,18 @@ def _check_unique_run_ids(runs: Sequence[Mapping[str, Any]]) -> None:
 
 
 def load_run_history(directory: str | Path) -> list[dict[str, Any]]:
-    """Load all run manifests in a directory, oldest first.
+    """Read and order the saved runs for a history directory.
 
-    Ordering is by parsed UTC instant, not by raw ISO string (S20).
-    A duplicate run_id is a corrupt history — run identities are
-    immutable and append-only — and fails closed.
+    Args:
+        directory: Directory containing ``run-*.json`` manifests.
+
+    Returns:
+        Validated runs ordered by UTC instant, oldest first. A missing
+        directory gives an empty list.
+
+    Raises:
+        OSError: A history entry could not be read.
+        ProbeRunError: A run is invalid or repeats an earlier run ID.
     """
     target_dir = Path(directory)
     if not target_dir.is_dir():
@@ -2673,41 +2709,41 @@ def perform_probe_run(
     execution_policy: ExecutionPolicy | None = None,
     cancellation: CancellationToken | None = None,
 ) -> dict[str, Any]:
-    """Run one U3 probe run end to end and return its run manifest.
+    """Score a frozen probe cohort and build its longitudinal record.
 
-    ``manifest`` is a ``textforensics.probe-corpus/v1`` manifest dict
-    (``version``, ``items_sha256``, ``items`` with ``item_id`` /
-    ``slice`` / ``content_sha256``). ``texts`` maps item_id -> text.
-    ``holdback_loader`` is a zero-argument callable returning the
-    holdback mapping item_id -> entry dict with a ``label`` key
-    (0 human / 1 machine / None mixed-origin). It is invoked **only
-    after scoring completes**: the labels must never influence which
-    items are scored or how they are scored. ``detector`` is a
-    detector object (``detector_id`` / ``detector_version``) from the
-    detector registry. ``registry_path`` is the U1 validation
-    registry; it is required whenever a Tier-1 alert fires (demotion
-    writes there) unless ``dry_run`` is set.
+    A live run can update the registry and save a manifest. Those writes
+    share a transaction that restores the previous registry when the run
+    cannot be saved. A supported clean full run can clear demotions from
+    this observatory. A cancelled run cannot write a manifest or demotion.
 
-    ``execution_policy`` / ``cancellation`` are the W1 stop channel:
-    the canonical emergency stop (and cooperative cancellation) is
-    checked before scoring, after scoring, and before any registry
-    mutation or save. A stop raises :class:`EmergencyStopError` —
-    terminal, never converted into an ordinary failure or a
-    clean-run record — and nothing is demoted or saved.
+    Args:
+        manifest: Frozen corpus identity and item metadata.
+        texts: Exact probe text keyed by manifest item ID.
+        holdback_loader: Callback returning labels and metadata by item ID.
+            The runner calls it after scoring.
+        detector: Detector adapter to measure.
+        scope: Full corpus, monthly subset, or event-driven full run.
+        runs_dir: Directory for comparison history and publication.
+        registry_path: Validation registry to update. A live Tier-1
+            demotion requires this path.
+        corpus_manifest_sha256: Optional digest of the original manifest
+            file bytes.
+        dry_run: Compute the manifest without adding history or changing
+            the registry.
+        allow_remote: Permit configured remote detector execution when true.
+        primitives: Optional alternative implementation of the metric
+            functions.
+        run_at: Run instant, defaulting to current UTC time.
+        execution_policy: Optional execution limits for detector calls.
+        cancellation: Optional caller-provided stop token.
 
-    The run is saved to ``runs_dir`` (default
-    :func:`default_probe_runs_dir`) unless ``dry_run``. A Tier-1
-    alert applies demotions to the registry; a clean, genuinely
-    complete full run clears U3 demotions for this detector — an
-    incomplete run never clears them, never becomes a baseline, and
-    never advances temporal support (audit W4/S01). The returned
-    manifest is the exact dict that was saved (or would have been
-    saved, dry-run).
+    Returns:
+        The manifest saved by a live run or previewed by a dry run.
 
-    Registry mutation, manifest construction, and run save commit as
-    one transaction (audit W5 item 4): any failure in that block
-    restores the registry to its entry bytes, so a failed save never
-    leaves a demotion/clearing whose cited run does not exist.
+    Raises:
+        ProbeRunError: The corpus, detector, run configuration, or history
+            cannot support the requested operation.
+        OSError: An input or output file could not be accessed.
     """
     from .execution_policy import assert_execution_allowed
     from .observatory import DriftObservatory

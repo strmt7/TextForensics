@@ -1,10 +1,9 @@
 # Probe corpus v1.0.0
 
-The frozen probe corpus for the U3 drift observatory: the labelled,
-frozen anchor set the observatory re-runs on its cadence. Built
-2026-11-07 by `scripts/build_probe_corpus.py` (see
-`~/workspace/goals/textforensics-complete-revamp/hidden_files/phase3-u3-corpus.md`
-for the full build report).
+This is the frozen comparison cohort for longitudinal detector
+measurements. The build on 2026-11-07 recorded its sources, sampling
+rules, and item fingerprints in the committed manifest.
+[Corpus builder](../../scripts/build_probe_corpus.py) · [Observatory operator guide](../OBSERVATORY.md)
 
 ## What is committed here
 
@@ -72,8 +71,8 @@ short-text regime.
 
 Current as of **2026-11-07**: deepseek-v3, gemini-2.5-flash, gpt-4o,
 qwen-max (DetectRL-X Binary file models, verified live 2026-11-07).
-Re-checked monthly via the U3 cadence; a fixed list is a staleness
-bug by construction.
+The monthly current-generator scope measures this frozen subset. A
+corpus refresh requires its own version and source records.
 
 ## Licences
 
@@ -110,6 +109,6 @@ The manifest is append-only versioned: any change produces a new
 version (`v1.1.0`, …), never an in-place edit of this file. The
 module `src/textforensics/probe_corpus.py` implements the manifest,
 holdback, transforms and verification; `src/textforensics/probe_metrics.py`
-holds the pure per-run metric functions (§7.6 metrics 1–7) used by
-the observatory runs. Alerting, demotion and cadence are the full U3
-coordinator's work (after U2 lands) and are not in this corpus half.
+implements the per-run metrics. The installed probe runner uses the
+frozen cohort for scoped and full runs. Follow the [observatory guide](../OBSERVATORY.md#cli-reference)
+for alerting, registry updates, and scheduling.

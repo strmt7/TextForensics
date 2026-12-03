@@ -1695,7 +1695,9 @@ The detector pass documents 19 protocol, discovery, execution, and
 serialization contracts. The Python guide executes the built-in adapter
 and shows how to handle the returned prediction or failure. It keeps
 this operation separate from attaching the Trust Map and validation
-evidence in a forensic report.
+evidence in a forensic report. The exact CPU suite passed 7,623 tests and
+8,751 subtests with five skips. All six installations ran the seven examples.
+[Detector revision](https://github.com/strmt7/TextForensics/commit/b67cd17aaa445fb70a2c015775d9a7fdaf730992)
 [Local detector example](PYTHON_API.md#run-one-local-detector)
 
 The explanation and consistency pass documents 16 public contracts. It
@@ -1719,6 +1721,18 @@ The Python example compares the streamed and one-shot encodings. An audit
 of relative links and anchors covered the active top-level Markdown guides
 and corrected two GitHub heading links in this handoff.
 [Artifact codec example](PYTHON_API.md#encode-and-inspect-an-interchange-artifact)
+
+The observatory pass documents seven probe-run API contracts and revises
+its operator and corpus guides. Publication keeps the immutable history
+entry, removes its temporary hard-link name, and attempts a directory
+flush. The scheduler resolves home-relative paths and counts only the
+current job's exports. Tests distinguish a skipped scheduled run from a
+failed dispatch and check monthly completeness. An installed replay uses
+both bundled snapshots and a 400-item synthetic frozen corpus to cover a
+full run, dry run, both monthly scopes, and historical status. The focused
+suite passed 373 tests and 8,171 subtests. The workflow passed actionlint
+1.7.12. All 643 probe-run mutation entries re-validated at their live sites.
+[Observatory](OBSERVATORY.md) · [Frozen corpus maintenance](probe-corpus/README.md) · [Workflow reference](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
 
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style

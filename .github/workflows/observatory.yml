@@ -118,6 +118,12 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements-hashed.txt
           python -m pip install --no-deps -e ".[dev]"
+      - name: Prepare probe directories
+        run: |
+          printf 'PROBE_CORPUS_DIR=%s\nPROBE_RUNS_DIR=%s\n' \
+            "${PROBE_CORPUS_DIR/#\~\//$HOME/}" \
+            "${PROBE_RUNS_DIR/#\~\//$HOME/}" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/textforensics-probe-output"
       - name: Check probe corpus availability
         id: corpus
         run: |
@@ -143,6 +149,7 @@ jobs:
             --holdback "$PROBE_CORPUS_DIR/holdback.jsonl" \
             --scope monthly-attacked \
             --runs-dir "$PROBE_RUNS_DIR" \
+            --output "$RUNNER_TEMP/textforensics-probe-output/run-monthly-attacked.json" \
             --fail-on-tier1
       - name: Monthly current-generator slice
         if: >-
@@ -155,6 +162,7 @@ jobs:
             --holdback "$PROBE_CORPUS_DIR/holdback.jsonl" \
             --scope monthly-current-generator \
             --runs-dir "$PROBE_RUNS_DIR" \
+            --output "$RUNNER_TEMP/textforensics-probe-output/run-monthly-current-generator.json" \
             --fail-on-tier1
       - name: Quarterly full run
         if: >-
@@ -167,6 +175,7 @@ jobs:
             --holdback "$PROBE_CORPUS_DIR/holdback.jsonl" \
             --scope full \
             --runs-dir "$PROBE_RUNS_DIR" \
+            --output "$RUNNER_TEMP/textforensics-probe-output/run-full.json" \
             --fail-on-tier1
       - name: Dispatched run
         if: >-
@@ -179,73 +188,56 @@ jobs:
             --holdback "$PROBE_CORPUS_DIR/holdback.jsonl" \
             --scope "${{ inputs.scope }}" \
             --runs-dir "$PROBE_RUNS_DIR" \
+            --output "$RUNNER_TEMP/textforensics-probe-output/run-dispatched.json" \
             ${{ inputs.fail_on_tier1 && '--fail-on-tier1' || '' }}
       - name: Upload run manifests
-        if: steps.corpus.outputs.available == 'true'
+        if: always() && steps.corpus.outputs.available == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: probe-runs-${{ github.run_id }}
-          path: ${{ env.PROBE_RUNS_DIR }}/run-*.json
-          # ENG-07: when the corpus is available a probe run must have
-          # produced manifests; a missing manifest fails the upload
-          # instead of warning.
+          path: ${{ runner.temp }}/textforensics-probe-output/run-*.json
           if-no-files-found: error
           retention-days: 90
 
       - name: Record probe-run status
-        # ENG-07: the job used to go green with no record at all when
-        # the corpus was absent (the normal case on a GitHub-hosted
-        # runner) — indistinguishable from a probe that ran. This step
-        # always writes a machine-readable status file distinguishing
-        # 'pass' (probe ran, manifests produced) from 'skipped'
-        # (corpus absent, nothing ran).
         if: always()
         env:
           CORPUS_AVAILABLE: ${{ steps.corpus.outputs.available }}
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: |
           python - <<'PY'
           import json
           import os
           from pathlib import Path
 
-          available = os.environ.get("CORPUS_AVAILABLE", "false") == "true"
-          runs_dir = Path(os.environ["PROBE_RUNS_DIR"])
-          runs = sorted(p.name for p in runs_dir.glob("run-*.json")) if runs_dir.exists() else []
+          available = os.environ.get("CORPUS_AVAILABLE") == "true"
+          event = os.environ.get("EVENT_NAME", "")
+          schedule = os.environ.get("EVENT_SCHEDULE", "")
+          output = Path(os.environ["RUNNER_TEMP"]) / "textforensics-probe-output"
+          runs = sorted(output.glob("run-*.json"))
+          expected = 2 if schedule == "0 3 1 2,3,5,6,8,9,11,12 *" else 1
           if available:
-              status = "pass" if runs else "fail"
-              reason = (
-                  f"probe ran; {len(runs)} run manifest(s) produced"
-                  if runs
-                  else "corpus available but no run manifest was produced"
-              )
+              status = "pass" if len(runs) == expected else "fail"
+              reason = f"wrote {len(runs)} of {expected} expected run manifests for this job"
           else:
               status = "skipped"
-              reason = (
-                  "probe corpus not available on this runner; real probe runs "
-                  "execute on the corpus host (see docs/OBSERVATORY.md)"
-              )
+              reason = "probe corpus unavailable; see docs/OBSERVATORY.md"
           record = {
               "schema": "textforensics.probe-status/v1",
               "sha": os.environ.get("GITHUB_SHA", ""),
-              "event": os.environ.get("EVENT_NAME", ""),
+              "event": event,
               "corpus_available": available,
               "status": status,
               "runs_produced": len(runs),
               "reason": reason,
           }
-          Path("probe-status.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-          print(json.dumps(record, indent=2))
+          text = json.dumps(record, indent=2)
+          Path("probe-status.json").write_text(text + "\n", encoding="utf-8")
+          print(text)
+          if status == "fail" or (not available and event == "workflow_dispatch"):
+              raise SystemExit(1)
           PY
-          # A dispatched run is an explicit operator request: corpus
-          # absent means the requested work did not happen, so the job
-          # fails instead of going green with a skipped status. A
-          # scheduled run on a runner without the corpus is the
-          # documented no-op (the corpus host runs the real probe).
-          if [ "${{ steps.corpus.outputs.available }}" != "true" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "::error::Dispatched probe run requested but the probe corpus is not available on this runner; no probe work executed."
-            exit 1
-          fi
 
       - name: Upload probe-run status
         if: always()
