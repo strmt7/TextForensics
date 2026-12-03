@@ -2540,27 +2540,44 @@ class DetectorHealthMonitor:
         Raises:
             ValueError: The measurement or timestamp is invalid.
         """
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            raise ValueError(f"metric {metric_name!r} value must be a number")
-        if not math.isfinite(value):
-            raise ValueError(f"metric {metric_name!r} value must be finite")
-        if metric_name == "latency_ms" and value < 0:
-            raise ValueError("latency_ms must be non-negative")
-        observed_at = self._observation_time(timestamp)
-        metric = HealthMetric(
-            name=metric_name,
-            value=value,
-            unit=unit,
-            timestamp=observed_at.isoformat(),
-            detector_id=detector_id,
-            metadata=metadata or {},
+        self._record_measurements(
+            detector_id, [(metric_name, value, unit)], timestamp=timestamp, metadata=metadata
         )
 
-        self._metrics[detector_id][metric_name].append(metric)
-        if len(self._metrics[detector_id][metric_name]) > self.max_history:
-            self._metrics[detector_id][metric_name].popleft()
+    def _record_measurements(
+        self,
+        detector_id: str,
+        measurements: Sequence[tuple[str, float, str]],
+        *,
+        timestamp: str | datetime | None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        for metric_name, value, _ in measurements:
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                raise ValueError(f"metric {metric_name!r} value must be a number")
+            if not math.isfinite(value):
+                raise ValueError(f"metric {metric_name!r} value must be finite")
+            if metric_name == "latency_ms" and value < 0:
+                raise ValueError("latency_ms must be non-negative")
 
-        # Run health checks
+        observed_at = self._observation_time(timestamp).isoformat()
+        readings = [
+            HealthMetric(
+                name=metric_name,
+                value=value,
+                unit=unit,
+                timestamp=observed_at,
+                detector_id=detector_id,
+                metadata=metadata or {},
+            )
+            for metric_name, value, unit in measurements
+        ]
+        for reading in readings:
+            series = self._metrics[detector_id][reading.name]
+            series.append(reading)
+            if len(series) > self.max_history:
+                series.popleft()
+
         self._evaluate_health_checks(detector_id)
 
     def record_latency(
@@ -2569,6 +2586,13 @@ class DetectorHealthMonitor:
         latency_ms: float,
         timestamp: str | datetime | None = None,
     ) -> None:
+        """Record one latency measurement.
+
+        Args:
+            detector_id: Identifier for the measured detector.
+            latency_ms: Nonnegative latency in milliseconds.
+            timestamp: Observation time with the same rules as :meth:`record_metric`.
+        """
         self.record_metric(detector_id, "latency_ms", latency_ms, "ms", timestamp=timestamp)
 
     def record_error(
@@ -2577,9 +2601,13 @@ class DetectorHealthMonitor:
         is_error: bool,
         timestamp: str | datetime | None = None,
     ) -> None:
-        # Record the per-event error flag. The error_rate health check reads
-        # this series and derives its rate, so every event must be recorded —
-        # recording only on failure would make the series all-1.0.
+        """Record the outcome of one call for the error-rate check.
+
+        Args:
+            detector_id: Identifier for the measured detector.
+            is_error: Whether the call failed. Record success and failure alike.
+            timestamp: Observation time with the same rules as :meth:`record_metric`.
+        """
         self.record_metric(
             detector_id, "error", 1.0 if is_error else 0.0, "count", timestamp=timestamp
         )
@@ -2629,6 +2657,7 @@ class DetectorHealthMonitor:
 
     def _evaluate_health_checks(self, detector_id: str) -> None:
         self._ensure_detector_checks(detector_id)
+        emitted: list[HealthAlert] = []
 
         for check in self._health_checks[detector_id]:
             values = self._fresh_values(detector_id, check.source_metric)
@@ -2652,10 +2681,13 @@ class DetectorHealthMonitor:
                     active.difference_update({k for k in active if k[0] == check.name})
                     active.add(key)
                     self._append_alert(alert)
-                    if self.alert_callback:
-                        self.alert_callback(alert)
+                    emitted.append(alert)
             else:
                 active.difference_update({key for key in active if key[0] == check.name})
+
+        for alert in emitted:
+            if self.alert_callback:
+                self.alert_callback(alert)
 
     def get_report(self, detector_id: str) -> DetectorHealthReport:
         """Take a snapshot of a detector's operational health.
@@ -2760,6 +2792,15 @@ class DetectorHealthMonitor:
         ]
 
     def clear_alerts(self, detector_id: str | None = None) -> int:
+        """Clear retained alerts and active alert markers.
+
+        Args:
+            detector_id: Detector whose alerts to clear. An omitted or empty
+                identifier clears all detectors.
+
+        Returns:
+            Number of retained alerts removed.
+        """
         if detector_id:
             before = len(self._alerts)
             self._alerts = [a for a in self._alerts if a.detector_id != detector_id]
@@ -2790,26 +2831,70 @@ class HighLevelDetectorHealthMonitor:
         verdict: str | None = None,
         is_error: bool = False,
     ) -> None:
-        self.monitor.record_latency(detector_id, latency_ms)
+        """Record all measurements for one detector call before checking health.
+
+        Args:
+            detector_id: Identifier for the measured detector.
+            latency_ms: Nonnegative latency in milliseconds.
+            score: Optional finite score returned by the detector.
+            verdict: Optional adapter verdict accepted for caller compatibility.
+            is_error: Whether the call failed. Both outcomes count toward the
+                error rate.
+
+        Raises:
+            ValueError: A measurement is invalid. The result is discarded.
+
+        Alert callbacks run after the measurements and alerts have been
+        recorded. Callback exceptions propagate to the caller.
+        """
+        observed_at = datetime.now(UTC)
+        measurements = [("latency_ms", latency_ms, "ms")]
         if score is not None:
-            self.monitor.record_score(detector_id, score)
-        # Always record the per-event error flag: the error-rate health check
-        # derives its rate from this series, and recording only on failure
-        # would leave the series all-1.0 (100% error rate forever).
-        self.monitor.record_error(detector_id, is_error)
-        self.monitor.record_request(detector_id)
+            measurements.append(("score", score, "ratio"))
+        measurements.append(("error", 1.0 if is_error else 0.0, "count"))
+        measurements.append(("request_timestamp", observed_at.timestamp(), "timestamp"))
+        self.monitor._record_measurements(detector_id, measurements, timestamp=observed_at)
 
     def get_detector_health(self, detector_id: str) -> DetectorHealthReport:
+        """Read an operational health snapshot.
+
+        Args:
+            detector_id: Identifier for the detector to inspect.
+
+        Returns:
+            Current state, measurements, and retained alerts for the detector.
+        """
         return self.monitor.get_report(detector_id)
 
     def get_all_health(self) -> dict[str, DetectorHealthReport]:
+        """Read health snapshots for the detectors known to the monitor.
+
+        Returns:
+            A mapping from detector IDs to operational health reports.
+        """
         all_ids = set(self.monitor._metrics.keys()) | set(self.monitor._health_checks.keys())
         return {d: self.monitor.get_report(d) for d in all_ids}
 
     def get_alerts(self, since: datetime | None = None) -> list[HealthAlert]:
+        """Read retained alerts in emission order.
+
+        Args:
+            since: Inclusive alert time cutoff. Naive times are read as UTC.
+
+        Returns:
+            Alerts at or after the cutoff, or all alerts when it is omitted.
+        """
         return self.monitor.get_all_alerts(since)
 
     def check_detector_health(self, detector_id: str) -> tuple[HealthState, float]:
+        """Read the current operational health state and score.
+
+        Args:
+            detector_id: Identifier for the detector to assess.
+
+        Returns:
+            The state and operational health score, in that order.
+        """
         report = self.get_detector_health(detector_id)
         return report.overall_state, report.health_score
 
@@ -2818,7 +2903,15 @@ def create_health_monitor(
     max_history: int = 10000,
     alert_callback: Callable[[HealthAlert], None] | None = None,
 ) -> DetectorHealthMonitor:
-    """Create a detector health monitor."""
+    """Create a monitor for individual detector measurements.
+
+    Args:
+        max_history: Positive limit for each metric series and alert history.
+        alert_callback: Optional callback receiving each newly emitted alert.
+
+    Returns:
+        A new monitor with empty histories.
+    """
     return DetectorHealthMonitor(max_history=max_history, alert_callback=alert_callback)
 
 
@@ -2826,5 +2919,13 @@ def create_detector_health_monitor(
     max_history: int = 10000,
     alert_callback: Callable[[HealthAlert], None] | None = None,
 ) -> HighLevelDetectorHealthMonitor:
-    """Create a high-level detector health monitor."""
+    """Create a monitor that records complete detector results.
+
+    Args:
+        max_history: Positive limit for each metric series and alert history.
+        alert_callback: Optional callback receiving each newly emitted alert.
+
+    Returns:
+        A new result monitor with empty histories.
+    """
     return HighLevelDetectorHealthMonitor(max_history=max_history, alert_callback=alert_callback)

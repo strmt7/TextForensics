@@ -185,30 +185,21 @@ membership in the removed private report cache. The test now checks the
 public snapshot for an unobserved detector, and all 48 detector-health
 tests passed after the update.
 
-One remaining live health issue affects the high-level result recorder.
-It evaluates checks after each of four writes for a result with a score.
-In a synthetic call, the latency alert callback observed only the latency
-measurement. The eventual report also contained the score, error flag,
-and request observation.
+The result recorder validates the entire result first, stores its
+latency, available score, error flag, and request at one observation
+time, and then checks health once. Single-measurement APIs remain
+available. New alerts enter the bounded history before callbacks run.
+Regressions exercise a callback that reads the full result, rejection
+of a nonfinite score before ingestion, and a raising callback followed
+by another result at the same alert severity. The focused health, drift,
+and mutation suites passed 506 tests and 8,128 subtests.
 
-A local simulation deferred evaluation until the result's four writes
-completed. Across five interleaved runs of 256 results with a 128-point
-history, the median fell from 0.24624 to 0.05617 seconds. The final state
-and retained series lengths agreed in this synthetic workload. The
-simulation measures the cost of the repeated checks.
-
-1. Validate the measurements for one result and resolve its observation
-   time before updating retained history.
-2. Record its latency, available score, error flag, and request together.
-   Keep the single-measurement methods available for callers that supply
-   observations separately.
-3. Evaluate the checks once after the complete write. Exercise a callback
-   that reads the report and one that raises. Verify complete observations,
-   bounded history, and the correct alert transition sequence in both cases.
-4. Compare the resulting state, alert rates, and processing time on the
-   same recorded event history. Retain the distinction between operational
-   health and the validity of detector evidence.
-[High-level result recorder](../src/textforensics/observatory.py)
+On CPython 3.12.3, seven paired runs of 256 synthetic results with a
+128-point history took a median 0.21306 seconds before the change and
+0.05409 seconds after. Both implementations ended with the same health
+state, score, and retained series lengths in that workload. The change
+reduced health evaluations for each scored result from four to one.
+[Recording one result](OBSERVATORY.md#record-one-detector-result)
 
 ### Detector catalog and HTTP API
 
@@ -1962,26 +1953,26 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 310 local links and headings. The
+The active Markdown audit checked 312 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 404 tracked
-Python files with 277,144 lines. It also checked 121 JSON files, one JSONL
+Python files with 277,292 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 232 function contracts across the recorded
+The documentation work covers 242 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 66 have an explicit `Args` section. The remaining
 four are case sealing, case verification, and validation-record signature
 helpers. The wider inventory counted 958 public-named definitions across
-67 modules, including nested helpers, with 245 missing docstrings. The
-next review should start with the remaining live health and service
-methods, then the remaining record types and serializers in evidence and
-validation.
+67 modules, including nested helpers, with 237 missing docstrings. The
+result recorder and live health query methods now document their inputs
+and return values. Start the next pass with the remaining service methods,
+then the record types and serializers in evidence and validation.
 
 The capability-ledger and text-editing review documents 13 contracts,
 including date handling, effective-claim lookup, registration history,

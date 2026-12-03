@@ -177,6 +177,28 @@ sample until there are at least 20 measurements. The monitor marks health
 `unknown` when no check has enough fresh measurements. A `healthy` report
 can still list checks awaiting observations.
 
+### Record one detector result
+
+Use the result monitor when the latency, score, and call outcome come
+from the same detector invocation. It assigns one observation time to the
+available measurements and checks health after recording the result.
+
+```python
+from textforensics.observatory import create_detector_health_monitor
+
+monitor = create_detector_health_monitor(max_history=60)
+monitor.record_detector_result("example/local-review", 125.0, score=0.42)
+report = monitor.get_detector_health("example/local-review")
+assert report.metrics["error"][0].value == 0.0
+assert {series[0].timestamp for series in report.metrics.values()} == {report.last_updated}
+```
+
+Call `record_detector_result` on success and failure so the error rate
+includes all calls. Supply `is_error=True` for failures and omit `score`
+when unavailable. An optional alert callback can read the complete
+result and its retained alerts. If the callback raises, its exception
+reaches the caller after the monitoring history has been updated.
+
 ## Trust Map threading
 
 Pass the result of `probe_runs.summarize_longitudinal` as `longitudinal`

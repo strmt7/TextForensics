@@ -331,6 +331,11 @@ collects adapter identities and plugin-loading health in one discovery for
 the CLI, HTTP and browser routes, and MCP.
 [Live detector health](OBSERVATORY.md#monitor-live-detector-health) · [HTTP detector catalog](OPERATIONS.md#create-the-http-app-in-python)
 
+The high-level result monitor writes the measurements of one invocation
+with a shared timestamp, then evaluates the applicable checks and records
+alerts before calling the application callback.
+[Recording one result](OBSERVATORY.md#record-one-detector-result)
+
 ## 2. Data Flow
 
 ### 2.1 Primary Analysis Flow

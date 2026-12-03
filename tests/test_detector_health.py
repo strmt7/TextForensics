@@ -378,6 +378,53 @@ class TestDetectorHealthMonitor:
 class TestHighLevelDetectorHealthMonitor:
     """Tests for HighLevelDetectorHealthMonitor."""
 
+    def test_alert_callback_reads_a_complete_result(self):
+        reports = []
+
+        def capture(alert):
+            reports.append(monitor.get_detector_health(alert.detector_id))
+
+        monitor = create_detector_health_monitor(alert_callback=capture)
+        monitor.record_detector_result("d1", 10100.0, score=0.5)
+
+        first = reports[0]
+        assert set(first.metrics) == {"latency_ms", "score", "error", "request_timestamp"}
+        assert {items[0].timestamp for items in first.metrics.values()} == {first.last_updated}
+        assert first.metrics["error"][0].value == 0.0
+        assert (
+            first.metrics["request_timestamp"][0].value
+            == datetime.datetime.fromisoformat(first.last_updated).timestamp()
+        )
+
+    def test_invalid_result_preserves_the_existing_observations(self):
+        monitor = create_detector_health_monitor()
+        monitor.record_detector_result("d1", 10.0)
+        before = monitor.get_detector_health("d1").to_dict()
+
+        with pytest.raises(ValueError, match="metric 'score' value must be finite"):
+            monitor.record_detector_result("d1", 10100.0, score=float("nan"), is_error=True)
+
+        assert monitor.get_detector_health("d1").to_dict() == before
+
+    def test_callback_failure_leaves_the_result_and_alert_history_complete(self):
+        def fail(_alert):
+            raise RuntimeError("callback unavailable")
+
+        monitor = create_detector_health_monitor(alert_callback=fail)
+        with pytest.raises(RuntimeError, match="callback unavailable"):
+            monitor.record_detector_result("d1", 10100.0, score=0.5, is_error=True)
+
+        report = monitor.get_detector_health("d1")
+        assert set(report.metrics) == {"latency_ms", "score", "error", "request_timestamp"}
+        assert report.metrics["error"][0].value == 1.0
+        assert [alert.metric_name for alert in report.alerts] == [
+            "latency_ms",
+            "error_rate",
+            "throughput_rps",
+        ]
+        monitor.record_detector_result("d1", 10100.0, score=0.5, is_error=True)
+        assert monitor.get_alerts() == report.alerts
+
     def test_record_detector_result_records_both_success_and_failure(self):
         h = create_detector_health_monitor()
         h.record_detector_result("dx", 100.0, score=0.5, is_error=False)
