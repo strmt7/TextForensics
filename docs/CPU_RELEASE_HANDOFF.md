@@ -38,7 +38,23 @@ registry test step. The claims check passed all 33 claims. Hosted CI
 for the December 3 terminal-report revision was queued at the last check.
 [Current matrix evidence](evidence/runs/EV-20261203-doc-ci-registry-matrix.json) · [Hosted terminal revision CI](https://github.com/strmt7/TextForensics/actions/runs/47210248458)
 
+Hosted CI, mutation testing, and reproducibility were queued for the
+paired-inference and native-tail source revision when checked.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47214405077) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47214405082) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47214405023)
+
 ## Current CPU result and next implementation steps
+
+The paired-inference and native-tail revision passed 7,761 CPU tests and
+8,699 subtests with five Windows or optional-tool skips. Its 24 consecutive
+batches covered all 7,766 items collected from 253 test files. All six
+installed variants ran the 26 Python examples and reproduced the four
+archived operating-point assessments.
+[Verified paired-inference and native-tail revision](https://github.com/strmt7/TextForensics/commit/c4f348df85b8b01a9840592373fe3058cc9c55ea)
+
+The paired score-shift API revision passed 7,758 CPU tests and 8,699
+subtests with five Windows or optional-tool skips. Its 24 consecutive
+batches covered 7,763 collected items across 253 files.
+[Verified paired score-shift revision](https://github.com/strmt7/TextForensics/commit/9a74cb5e15228db6cc206435b503d2b6fed2fb46)
 
 The December 3 terminal-report and provenance revision passed 7,741 CPU
 tests and 8,699 subtests with five Windows or optional-tool skips.
@@ -563,15 +579,27 @@ and sampled paths. The row-order regression uses groups of different
 sizes and unequal score changes.
 [Paired KS Python example](PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Paired KS implementation](https://github.com/strmt7/TextForensics/commit/9a74cb5e15228db6cc206435b503d2b6fed2fb46)
 
+On 400 pairs and 199 assignments, the two event implementations produced
+identical integer distances. The median of seven alternating runs was
+4.071 ms before and 1.814 ms after aggregation on a tied-score fixture.
+On a continuous-score fixture, the respective medians were 20.386 ms
+and 20.547 ms.
+
 1. Define the paired null and show when exchanging run labels within an
    item is valid. When related items share a source group, plan assignment
    at that level and record how unknown grouping limits the analysis.
    The frozen v1 manifest identifies rows. Record source-document identities
    under a versioned corpus format before qualifying source-group inference.
+   In the builder, reuse `source_document_id` where upstream provenance
+   supports it, record the scope in which the identifier is unique, and
+   carry the same identifier across verified transformations of that source.
+   Record how many probe items lack verified group identity.
    [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest)
 2. Compare exact assignments for small cohorts with deterministic sampled
    assignments for larger ones. Record the seed, computation budget,
    effective count, effect size, and raw and adjusted tail probabilities.
+   Persist the input-score and group-assignment digests with any result
+   used for qualification.
 3. Check false-alert frequencies on stationary synthetic and frozen
    cohorts, and compare sensitivity on prespecified drift scenarios.
    Include ties, repeated sources, missing pairs, and zero movement.
@@ -2410,6 +2438,13 @@ have an explicit `Args` section. The two remaining root contracts cover
 case sealing and verification.
 [Terminal-report census revision](https://github.com/strmt7/TextForensics/commit/9d4048684179dbb565a87461e5394c00448002f5)
 
+The paired-inference census parsed and compiled 408 tracked Python files
+with 280,999 lines. It also parsed 122 JSON, one JSON Lines, seven TOML,
+25 YAML, and six JavaScript files. The signature pass found matching
+argument names and order in all 439 documented `Args` sections across
+68 runtime modules.
+[Paired-inference census revision](https://github.com/strmt7/TextForensics/commit/c4f348df85b8b01a9840592373fe3058cc9c55ea)
+
 The documentation work covers 524 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
@@ -2557,6 +2592,12 @@ positive tail and rejects the criterion. A 100-digit Decimal reference
 checks the implementation across central, extreme, and subnormal
 probabilities. The focused suites passed 55 tests, and all four archived
 assessments again reproduced byte for byte.
+Fresh wheel installs on CPython 3.11–3.15 and a CPython 3.12 source
+install each ran 26 Python guide examples, exercised both paired KS
+calculation paths, checked the small positive binomial tail, and
+reproduced the four assessments. The wheel and source archive each
+reproduced across clean builds.
+[Verified native-tail revision](https://github.com/strmt7/TextForensics/commit/c4f348df85b8b01a9840592373fe3058cc9c55ea)
 
 The calibration guide also gives six fixed-size planning examples for
 nonzero human false-positive rates. Each uses the production test's

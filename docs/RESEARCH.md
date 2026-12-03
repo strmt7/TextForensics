@@ -164,9 +164,11 @@ the reproduction script. It enumerates the assignments when they fit the
 budget and reports a seeded Monte Carlo tail otherwise. A group whose
 reference and current score distributions are identical contributes zero
 to the statistic for either assignment. The diagnostic tracks these groups
-in the reported cohort size and leaves their redundant signs out of the
-enumeration.
-[Paired score example](PYTHON_API.md#compare-paired-scores-with-known-source-groups)
+in the cohort size and omits their signs from enumeration. Each retained
+assignment then represents the same number of full assignments. For
+sampling, the numerator and denominator both include the observed
+assignment.
+[Paired score example](PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Randomly drawn permutations](https://doi.org/10.2202/1544-6115.1585)
 
 #### Source grouping in the frozen v1.0.0 manifest
 

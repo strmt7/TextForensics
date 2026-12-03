@@ -160,6 +160,12 @@ verdict rates assume independent trials; related source items can reduce the
 effective sample size.
 [Two-sample KS](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html) · [Wilson intervals](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats._result_classes.BinomTestResult.proportion_ci.html) · [Holm adjustment](https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html)
 
+For a separate analysis with matched scores and verified source groups,
+the Python API can evaluate the observed distance under group-level
+run-label exchanges. Record the justification for exchangeability
+alongside the result.
+[Paired KS diagnostic](PYTHON_API.md#compare-paired-scores-with-known-source-groups)
+
 ```python
 from textforensics.probe_metrics import flip_summary, ks_statistic
 
