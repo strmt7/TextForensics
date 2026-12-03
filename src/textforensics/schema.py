@@ -157,6 +157,11 @@ def _get_validator(schema: dict[str, Any]):
     return jsonschema.Draft202012Validator(schema)
 
 
+def _schema_errors(validator, payload: Any, *path: str | int) -> list[str]:
+    errors = sorted(validator.iter_errors(payload), key=lambda error: error.path)
+    return [f"{'.'.join(map(str, (*path, *error.path)))}: {error.message}" for error in errors]
+
+
 def _version_error(payload: Any, name: str) -> list[str]:
     """Refuse a payload whose ``schema`` value is an unsupported version.
 
@@ -188,8 +193,7 @@ def _validate_named(payload: dict[str, Any], name: str) -> list[str]:
     errors = _version_error(payload, name)
     schema = load_schema(name)
     validator = _get_validator(schema)
-    schema_errors = sorted(validator.iter_errors(payload), key=lambda e: e.path)
-    errors.extend(f"{'.'.join(str(p) for p in err.path)}: {err.message}" for err in schema_errors)
+    errors.extend(_schema_errors(validator, payload))
     return errors
 
 
@@ -333,7 +337,8 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
     dispatches to the same published contract as its per-schema
     helper, and a payload carrying an unsupported schema version is
     refused deliberately instead of being validated against another
-    version's contract.
+    version's contract. A validation registry also checks every entry
+    against the packaged evidence-record schema.
 
     Args:
         bundle: The dictionary to validate.
@@ -349,7 +354,12 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
         raise ValueError(
             f"Unknown schema {schema_name!r}. Available: {', '.join(sorted(_SCHEMA_NAMES))}"
         )
-    return _validate_named(bundle, schema_name)
+    errors = _validate_named(bundle, schema_name)
+    if schema_name == "validation-registry" and not errors:
+        record_validator = _get_validator(load_schema("evidence-record"))
+        for index, record in enumerate(bundle["records"]):
+            errors.extend(_schema_errors(record_validator, record, "records", index))
+    return errors
 
 
 # ---------------------------------------------------------------------------

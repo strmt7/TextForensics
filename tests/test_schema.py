@@ -338,6 +338,36 @@ class SchemaValidationTests(unittest.TestCase):
         }
         validator = jsonschema.Draft202012Validator(schema)
         self.assertEqual(list(validator.iter_errors(registry)), [])
+        self.assertEqual(validate(registry, "validation-registry"), [])
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("jsonschema"),
+        "jsonschema is a development dependency",
+    )
+    def test_validation_registry_checks_nested_records_by_version(self):
+        legacy = minimal_evidence_record()
+        native = minimal_evidence_record()
+        native["schema"] = "textforensics.evidence-record/v2"
+        metric = native["metrics"][0]
+        metric.update(
+            auroc=None,
+            tpr_at_fpr_0_01=None,
+            tpr_at_fpr_0_05=None,
+            tpr_native={"value": 0.6, "n": 120},
+        )
+        registry = {
+            "schema": "textforensics.validation-registry/v1",
+            "registry_id": "d" * 64,
+            "created_at_utc": "2026-11-06T00:00:00+00:00",
+            "records": [legacy, native],
+        }
+        self.assertEqual(validate(registry, "validation-registry"), [])
+
+        legacy["metrics"][0]["auroc"] = None
+        del metric["tpr_native"]
+        errors = validate(registry, "validation-registry")
+        self.assertTrue(any(error.startswith("records.0.metrics.0.auroc:") for error in errors))
+        self.assertTrue(any("records.1.metrics.0: 'tpr_native'" in error for error in errors))
 
     def test_validate_unknown_schema_raises(self):
         with self.assertRaises(ValueError) as ctx:

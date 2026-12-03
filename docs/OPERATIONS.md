@@ -94,8 +94,10 @@ records describe different things.
 | Publication index | `textforensics schema validate --type evidence-registry docs/evidence/registry.json` | Claim artifact paths and digests |
 | Validation registry from the validation API | `textforensics schema validate --type validation-registry validation.json` | Records produced by `ValidationRegistry` |
 
-A successful schema check establishes the JSON structure. Loading the
-operator registry also checks its supplied content ID, timestamp values,
+A successful schema check establishes the JSON structure. The
+`validation-registry` check validates each nested evidence record and
+reports its position in `records`. Loading the operator registry also
+checks its supplied content ID, timestamp values,
 unique record and slice IDs, and measurement relationships. Case replay
 can then check the original evidence files and split.
 
