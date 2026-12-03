@@ -1746,13 +1746,23 @@ against the checked-out implementations. The focused suite passed 564
 cases and 8,241 subtests. All 18 packaged schemas passed validation.
 [Executable report and case examples](PYTHON_API.md#build-a-report-and-package-a-case) · [Remaining work](REMAINING_WORK_PLAN.md#december-3-continuation-and-release-gates)
 
-The December 3 source census tokenized, parsed, and compiled 404 tracked
+The frozen-input pass documents nine corpus contracts and binds both
+consumed files to their manifest. Verification parses the same byte
+buffers it hashes. The CLI repeats the digest check on corpus bytes
+read for scoring and holdback bytes read after scoring. Synthetic
+regressions replace corpus bytes after initial verification or change a
+label during scoring. Both now return the input-error exit status and
+leave run history, the export path, and the registry untouched.
+[Frozen corpus workflow](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
+
+The replay API checkpoint's December 3 source census tokenized, parsed,
+and compiled 404 tracked
 Python files with 276,261 lines. It also checked 120 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from existing test fixtures that deliberately compare
 string identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 155 function contracts across the recorded
+The documentation work covers 164 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 61 have an explicit `Args` section after the replay
 and verification pass. The wider inventory includes 957 public-named

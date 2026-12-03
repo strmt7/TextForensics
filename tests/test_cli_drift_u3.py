@@ -10,6 +10,7 @@ tests independent of the corpus data.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import types
@@ -36,8 +37,9 @@ from tests.test_probe_runs import (
     _worst_slice_fpr,
 )
 from tests.test_probe_runs_e2e import StubDetector, _build_corpus
-from textforensics.cli import _run, build_parser
+from textforensics.cli import _run, build_parser, main
 from textforensics.config import Settings
+from textforensics.probe_corpus import load_corpus_texts, load_holdback
 from textforensics.validation import ValidationRegistry
 
 BUILTIN_ID = "textforensics/builtin-heuristic"
@@ -48,7 +50,6 @@ def _write_fixture_files(tmp_path: Path):
     manifest_path = tmp_path / "manifest.json"
     texts_path = tmp_path / "corpus.jsonl"
     holdback_path = tmp_path / "holdback.jsonl"
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     texts_path.write_text(
         "".join(json.dumps({"item_id": k, "text": v}) + "\n" for k, v in texts.items()),
         encoding="utf-8",
@@ -57,6 +58,9 @@ def _write_fixture_files(tmp_path: Path):
         "".join(json.dumps({"item_id": k, **v}) + "\n" for k, v in holdback.items()),
         encoding="utf-8",
     )
+    manifest["corpus_file_sha256"] = hashlib.sha256(texts_path.read_bytes()).hexdigest()
+    manifest["holdback_sha256"] = hashlib.sha256(holdback_path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     return manifest, manifest_path, texts_path, holdback_path
 
 
@@ -67,6 +71,8 @@ def _fake_probe_corpus_module(*, fail_verification: bool = False):
         def __init__(self, data):
             self._data = data
             self.version = data["version"]
+            self.corpus_file_sha256 = data["corpus_file_sha256"]
+            self.holdback_sha256 = data["holdback_sha256"]
 
         @classmethod
         def from_dict(cls, data):
@@ -84,22 +90,6 @@ def _fake_probe_corpus_module(*, fail_verification: bool = False):
             if item["item_id"] not in labels:
                 problems.append(f"missing holdback for {item['item_id']}")
         return problems
-
-    def load_corpus_texts(path):
-        texts = {}
-        for line in Path(path).read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                record = json.loads(line)
-                texts[record["item_id"]] = record["text"]
-        return texts
-
-    def load_holdback(path):
-        labels = {}
-        for line in Path(path).read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                record = json.loads(line)
-                labels[record["item_id"]] = record
-        return labels
 
     module.ProbeCorpusManifest = FakeManifest
     module.verify_corpus_files = verify_corpus_files
@@ -241,6 +231,79 @@ def test_drift_run_full_succeeds(tmp_path, fake_modules, capsys):
     captured = capsys.readouterr()
     assert "baseline: no" in captured.out
     assert "longitudinal: 0 consecutive clean full run(s)" in captured.out
+
+
+@pytest.mark.parametrize("changed", ["corpus", "holdback"])
+def test_drift_run_requires_the_verified_input_bytes(
+    tmp_path, fake_modules, monkeypatch, capsys, changed
+):
+    from textforensics import probe_corpus
+    from textforensics.detectors import DetectorRegistry
+
+    _, manifest, texts, holdback = _write_fixture_files(tmp_path)
+    registry = _registry_file(tmp_path, detector_id=StubDetector.detector_id)
+    saved_registry = registry.read_bytes()
+    runs_dir = tmp_path / "runs"
+    output = tmp_path / "output.json"
+    detector = StubDetector()
+
+    if changed == "corpus":
+        verify = probe_corpus.verify_corpus_files
+
+        def changed_after_verification(*args):
+            problems = verify(*args)
+            if not problems:
+                texts.write_bytes(texts.read_bytes() + b"\n")
+            return problems
+
+        monkeypatch.setattr(probe_corpus, "verify_corpus_files", changed_after_verification)
+    else:
+        detect = detector.detect
+        original = holdback.read_bytes()
+
+        def changed_during_scoring(text):
+            if holdback.read_bytes() == original:
+                rows = original.splitlines()
+                first = json.loads(rows[0])
+                first["label"] = 1 if first["label"] == 0 else 0
+                rows[0] = json.dumps(first).encode("utf-8")
+                holdback.write_bytes(b"\n".join(rows) + b"\n")
+            return detect(text)
+
+        monkeypatch.setattr(detector, "detect", changed_during_scoring)
+
+    monkeypatch.setattr(
+        "textforensics.detectors.discover_detector_registry",
+        lambda: DetectorRegistry(detectors={detector.detector_id: detector}),
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "textforensics",
+            "drift",
+            "run",
+            "--manifest",
+            str(manifest),
+            "--texts",
+            str(texts),
+            "--holdback",
+            str(holdback),
+            "--runs-dir",
+            str(runs_dir),
+            "--registry",
+            str(registry),
+            "--detector-id",
+            detector.detector_id,
+            "--output",
+            str(output),
+        ],
+    )
+    assert main() == 3
+    assert f"{changed} file SHA-256 does not match the manifest" in capsys.readouterr().err
+    assert not output.exists()
+    assert not list(runs_dir.glob("run-*.json"))
+    assert registry.read_bytes() == saved_registry
 
 
 @pytest.mark.parametrize("registry_source", ["installed", "checkout-missing", "checkout-present"])

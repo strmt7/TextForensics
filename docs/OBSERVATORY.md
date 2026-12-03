@@ -32,11 +32,13 @@ the source datasets and use restrictions. An operator keeps the manifest,
 `corpus.jsonl`, and `holdback.jsonl` together on the corpus host. The last
 two files carry text and labels and are separate from portable run results.
 
-`drift run` verifies the three files together. The scorer sees the text
-cohort before the runner joins holdback labels to its observations. Labels
-identify human and machine examples and leave mixed-origin items unlabeled
-for binary metrics. History manifests contain the per-item observations
-and comparison metrics. Their corpus fingerprint binds the measured items.
+`drift run` verifies the three files together. It checks the digest again
+on the exact text-file bytes it loads for scoring and on the holdback bytes
+it reads after scoring. A read that differs from the manifest stops the
+run before publication or registry updates. The runner joins labels
+to observations after scoring and leaves mixed-origin items unlabeled for
+binary metrics. History manifests contain per-item observations and metrics
+bound to the measured cohort by its corpus fingerprint.
 
 ## CLI reference
 

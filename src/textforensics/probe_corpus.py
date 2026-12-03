@@ -152,7 +152,14 @@ _HEX_64 = frozenset("0123456789abcdef")
 
 
 def canonical_json(obj: Any) -> str:
-    """Canonical JSON: sorted keys, tight separators, ASCII only."""
+    """Serialize an object for reproducible corpus fingerprints.
+
+    Args:
+        obj: JSON-compatible Python value.
+
+    Returns:
+        Compact ASCII JSON with sorted object keys.
+    """
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
@@ -179,18 +186,32 @@ def item_id(slice_name: str, text_hash: str) -> str:
 def default_probe_corpus_dir(
     *, version: str = PROBE_CORPUS_VERSION, cache_dir: Path | None = None
 ) -> Path:
-    """Local cache directory for one corpus version (never in the repo)."""
+    """Locate a local frozen corpus directory.
+
+    Args:
+        version: Corpus version used as the directory name.
+        cache_dir: Optional cache root containing the probe corpus directory.
+
+    Returns:
+        The cache path for the requested version.
+    """
     base = cache_dir or default_cache_dir().parent
     return Path(base) / PROBE_CORPUS_DIR_NAME / version
 
 
 def apply_benign_transform(text: str, name: str) -> str:
-    """Apply one documented benign (formatting-only) transform.
+    """Apply one of the recorded formatting transformations.
 
-    Pure function; raises ValueError on an unknown transform name.
-    Every transform preserves word count — the caller must verify
-    that, and must verify the result differs from the input (a
-    no-op transform is skipped for that item, never recorded).
+    Args:
+        text: Original probe text.
+        name: Transformation identifier from ``BENIGN_TRANSFORMS``.
+
+    Returns:
+        Transformed text. The corpus builder checks for a byte change and
+        unchanged word count before recording an item.
+
+    Raises:
+        ValueError: The transformation name is unknown.
     """
     if name == "whitespace_collapse":
         return " ".join(text.split())
@@ -399,10 +420,20 @@ def build_manifest(
     notes: list[str],
     version: str = PROBE_CORPUS_VERSION,
 ) -> ProbeCorpusManifest:
-    """Assemble a manifest, computing the freeze fingerprint.
+    """Assemble a corpus manifest with an item-list fingerprint.
 
-    Items are stored in canonical order (sorted by item_id), so the
-    in-memory manifest always equals its parsed file form.
+    Args:
+        items: Metadata for each member of the frozen corpus.
+        created_at_utc: Timestamp recorded for this build.
+        holdback_sha256: Digest of the exact holdback file bytes.
+        corpus_file_sha256: Digest of the exact corpus file bytes.
+        sources: Dataset provenance and sampling details keyed by slice.
+        current_generators: Recorded generator selection for the build.
+        notes: Coverage or construction notes to retain.
+        version: Frozen corpus version identifier.
+
+    Returns:
+        A manifest ordered by item ID with the computed fingerprint.
     """
     manifest = ProbeCorpusManifest(
         version=version,
@@ -430,15 +461,14 @@ def build_manifest(
 
 
 def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
-    """Check a manifest's self-consistency (no cache needed).
+    """Check a manifest without opening its original corpus files.
 
-    Returns the list of problems; empty means valid. Checks: the
-    freeze fingerprint recomputes; the version is the shipped one;
-    every slice present in ``SLICES`` holds at least ``MIN_SLICE_N``
-    items; no slice outside ``SLICES`` appears; item ids are unique;
-    every content hash is 64 lowercase hex; transformed items record
-    both a transform name and a base hash, and only transformed items
-    do; word/char counts are positive.
+    Args:
+        manifest: Frozen corpus metadata to validate.
+
+    Returns:
+        Problems with version, fingerprints, slice counts, or item metadata,
+        or an empty list when the manifest passes.
     """
     problems: list[str] = []
     if manifest.version != PROBE_CORPUS_VERSION:
@@ -484,10 +514,36 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
     return problems
 
 
-def load_corpus_texts(corpus_path: Path) -> dict[str, str]:
-    """Read the corpus file: ``item_id -> text``. No labels live here."""
+def _read_probe_file(path: Path, expected_sha256: str | None, kind: str) -> str:
+    data = Path(path).read_bytes()
+    if expected_sha256 is not None and hashlib.sha256(data).hexdigest() != expected_sha256:
+        raise ValueError(f"{kind} file SHA-256 does not match the manifest")
+    return data.decode("utf-8")
+
+
+def load_corpus_texts(corpus_path: Path, *, expected_sha256: str | None = None) -> dict[str, str]:
+    """Load scoring text from the probe corpus file.
+
+    Args:
+        corpus_path: UTF-8 JSONL corpus path.
+        expected_sha256: Optional manifest digest to check on the bytes
+            used to read the records.
+
+    Returns:
+        Exact text keyed by probe item ID.
+
+    Raises:
+        OSError: The corpus file could not be read.
+        ValueError: The bytes or records are invalid, including a digest
+            mismatch or duplicate item ID.
+        KeyError: A row omits its item ID or text.
+    """
+    return _parse_corpus_texts(_read_probe_file(corpus_path, expected_sha256, "corpus"))
+
+
+def _parse_corpus_texts(document: str) -> dict[str, str]:
     texts: dict[str, str] = {}
-    for line in Path(corpus_path).read_text(encoding="utf-8").splitlines():
+    for line in document.splitlines():
         if not line.strip():
             continue
         record = json.loads(line)
@@ -498,15 +554,32 @@ def load_corpus_texts(corpus_path: Path) -> dict[str, str]:
     return texts
 
 
-def load_holdback(holdback_path: Path) -> dict[str, dict[str, Any]]:
-    """Read the holdback file: ``item_id -> {label, regime, ...}``.
+def load_holdback(
+    holdback_path: Path, *, expected_sha256: str | None = None
+) -> dict[str, dict[str, Any]]:
+    """Load observation labels for evaluation after scoring.
 
-    Call this only after scoring. The label may be ``None`` for
-    mixed-origin items (no binary label exists for them); the *key*
-    must still be present for every corpus item.
+    Args:
+        holdback_path: UTF-8 JSONL file containing labels and metadata.
+        expected_sha256: Optional manifest digest to check on the bytes
+            used to read the records.
+
+    Returns:
+        Entries keyed by item ID. A ``None`` label marks a mixed-origin
+        item without a binary label.
+
+    Raises:
+        OSError: The holdback file could not be read.
+        ValueError: The bytes or records are invalid, including a digest
+            mismatch, duplicate item ID, or unsupported label.
+        KeyError: A row omits its item ID or label.
     """
+    return _parse_holdback(_read_probe_file(holdback_path, expected_sha256, "holdback"))
+
+
+def _parse_holdback(document: str) -> dict[str, dict[str, Any]]:
     labels: dict[str, dict[str, Any]] = {}
-    for line in Path(holdback_path).read_text(encoding="utf-8").splitlines():
+    for line in document.splitlines():
         if not line.strip():
             continue
         record = json.loads(line)
@@ -523,13 +596,19 @@ def load_holdback(holdback_path: Path) -> dict[str, dict[str, Any]]:
 def verify_corpus_files(
     corpus_path: Path, holdback_path: Path, manifest: ProbeCorpusManifest
 ) -> list[str]:
-    """Verify cache files against the manifest (needs the cache).
+    """Verify frozen corpus and holdback files against their manifest.
 
-    Re-hashes every corpus text and the holdback file bytes, checks
-    the corpus file hash, checks every manifest item has exactly one
-    text and one holdback entry, and checks the holdback covers the
-    manifest exactly. Returns the list of problems; empty means the
-    frozen corpus verifies.
+    Args:
+        corpus_path: UTF-8 JSONL file containing the recorded texts.
+        holdback_path: UTF-8 JSONL file containing the recorded labels.
+        manifest: Frozen metadata, file digests, and per-item fingerprints.
+
+    Returns:
+        Problems with byte digests, record coverage, or text counts and
+        fingerprints. An empty list means the files passed verification.
+
+    Raises:
+        OSError: An input file could not be read.
     """
     problems = list(verify_manifest(manifest))
     corpus_bytes = Path(corpus_path).read_bytes()
@@ -539,11 +618,11 @@ def verify_corpus_files(
     if hashlib.sha256(holdback_bytes).hexdigest() != manifest.holdback_sha256:
         problems.append("holdback file SHA-256 does not match the manifest")
     try:
-        texts = load_corpus_texts(corpus_path)
+        texts = _parse_corpus_texts(corpus_bytes.decode("utf-8"))
     except (ValueError, KeyError) as exc:
         return problems + [f"corpus file unreadable: {exc}"]
     try:
-        labels = load_holdback(holdback_path)
+        labels = _parse_holdback(holdback_bytes.decode("utf-8"))
     except (ValueError, KeyError) as exc:
         return problems + [f"holdback file unreadable: {exc}"]
     manifest_ids = {item.item_id for item in manifest.items}
@@ -567,7 +646,19 @@ def verify_corpus_files(
 
 
 def load_manifest(path: Path) -> ProbeCorpusManifest:
-    """Read and parse a manifest file."""
+    """Read the metadata for one frozen corpus.
+
+    Args:
+        path: UTF-8 JSON manifest file.
+
+    Returns:
+        Parsed corpus manifest.
+
+    Raises:
+        OSError: The manifest could not be read.
+        ValueError: Its JSON or manifest format is invalid.
+        KeyError: Required manifest metadata is missing.
+    """
     return ProbeCorpusManifest.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
 
 

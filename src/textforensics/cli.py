@@ -1979,8 +1979,12 @@ def _drift_run(args: argparse.Namespace) -> int:
 
     run = perform_probe_run(
         manifest=manifest,
-        texts=probe_corpus.load_corpus_texts(Path(args.texts)),
-        holdback_loader=lambda: probe_corpus.load_holdback(Path(args.holdback)),
+        texts=probe_corpus.load_corpus_texts(
+            Path(args.texts), expected_sha256=parsed.corpus_file_sha256
+        ),
+        holdback_loader=lambda: probe_corpus.load_holdback(
+            Path(args.holdback), expected_sha256=parsed.holdback_sha256
+        ),
         detector=detector,
         scope=args.scope,
         runs_dir=runs_dir,
