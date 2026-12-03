@@ -1,0 +1,43 @@
+{
+  "badge": "available",
+  "cited_content": "python-version: [\"3.11\", \"3.12\", \"3.13\", \"3.14\", \"3.15\"]",
+  "code_version": "227450f7758d92b5f71136312f69e88264cce1bf",
+  "command": "git show 227450f7758d92b5f71136312f69e88264cce1bf:.github/workflows/ci.yml (parsed jobs.core.strategy.matrix and jobs.os-smoke.strategy.matrix)",
+  "document": ".github/workflows/ci.yml",
+  "document_sha256": "222c87187f2f493bb46cd19a8c3788079c08346cd2156a740c76d4770af3444d",
+  "drops": [
+    {
+      "item": "execution of the CI jobs",
+      "reason": "This record verifies workflow declarations."
+    }
+  ],
+  "environment": {
+    "platform": "linux",
+    "python": "3.12.14"
+  },
+  "evidence_record_id": "EV-20261203-doc-ci-matrix",
+  "kind": "doc",
+  "results": {
+    "cited_content_present": true,
+    "os_smoke_matrix": {
+      "os": [
+        "ubuntu-latest",
+        "windows-latest",
+        "macos-latest"
+      ],
+      "python-version": [
+        "3.11",
+        "3.15"
+      ]
+    },
+    "python_versions": [
+      "3.11",
+      "3.12",
+      "3.13",
+      "3.14",
+      "3.15"
+    ]
+  },
+  "run_date": "2026-12-03",
+  "schema": "textforensics.run-artifact/v1"
+}

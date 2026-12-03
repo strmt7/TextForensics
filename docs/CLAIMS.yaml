@@ -355,19 +355,19 @@ claims:
       coverage_pct: 81
 
   - id: "python_version_support"
-    statement: "Python 3.11-3.15 are in the CI test matrix; the local measured run used Python 3.12.3"
+    statement: "The CI Core matrix declares Python 3.11 through 3.15"
     category: "compatibility"
     status: "verified"
     evidence_type: "doc"
     evidence_path: ".github/workflows/ci.yml"
-    doc_sha256: "cb99a22ecea89967b9f9dbc86ac3a4aadf68d5f4183133ed80eea480c72febac"
-    doc_as_of_sha: "b37b3f14a5b53ec3aeffa47f0643788a4ecdff59"
+    doc_sha256: "222c87187f2f493bb46cd19a8c3788079c08346cd2156a740c76d4770af3444d"
+    doc_as_of_sha: "bb35e6d28c002a5373a7baee26d35060a3aab198"
     doc_state: "implemented"
     owner: "dev"
-    last_verified: "2026-11-06"
-    notes: "pyproject.toml declares requires-python >=3.11 and classifiers for 3.11-3.15. Local verification on 3.11/3.13/3.14/3.15 is NOT claimed; that is what CI is for. Digest re-recorded 2026-11-14 after the pip restructure (hash-pinned lockfile installs); the cited matrix line is unchanged. Digest re-recorded 2026-11-15 after the B1 fetch-depth + B4 bash-shell CI fix (ci.yml only); the cited matrix line is unchanged. Digest re-recorded 2026-11-15 after the ENG-09 exit-127 fix (pinned job installs the project before the CLI smoke step); the cited matrix line is unchanged. Digest re-recorded 2026-11-16 after the ENG-10 wheel-reinstall fix (ci.yml only: --no-deps on the local-wheel reinstall); the cited matrix line is unchanged. Digest re-recorded 2026-11-16 after the ENG-07 vacuous-green fix (os-smoke asserts verdict/score, API/MCP jobs run real pytest suites); the cited matrix line is unchanged. Digest re-recorded 2026-11-16 after the W7 integration rebase (ci.yml union of the ENG-10 and ENG-07 changes; digest recomputed over the merged content, as-of updated to the rebased commit); the cited matrix line is unchanged."
-    evidence_record_id: "EV-20261106-doc-ci-matrix"
-    run_artifact_sha256: "e3a81f210134650d2588ab6fea19db9cd0844875fe4c81771142cb45fc1a2445"
+    last_verified: "2026-12-03"
+    notes: "The OS smoke matrix declares Linux, Windows, and macOS with Python 3.11 and 3.15. This record covers matrix configuration."
+    evidence_record_id: "EV-20261203-doc-ci-matrix"
+    run_artifact_sha256: "db6d5a484eac225ac696b12c00b2febc8842f6840b16e2487cef5290df16d499"
     values:
       python_versions:
         - "3.11"

@@ -74,6 +74,12 @@ all 24 assertion failures. Resolving each fixture root made all five tests
 pass under the same alias on each of the six local installations.
 [First macOS job](https://github.com/strmt7/TextForensics/actions/runs/47162297810/job/144452829590) · [Hosted run for the fixture correction](https://github.com/strmt7/TextForensics/actions/runs/47165022263)
 
+Adding the archive job step changed the workflow bytes cited by the
+Python-version claim. The refreshed evidence binds that claim to the
+current workflow and retains the November records. It verifies the
+declared Core and OS smoke matrices. Regenerating the report card passed
+all 33 claims. [CI matrix evidence](evidence/runs/EV-20261203-doc-ci-matrix.json)
+
 ### Rolling diagnostics
 
 The local metrics collector expires latency, request, and error samples
