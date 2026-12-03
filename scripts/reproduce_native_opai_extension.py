@@ -13,6 +13,7 @@ import math
 import shutil
 import sys
 import tempfile
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 from urllib.request import urlopen
@@ -33,7 +34,7 @@ LINEAR_SEED = "textforensics-cpu-linear-feasibility-20261203:"
 REFERENCE = PILOT_REFERENCE.with_name("opai-native-extension.json")
 
 
-def load_shards(root: Path) -> None:
+def load_shards(root: Path, *, splits: tuple[str, ...] = ("dev", "test")) -> None:
     """Fetch missing shards at the pinned revision and check their published digests."""
     dataset = get_spec("opai_bench").hf_id
     host = "https://huggingface.co"
@@ -41,7 +42,7 @@ def load_shards(root: Path) -> None:
         f"{host}/api/datasets/{dataset}/tree/{REVISION}?recursive=true", timeout=60
     ) as response:
         files = json.load(response)
-    for split in SPLIT_ROWS:
+    for split in splits:
         prefix = f"viewer/default/{split}/"
         shards = sorted(
             (
@@ -78,13 +79,14 @@ def load_shards(root: Path) -> None:
 class ParquetRows:
     """Read exact viewer row spans from the original shard order."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, splits: tuple[str, ...] = ("dev", "test")) -> None:
         try:
             from pyarrow.parquet import ParquetFile
         except ImportError as exc:
             raise ValueError("Install pyarrow to reproduce the pinned Parquet study.") from exc
         self.groups = {}
-        for split, expected in SPLIT_ROWS.items():
+        for split in splits:
+            expected = SPLIT_ROWS[split]
             boundaries = []
             count = 0
             for shard in sorted((path / split).glob("*.parquet")):
@@ -207,7 +209,9 @@ def _read_rows(path: Path) -> list[dict]:
         return [json.loads(line) for line in handle]
 
 
-def measure_linear_feasibility(work: Path) -> dict:
+def measure_linear_feasibility(
+    work: Path, *, evaluation_paths: Mapping[str, Path] | None = None
+) -> dict:
     """Measure frozen lexical baselines using pilot development sources for fit and cutoff."""
     try:
         from sklearn.feature_extraction.text import TfidfVectorizer
@@ -239,8 +243,9 @@ def measure_linear_feasibility(work: Path) -> dict:
     if prove_disjointness(fit_path, calibration_path).status != "verified":
         raise ValueError("Lexical classifier fit and cutoff sources overlap.")
     evaluations = {}
-    for domain in DOMAINS:
-        path = work / f"{domain}.jsonl"
+    if evaluation_paths is None:
+        evaluation_paths = {domain: work / f"{domain}.jsonl" for domain in DOMAINS}
+    for domain, path in evaluation_paths.items():
         if any(
             prove_disjointness(split, path).status != "verified"
             for split in (fit_path, calibration_path)

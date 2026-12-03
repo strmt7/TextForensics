@@ -1143,7 +1143,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.verify": (
             32,
-            "d3a1a3cad38cc3f0ed34eb48ff74a25a330ec4b66f43e04d8151339406ee165c",
+            "9288a61ebead5b2052fb6f972a437d6a8ea746d21b5a72e8bcb0f4c2ce52f188",
         ),
         "textforensics.watermarking": (
             17,

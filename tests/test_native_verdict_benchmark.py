@@ -523,3 +523,53 @@ def test_native_replay_recomputes_joint_outcomes_even_when_margins_match(tmp_pat
     incomplete = subprocess.run(cli, capture_output=True)
     assert incomplete.returncode == 2
     assert json.loads(incomplete.stdout)["benchmark"]["native_observations"] == "unavailable"
+
+
+def test_original_split_checks_evaluation_labels_and_class_totals(tmp_path):
+    development = tmp_path / "development.jsonl"
+    development.write_text('{"text":"Unlabelled development source."}\n')
+    actual = _dataset(tmp_path, [("human", "A short original."), ("human", "A second original.")])
+    measured = benchmark_native_jsonl(actual, development_path=development)
+    different = tmp_path / "relabeled.jsonl"
+    different.write_text(
+        '{"label":"human","text":"A short original."}\n{"label":"ai","text":"A second original."}\n'
+    )
+    inconsistent = benchmark_native_jsonl(different, development_path=development)
+    inconsistent["dataset_sha256"] = measured["dataset_sha256"]
+    inconsistent["disjointness_proof"] = measured["disjointness_proof"]
+    assert verify_benchmark(inconsistent)["valid"]
+    checked = verify_benchmark(inconsistent, native_split=(development, actual))
+    assert not checked["valid"] and checked["split_files"] == "mismatch"
+    assert any("reference class counts" in error for error in checked["errors"])
+
+    from textforensics.benchmark import prove_disjointness
+
+    actual.write_text(
+        '{"text":"A short original."}\n{"label":"human","text":"A second original."}\n'
+    )
+    proof = prove_disjointness(development, actual).to_dict()
+    measured["dataset_sha256"] = proof["evaluation_hash"]
+    measured["disjointness_proof"] = proof
+    checked = verify_benchmark(measured, native_split=(development, actual))
+    assert not checked["valid"] and checked["split_files"] == "mismatch"
+    assert any("reference labels" in error for error in checked["errors"])
+
+
+def test_original_split_refuses_evaluation_bytes_changed_after_group_proof(tmp_path, monkeypatch):
+    from textforensics import benchmark
+
+    development = tmp_path / "development.jsonl"
+    development.write_text('{"text":"Unlabelled development source."}\n')
+    path = _dataset(tmp_path, [("ai", "An edited sentence."), ("human", "A short original.")])
+    original = benchmark.benchmark_native_jsonl(path, development_path=development)
+    measure_proof = benchmark.prove_disjointness
+
+    def prove_then_change(*args, **kwargs):
+        proof = measure_proof(*args, **kwargs)
+        path.write_bytes(path.read_bytes().replace(b"short", b"long"))
+        return proof
+
+    monkeypatch.setattr(benchmark, "prove_disjointness", prove_then_change)
+    report = verify_benchmark(original, native_split=(development, path))
+    assert not report["valid"] and report["split_files"] == "mismatch"
+    assert "the evaluation file changed while checking reference labels" in report["errors"]

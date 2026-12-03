@@ -152,6 +152,22 @@ used the exact wheel and the pinned dependency files from a cache.
 Its health endpoint, v3 HTTP report, case export and replay passed.
 [Source inventory and coverage](ARCHITECTURE.md#december-2026-architecture-review)
 
+The frozen lexical models did not transfer to the pinned MAGE test
+cohort. It includes 768 human and 768 generated observations per domain
+across ten domains. The strongest observed recall was 97 / 768 for the
+character model and 26 / 768 for the word model. Neither met the study's
+simultaneous 1% FPR and 50% recall criteria in any domain. The next
+claim-bearing comparison needs independent sources within the intended
+editing regime and a candidate using evidence beyond corpus vocabulary.
+[Sampling, bounds and reproduction](CALIBRATION.md#transfer-to-a-separate-corpus)
+
+Native split verification now also checks the evaluation labels and
+reference-class totals against the recorded attempts. The original bytes
+and source split can agree even when a result puts observations in the
+wrong class. The verifier reports a mismatch for inconsistent labels or
+counts. A separate detector rerun checks the actual verdicts.
+[Native benchmark verification](CALIBRATION.md#35-measuring-detector-native-decisions)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.

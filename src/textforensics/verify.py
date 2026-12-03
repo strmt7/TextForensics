@@ -1303,6 +1303,7 @@ def _verify_native_verdict_benchmark(
             "recomputed_metrics": {},
         }
     observations = attempts = 0
+    class_attempts: dict[str, int] = {}
     for label in sorted(labels):
         row = counts[label]
         if (
@@ -1314,6 +1315,7 @@ def _verify_native_verdict_benchmark(
             continue
         attempted = sum(row.values())
         attempts += attempted
+        class_attempts[label] = attempted
         observed = attempted - row["failed"]
         decided = observed - row["abstain"]
         observations += observed
@@ -1362,8 +1364,36 @@ def _verify_native_verdict_benchmark(
                     "original development and evaluation files do not reproduce the recorded split proof"
                 )
             else:
-                report["split_files"] = "verified"
+                reference_error = _native_reference_error(native_split[1], class_attempts, digest)
+                if reference_error is None:
+                    report["split_files"] = "verified"
+                else:
+                    report["split_files"] = "mismatch"
+                    errors.append(reference_error)
     return {"valid": not errors, **report}
+
+
+def _native_reference_error(
+    evaluation: str | Path,
+    class_attempts: dict[str, int],
+    digest: str,
+) -> str | None:
+    from .benchmark import _visit_labelled_text
+
+    counts = {"ai": 0, "human": 0}
+
+    def count(label: str, _row: dict, _line_number: int) -> None:
+        counts[label] += 1
+
+    try:
+        _, file_digest = _visit_labelled_text(evaluation, count, strict=True)
+    except (OSError, ValueError):
+        return "could not read valid reference labels from the evaluation file"
+    if file_digest != digest:
+        return "the evaluation file changed while checking reference labels"
+    if counts != class_attempts:
+        return "evaluation reference class counts disagree with the recorded attempts"
+    return None
 
 
 @dataclass(slots=True)

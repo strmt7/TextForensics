@@ -302,9 +302,9 @@ and source-group overlap. It checks that the bytes actually scored and
 the number of attempted observations match the proof. A failed adapter
 call counts as an attempt. A skipped evaluation row prevents a held-out
 result. Verification checks the recorded arithmetic and proof fields.
-Giving the verifier the original files also repeats the split check and
-sets `split_files` to `verified` or `mismatch`. Without the files it reads
-`not_supplied`. Repeat the benchmark to reproduce the adapter calls.
+With the original files, the verifier repeats the split check and compares
+the evaluation labels with the number of recorded attempts in each class.
+The `split_files` field records `verified`, `mismatch`, or `not_supplied`. Repeat the benchmark to reproduce the adapter calls.
 
 A corpus qualification also needs its release, license, sampling design,
 and provenance beyond the supplied development file. The per-document
@@ -468,6 +468,60 @@ python -m pip install pyarrow==24.0.0 scikit-learn==1.9.1
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python scripts/reproduce_native_opai_extension.py --linear-feasibility
 ```
+
+#### Transfer to a separate corpus
+
+The frozen classifiers and cutoffs from the OpAI-Bench experiment were
+applied to the pinned MAGE `test.csv`. The CSV contains 56,819 records.
+Sampling removes normalized-text duplicates across the file, excludes
+ambiguous text if its class or domain conflicts, then selects the 768
+lowest seeded content hashes per class and domain. Five duplicate
+occurrences were found, with no class or domain conflicts. The script
+checks each evaluation file against the original fit and cutoff files.
+MAGE does not provide identifiers for the original sources of all
+variants. Content deduplication establishes exact normalized-text
+separation. Independence between individual observations remains a
+sampling assumption.
+
+The counts are human / machine flags out of 768 per class. These machine
+examples come from the MAGE generation test file. The OpAI-Bench study
+used fully edited human originals, so the transfer changed both corpus
+and regime.
+
+| MAGE domain | Character model | Word model |
+|---|---:|---:|
+| `cmv` | 0 / 8 | 0 / 2 |
+| `eli5` | 0 / 6 | 0 / 2 |
+| `hswag` | 0 / 6 | 0 / 1 |
+| `roct` | 0 / 2 | 0 / 0 |
+| `sci_gen` | 1 / 97 | 2 / 26 |
+| `squad` | 0 / 60 | 3 / 10 |
+| `tldr` | 0 / 12 | 0 / 1 |
+| `wp` | 0 / 6 | 0 / 0 |
+| `xsum` | 0 / 5 | 0 / 0 |
+| `yelp` | 0 / 2 | 0 / 0 |
+
+Before scoring, the transfer check set a 1% human false-positive ceiling
+and a 50% minimum recall for direct generation. Each model gets one-sided
+exact binomial bounds with a Bonferroni allocation of `0.05 / 20` across
+its ten FPR and ten recall checks. The best observed domain recall was
+97 / 768 for the character model and 26 / 768 for the word model. Both
+fell below the recall requirement in every domain. The built-in adapter
+flagged 33 of 7,680 machine examples and zero human examples. It abstained
+on all 768 human examples in both `hswag` and `roct`. The artifact includes
+lexical AUROC, interval bounds and native abstentions for every domain.
+The repository stores aggregate results and file fingerprints. MAGE's metadata says Apache-2.0 and its
+repository badge says CC BY 4.0. Underlying source terms vary.
+[Exact transfer artifact](validation/opai-mage-transfer.json) · [MAGE paper](https://aclanthology.org/2024.acl-long.3/) · [Pinned MAGE dataset](https://huggingface.co/datasets/yaful/MAGE/tree/342663f0a2b775455c023f5d36a1341ff0ec5402)
+
+```bash
+python -m pip install pyarrow==24.0.0 scikit-learn==1.9.1
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python scripts/reproduce_opai_mage_transfer.py
+```
+
+The script can reuse the OpAI shard cache with `--shards DIRECTORY` and
+the verified MAGE file with `--mage-csv FILE`.
 
 ### 3.6 Qualifying native false-positive evidence
 

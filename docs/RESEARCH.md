@@ -230,6 +230,17 @@ https://github.com/liamdugan/raid
 Large benchmark spanning many generators, domains, decoding settings and robustness transformations. Use it as one major stress-test family, not the only evaluation source.
 [ACL 2024 paper](https://aclanthology.org/2024.acl-long.674/)
 
+### MAGE
+
+Li et al. assemble human writing from ten source datasets and machine
+text from 27 models. The frozen OpAI-Bench lexical baselines reached
+at most 12.63% and 3.39% observed recall in any MAGE domain. This
+transfer result leaves open which signals account for the original
+OpAI-Bench scores, because the study changes both corpus and generation
+regime. The prospective evaluation keeps those two axes explicit and
+reports how many human flags buy a given recall in each intended domain.
+[MAGE paper](https://aclanthology.org/2024.acl-long.3/) · [TextForensics transfer evidence](CALIBRATION.md#transfer-to-a-separate-corpus)
+
 ### DetectRL
 https://github.com/NLP2CT/DetectRL
 
