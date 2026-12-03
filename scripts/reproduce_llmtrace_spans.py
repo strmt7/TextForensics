@@ -21,13 +21,12 @@ from textforensics.mixed_origin import (
     split_sentences_with_offsets,
 )
 from textforensics.sentence_boundaries import iter_sentence_spans
+from textforensics.span_evaluation import Span, intersect_length
 
 REVISION = "332053804f8798177ff2ecb1148e1839ed429ba3"
 VALIDATION_SHA256 = "478c91dc43e07024388853e87cddac4e1cf347e3d93f4ade00f3b48c69d66910"
 TEST_SHA256 = "0b879a39d7a1c1147636f87e8f6a626a46c8e5cdf83a85d0c00a636c1c08e97e"
 MAX_INPUT_BYTES = Settings().max_input_bytes
-
-Span = tuple[int, int]
 
 
 def read_split(path: Path, expected_digest: str) -> Iterator[dict]:
@@ -86,20 +85,6 @@ def audit_split(path: Path, expected_digest: str) -> tuple[set[str], set[bytes]]
         normalized = " ".join(unicodedata.normalize("NFKC", row["text"]).split()).casefold()
         texts.add(hashlib.sha256(normalized.encode()).digest())
     return topics, texts
-
-
-def intersect_length(left: list[Span], right: list[Span]) -> int:
-    """Count shared code points in two ordered sets of disjoint ranges."""
-    i = j = total = 0
-    while i < len(left) and j < len(right):
-        a, b = left[i]
-        c, d = right[j]
-        total += max(0, min(b, d) - max(a, c))
-        if b <= d:
-            i += 1
-        else:
-            j += 1
-    return total
 
 
 def boundary_distance(edges: list[int], point: int) -> int:
@@ -177,11 +162,16 @@ def compare_boundaries(path: Path, expected_digest: str) -> dict:
     return dict(summary)
 
 
-def measure(validation: Path, test: Path) -> dict:
+def verify_splits(validation: Path, test: Path) -> tuple[int, int]:
     validation_topics, validation_texts = audit_split(validation, VALIDATION_SHA256)
     test_topics, test_texts = audit_split(test, TEST_SHA256)
     if validation_topics & test_topics or validation_texts & test_texts:
         raise ValueError("Validation and test share a topic or normalized text.")
+    return len(validation_topics), len(test_topics)
+
+
+def measure(validation: Path, test: Path) -> dict:
+    validation_topics, test_topics = verify_splits(validation, test)
     slices: dict[str, Counter] = defaultdict(Counter)
     domains: dict[str, Counter] = defaultdict(Counter)
     topics: dict[str, set[str]] = defaultdict(set)
@@ -200,8 +190,8 @@ def measure(validation: Path, test: Path) -> dict:
         "dataset_revision": REVISION,
         "validation_sha256": VALIDATION_SHA256,
         "test_sha256": TEST_SHA256,
-        "validation_topics": len(validation_topics),
-        "test_topics": len(test_topics),
+        "validation_topics": validation_topics,
+        "test_topics": test_topics,
         "detector_id": BuiltinHeuristicDetector.detector_id,
         "detector_version": BuiltinHeuristicDetector.detector_version,
         "scored_language": "eng",

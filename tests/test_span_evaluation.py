@@ -1,0 +1,100 @@
+"""Check exact interval matching and independent human topic accounting."""
+
+import importlib
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from textforensics.span_evaluation import measure_span_offsets
+
+
+def test_one_prediction_can_only_match_one_reference():
+    result = measure_span_offsets([(0, 5), (5, 10)], [(0, 10)], char_count=10)
+    assert result["overlapping_characters"] == 10
+    assert result["matches"]["1/2"] == {
+        "matched": 1,
+        "start_error_sum": 0,
+        "end_error_sum": 5,
+        "false_positive_intervals": 0,
+        "false_negative_intervals": 1,
+    }
+    assert result["matches"]["3/4"]["matched"] == 0
+
+
+def test_earliest_eligible_match_maximizes_cardinality():
+    result = measure_span_offsets(
+        [(0, 11), (11, 14)],
+        [(0, 3), (3, 14)],
+        char_count=14,
+        iou_thresholds=(Fraction(1, 4),),
+    )
+    assert result["matches"]["1/4"]["matched"] == 2
+    assert result["matches"]["1/4"]["start_error_sum"] == 8
+    assert result["matches"]["1/4"]["end_error_sum"] == 8
+
+
+@pytest.mark.parametrize("span", [(-1, 2), (0, 7), (3, 2), (3, 3), (False, 1)])
+def test_rejects_invalid_source_ranges(span):
+    with pytest.raises(ValueError, match=r"predicted\[0\]"):
+        measure_span_offsets([], [span], char_count=6)
+
+
+def test_rejects_overlap_and_invalid_threshold():
+    with pytest.raises(ValueError, match=r"reference\[1\]"):
+        measure_span_offsets([(0, 3), (2, 4)], [], char_count=6)
+    with pytest.raises(ValueError, match="distinct Fraction thresholds"):
+        measure_span_offsets([], [], char_count=6, iou_thresholds=(Fraction(0),))
+
+
+def test_pinned_study_separates_abstention_failure_and_topic_flags(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    study = importlib.import_module("reproduce_llmtrace_interval_metrics")
+    monkeypatch.setattr(study, "verify_splits", lambda *_: (3, 4))
+
+    def row(topic, text, label="human", language="eng"):
+        return {
+            "topic_id": topic,
+            "text": text,
+            "label": label,
+            "lang": language,
+            "data_type": "news",
+            "ai_char_intervals": [[0, len(text)]] if label == "ai" else [],
+        }
+
+    rows = [
+        row("flag", "Observed flag"),
+        row("flag", "Scoring failed"),
+        row("unresolved", "Scoring failed"),
+        row("unresolved", "Observed human"),
+        row("abstained", "No decision"),
+        row("a", "No decision", label="ai"),
+        row("b", "Scoring failed", label="ai"),
+        row("excluded", "Russian", language="ru"),
+    ]
+    monkeypatch.setattr(study, "read_split", lambda *_: iter(rows))
+
+    def report(text, *, language, domain):
+        assert language == "en" and domain == "news"
+        if text == "Scoring failed":
+            raise RuntimeError("Stopped")
+        labels = {"Observed flag": "ai-consistent", "Observed human": "human-consistent"}
+        return {
+            "segments": [{"span": [0, len(text)], "evidence": labels.get(text, "insufficient")}]
+        }
+
+    monkeypatch.setattr(study, "build_mixed_origin_report", report)
+    outcome = study.measure_intervals(tmp_path / "valid.jsonl", tmp_path / "test.jsonl")
+    assert outcome["status"] == "incomplete"
+    assert outcome["human_sources"]["human"] == {
+        "topics": 3,
+        "flagged": 1,
+        "unresolved": 1,
+        "abstained": 1,
+        "decided_without_flag": 0,
+    }
+    ai = outcome["slices"]["ai"]
+    assert ai["documents"] == {"abstained": 1, "failed": 1}
+    assert ai["matches"]["1/2"]["false_negative_intervals"] == 1
+    assert ai["offsets"]["unmeasured_reference_intervals"] == 1
+    assert outcome["rows_excluded_by_language"] == 1
