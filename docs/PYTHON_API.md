@@ -656,12 +656,12 @@ Use `get_status()` for display and inspection.
 
 Use a `CapabilityLedger` when an integration already records claims about
 a detector. `claims()` returns its registration history. `get()` checks
-the latest claim against the supplied date and evidence rules. This
-example uses a synthetic documented claim whose last valid day is
-June 30, 2026.
+the latest claim against the supplied date and evidence rules. The
+example registers a synthetic claim and checks it on its last valid day
+and on the following day.
 
 ```python
-from datetime import date
+from datetime import date, timedelta
 
 from textforensics import (
     CapabilityClaim,
@@ -673,20 +673,22 @@ from textforensics import (
 )
 
 ledger = CapabilityLedger()
+last_valid_day = date.today() + timedelta(days=30)
+after_expiry = last_valid_day + timedelta(days=1)
 claim = CapabilityClaim(
     detector_id="example/local-review",
     capability="language_coverage.en",
     tier=EvidenceTier.READABLE,
     evidence=[EvidenceRef(EvidenceLabel.REPORTED, EvidenceTier.READABLE, "example/model-card")],
-    valid_until="2026-06-30",
+    valid_until=last_valid_day.isoformat(),
 )
-ledger.register(claim)
-assert ledger.get(claim.detector_id, claim.capability, today=date(2026, 6, 30)) == claim
+assert ledger.register(claim) == []
+assert ledger.get(claim.detector_id, claim.capability, today=last_valid_day) == claim
 assert ledger_to_trust_dimension(
-    ledger, claim.detector_id, "language_coverage", today=date(2026, 6, 30)
+    ledger, claim.detector_id, "language_coverage", today=last_valid_day
 ).state == "partial"
 assert ledger_to_trust_dimension(
-    ledger, claim.detector_id, "language_coverage", today=date(2026, 7, 1)
+    ledger, claim.detector_id, "language_coverage", today=after_expiry
 ).state == "unknown"
 assert ledger.claims()[claim.detector_id] == [claim]
 ```
