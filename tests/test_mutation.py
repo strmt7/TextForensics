@@ -1023,7 +1023,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.datasets": (
             18,
-            "8ad5641efd95f2a81ae1847a708971c7f668fe323872b8a6cadaed7f658c6ba8",
+            "ba466ce9480fdeca7cafec6415e868d3df22531b3c364acda2a2dde38c5d9e86",
         ),
         "textforensics.detection_cache": (
             21,
@@ -2057,7 +2057,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual({e["function"] for e in datasets_unobs}, {"iter_detectrl_x_rows"})
         self.assertEqual(
             {tuple(e["start_pos"]) for e in datasets_unobs},
-            {(2695, 71), (2695, 73), (2738, 29)},
+            {(2674, 71), (2674, 73), (2717, 29)},
         )
         self.assertEqual({e["source_text"] for e in datasets_unobs}, {"-", "1", "False"})
         self.assertEqual(len({e["source_fingerprint"] for e in datasets_unobs}), 1)
@@ -2197,15 +2197,15 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {tuple(e["start_pos"]) for e in datasets_domain},
             {
-                (1745, 41),
-                (1747, 37),
-                (1752, 20),
-                (2529, 45),
-                (2554, 21),
-                (2573, 21),
-                (2581, 43),
-                (2685, 25),
-                (2741, 19),
+                (1724, 41),
+                (1726, 37),
+                (1731, 20),
+                (2523, 45),
+                (2548, 21),
+                (2567, 21),
+                (2575, 43),
+                (2664, 25),
+                (2720, 19),
             },
         )
         self.assertEqual(

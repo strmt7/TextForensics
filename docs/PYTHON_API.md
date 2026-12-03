@@ -252,6 +252,38 @@ benchmark. Keep shared source identifiers when splitting samples for fit
 and final evaluation.
 [Benchmark datasets and split discipline](BENCHMARKING.md)
 
+## Sample a local DetectRL-X file
+
+Use `sample_detectrl_x_rows()` when you already have a local JSON array
+and selected positions within its train and test splits. The function
+streams through the whole file and returns both samples and the observed
+split counts. To use the pinned DetectRL-X release, call
+`verify_detectrl_x_file()` on the downloaded file before sampling it.
+
+```python
+import json
+from pathlib import Path
+
+from textforensics.datasets import sample_detectrl_x_rows
+
+example = Path("example-split-rows.json")
+rows = [
+    {"split": "train", "text": "Training row one."},
+    {"split": "test", "text": "Test row one."},
+    {"split": "train", "text": "Training row two."},
+]
+example.write_text(json.dumps(rows), encoding="utf-8")
+train, test, counts = sample_detectrl_x_rows(example, [1], [0])
+assert counts == {"train": 2, "test": 1, "total": 3}
+assert train == [(2, rows[2])]
+assert test == [(1, rows[1])]
+```
+
+The requested offsets are relative to each split. The returned indexes
+are positions in the entire file. The sampler rejects an incomplete
+sample and the observed counts are available for comparison with the
+dataset plan.
+
 ## Run one local detector
 
 Use the execution helper when you need one adapter observation. It

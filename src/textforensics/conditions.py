@@ -602,7 +602,16 @@ def length_band(word_count: int) -> str:
 
 
 def detect_script(text: str) -> str:
-    """Return the dominant script, or ``unknown`` when no letters are present."""
+    """Count letters in the recognized Unicode scripts.
+
+    Args:
+        text: Text whose writing system to inspect.
+
+    Returns:
+        The dominant recognized script, or ``"unknown"`` when there are no
+        recognized letters. Ties use the greatest script name in lexicographic
+        order.
+    """
     counts: dict[str, int] = {}
     for character, frequency in Counter(text).items():
         if not _LETTER_RE.match(character):
@@ -635,10 +644,15 @@ def _language_scores(words: list[str]) -> dict[str, int]:
 
 
 def detect_language(text: str, script: str) -> tuple[str, str, dict[str, Any]]:
-    """Return ``(language, confidence, cues)``.
+    """Estimate a language label using script and stopword evidence.
 
-    The function is intentionally conservative. Short texts and ambiguous
-    stopword profiles return ``und`` rather than a guess.
+    Args:
+        text: Text to inspect for language cues.
+        script: Dominant script label from :func:`detect_script`.
+
+    Returns:
+        The language label, confidence, and observed cues. Short or ambiguous
+        text receives the language label ``"und"``.
     """
     return _detect_language(_WORD_RE.findall(text), script)
 
@@ -711,7 +725,15 @@ def _domain_scores(text: str) -> dict[str, int]:
 
 
 def detect_domain(text: str) -> tuple[str, str, dict[str, Any]]:
-    """Return ``(domain, confidence, cues)`` using transparent lexical cues."""
+    """Estimate a domain label from lexical cues.
+
+    Args:
+        text: Text to inspect for configured domain terms.
+
+    Returns:
+        The strongest domain label, confidence, and recorded cue counts. Text
+        with no detected cues receives ``"general"`` at low confidence.
+    """
     scores = _domain_scores(text)
     if not scores:
         return "general", "low", {"domain_hits": {}, "reason": "no_domain_cues"}
@@ -828,12 +850,19 @@ class InputConditions:
 
     @property
     def effective_editing_regime(self) -> str:
+        """Return the regime when supported by this record's schema, otherwise unknown."""
         regimes = (
             EDITING_REGIMES if self.schema == CONDITIONS_SCHEMA_V2 else _LEGACY_EDITING_REGIMES
         )
         return self.editing_regime if self.editing_regime in regimes else "unknown"
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the measured and declared input conditions.
+
+        Returns:
+            A mapping with the schema, extraction version, inferred conditions,
+            declarations, and cues.
+        """
         return asdict(self)
 
 

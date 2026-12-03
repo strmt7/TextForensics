@@ -243,8 +243,10 @@ registry. Both results loaded with their original registry IDs. The
 focused suites passed 210 tests and 8,124 subtests. All six Linux
 installations reproduced both registry files and passed the CRLF and
 replacement-retry scenarios. The OS smoke workflow runs the publication
-regressions on Linux, macOS, and Windows with Python 3.11 and 3.15.
-[OS smoke workflow](../.github/workflows/ci.yml)
+regressions on Linux, macOS, and Windows with Python 3.11 and 3.15. The
+four hosted macOS and Windows jobs passed, including the new step. The
+two hosted Ubuntu jobs were queued at the latest check.
+[OS smoke workflow](../.github/workflows/ci.yml) · [Hosted verification](https://github.com/strmt7/TextForensics/actions/runs/47183371158)
 [Registry Python example](PYTHON_API.md#load-and-inspect-evidence-registries) · [Python text streams](https://docs.python.org/3.14/library/io.html#io.TextIOWrapper) · [Python file replacement](https://docs.python.org/3.14/library/os.html#os.replace)
 
 ### Probe outcome accounting
@@ -2076,29 +2078,29 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 328 local links and headings. The
+The active Markdown audit checked 329 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
 The December 3 source census tokenized, parsed, and compiled 405 tracked
-Python files with 278,805 lines. It also checked 121 JSON files, one JSONL
+Python files with 278,829 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 408 function contracts across the recorded
+The documentation work covers 420 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
-definitions across 67 modules, including nested helpers, with 155 missing
+definitions across 67 modules, including nested helpers, with 153 missing
 docstrings. The diagnostics pass documents another 15 function and method
 contracts, including readiness callback results and storage units.
 The cache pass covers 18 contracts for entry snapshots, lookup,
 invalidation, counters, and capacity. Its 130 mutation entries were
-re-anchored. Continue with the public dataset adapters and review
-workspace routes. Compare their examples with the Python,
-CLI and browser entry points.
+re-anchored. Continue with the remaining dataset and service interfaces,
+including the review workspace routes. Compare their examples with
+the Python, CLI and browser entry points.
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented
@@ -2137,6 +2139,15 @@ tree matches its earlier version. All 879 mutation entries were checked
 at their live operator sites. The Python guide shows how to read a
 measured zero rate alongside an undefined rate from the same cohort.
 [Fixed-threshold example](PYTHON_API.md#measure-a-fixed-score-threshold)
+
+The dataset and input-conditions pass covers 12 contracts for analysis
+representation, inferred conditions, local dataset paths, transfer and
+verification, streaming rows, and split sampling. The executable syntax
+trees of all three modules match the earlier revision. All 90 affected
+mutation entries were re-anchored at their live operator sites. The
+focused suites passed 229 tests and 8,144 subtests. All six local
+installations ran the 18 guide examples.
+[Local split sampling example](PYTHON_API.md#sample-a-local-detectrl-x-file)
 
 The capability-ledger and text-editing review documents 13 contracts,
 including date handling, effective-claim lookup, registration history,

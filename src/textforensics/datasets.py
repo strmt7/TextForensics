@@ -545,60 +545,39 @@ def download_large_file(
     force_curl: bool = False,
     limit_bytes: int | None = None,
 ) -> Path:
-    """Download ``url`` to ``dest`` with resume, retries and verification.
+    """Download a dataset with resume, retries, and optional verification.
 
-    ``url`` must be https, or http on loopback (local fixtures):
-    anything else raises :class:`DownloadError` before any network
-    use — the urllib path enforces the same scheme policy the curl
-    fallback already enforced (see
-    :func:`_require_https_or_loopback_http`).
+    Args:
+        url: HTTPS dataset URL or a loopback HTTP fixture.
+        dest: Local destination. Partial bytes are kept in a sibling file.
+        expected_sha256: Optional digest of the complete dataset.
+        expected_bytes: Optional length of the complete dataset in bytes.
+        chunk_size: Bytes requested per standard-library read.
+        timeout_s: Default read-stall timeout in seconds.
+        retries: Retry budget for transient failures.
+        user_agent: User agent to send on standard-library requests.
+        stall_timeout_s: Optional override for the first byte and body reads.
+        connect_timeout_s: Connection setup timeout in seconds.
+        use_curl_fallback: Try curl after standard-library retries are exhausted.
+        force_curl: Use curl directly.
+        limit_bytes: Return only a fresh prefix of this size for a download
+            probe. This replaces any existing destination or partial file
+            and skips full-file size and digest verification.
 
-    Standard library only, plus an opportunistic curl subprocess
-    fallback (curl is a recommended system tool, not a dependency).
-    The download streams to ``dest`` + ``".part"`` and is renamed into
-    place with :func:`os.replace` only after the transfer completes
-    and verifies — a partial or corrupt file is never left at
-    ``dest``. A pre-existing ``.part`` file is resumed with an HTTP
-    ``Range`` request when the server honours it (HTTP 206); if the
-    server ignores the range (HTTP 200) the partial file is discarded
-    and the download restarts from byte 0. A body shorter than the
-    declared ``Content-Length`` is treated as a truncated transfer
-    and retried (a clean mid-body close otherwise reads as a
-    successful short download). Transient failures
-    (``RemoteDisconnected`` / ``HTTPException`` / ``ConnectionError``
-    / ``URLError`` / timeouts, and 5xx HTTP errors) are retried with
-    jittered capped back-off (see :func:`_backoff_delay`); 4xx errors
-    fail immediately. ``expected_sha256`` (and ``expected_bytes`` when
-    known) are checked before the rename; a mismatch raises
-    :class:`DownloadError` and leaves only the ``.part`` file behind.
-    A destination that already exists and verifies against the
-    expected hash/size is returned without re-downloading.
+    Returns:
+        The local destination after successful publication, or an existing
+        destination accepted by the cache check. Existing files are checked
+        by digest when supplied, otherwise by size when supplied. A new complete
+        transfer checks both supplied values before replacing the destination.
 
-    Timeouts are split: ``connect_timeout_s`` bounds TCP connect, TLS
-    handshake and proxy CONNECT, while ``stall_timeout_s`` bounds
-    time-to-first-byte and every body read (``None`` falls back to
-    ``timeout_s``). The split is implemented with a custom urllib
-    handler (see :func:`_split_timeout_opener`); when the two budgets
-    are equal the plain ``urlopen`` path is used instead, which is
-    the same semantics with no extra machinery. Per-attempt phase
-    timing (TTFB, bytes written, slowest chunk read) is logged at
-    debug level; argv and curl stderr are never logged.
+    Raises:
+        DownloadError: The URL or transfer failed, or the new file does
+            not match the supplied verification values.
+        OSError: A filesystem operation failed.
 
-    When urllib exhausts its retries and ``use_curl_fallback`` is
-    set, the download is retried once via :func:`_download_with_curl`
-    (curl has no read timeout, only a throughput-floor stall
-    detector, so it rides out the stalls that abort urllib attempts;
-    it is also the existence proof for the 2026-11-07 DetectRL-X
-    incident). If curl is absent the error names curl and chains the
-    urllib error as context. ``force_curl`` skips urllib entirely
-    (for the probe job); the size/SHA-256 verification + atomic
-    rename still gate the rename on every path.
-
-    ``limit_bytes`` fetches only the first N bytes (``Range:
-    bytes=0-(N-1)``, reads capped so a Range-ignoring server cannot
-    stream the whole file) and skips the full-file size/SHA-256
-    checks — a prefix probe, not a verified download. Callers must
-    only pass allowlisted dataset URLs.
+    A complete transfer can reuse a partial file when the server supports
+    resuming it. A server that ignores the resume request restarts the
+    transfer. A truncated response is retried within the configured budget.
     """
     _require_https_or_loopback_http(url)
     stall = timeout_s if stall_timeout_s is None else stall_timeout_s
@@ -2454,24 +2433,33 @@ def read_sample_cache(
 
 
 def detectrl_x_raw_path(*, cache_dir: Path | None = None) -> Path:
-    """Local path of the downloaded DetectRL-X general file (cache, never the repo)."""
+    """Resolve the cache path for the DetectRL-X general file.
+
+    Args:
+        cache_dir: Optional cache root. Omit to use the configured default.
+
+    Returns:
+        The expected local path, without reading or creating it.
+    """
     root = cache_dir or default_cache_dir()
     return root / "detectrl_x" / DETECTRL_X_FILE
 
 
 def download_detectrl_x(*, cache_dir: Path | None = None) -> Path:
-    """Download the DetectRL-X general file via the shared resumable downloader.
+    """Fetch the pinned DetectRL-X general file into the local cache.
 
-    The HF resolve URL + expected SHA-256/size come from the HF tree
-    API (2026-11-07); a destination that already exists and verifies
-    is returned without re-downloading. Stall budget and retries are
-    raised above the defaults (300 s, 8 retries) with a curl fallback:
-    the 2026-11-07 incident — six attempts stalling in the header
-    phase — falsified the earlier diagnosis that the transfer "stalls
-    under the 30 s default", because those attempts ran with a 120 s
-    timeout, so the stall exceeded 120 s per attempt. The fix is a
-    long stall budget plus curl, which has no read timeout and waits
-    stalls out — not a larger single timeout alone.
+    Args:
+        cache_dir: Optional cache root. Omit to use the configured default.
+
+    Returns:
+        The cached file after verification against the pinned artifact.
+
+    Raises:
+        DownloadError: The file could not be transferred or verified.
+        OSError: The destination could not be read or written.
+
+    The transfer uses a 300-second stall budget, eight retries, and curl
+    fallback. The pin and its size and digest come from the dataset tree.
     """
     return download_large_file(
         DETECTRL_X_URL,
@@ -2484,11 +2472,17 @@ def download_detectrl_x(*, cache_dir: Path | None = None) -> Path:
 
 
 def verify_detectrl_x_file(path: str | Path) -> Path:
-    """Fail closed unless ``path`` is the expected DetectRL-X file.
+    """Verify a local DetectRL-X file before sampling it.
 
-    Size and SHA-256 are checked against the HF tree API values before
-    any row is read, so a truncated or substituted download is refused
-    instead of sampled.
+    Args:
+        path: Expected local copy of the pinned general dataset.
+
+    Returns:
+        The path after its byte count and digest match the dataset pin.
+
+    Raises:
+        DatasetFetchError: The file is absent or differs from the pinned artifact.
+        OSError: The existing file could not be read.
     """
     path = Path(path)
     if not path.exists():
@@ -2579,39 +2573,24 @@ def _json_value_depth(obj: object) -> int:
 
 
 def iter_detectrl_x_rows(path: str | Path, *, max_object_bytes: int = 16 * 1024 * 1024):
-    """Yield ``(row_index, row_dict)`` from a DetectRL-X JSON-array file, streaming.
+    """Read DetectRL-X rows from a UTF-8 JSON array in one stream.
 
-    The general file is ~879 MB; loading it whole would need several
-    GB of RAM, so objects are decoded one at a time with
-    ``json.JSONDecoder.raw_decode`` over a 1 MiB rolling buffer. The
-    file must be a JSON array of objects (verified on arrival
-    2026-11-07: the file starts ``[{``); anything else — JSONL, a
-    bare object, truncated input — raises :class:`DatasetFetchError`
-    instead of being guessed at.
+    Args:
+        path: Local file containing a single JSON array of row objects.
+        max_object_bytes: Maximum UTF-8 size of one row, including its JSON syntax.
 
-    Grammar (W1: CORE-09) — strict, state-machine enforced:
+    Yields:
+        The zero-based array position and decoded row mapping.
 
-    * ``[`` then zero or more objects separated by exactly one comma
-      each; no leading, repeated or trailing comma; no missing comma
-      between elements; exactly one top-level array.
-    * After the closing ``]`` only whitespace may follow: EOF is
-      required, and any trailing data is rejected.
-    * Each object is capped by ``max_object_bytes`` (default 16 MiB):
-      a single object that cannot be decoded within that budget is
-      rejected instead of growing the buffer without bound, and the
-      rolling buffer never holds more than one partial object plus
-      one read chunk.  Streaming is preserved: rows are yielded as
-      they decode; the file is never read into memory whole.
-    * Malformed Unicode (invalid UTF-8 bytes, truncated sequences)
-      and pathological nesting depth are rejected as
-      :class:`DatasetFetchError`, never as a bare codec or recursion
-      exception escaping the parser. Nesting depth is bounded
-      explicitly at ``_DETECTRL_X_MAX_NESTING_DEPTH`` (100 levels),
-      enforced on the raw text before decoding and re-checked on the
-      decoded value — never by relying on the ``json`` module raising
-      ``RecursionError``, whose behaviour is Python-version-dependent
-      (3.11 shares the ~1000 Python limit, 3.12+ has a larger C
-      budget, 3.14+ no longer raises it for deep nesting at all).
+    Raises:
+        DatasetFetchError: The file contains invalid UTF-8 or JSON, a
+            non-object row, trailing data, or a row above the size or
+            nesting limit.
+        OSError: The local file could not be read.
+
+    Exhaust the iterator to verify the complete array syntax. Rows are
+    decoded individually from a rolling buffer, and the closing bracket
+    must be followed only by whitespace.
     """
     decoder = json.JSONDecoder()
     path = Path(path)
@@ -2761,17 +2740,21 @@ def sample_detectrl_x_rows(
     train_offsets: list[int],
     test_offsets: list[int],
 ) -> tuple[list[tuple[int, dict[str, Any]]], list[tuple[int, dict[str, Any]]], dict[str, int]]:
-    """One streaming pass: count rows per split, collect strided samples.
+    """Collect selected train and test rows and count each complete split.
 
-    ``train_offsets`` / ``test_offsets`` are per-split row indices
-    (from :func:`sample_offsets` over the plan totals). Returns
-    ``(train_rows, test_rows, counts)`` where each row is an
-    ``(index, row_dict)`` pair and ``counts`` is
-    ``{"train": n, "test": n, "total": n}``. A row whose ``split`` is
-    neither ``train`` nor ``test`` fails closed, and a short sample
-    (fewer collected rows than requested offsets) is a hard error —
-    the caller refuses on a count mismatch with the plan instead of
-    sampling a stale denominator.
+    Args:
+        path: Local DetectRL-X JSON array.
+        train_offsets: Unique zero-based positions within the training split.
+        test_offsets: Unique zero-based positions within the test split.
+
+    Returns:
+        Training rows, test rows, and complete split and total counts. Each row
+        includes its position in the full file. Rows stay in file order.
+
+    Raises:
+        DatasetFetchError: The dataset is malformed, a split label is unknown,
+            or the input cannot satisfy every requested offset.
+        OSError: The local file could not be read.
     """
     train_want = set(train_offsets)
     test_want = set(test_offsets)
