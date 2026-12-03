@@ -162,6 +162,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Plain bundle packing stages both output files and restores the previous
+  archive if the companion manifest cannot be published. Writers for the
+  same destination use a persistent lock file.
 - Fitted-threshold evaluations require the scored file to match the verified
   cohort count. A lenient evaluation with skipped rows can produce diagnostic
   results when explicitly requested.

@@ -28,10 +28,10 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 runtime checkpoint passed 7,617 CPU tests and 8,723
+The December 3 runtime checkpoint passed 7,620 CPU tests and 8,739
 subtests with five Windows or optional-tool skips. The installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/4fc35d5d75700e48d260763c9074273239830207)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/ca7e16b423c801b3242fa0d78dad2d96a3bd6a3b)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
@@ -40,8 +40,9 @@ December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-his
 [installed drift registry selection](#installed-drift-runs-without-a-registry),
 [held-out threshold cohort counts](#held-out-threshold-cohort-counts),
 [dataset split proof allocations](#dataset-split-proof-allocations),
-[streaming tar.gz archives](#streaming-tar-gz-archives), and
-[archive verification throughput](#archive-verification-throughput).
+[streaming tar.gz archives](#streaming-tar-gz-archives),
+[archive verification throughput](#archive-verification-throughput), and
+[bundle publication recovery](#bundle-publication-recovery).
 
 The published case-replay code at `854276c` passed 7,496 tests and 8,670
 subtests with five skips. It reproduced its wheel and source archive and
@@ -1483,26 +1484,8 @@ passed 7,616 tests and 8,735 subtests with five skips. Two clean builds
 produced matching wheel and source archives, and both formats passed
 strict package metadata checks.
 
-A simulated manifest write failure left a new archive beside the
-previous manifest after a replacement pack and left a lone archive
-on a first pack. Both failures reproduced with the installed ZIP
-and tar.gz writers. Stage both outputs and keep an intact recovery
-copy until publication succeeds.
-
-1. Preserve the existing archive and manifest names, archive bytes, and
-   manifest contract. Stage both byte sequences on the destination
-   filesystem. Resolve path aliases consistently with the current
-   destination rules.
-2. Serialize cooperating writers for the same archive destination.
-   On each staging or replacement failure, restore the previous pair
-   or remove any new output that was already published. Retain the
-   recovery files and expose their paths if restoration fails.
-3. Exercise first packs, replacement packs, concurrent packs, and
-   failures before and after each replacement. Check ZIP and tar.gz,
-   prior pairs, partially existing pairs, and recovery after an
-   interrupted writer. Document what readers can observe during
-   publication and after abrupt process termination.
-[Python file replacement](https://docs.python.org/3/library/os.html#os.replace)
+This checkpoint reproduced a two-file publication failure in both
+formats. The follow-up below records the recovery behavior.
 
 ##### Archive verification throughput
 
@@ -1530,6 +1513,57 @@ against the source. The clean CPU run passed 7,617 tests and 8,723
 subtests with five skips. Both distribution formats reproduced across
 two clean builds and passed strict metadata checks.
 [Verifier revision](https://github.com/strmt7/TextForensics/commit/4fc35d5d75700e48d260763c9074273239830207) · [Python ZIP reader](https://docs.python.org/3/library/zipfile.html#zipfile.ZipFile.open)
+
+##### Bundle publication recovery
+
+Plain bundle packs render both outputs and stage them before
+publication. The archive keeps its access mode when an existing file
+is replaced. The writer locks the resolved archive destination while
+it publishes the archive and companion manifest. A failed companion
+replacement restores the previous archive or removes the newly
+created archive. If restoration fails, the error includes the path to
+the saved archive.
+[Writer revision](https://github.com/strmt7/TextForensics/commit/ca7e16b423c801b3242fa0d78dad2d96a3bd6a3b) · [Saving cases and archives](OPERATIONS.md#saving-cases-and-archives)
+
+The regression suite covers both replacement calls across ZIP and
+tar.gz, using complete, empty, archive-only and manifest-only
+destinations. It also checks interruption immediately after archive
+replacement and a restoration failure with a retained recovery copy.
+All six installs matched 360 prior verification results and passed the
+replacement-failure matrix and competing-writer checks. Separate
+processes targeting the same destination completed in order and the
+latest pair verified. The installed Python 3.12 wheel also preserved
+cross-directory symbolic links, archive access mode, and both files
+when the writer had to copy the archive for recovery. The clean CPU
+run passed 7,620 tests and 8,739 subtests with five skips. Both
+distribution formats reproduced across two clean builds and passed
+strict metadata checks.
+[Python file replacement](https://docs.python.org/3/library/os.html#os.replace) · [Directory synchronization on Linux](https://www.man7.org/linux/man-pages/man2/fsync.2.html)
+
+A local image built from the exact wheel and pinned offline dependencies
+verified the package revision in a read-only container, reported 18
+schemas, and recovered from staged-write errors in both archive formats.
+[Candidate image procedure](INSTALLATION.md#docker)
+
+Abrupt exits were simulated after each replacement in both formats.
+The previous archive copy survived all four exits. The pair verified
+immediately after the manifest replacement and verified after a fresh
+pack in all four cases. For automatic recovery on retry, follow these
+implementation steps.
+
+1. Give each destination pair a stable staging location under its
+   existing writer lock. Record when both staged files and any recovery
+   copy are ready. Keep staging on the target filesystem for each file.
+2. On retry, inspect only the staging state that belongs to the same
+   resolved archive and manifest. Clear a stage that never started
+   publication. Restore the previous archive when the first replacement
+   completed and the companion is still staged. Keep a completed pair
+   when both staged files have been published.
+3. Exercise abrupt exit before either replacement, after the archive
+   replacement, and after the companion replacement. Include an absent
+   first export, an existing pair, cross-directory path aliases, and a
+   retry from a second process. Run the existing CLI and installed
+   replay checks on every supported interpreter.
 
 ##### Measuring the reviewer workflow
 

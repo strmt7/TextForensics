@@ -353,6 +353,19 @@ outside the source directory. When packing a single file, keep both
 outputs separate from the input file. A file linked into the source is
 also an input, even if its other path is outside the directory.
 
+A bundle writer keeps a `.lock` file next to the resolved archive path so
+other pack commands for that archive wait for publication. Carry the
+archive and its `.manifest.json` together when moving or verifying an
+export. If a reader sees different versions while a writer is publishing
+the pair, run verification again after the writer finishes.
+
+If companion publication fails, the pack command restores the previous
+archive or removes its newly created archive. A restoration error reports
+the location of the saved archive. After an abrupt process exit, verify
+the pair before using it. Repacking the original input publishes a
+fresh pair, and an interrupted writer can leave a recovery copy in the
+archive directory.
+
 ```bash
 textforensics case export --file draft.txt --output case.json
 textforensics bundle pack case.json exports/case.zip
