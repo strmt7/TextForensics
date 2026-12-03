@@ -276,7 +276,7 @@ class BundlePublicationTests(unittest.TestCase):
                 self.subTest(format=ext, published=published, failure=failure),
                 tempfile.TemporaryDirectory() as tmp,
             ):
-                root = Path(tmp)
+                root = Path(tmp).resolve()
                 source = root / "notes.txt"
                 archive = root / f"case.{ext}"
                 manifest = root / f"{archive.name}.manifest.json"
@@ -311,7 +311,7 @@ class BundlePublicationTests(unittest.TestCase):
 
         replace = os.replace
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             source = root / "notes.txt"
             archive = root / "case.zip"
             manifest = root / "case.zip.manifest.json"
@@ -342,7 +342,7 @@ class BundlePublicationTests(unittest.TestCase):
 
         replace = os.replace
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             source = root / "notes.txt"
             archive = root / "case.zip"
             manifest = root / "case.zip.manifest.json"
@@ -406,7 +406,7 @@ class BundlePublicationTests(unittest.TestCase):
                 self.subTest(format=ext, preexisting=preexisting),
                 tempfile.TemporaryDirectory() as tmp,
             ):
-                root = Path(tmp)
+                root = Path(tmp).resolve()
                 source = root / "notes.txt"
                 archive = root / f"case.{ext}"
                 manifest = root / f"{archive.name}.manifest.json"
@@ -488,7 +488,7 @@ class BundlePublicationTests(unittest.TestCase):
         env = {**os.environ, "PYTHONPATH": str(Path(bundle.__file__).resolve().parents[1])}
         replace = os.replace
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             first = root / "first.txt"
             second = root / "second.txt"
             archive = root / f"case.{ext}"

@@ -64,6 +64,14 @@ Local runs exercise process interruption and ordinary file operations.
 Actual power-loss recovery and results from the hosted macOS and Windows
 cells require their own evidence.
 
+The first hosted macOS run exposed a path alias in the test fixtures.
+Both Python cells missed the injected replacement failures because the
+fixtures compared the temporary-directory spelling against the resolved
+destination. A Linux run through a symlinked temporary directory reproduced
+all 24 assertion failures. Resolving each fixture root made all five tests
+pass under the same alias. The next hosted run will exercise the corrected
+fixtures. [First macOS job](https://github.com/strmt7/TextForensics/actions/runs/47162297810/job/144452829590)
+
 ### Rolling diagnostics
 
 The local metrics collector expires latency, request, and error samples
