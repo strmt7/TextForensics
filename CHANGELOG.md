@@ -14,6 +14,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - The Python API provides a paired KS diagnostic for matched scores
   and declared source groups. It reports exact or seeded sampled
   randomization results under the supplied exchangeability design.
+- The local probe corpus builder supports an opt-in v2 manifest that
+  binds known source-document groups and explicit unknowns to the
+  corpus fingerprint. `drift run` verifies both manifest versions.
 
 - Local reports and cases accept an evidence registry, declared conditions,
   an assessment time and files for split and artifact checks. Replaying a

@@ -588,13 +588,14 @@ and 20.547 ms.
 1. Define the paired null and show when exchanging run labels within an
    item is valid. When related items share a source group, plan assignment
    at that level and record how unknown grouping limits the analysis.
-   The frozen v1 manifest identifies rows. Record source-document identities
-   under a versioned corpus format before qualifying source-group inference.
-   In the builder, reuse `source_document_id` where upstream provenance
-   supports it, record the scope in which the identifier is unique, and
-   carry the same identifier across verified transformations of that source.
-   Record how many probe items lack verified group identity.
-   [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest)
+   The opt-in v2 builder records dataset-scoped document keys and
+   explicit unknowns, carries the base row's identity across supported
+   transformations, and includes grouping in the corpus fingerprint.
+   Build v2 on the licensed corpus host and record known and unknown
+   lineage counts by slice, group sizes, shared groups across slices,
+   and the relevant upstream versions. Validate the documented origins
+   before deciding which paired comparisons can support inference.
+   [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest) · [Grouped corpus build and verification](probe-corpus/README.md#build-a-grouped-corpus)
 2. Compare exact assignments for small cohorts with deterministic sampled
    assignments for larger ones. Record the seed, computation budget,
    effective count, effect size, and raw and adjusted tail probabilities.

@@ -87,6 +87,9 @@ from textforensics.datasets import default_cache_dir
 from .atomic_io import atomic_write_text
 
 PROBE_CORPUS_VERSION = "1.0.0"
+GROUPED_PROBE_CORPUS_VERSION = "2.0.0"
+_PROBE_CORPUS_FORMAT = "textforensics.probe-corpus/v1"
+_GROUPED_PROBE_CORPUS_FORMAT = "textforensics.probe-corpus/v2"
 PROBE_CORPUS_DIR_NAME = "probe-corpus"
 CORPUS_FILE_NAME = "corpus.jsonl"
 HOLDBACK_FILE_NAME = "holdback.jsonl"
@@ -365,19 +368,29 @@ class ProbeCorpusItem:
         )
 
 
-def _fingerprint_ordered_items(items: Iterable[ProbeCorpusItem]) -> str:
-    payload = canonical_json([item.to_dict() for item in items])
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+def _fingerprint_ordered_items(
+    items: Iterable[ProbeCorpusItem], source_document_groups: dict[str, str | None] | None
+) -> str:
+    entries = [item.to_dict() for item in items]
+    payload = (
+        entries
+        if source_document_groups is None
+        else {
+            "format": _GROUPED_PROBE_CORPUS_FORMAT,
+            "items": entries,
+            "source_document_groups": source_document_groups,
+        }
+    )
+    return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
 class ProbeCorpusManifest:
     """The frozen manifest for one probe-corpus version.
 
-    ``items_sha256`` is the SHA-256 of the canonical JSON of the
-    item list (sorted by item_id) — the freeze fingerprint. Any
-    change to any item changes it; a new corpus version gets a new
-    manifest, never an edit of this one. ``holdback_sha256`` is the
+    ``items_sha256`` fingerprints the ordered item list. In v2 it
+    also binds the source-document group map to the frozen corpus.
+    A new corpus version gets a separate manifest. ``holdback_sha256`` is the
     SHA-256 of the holdback file bytes; ``corpus_file_sha256`` the
     SHA-256 of the corpus file bytes. ``sources`` records, per slice,
     the dataset, licence, sampling plan and filter that produced the
@@ -394,14 +407,25 @@ class ProbeCorpusManifest:
     sources: dict[str, Any]
     current_generators: dict[str, Any]
     notes: tuple[str, ...] = ()
+    source_document_groups: dict[str, str | None] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "sources", deepcopy(self.sources))
         object.__setattr__(self, "current_generators", deepcopy(self.current_generators))
+        if self.source_document_groups is not None:
+            if not isinstance(self.source_document_groups, dict):
+                raise ValueError("source_document_groups must be an object.")
+            object.__setattr__(self, "source_document_groups", self.source_document_groups.copy())
 
     def compute_items_sha256(self) -> str:
-        """Recompute the freeze fingerprint from the item list."""
-        return _fingerprint_ordered_items(sorted(self.items, key=lambda item: item.item_id))
+        """Recompute the freeze fingerprint from item and grouping metadata.
+
+        Returns:
+            Lowercase SHA-256 digest of the canonical versioned payload.
+        """
+        return _fingerprint_ordered_items(
+            sorted(self.items, key=lambda item: item.item_id), self.source_document_groups
+        )
 
     def slice_counts(self) -> dict[str, int]:
         """Item count per slice (slices with zero items included)."""
@@ -414,12 +438,13 @@ class ProbeCorpusManifest:
         """Serialize the manifest with its canonical item order.
 
         Returns:
-            A v1 manifest dictionary with independent provenance metadata.
+            A manifest dictionary with independent provenance metadata.
         """
-        return {
+        grouped = self.source_document_groups is not None
+        payload = {
             "version": self.version,
             "created_at_utc": self.created_at_utc,
-            "format": "textforensics.probe-corpus/v1",
+            "format": _GROUPED_PROBE_CORPUS_FORMAT if grouped else _PROBE_CORPUS_FORMAT,
             "items": [item.to_dict() for item in sorted(self.items, key=lambda i: i.item_id)],
             "items_sha256": self.items_sha256,
             "holdback_sha256": self.holdback_sha256,
@@ -428,10 +453,13 @@ class ProbeCorpusManifest:
             "current_generators": deepcopy(self.current_generators),
             "notes": list(self.notes),
         }
+        if self.source_document_groups is not None:
+            payload["source_document_groups"] = self.source_document_groups.copy()
+        return payload
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ProbeCorpusManifest:
-        """Load a stored v1 corpus manifest.
+        """Load a stored corpus manifest.
 
         Args:
             data: Manifest fields, items, and provenance metadata.
@@ -456,10 +484,18 @@ class ProbeCorpusManifest:
             "current_generators",
             "notes",
         }
+        schema = data.get("format")
+        if schema == _GROUPED_PROBE_CORPUS_FORMAT:
+            known.add("source_document_groups")
+            groups = data.get("source_document_groups")
+            if not isinstance(groups, dict):
+                raise ValueError("A v2 probe corpus requires a source_document_groups object.")
+        else:
+            groups = None
         unknown = set(data) - known
         if unknown:
             raise ValueError(f"probe corpus manifest has unknown keys: {sorted(unknown)}")
-        if data.get("format") != "textforensics.probe-corpus/v1":
+        if schema not in (_PROBE_CORPUS_FORMAT, _GROUPED_PROBE_CORPUS_FORMAT):
             raise ValueError(f"unsupported probe corpus format: {data.get('format')!r}")
         # Canonical order is sorted by item_id (what to_dict writes);
         # restore it so a round trip is exact.
@@ -477,6 +513,7 @@ class ProbeCorpusManifest:
             sources=dict(data["sources"]),
             current_generators=dict(data["current_generators"]),
             notes=tuple(str(note) for note in data.get("notes", [])),
+            source_document_groups=groups,
         )
 
 
@@ -490,8 +527,9 @@ def build_manifest(
     current_generators: dict[str, Any],
     notes: list[str],
     version: str = PROBE_CORPUS_VERSION,
+    source_document_groups: dict[str, str | None] | None = None,
 ) -> ProbeCorpusManifest:
-    """Assemble a corpus manifest with an item-list fingerprint.
+    """Assemble a corpus manifest with its version-specific fingerprint.
 
     Args:
         items: Metadata for each member of the frozen corpus.
@@ -502,22 +540,28 @@ def build_manifest(
         current_generators: Recorded generator selection for the build.
         notes: Coverage or construction notes to retain.
         version: Frozen corpus version identifier.
+        source_document_groups: V2 mapping from every item ID to a scoped
+            group digest or None for unknown group identity.
 
     Returns:
         A manifest ordered by item ID with the computed fingerprint and
         independent copies of the supplied provenance metadata.
+
+    Raises:
+        ValueError: Source groups are supplied in a format other than a dictionary.
     """
     ordered_items = tuple(sorted(items, key=lambda item: item.item_id))
     return ProbeCorpusManifest(
         version=version,
         created_at_utc=created_at_utc,
         items=ordered_items,
-        items_sha256=_fingerprint_ordered_items(ordered_items),
+        items_sha256=_fingerprint_ordered_items(ordered_items, source_document_groups),
         holdback_sha256=holdback_sha256,
         corpus_file_sha256=corpus_file_sha256,
         sources=sources,
         current_generators=current_generators,
         notes=tuple(notes),
+        source_document_groups=source_document_groups,
     )
 
 
@@ -532,10 +576,13 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
         or an empty list when the manifest passes.
     """
     problems: list[str] = []
-    if manifest.version != PROBE_CORPUS_VERSION:
-        problems.append(f"version {manifest.version!r} != {PROBE_CORPUS_VERSION!r}")
+    groups = manifest.source_document_groups
+    expected_version = PROBE_CORPUS_VERSION if groups is None else GROUPED_PROBE_CORPUS_VERSION
+    if manifest.version != expected_version:
+        problems.append(f"version {manifest.version!r} != {expected_version!r}")
     if manifest.items_sha256 != manifest.compute_items_sha256():
-        problems.append("items_sha256 does not match the item list (manifest tampered or stale)")
+        payload_name = "the item list" if groups is None else "the items and group assignments"
+        problems.append(f"items_sha256 does not match {payload_name} (manifest tampered or stale)")
     for name, digest in (
         ("holdback_sha256", manifest.holdback_sha256),
         ("corpus_file_sha256", manifest.corpus_file_sha256),
@@ -572,6 +619,14 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
             problems.append(
                 f"item {item.item_id} does not match its content-addressed id {expected_id}"
             )
+    if groups is not None:
+        if set(groups) != seen:
+            problems.append("source_document_groups must cover the manifest items exactly")
+        for item_key, digest in groups.items():
+            if digest is not None and (
+                not isinstance(digest, str) or len(digest) != 64 or not set(digest) <= _HEX_64
+            ):
+                problems.append(f"item {item_key} has an invalid source-document group digest")
     return problems
 
 

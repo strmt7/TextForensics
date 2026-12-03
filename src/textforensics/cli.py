@@ -1227,7 +1227,7 @@ def build_parser() -> argparse.ArgumentParser:
     drift_run.add_argument(
         "--manifest",
         required=True,
-        help="Path to the probe-corpus v1 manifest JSON.",
+        help="Path to the frozen probe-corpus manifest JSON.",
     )
     drift_run.add_argument(
         "--texts",

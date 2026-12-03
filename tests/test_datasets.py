@@ -1487,6 +1487,18 @@ class StridedSampleTests(unittest.TestCase):
 
 
 class MapperTests(unittest.TestCase):
+    def test_mixed_rows_retain_document_identity_for_probe_grouping(self) -> None:
+        from dataclasses import replace
+
+        base = _row("A partially edited passage.", None, "opai_bench")
+        mixed = replace(base, meta={"document_hash_id": " upstream document "})
+        self.assertEqual(mixed.document_source_id(), "opai_bench:upstream document")
+        self.assertIsNone(base.document_source_id())
+        with self.assertRaisesRegex(DatasetFetchError, "identifier"):
+            replace(base, source_document_id=" ").document_source_id()
+        with self.assertRaisesRegex(DatasetFetchError, "known human or AI label"):
+            mixed.to_benchmark_row()
+
     def test_binary_projection_links_edits_and_preserves_cache_representation(self) -> None:
         from dataclasses import replace
 

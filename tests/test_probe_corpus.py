@@ -148,6 +148,54 @@ def test_manifest_export_preserves_nested_provenance():
     assert pc.canonical_json(manifest.to_dict()) == original
 
 
+def test_grouped_manifest_binds_group_keys_and_tracks_unknown_items(tmp_path: Path):
+    items = list(_full_manifest().items)
+    cohort = pc.content_sha256("upstream source")
+    groups = {item.item_id: None for item in items}
+    groups.update({items[0].item_id: cohort, items[1].item_id: cohort})
+
+    manifest = _manifest(
+        items, version=pc.GROUPED_PROBE_CORPUS_VERSION, source_document_groups=groups
+    )
+    assert pc.verify_manifest(manifest) == []
+    assert manifest.to_dict()["format"] == "textforensics.probe-corpus/v2"
+    original = manifest.items_sha256
+    path = tmp_path / "manifest.json"
+    pc.write_manifest(path, manifest)
+    assert pc.load_manifest(path) == manifest
+    assert manifest.to_dict()["source_document_groups"][items[2].item_id] is None
+
+    groups[items[0].item_id] = None
+    exported = manifest.to_dict()
+    assert exported["source_document_groups"][items[0].item_id] == cohort
+    exported["source_document_groups"][items[0].item_id] = None
+    tampered = pc.ProbeCorpusManifest.from_dict(exported)
+    assert tampered.compute_items_sha256() != original
+    assert any("items_sha256" in issue for issue in pc.verify_manifest(tampered))
+
+
+def test_grouped_manifest_requires_one_valid_entry_per_item():
+    items = list(_full_manifest().items)
+    groups = {item.item_id: None for item in items[1:]}
+    groups["unknown item"] = "not a digest"
+    manifest = _manifest(
+        items, version=pc.GROUPED_PROBE_CORPUS_VERSION, source_document_groups=groups
+    )
+
+    issues = pc.verify_manifest(manifest)
+    assert any("cover the manifest items" in issue for issue in issues)
+    assert any("source-document group digest" in issue for issue in issues)
+    raw = manifest.to_dict()
+    raw["source_document_groups"] = None
+    with pytest.raises(ValueError, match="source_document_groups"):
+        pc.ProbeCorpusManifest.from_dict(raw)
+
+    raw = manifest.to_dict()
+    raw["format"] = "textforensics.probe-corpus/v1"
+    with pytest.raises(ValueError, match="unknown keys"):
+        pc.ProbeCorpusManifest.from_dict(raw)
+
+
 def test_verify_manifest_catches_tamper():
     manifest = _full_manifest()
     tampered = pc.ProbeCorpusManifest(
@@ -282,6 +330,171 @@ def test_build_excludes_cached_unicode_text(tmp_path: Path, monkeypatch):
     cached.write_bytes((json.dumps({"text": text}, ensure_ascii=False) + "\n").encode("utf-8"))
     monkeypatch.setattr(builder, "default_cache_dir", lambda: tmp_path)
     assert builder._u1_exclusion_hashes() == {pc.content_sha256(text)}
+
+
+@pytest.fixture
+def synthetic_probe_builder(tmp_path: Path, monkeypatch):
+    from scripts import build_probe_corpus as builder
+    from textforensics.datasets import NormalizedRow
+
+    def row(dataset, index, label, *, parent=None, **meta):
+        return NormalizedRow(
+            text=f"{dataset} example {index}. " + "A sample passage for local evaluation.  " * 14,
+            label=label,
+            dataset=dataset,
+            config="default",
+            split="test",
+            source_id=str(index),
+            regime="test",
+            meta=meta,
+            source_document_id=parent,
+        )
+
+    rows = {
+        "mage": [row("mage", i, 0, parent="known original" if i == 2 else None) for i in range(27)]
+        + [row("mage", i + 100, 1) for i in range(27)],
+        "raid": [
+            row(
+                "raid",
+                i,
+                1,
+                attack=attack,
+                source_id="linked original" if i % 2 == 0 else f"original-{i}",
+            )
+            for i, attack in enumerate(("paraphrase", "paraphrase", "synonym", "synonym"))
+        ],
+        "beemo": [row("beemo", i, 0, kind="human") for i in range(2)],
+        "opai_bench": [
+            row("opai_bench", i, None, version="v4", document_hash_id="mixed source")
+            for i in range(2)
+        ],
+    }
+    detectrl = [row("detectrl_x", i, 1, parent=f"document-{i}", lang="english") for i in range(2)]
+    v1 = tmp_path / pc.PROBE_CORPUS_VERSION
+    v2 = tmp_path / pc.GROUPED_PROBE_CORPUS_VERSION
+    monkeypatch.setattr(builder, "CACHE_VERSION_DIR", v1)
+    monkeypatch.setattr(builder, "SLICE_N", 2)
+    monkeypatch.setattr(pc, "MIN_SLICE_N", 2)
+    monkeypatch.setattr(builder, "DatasetsServerClient", object)
+    monkeypatch.setattr(builder, "_check_totals", lambda client: None)
+    monkeypatch.setattr(builder, "_u1_exclusion_hashes", set)
+    monkeypatch.setattr(builder, "_fetch_strided_cached", lambda key, *args, **kwargs: rows[key])
+    monkeypatch.setattr(builder, "map_row", lambda dataset, raw, *args, **kwargs: [raw])
+    monkeypatch.setattr(builder, "detectrl_x_raw_path", lambda: tmp_path / "unused.jsonl")
+    monkeypatch.setattr(builder, "verify_detectrl_x_file", lambda path: path)
+    monkeypatch.setattr(
+        builder,
+        "sample_detectrl_x_rows",
+        lambda path, fit, evaluation: ([], list(enumerate(detectrl)), {"test": 48_000}),
+    )
+    return builder, v1, v2
+
+
+def test_builder_preserves_v1_and_publishes_verified_groups(
+    tmp_path: Path, synthetic_probe_builder, monkeypatch
+):
+    builder, v1, v2 = synthetic_probe_builder
+    assert builder.main([]) == 0
+    original = {path.name: path.read_bytes() for path in v1.iterdir()}
+    with monkeypatch.context() as fail:
+        fail.setattr(pc, "verify_corpus_files", lambda *args: ["injected verification failure"])
+        assert builder.main(["--version", pc.GROUPED_PROBE_CORPUS_VERSION]) == 1
+    assert sorted(tmp_path.iterdir()) == [v1]
+    assert builder.main(["--version", pc.GROUPED_PROBE_CORPUS_VERSION]) == 0
+    assert builder.main(["--version", pc.GROUPED_PROBE_CORPUS_VERSION, "--verify-only"]) == 0
+    assert builder.main(["--version", pc.GROUPED_PROBE_CORPUS_VERSION]) == 1
+
+    grouped = pc.load_manifest(v2 / pc.MANIFEST_FILE_NAME)
+    assert {path.name: path.read_bytes() for path in v1.iterdir()} == original
+    for name in (pc.CORPUS_FILE_NAME, pc.HOLDBACK_FILE_NAME):
+        assert (v2 / name).read_bytes() == original[name]
+    assert grouped.source_document_groups is not None
+    by_row = {
+        item.source_id: grouped.source_document_groups[item.item_id]
+        for item in grouped.items
+        if item.source_dataset == "raid"
+    }
+    assert by_row["0"] == by_row["2"] and by_row["0"] is not None
+    transformed = next(
+        item
+        for item in grouped.items
+        if item.slice == "benign-transformed" and item.source_id == "2"
+    )
+    assert grouped.source_document_groups[transformed.item_id] == pc.content_sha256(
+        pc.canonical_json(["mage", "known original"])
+    )
+    assert all(
+        grouped.source_document_groups[item.item_id] is None
+        for item in grouped.items
+        if item.slice == "human-native"
+    )
+
+
+def test_grouped_corpus_drift_run_binds_both_manifest_digests(
+    tmp_path: Path, synthetic_probe_builder
+):
+    from textforensics.cli import _run, build_parser
+    from textforensics.config import Settings
+
+    builder, _, v2 = synthetic_probe_builder
+    grouped = builder.build(version=pc.GROUPED_PROBE_CORPUS_VERSION)
+    manifest = v2 / pc.MANIFEST_FILE_NAME
+    result_path = tmp_path / "run.json"
+    runs = tmp_path / "runs"
+    args = build_parser().parse_args(
+        [
+            "drift",
+            "run",
+            "--dry-run",
+            "--scope",
+            "monthly-current-generator",
+            "--manifest",
+            str(manifest),
+            "--texts",
+            str(v2 / pc.CORPUS_FILE_NAME),
+            "--holdback",
+            str(v2 / pc.HOLDBACK_FILE_NAME),
+            "--runs-dir",
+            str(runs),
+            "--output",
+            str(result_path),
+        ]
+    )
+    assert _run(args, Settings()) == 0
+    result = json.loads(result_path.read_bytes())
+    assert result["corpus_version"] == pc.GROUPED_PROBE_CORPUS_VERSION
+    assert result["corpus_fingerprint"] == grouped.items_sha256
+    assert result["corpus_manifest_sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert not runs.exists()
+
+
+def test_grouped_fetch_reuses_legacy_samples_and_writes_new_samples_separately(
+    tmp_path: Path, monkeypatch
+):
+    from scripts import build_probe_corpus as builder
+
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    data = '{"text":"cached sample"}\n'
+    original = legacy / "fetch-mage-default-validation-n1.jsonl"
+    original.write_text(data, encoding="utf-8")
+    fresh_cache = tmp_path / "fetch"
+    monkeypatch.setattr(builder, "CACHE_VERSION_DIR", legacy)
+    monkeypatch.setattr(
+        builder, "fetch_strided_sample", lambda *args, **kwargs: [{"text": "new sample"}]
+    )
+    client = builder.DatasetsServerClient()
+
+    assert builder._fetch_strided_cached(
+        "mage", "default", "validation", 1, 10, client, cache_dir=fresh_cache
+    ) == [{"text": "cached sample"}]
+    assert not fresh_cache.exists()
+    assert builder._fetch_strided_cached(
+        "mage", "default", "validation", 2, 10, client, cache_dir=fresh_cache
+    ) == [{"text": "new sample"}]
+    assert original.read_text(encoding="utf-8") == data
+    assert list(legacy.iterdir()) == [original]
+    assert (fresh_cache / "fetch-mage-default-validation-n2.jsonl").is_file()
 
 
 def test_build_resumes_cached_unicode_text(tmp_path: Path, monkeypatch):

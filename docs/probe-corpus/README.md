@@ -1,6 +1,6 @@
-# Probe corpus v1.0.0
+# Frozen probe corpora
 
-This is the frozen comparison cohort for longitudinal detector
+Version 1.0.0 is the committed comparison cohort for longitudinal detector
 measurements. The build on 2026-11-07 recorded its sources, sampling
 rules, and item fingerprints in the committed manifest.
 [Corpus builder](../../scripts/build_probe_corpus.py) · [Observatory operator guide](../OBSERVATORY.md)
@@ -105,10 +105,44 @@ python scripts/build_probe_corpus.py --verify-only
 python scripts/build_probe_corpus.py
 ```
 
-The manifest is append-only versioned: any change produces a new
-version (`v1.1.0`, …), never an in-place edit of this file. The
+Use a new corpus version when changing a frozen cohort. The
 module `src/textforensics/probe_corpus.py` implements the manifest,
 holdback, transforms and verification; `src/textforensics/probe_metrics.py`
 implements the per-run metrics. The installed probe runner uses the
 frozen cohort for scoped and full runs. Follow the [observatory guide](../OBSERVATORY.md#cli-reference)
 for alerting, registry updates, and scheduling.
+
+## Build a grouped corpus
+
+The builder can retain source-document groups for the same sampling
+plan in a local v2.0.0 manifest. Run it on the corpus host with access to
+the required datasets and the applicable use rights. It can read
+strided samples from the v1 cache and stores new fetches in a separate
+cache directory.
+
+```sh
+python scripts/build_probe_corpus.py --version 2.0.0
+python scripts/build_probe_corpus.py --version 2.0.0 --verify-only
+```
+
+The build verifies all three files before publishing the directory at
+`~/.cache/textforensics/probe-corpus/2.0.0/`. The second command checks
+the files offline. Use that directory for the manifest, corpus, and
+holdback arguments to `drift run`. Keep its history in a version-specific
+directory. The default builder and the committed manifest use v1.0.0.
+
+The v2 manifest maps each item ID to a key in
+`source_document_groups`. A known key is the lowercase SHA-256 of
+canonical JSON containing the pair `[dataset, document_source_id]`.
+The builder records `null` when the adapter cannot establish a source
+document identity. A transformed item inherits the identity of its base
+row when available. The fingerprint `items_sha256` hashes a canonical
+JSON object with the v2 `format`, the `items` sorted by item ID, and the
+`source_document_groups` mapping. The two data files have independent
+digests.
+
+Group metadata can inform a separate paired-score diagnostic. Before
+using it for inference, check the lineage and justify the assignment
+design for the selected probes. The operational score-shift rule is
+described in the operator guide.
+[Paired-score diagnostic](../PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Current alert method](../OBSERVATORY.md#interpret-score-shift-and-verdict-intervals)

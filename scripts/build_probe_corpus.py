@@ -1,4 +1,4 @@
-"""Build the frozen probe corpus v1.0.0 (U3, corpus half).
+"""Build a versioned frozen probe corpus.
 
 One-time build: fetches strided samples from the licensed datasets,
 filters them into the 8 v1.0.0 slices, enforces content-hash
@@ -66,6 +66,8 @@ Usage
 existing cache files against the cached manifest (no network); this
 is the freeze check: re-running the build from the manifest must
 reproduce identical item hashes.
+``--version 2.0.0`` selects the grouped manifest and a separate cache
+directory. The v2 builder publishes a new directory after verification.
 """
 
 from __future__ import annotations
@@ -74,11 +76,16 @@ import argparse
 import hashlib
 import json
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from textforensics import probe_corpus as pc
+from textforensics.atomic_io import atomic_write_text
 from textforensics.datasets import (
     DatasetsServerClient,
+    NormalizedRow,
     default_cache_dir,
     detectrl_x_raw_path,
     fetch_strided_sample,
@@ -192,7 +199,24 @@ def _pick(
     return picked
 
 
-def _to_item(row, slice_name: str, *, transform: str | None = None, base_hash: str | None = None):
+def _to_item(
+    row: NormalizedRow,
+    slice_name: str,
+    *,
+    transform: str | None = None,
+    base_hash: str | None = None,
+) -> pc.ProbeCorpusItem:
+    """Record frozen item metadata for a normalized row.
+
+    Args:
+        row: Source row with the text saved in the corpus.
+        slice_name: Cohort slice receiving the item.
+        transform: Name of a deterministic transformation, when applied.
+        base_hash: SHA-256 of the text before the transformation, when applied.
+
+    Returns:
+        Content-addressed item with counts and source metadata.
+    """
     digest = pc.content_sha256(row.text)
     return pc.ProbeCorpusItem(
         item_id=pc.item_id(slice_name, digest),
@@ -210,7 +234,35 @@ def _to_item(row, slice_name: str, *, transform: str | None = None, base_hash: s
     )
 
 
-def _label_entry(item: pc.ProbeCorpusItem, label, regime: str) -> dict:
+def _source_group_digest(row: NormalizedRow) -> str | None:
+    """Derive a dataset-scoped digest for known document lineage.
+
+    Args:
+        row: Normalized source row before any probe transformation.
+
+    Returns:
+        SHA-256 group key, or None when no document identity is available.
+
+    Raises:
+        DatasetFetchError: A source-document identifier is malformed.
+    """
+    identifier = row.document_source_id()
+    if identifier is None:
+        return None
+    return pc.content_sha256(pc.canonical_json([row.dataset, identifier]))
+
+
+def _label_entry(item: pc.ProbeCorpusItem, label: int | None, regime: str) -> dict:
+    """Record one holdback label with its provenance.
+
+    Args:
+        item: Probe item associated with the label.
+        label: Human (0), machine (1), or mixed origin (None).
+        regime: Evaluation regime for the item.
+
+    Returns:
+        JSON-ready holdback record.
+    """
     return {
         "item_id": item.item_id,
         "label": label,
@@ -220,7 +272,14 @@ def _label_entry(item: pc.ProbeCorpusItem, label, regime: str) -> dict:
 
 
 def _fetch_strided_cached(
-    key: str, config: str, split: str, n: int, total: int, client: DatasetsServerClient
+    key: str,
+    config: str,
+    split: str,
+    n: int,
+    total: int,
+    client: DatasetsServerClient,
+    *,
+    cache_dir: Path | None = None,
 ) -> list[dict]:
     """Fetch a strided sample or reuse a complete local fetch.
 
@@ -231,6 +290,8 @@ def _fetch_strided_cached(
         n: Number of rows requested and required in the cached file.
         total: Number of rows in the source split for stride calculation.
         client: Data service client used when the cache file is absent.
+        cache_dir: Optional directory for new fetches. Its cached sample
+            takes precedence over the original v1 cache.
 
     Returns:
         Raw dataset rows in sample order. A fresh fetch is saved locally
@@ -241,9 +302,11 @@ def _fetch_strided_cached(
         ValueError: A cached JSONL row cannot be decoded.
         OSError: A cache file could not be read or written.
     """
-    out_dir = CACHE_VERSION_DIR
-    out_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = out_dir / f"fetch-{key}-{config}-{split}-n{n}.jsonl"
+    name = f"fetch-{key}-{config}-{split}-n{n}.jsonl"
+    cache_path = (cache_dir or CACHE_VERSION_DIR) / name
+    legacy_path = CACHE_VERSION_DIR / name
+    if cache_dir is not None and not cache_path.exists() and legacy_path.exists():
+        cache_path = legacy_path
     if cache_path.exists():
         with cache_path.open(encoding="utf-8") as sample:
             rows = [json.loads(line) for line in sample if line.strip()]
@@ -255,12 +318,75 @@ def _fetch_strided_cached(
         print(f"  reusing cached fetch: {cache_path.name} ({n} rows)")
         return rows
     rows = fetch_strided_sample(get_spec(key), config, split, n, total, client=client)
-    cache_path.write_text("".join(pc.canonical_json(row) + "\n" for row in rows), encoding="utf-8")
+    atomic_write_text(cache_path, "".join(pc.canonical_json(row) + "\n" for row in rows))
     return rows
 
 
-def build() -> pc.ProbeCorpusManifest:
-    """Fetch, filter, exclude, and write the cache files. Returns the manifest."""
+def _corpus_directory(version: str) -> Path:
+    """Resolve the output directory for a supported corpus version.
+
+    Args:
+        version: Corpus version selected for the build or offline check.
+
+    Returns:
+        Version-specific local cache path.
+
+    Raises:
+        ValueError: The version is unsupported.
+    """
+    if version == pc.PROBE_CORPUS_VERSION:
+        return CACHE_VERSION_DIR
+    if version == pc.GROUPED_PROBE_CORPUS_VERSION:
+        return CACHE_VERSION_DIR.parent / version
+    raise ValueError(f"Unsupported probe corpus version: {version!r}.")
+
+
+def _write_corpus(
+    directory: Path, corpus_bytes: bytes, holdback_bytes: bytes, manifest: pc.ProbeCorpusManifest
+) -> None:
+    """Write and verify the three files in a prepared directory.
+
+    Args:
+        directory: Existing destination directory.
+        corpus_bytes: Text records to write as UTF-8 JSON Lines.
+        holdback_bytes: Label records to write as UTF-8 JSON Lines.
+        manifest: Metadata and digests for both files.
+
+    Raises:
+        OSError: A file cannot be written or read back.
+        RuntimeError: Corpus verification fails.
+    """
+    corpus_path = directory / pc.CORPUS_FILE_NAME
+    holdback_path = directory / pc.HOLDBACK_FILE_NAME
+    corpus_path.write_bytes(corpus_bytes)
+    holdback_path.write_bytes(holdback_bytes)
+    pc.write_manifest(directory / pc.MANIFEST_FILE_NAME, manifest)
+    problems = pc.verify_corpus_files(corpus_path, holdback_path, manifest)
+    if problems:
+        raise RuntimeError(f"built corpus failed verification: {problems}")
+
+
+def build(*, version: str = pc.PROBE_CORPUS_VERSION) -> pc.ProbeCorpusManifest:
+    """Fetch, filter, and verify a version of the local probe corpus.
+
+    Args:
+        version: Corpus and manifest version. V2 records source group
+            digests and publishes to a separate, new cache directory.
+
+    Returns:
+        Verified manifest for the published local corpus.
+
+    Raises:
+        ValueError: The version is unsupported or the v2 corpus exists.
+        RuntimeError: Fetching, selection, or verification fails.
+        OSError: Local cache files cannot be read or written.
+    """
+    out_dir = _corpus_directory(version)
+    grouped = version == pc.GROUPED_PROBE_CORPUS_VERSION
+    if grouped and out_dir.exists():
+        raise ValueError(f"Probe corpus {version} already exists. Use --verify-only to check it.")
+    groups: dict[str, str | None] | None = {} if grouped else None
+    fetch_cache = out_dir.parent / "fetch" if grouped else None
     client = DatasetsServerClient()
     print("Checking /size totals against the plan...")
     _check_totals(client)
@@ -270,19 +396,23 @@ def build() -> pc.ProbeCorpusManifest:
     labels: list[dict] = []
     corpus_texts: dict[str, str] = {}
 
-    def _add(rows, slice_name: str, label, regime: str) -> None:
+    def _add(rows: list[NormalizedRow], slice_name: str, label: int | None, regime: str) -> None:
         for row in rows:
             item = _to_item(row, slice_name)
             items.append(item)
             labels.append(_label_entry(item, label, regime))
             corpus_texts[item.item_id] = row.text
+            if groups is not None:
+                groups[item.item_id] = _source_group_digest(row)
 
     # --- MAGE validation (one fetch serves three slices) ---
     _, config, split, n, total = FETCH_PLAN["mage"]
     print(f"Fetching MAGE validation (n={n} strided)...")
     mage_rows = [
         mapped
-        for raw in _fetch_strided_cached("mage", config, split, n, total, client)
+        for raw in _fetch_strided_cached(
+            "mage", config, split, n, total, client, cache_dir=fetch_cache
+        )
         for mapped in map_row("mage", raw, config, split)
     ]
     humans = _pick(
@@ -309,7 +439,9 @@ def build() -> pc.ProbeCorpusManifest:
     print(f"Fetching RAID train (n={n} strided)...")
     raid_rows = [
         mapped
-        for raw in _fetch_strided_cached("raid", config, split, n, total, client)
+        for raw in _fetch_strided_cached(
+            "raid", config, split, n, total, client, cache_dir=fetch_cache
+        )
         for mapped in map_row("raid", raw, config, split)
     ]
     paraphrased = _pick(
@@ -344,7 +476,9 @@ def build() -> pc.ProbeCorpusManifest:
     print(f"Fetching Beemo train (n={n} records strided)...")
     beemo_rows = [
         mapped
-        for raw in _fetch_strided_cached("beemo", config, split, n, total, client)
+        for raw in _fetch_strided_cached(
+            "beemo", config, split, n, total, client, cache_dir=fetch_cache
+        )
         for mapped in map_row("beemo", raw, config, split)
     ]
     short = _pick(
@@ -367,7 +501,9 @@ def build() -> pc.ProbeCorpusManifest:
     print(f"Fetching OpAI-Bench dev (n={n} strided)...")
     opai_rows = [
         mapped
-        for raw in _fetch_strided_cached("opai_bench", config, split, n, total, client)
+        for raw in _fetch_strided_cached(
+            "opai_bench", config, split, n, total, client, cache_dir=fetch_cache
+        )
         for mapped in map_row("opai_bench", raw, config, split)
     ]
     mixed = _pick(
@@ -439,23 +575,17 @@ def build() -> pc.ProbeCorpusManifest:
             digest = pc.content_sha256(out)
             if digest in used or digest in excluded:
                 continue
-            item = pc.ProbeCorpusItem(
-                item_id=pc.item_id("benign-transformed", digest),
-                slice="benign-transformed",
-                content_sha256=digest,
-                word_count=pc.word_count(out),
-                char_count=pc.char_count(out),
-                lang="en",
-                source_dataset=base.dataset,
-                source_config=base.config,
-                source_split=base.split,
-                source_id=base.source_id,
-                transform_name=name,
-                base_content_sha256=base_hash,
+            item = _to_item(
+                replace(base, text=out),
+                "benign-transformed",
+                transform=name,
+                base_hash=base_hash,
             )
             items.append(item)
             labels.append(_label_entry(item, base.label, "raw"))
             corpus_texts[item.item_id] = out
+            if groups is not None:
+                groups[item.item_id] = _source_group_digest(base)
             used.add(digest)
             transformed += 1
             break
@@ -465,12 +595,7 @@ def build() -> pc.ProbeCorpusManifest:
     if transformed < SLICE_N:
         raise RuntimeError("benign-transformed: not enough transformable base rows")
 
-    # --- Write the cache files ---
-    out_dir = CACHE_VERSION_DIR
-    out_dir.mkdir(parents=True, exist_ok=True)
-    corpus_path = out_dir / pc.CORPUS_FILE_NAME
-    holdback_path = out_dir / pc.HOLDBACK_FILE_NAME
-    manifest_path = out_dir / pc.MANIFEST_FILE_NAME
+    # --- Prepare and verify the cache files ---
     ordered_items = sorted(items, key=lambda item: item.item_id)
     corpus_lines = [
         pc.canonical_json(
@@ -491,9 +616,6 @@ def build() -> pc.ProbeCorpusManifest:
         pc.canonical_json(entry) for entry in sorted(labels, key=lambda entry: entry["item_id"])
     ]
     holdback_bytes = ("\n".join(holdback_lines) + "\n").encode("utf-8")
-    corpus_path.write_bytes(corpus_bytes)
-    holdback_path.write_bytes(holdback_bytes)
-
     sources = _sources_record()
     manifest = pc.build_manifest(
         items=ordered_items,
@@ -528,18 +650,31 @@ def build() -> pc.ProbeCorpusManifest:
             "the manifest reproduces identical item hashes (created_at_utc "
             "records the build date and is the only field that changes).",
         ],
+        version=version,
+        source_document_groups=groups,
     )
-    pc.write_manifest(manifest_path, manifest)
-    problems = pc.verify_corpus_files(corpus_path, holdback_path, manifest)
-    if problems:
-        raise RuntimeError(f"built corpus failed verification: {problems}")
+    if grouped:
+        out_dir.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix=f".{version}-", dir=out_dir.parent) as temporary:
+            stage = Path(temporary)
+            _write_corpus(stage, corpus_bytes, holdback_bytes, manifest)
+            stage.rename(out_dir)
+    else:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        _write_corpus(out_dir, corpus_bytes, holdback_bytes, manifest)
     print(
         f"Corpus v{manifest.version}: {len(manifest.items)} items, slices {manifest.slice_counts()}"
     )
     print(f"items_sha256: {manifest.items_sha256}")
     print(f"holdback_sha256: {manifest.holdback_sha256}")
     print(f"corpus_file_sha256: {manifest.corpus_file_sha256}")
-    print(f"Wrote {corpus_path}, {holdback_path}, {manifest_path}")
+    print(
+        f"Wrote {out_dir / pc.CORPUS_FILE_NAME}, {out_dir / pc.HOLDBACK_FILE_NAME}, "
+        f"{out_dir / pc.MANIFEST_FILE_NAME}"
+    )
+    if groups is not None:
+        known_count = sum(group is not None for group in groups.values())
+        print(f"source-document groups recorded for {known_count}/{len(groups)} items")
     return manifest
 
 
@@ -614,10 +749,22 @@ def _sources_record() -> dict:
     return record
 
 
-def verify_only() -> None:
-    """Freeze check: verify the existing cache files against the manifest."""
-    out_dir = CACHE_VERSION_DIR
+def verify_only(*, version: str = pc.PROBE_CORPUS_VERSION) -> None:
+    """Verify the local cache against its frozen manifest.
+
+    Args:
+        version: Corpus version whose cache files should be checked.
+
+    Raises:
+        ValueError: The manifest is malformed or its version differs.
+        KeyError: The manifest lacks a required field.
+        RuntimeError: Corpus verification fails.
+        OSError: A cache file cannot be read.
+    """
+    out_dir = _corpus_directory(version)
     manifest = pc.load_manifest(out_dir / pc.MANIFEST_FILE_NAME)
+    if manifest.version != version:
+        raise ValueError(f"Expected corpus {version}, found {manifest.version}.")
     problems = pc.verify_corpus_files(
         out_dir / pc.CORPUS_FILE_NAME, out_dir / pc.HOLDBACK_FILE_NAME, manifest
     )
@@ -631,7 +778,24 @@ def verify_only() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the corpus builder or its offline verification command.
+
+    Args:
+        argv: Command arguments, defaulting to the process arguments.
+
+    Returns:
+        Zero on success or one on a build or verification error.
+
+    Raises:
+        SystemExit: Argument parsing displays help or finds invalid arguments.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--version",
+        choices=(pc.PROBE_CORPUS_VERSION, pc.GROUPED_PROBE_CORPUS_VERSION),
+        default=pc.PROBE_CORPUS_VERSION,
+        help="Select the probe corpus version and cache directory.",
+    )
     parser.add_argument(
         "--verify-only",
         action="store_true",
@@ -640,10 +804,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.verify_only:
-            verify_only()
+            verify_only(version=args.version)
         else:
-            build()
-    except (RuntimeError, ValueError, OSError) as exc:
+            build(version=args.version)
+    except (RuntimeError, ValueError, OSError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0

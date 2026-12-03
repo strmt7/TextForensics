@@ -1023,7 +1023,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.datasets": (
             18,
-            "78484ebaab3ffc67773991dfd52e56ed8a5535a95f492e23ce4f40c76008bcb2",
+            "71b899c29d8b651da753abc998f49489e1cbb5435021f2b78a4cec22c0fdc348",
         ),
         "textforensics.detection_cache": (
             21,
@@ -2057,7 +2057,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual({e["function"] for e in datasets_unobs}, {"iter_detectrl_x_rows"})
         self.assertEqual(
             {tuple(e["start_pos"]) for e in datasets_unobs},
-            {(2676, 71), (2676, 73), (2719, 29)},
+            {(2695, 71), (2695, 73), (2738, 29)},
         )
         self.assertEqual({e["source_text"] for e in datasets_unobs}, {"-", "1", "False"})
         self.assertEqual(len({e["source_fingerprint"] for e in datasets_unobs}), 1)
@@ -2184,7 +2184,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # the parent drop took it to 10.)
         datasets_domain = [e for e in domain if e["module"] == "textforensics.datasets"]
         self.assertEqual(len(datasets_domain), 10)
-        self.assertEqual({e["occurrence"] for e in datasets_domain}, {4, 6, 10, 11, 18, 19, 21, 28})
+        self.assertEqual({e["occurrence"] for e in datasets_domain}, {4, 6, 9, 10, 18, 19, 22, 26})
         self.assertEqual(
             {e["function"] for e in datasets_domain},
             {
@@ -2197,15 +2197,15 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {tuple(e["start_pos"]) for e in datasets_domain},
             {
-                (1725, 41),
-                (1727, 37),
-                (1732, 20),
-                (2525, 45),
-                (2550, 21),
+                (1744, 41),
+                (1746, 37),
+                (1751, 20),
+                (2544, 45),
                 (2569, 21),
-                (2577, 43),
-                (2666, 25),
-                (2722, 19),
+                (2588, 21),
+                (2596, 43),
+                (2685, 25),
+                (2741, 19),
             },
         )
         self.assertEqual(

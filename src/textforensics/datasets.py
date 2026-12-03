@@ -807,6 +807,37 @@ class NormalizedRow:
             row["source_document_id"] = self.source_document_id
         return row
 
+    def document_source_id(self) -> str | None:
+        """Resolve the source-document identifier supplied by the dataset.
+
+        Returns:
+            The explicit document identifier or a dataset-scoped identifier
+            from recognized upstream lineage fields. None means the source
+            document is unknown.
+
+        Raises:
+            DatasetFetchError: An available document identifier is malformed.
+        """
+        if self.source_document_id is not None:
+            if not isinstance(self.source_document_id, str) or not self.source_document_id.strip():
+                raise DatasetFetchError(f"{self.dataset}: invalid source document identifier")
+            return self.source_document_id
+
+        # Older caches retain the upstream grouping fields in meta.
+        if self.dataset == "raid":
+            source = self.meta.get("source_id")
+            if source in (None, "") and self.label == 0:
+                source = self.source_id
+        elif self.dataset == "opai_bench":
+            source = self.meta.get("document_hash_id")
+        else:
+            return None
+        if source in (None, ""):
+            return None
+        if not isinstance(source, str) or not source.strip():
+            raise DatasetFetchError(f"{self.dataset}: invalid source document identifier")
+        return f"{self.dataset}:{source.strip()}"
+
     def to_benchmark_row(self) -> dict[str, str]:
         """Build a binary JSONL row for local benchmark evaluation.
 
@@ -825,19 +856,7 @@ class NormalizedRow:
             "label": "human" if self.label == 0 else "ai",
             "source_id": self.source_id,
         }
-        parent = self.source_document_id
-        if parent is None and self.dataset in ("raid", "opai_bench"):
-            # Older caches already retain these upstream grouping fields in meta.
-            if self.dataset == "raid":
-                source = self.meta.get("source_id")
-                if source in (None, "") and self.label == 0:
-                    source = self.source_id
-            else:
-                source = self.meta.get("document_hash_id")
-            if source is not None and source != "":
-                if not isinstance(source, str) or not source.strip():
-                    raise DatasetFetchError(f"{self.dataset}: invalid source document identifier")
-                parent = f"{self.dataset}:{source.strip()}"
+        parent = self.document_source_id()
         if parent is not None:
             row["source_document_id"] = parent
         return row

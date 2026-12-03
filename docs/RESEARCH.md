@@ -182,11 +182,13 @@ manifest provides no document-group field covering all 400 probes.
 The MAGE adapter derives its row key from text. The RAID and Beemo adapters
 carry lineage and prompt metadata through normalization, and DetectRL-X
 derives a shared source-document key from the human text. The v1 builder
-saves row keys and transformed base hashes. Use a future manifest version
-to retain documented, dataset-specific group identities and mark unknown
-links explicitly. Qualify exchanges at the level where run labels are
-exchangeable under the chosen null. Group fields document the design and
-still require a justification for that assumption.
+saves row keys and transformed base hashes. The opt-in v2 builder
+retains dataset-scoped document group digests when the adapter has
+document lineage and records unknown links as `null`. The v2 design has
+been exercised on synthetic inputs. Measure its group coverage on the
+licensed corpus before designing an operational comparison. Qualify
+exchanges at the level where run labels are exchangeable under the
+chosen null.
 [Dataset adapters](../src/textforensics/datasets.py) · [Corpus builder](../scripts/build_probe_corpus.py) · [Winkler et al., multi-level block permutation](https://pubmed.ncbi.nlm.nih.gov/26074200/)
 
 Run this check from the checkout root. It reads the committed manifest.
