@@ -108,11 +108,14 @@ of the same rows.
 # file and compare against the manifest.
 python scripts/build_probe_corpus.py --verify-only
 
-# Full rebuild from the manifest (network): re-fetches the strided
-# samples from the recorded plan and must reproduce identical item
-# hashes (created_at_utc is the only field that changes).
+# Rebuild v1 from the sampling plan using the local cache where available.
+# The build checks the live viewer split totals before selecting items.
 python scripts/build_probe_corpus.py
 ```
+
+To reproduce the original digests, use the same strided samples and
+validation exclusion records. Compare the rebuilt digests with the
+committed manifest before using the files as the frozen cohort.
 
 Use a new corpus version when changing a frozen cohort. The
 module `src/textforensics/probe_corpus.py` implements the manifest,
@@ -180,15 +183,20 @@ expected revision can still use the earlier strided caches.
 [Hugging Face Dataset Viewer rows API](https://huggingface.co/docs/dataset-viewer/en/rows)
 
 Each v2 slice records a `source_input` with a format, SHA-256 digest,
-and upstream revision. For viewer samples, the digest covers the JSONL
-bytes used by the builder. An unpinned sample records `null` for the
-revision. DetectRL-X records the verified digest of the complete local
-dataset file. The run's manifest-file digest identifies the source
-records along with the rest of the manifest. The corpus fingerprint
-continues to identify the selected items and their groups.
+and upstream revision. For `viewer-jsonl`, the digest covers the
+sample's JSONL bytes. An unpinned viewer sample records `null` for the
+revision. DetectRL-X uses `dataset-file` and records the verified digest
+of the complete local file. The run's manifest-file digest identifies
+the source records along with the rest of the manifest. The corpus
+fingerprint identifies the selected items and their groups.
 The offline `--verify-only` command checks the published manifest,
 corpus, and holdback together. It checks the format of each declared
 v2 source input and compares the dataset, configuration, and split to
 the items in that slice. Earlier grouped manifests can omit these
 records. Retain the local input records to audit the recorded source
 digests and revision claims.
+
+In JSONL holdback files, write `0` and `1` as integer literals.
+Boolean and decimal literals decode to different Python types and
+fail the label check.
+[Python JSON decoder types](https://docs.python.org/3.15/library/json.html#json.JSONDecoder)

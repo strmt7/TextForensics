@@ -80,18 +80,10 @@ CURRENT_GENERATORS: tuple[str, ...] = (
 
 # Benign transforms for the benign-transformed slice. Each is a
 # formatting-only change: it must never alter word count or meaning.
-# A transform that leaves a given text byte-identical is skipped for
-# that item (the builder tries the next one); the transform actually
-# applied is recorded per item with its base-text hash. The first
-# five fire only when the text already contains the targeted
-# artifact (double spaces, newlines, curly quotes, compatibility
-# characters, trailing whitespace) — clean single-paragraph ASCII
-# text passes through all of them unchanged, which is why the list
-# also carries high-coverage transforms (double space after a
-# sentence-ending mark, curly apostrophes, unicode ellipsis/dash)
-# and a universal last resort (trailing newline). Order matters: the
-# builder tries them in this order and records the first one that
-# changes the text.
+# The builder rotates this order for each selected item. It takes the
+# first transform that changes the bytes, preserves the word count, and
+# yields a usable new item. The manifest names the applied transform
+# and retains the original item's digest.
 BENIGN_TRANSFORMS: tuple[str, ...] = (
     "whitespace_collapse",
     "linebreak_normalise",
@@ -116,6 +108,10 @@ def canonical_json(obj: Any) -> str:
 
     Returns:
         Compact ASCII JSON with sorted object keys.
+
+    Raises:
+        TypeError: The supplied value cannot be serialized with sorted JSON keys.
+        ValueError: The supplied value contains a circular reference.
     """
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
@@ -256,7 +252,12 @@ class ProbeCorpusItem:
     base_content_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialise for the manifest (canonical JSON sorts the keys)."""
+        """Serialize the item metadata for a frozen corpus manifest.
+
+        Returns:
+            A new dictionary with the item ID, source, counts, digest,
+            and optional transformation metadata.
+        """
         return {
             "item_id": self.item_id,
             "slice": self.slice,
@@ -326,6 +327,15 @@ class ProbeCorpusItem:
 def _fingerprint_ordered_items(
     items: Iterable[ProbeCorpusItem], source_document_groups: dict[str, str | None] | None
 ) -> str:
+    """Fingerprint item metadata in its supplied order.
+
+    Args:
+        items: Corpus items already ordered by item ID.
+        source_document_groups: V2 source group assignments, or None for v1.
+
+    Returns:
+        Lowercase SHA-256 digest of the canonical versioned payload.
+    """
     entries = [item.to_dict() for item in items]
     payload = (
         entries
@@ -383,7 +393,11 @@ class ProbeCorpusManifest:
         )
 
     def slice_counts(self) -> dict[str, int]:
-        """Item count per slice (slices with zero items included)."""
+        """Count the items belonging to each corpus slice.
+
+        Returns:
+            Counts by slice name, including zero for empty configured slices.
+        """
         counts = {name: 0 for name in SLICES}
         for item in self.items:
             counts[item.slice] = counts.get(item.slice, 0) + 1
@@ -636,6 +650,20 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
 
 
 def _read_probe_file(path: Path, expected_sha256: str | None, kind: str) -> str:
+    """Read and optionally check the exact bytes of a probe input.
+
+    Args:
+        path: Local file containing UTF-8 records.
+        expected_sha256: Expected byte digest, or None to skip the comparison.
+        kind: Input role included in a digest mismatch diagnostic.
+
+    Returns:
+        Decoded file contents with original line endings.
+
+    Raises:
+        OSError: The file could not be read.
+        ValueError: Its digest differs or its bytes are invalid UTF-8.
+    """
     data = Path(path).read_bytes()
     if expected_sha256 is not None and hashlib.sha256(data).hexdigest() != expected_sha256:
         raise ValueError(f"{kind} file SHA-256 does not match the manifest")

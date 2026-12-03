@@ -44,6 +44,25 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+The frozen probe verifier checks declared v2 source digest and revision
+fields and compares source assignments with the items in each slice.
+Earlier grouped manifests can omit source input records. The reader
+also checks JSONL row, text, ID, and label types. The drift CLI reports
+malformed manifests as input errors before publishing outputs.
+
+The exact probe verification revision passed 7,787 CPU tests and 8,699
+subtests. Its 24 batches covered all 7,792 items collected across 253
+files, with five Windows or optional-tool skips.
+
+The committed 400-item v1 manifest verified and reserialized byte for
+byte. Wheels on CPython 3.11–3.15 and a CPython 3.12 source install
+ran all 26 Python examples and exercised valid and invalid 400-item
+synthetic corpora through the installed drift command. The strict
+documentation build and all 18 packaged schemas passed. Both package
+formats reproduced across two clean builds. The hosted jobs were queued
+at the December 3 check.
+[Probe verification revision](https://github.com/strmt7/TextForensics/commit/a5789b7a75c41d65d59d327ff1abca6bba2531c5) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47225417734) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47225417667) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47225417684)
+
 Report export now copies nested values before returning the serialized
 dictionary. A caller can edit that snapshot without changing the
 ForensicBundle or another export. The Trust Map docstrings describe
@@ -2349,6 +2368,14 @@ See [installation profiles](INSTALLATION.md) and
 | Release scope | The owner approves the version, claim scope, and publication. The staged plan assigns multivariate detector validation and broader provenance to later milestones. |
 
 ## Python API and documentation review
+
+The frozen corpus and probe metrics pass checked the argument and
+return sections of 43 public functions and methods. It revised the
+JSON helper contracts, item export, and slice counts. The follow-up
+preserves both modules' executable syntax trees and re-anchors 178
+existing metric mutation proofs. The mutation, probe metrics, and
+runnable Python example checks passed 115 tests and 8,117 subtests
+after the docstring update.
 
 The December 3 signature inventory checked 77 top-level Python export
 functions and 138 public methods declared on exported classes for

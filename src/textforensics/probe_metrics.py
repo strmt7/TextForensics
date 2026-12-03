@@ -1,63 +1,16 @@
-"""Per-run drift metrics for the U3 observatory — pure functions only.
+"""CPU metrics and numeric input contracts for the detector observatory.
 
-Every function here takes supplied scores / verdicts / labels and
-returns numbers. Nothing here reads the probe corpus, runs a
-detector, touches ``observatory.py`` or ``validation.py``, or decides
-an alert tier: those are the full U3 coordinator's job (after U2
-lands). These functions are the *measurement* half of §7.6 metrics
-1–7, kept deliberately free of any policy so they are testable in
-isolation and reusable by the observatory run.
+The metrics receive scores, verdicts, labels, or prediction sets supplied
+by callers. Score comparisons use the declared native score direction.
+Calibration metrics use calibrated probabilities. The standard-library
+implementations cover KS distance and its approximate tail, PSI, Wilson
+intervals, verdict flips, calibration error, operating points, coverage,
+and Holm adjustment.
 
-Design notes
-------------
-* No scipy. The research (§7.6) says "implement the ~5 tests in
-  scipy — do not take the dependency", but scipy is not a dependency
-  of this repo at all, and AGENTS.md rule 14 keeps heavy dependencies
-  out of the core. The tests below are small closed forms implemented
-  in the standard library: two-sample KS (with the Kolmogorov
-  asymptotic p-value series), PSI over quantile bins, Wilson score
-  intervals, ECE/Brier, empirical ROC thresholds, Holm-Bonferroni.
-  Formulas are cited in the docstrings.
-* Verdict vocabulary is exactly ``observatory.VERDICTS``:
-  ``{"ai_like", "human_like", "abstain"}``. Any other verdict value
-  fails closed.
-* Scores are native detector scores in [0, 1] where a function needs
-  a probability (ECE/Brier/conformal coverage). The builtin heuristic
-  detector's native score is NOT a probability (AGENTS.md rule 2);
-  callers must pass calibrated probabilities to those functions, or
-  record the metric as ``unavailable`` — never silently relabel a
-  native score as a probability.
-* Report the statistic + CI, not just a flag (research §7.2): at
-  probe scale (n≈50/slice) p-values are underpowered for small
-  shifts, so every function that can returns its interval alongside
-  the point estimate.
-
-Shared contracts defined here (audit W2, findings S09/S10/S22)
--------------------------------------------------------------
-This module is the ONE home of two shared contracts, so the three
-consumers (``observatory.py``, ``probe_runs.py``, ``probe_metrics.py``
-itself) and the transport/model-card surfaces (``result_codec.py``,
-``model_card.py``) cannot define them independently:
-
-* Score direction (S09): ``SCORE_DIRECTIONS`` is the TFDP vocabulary
-  (``higher_means_ai`` / ``lower_means_ai`` / ``not_applicable`` /
-  ``unknown``). ``normalize_score_direction`` canonicalises it,
-  ``is_ai_like`` is the one decision predicate, and
-  ``oriented_scores`` maps any known direction onto the canonical
-  higher-means-AI orientation (negation for lower-means-AI, an
-  affine-equivalent transform, so TPR/FPR are identical). Unknown or
-  not-applicable direction never yields a metric: callers report the
-  metric as ``unavailable`` instead of guessing an orientation.
-* Nonfinite / strict-JSON rejection (S10/S22): ``require_finite_number``,
-  ``require_integer``, ``reject_nonfinite_value``,
-  ``strict_json_loads`` and ``strict_json_dumps``. Every public
-  function below rejects nonfinite inputs *before* sorting or
-  comparison (a NaN must raise ``ValueError``, never hang a scan or
-  fabricate a finite metric), and validates integer cardinalities /
-  types / bounds. ``probe_runs.py`` reuses the same helpers for
-  snapshot scores; ``result_codec.py`` and ``model_card.py`` reuse
-  the strict-JSON helpers; W4 reuses them for run-manifest
-  validation (S20) instead of redefining them.
+The observatory, run history, model cards, and result codec share the
+finite-number, integer, and JSON checks in this module. See
+``paired_shift.py`` for source-group-aware paired inference and
+``probe_runs.py`` for run coverage, alert rules, and registry changes.
 """
 
 from __future__ import annotations
@@ -171,22 +124,16 @@ def require_integer(
 
 
 def reject_nonfinite_value(value: Any, name: str = "value", _path: str | None = None) -> None:
-    """Reject nonfinite floats anywhere in ``value``.
+    """Validate finite floats throughout a value and its nested containers.
 
-    Walks mappings, sequences and sets; every float must be finite.
-    Booleans, ``None`` and strings are not numbers and pass. Raises
-    ``ValueError`` naming the offending path, or returns ``None``.
+    Args:
+        value: Scalar, mapping, list, tuple, or set to inspect.
+        name: Root field name used in diagnostics.
+        _path: Optional diagnostic path overriding the root field name.
 
-    Iterative (explicit stack, no recursion) and depth-bounded: a
-    value nested past :const:`MAX_JSON_DEPTH` raises ``ValueError``
-    instead of a ``RecursionError``. The walk used to recurse once
-    per nesting level, so on Python 3.12 — where ``json.loads``
-    accepts nesting far deeper than the ~1000-frame Python recursion
-    limit — a 1000+-deep input parsed fine and then crashed this
-    walk; that crash escaped the ``json_parsing`` fuzz target
-    (CI-FIX-3). The traversal order is the same depth-first
-    pre-order as the recursive version, so the first nonfinite float
-    reported (and its path) is unchanged.
+    Raises:
+        ValueError: The first nonfinite float or a container deeper than
+            :const:`MAX_JSON_DEPTH` was found.
     """
     root_path = _path if _path is not None else name
     stack: list[tuple[Any, str, int]] = [(value, root_path, 1)]
@@ -288,19 +235,17 @@ def _check_json_value_depth(value: Any, *, max_depth: int = MAX_JSON_DEPTH) -> N
 
 
 def strict_json_loads(text: str | bytes | bytearray) -> Any:
-    """Parse JSON, rejecting nonfinite tokens (S10/S22 shared contract).
+    """Decode one JSON value under the finite-number contract.
 
-    Python's ``json`` accepts the literal tokens ``NaN`` /
-    ``Infinity`` / ``-Infinity`` and silently overflows ``1e999`` to
-    ``inf``. Both are rejected here: a nonfinite token is never valid
-    JSON, so it raises ``ValueError`` instead of producing a float
-    that later fabricates a finite metric.
+    Args:
+        text: JSON document as text or bytes accepted by the JSON decoder.
 
-    Nesting depth is bounded explicitly at :const:`MAX_JSON_DEPTH`
-    (100 levels): the raw text is scanned before decoding, and the
-    decoded value is re-checked by the iterative
-    :func:`reject_nonfinite_value` walk. An over-nested document
-    raises ``ValueError``, never ``RecursionError``.
+    Returns:
+        The decoded Python value.
+
+    Raises:
+        ValueError: Invalid JSON, nonfinite numeric tokens or overflow to
+            infinity, or nesting beyond :const:`MAX_JSON_DEPTH`.
     """
     _check_json_nesting_depth(text)
     result = json.loads(text, parse_constant=_reject_json_constant)
@@ -309,16 +254,20 @@ def strict_json_loads(text: str | bytes | bytearray) -> Any:
 
 
 def strict_json_dumps(value: Any, **kwargs: Any) -> str:
-    """Serialise to JSON with ``allow_nan=False`` (S22 shared contract).
+    """Encode one JSON value under the finite-number contract.
 
-    A nonfinite float raises ``ValueError`` instead of emitting a
-    literal ``NaN`` / ``Infinity`` token that no strict parser accepts.
+    Args:
+        value: Object to encode.
+        **kwargs: Options passed to ``json.dumps``. The encoder fixes
+            ``allow_nan`` to False.
 
-    Nesting depth is bounded explicitly at :const:`MAX_JSON_DEPTH`
-    (100 levels), checked iteratively before encoding: the C encoder
-    recurses on nesting too, so an over-nested value raises
-    ``ValueError`` here instead of a version-dependent
-    ``RecursionError`` from the encoder.
+    Returns:
+        Serialized JSON text.
+
+    Raises:
+        TypeError: The object or encoder options are unsupported.
+        ValueError: A number is nonfinite, a reference is circular, or
+            nesting exceeds :const:`MAX_JSON_DEPTH`.
     """
     _check_json_value_depth(value)
     return json.dumps(value, allow_nan=False, **kwargs)
