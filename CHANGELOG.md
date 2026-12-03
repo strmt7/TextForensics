@@ -166,6 +166,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   Request rates account for configured windows shorter than one minute.
 - Updating a metric series leaves one latest-value sample in Prometheus
   output, consistent with the JSON snapshot.
+- Prometheus text uses newline-terminated samples, the canonical `NaN`
+  spelling, and valid unquoted label names.
 - A diagnostics report uses the same operational sample for its metrics
   and indicators, removing a second blocking CPU measurement.
 - Drift runs verify the corpus and holdback bytes used for scoring and

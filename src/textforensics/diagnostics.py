@@ -197,16 +197,14 @@ class StorageHealth:
 
 
 class MetricsSnapshot:
-    """Privacy-safe metrics snapshot for external monitoring (OpenMetrics-compatible).
+    """Numeric metrics for JSON and Prometheus text 0.0.4 export.
 
-    Label values are escaped at source (``\\``, ``"``, newline) and
-    metric-family declarations are emitted once per family, without
-    labels, so :meth:`to_prometheus_format` is valid Prometheus
-    exposition text (IF-17).
+    Metric families and unquoted label names follow the legacy name grammar.
+    Label values are escaped once when the series is recorded.
     """
 
-    # Prometheus metric/label name grammar (exposition format).
-    _NAME_RE = re.compile(r"[a-zA-Z_:][a-zA-Z0-9_:]*")
+    _METRIC_NAME_RE = re.compile(r"[a-zA-Z_:][a-zA-Z0-9_:]*")
+    _LABEL_NAME_RE = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 
     def __init__(
         self,
@@ -229,7 +227,7 @@ class MetricsSnapshot:
         self.metrics: dict[str, float] = {}
         self.labels: dict[str, dict[str, str]] = {}
         # Preserve exposition order and update each series by its wire key.
-        self._samples: dict[str, tuple[str, dict[str, str], float]] = {}
+        self._samples: dict[str, tuple[str, float]] = {}
 
     @staticmethod
     def _escape_label_value(value: str) -> str:
@@ -238,14 +236,15 @@ class MetricsSnapshot:
 
     @classmethod
     def _check_name(cls, name: str, what: str) -> None:
-        if not cls._NAME_RE.fullmatch(name):
+        pattern = cls._LABEL_NAME_RE if what == "label" else cls._METRIC_NAME_RE
+        if not pattern.fullmatch(name):
             raise ValueError(f"Invalid Prometheus {what} name: {name!r}")
 
     @staticmethod
     def _format_value(value: float) -> str:
         """Format a sample value per the exposition format."""
         if math.isnan(value):
-            return "Nan"
+            return "NaN"
         if math.isinf(value):
             return "+Inf" if value > 0 else "-Inf"
         return repr(float(value))
@@ -256,7 +255,9 @@ class MetricsSnapshot:
         Args:
             name: Prometheus metric family name.
             value: Numeric sample value.
-            labels: Optional labels that identify the series.
+            labels: Optional labels that identify the series. Names can
+                contain ASCII letters, digits, and underscores, beginning
+                with a letter or underscore.
 
         Raises:
             ValueError: A metric name, label name, or sample value is invalid.
@@ -275,29 +276,24 @@ class MetricsSnapshot:
         numeric = float(value)
         self.metrics[key] = numeric
         self.labels[key] = dict(clean_labels)
-        self._samples[key] = (name, clean_labels, numeric)
+        self._samples[key] = (name, numeric)
 
     def to_prometheus_format(self) -> str:
         """Export the current metric series as Prometheus text.
 
         Returns:
             One declaration per metric family and one sample per label set.
+            Each line ends with a newline. An empty snapshot returns an
+            empty string.
         """
         lines: list[str] = []
-        families: dict[str, list[tuple[dict[str, str], float]]] = {}
-        for name, labels, value in self._samples.values():
-            families.setdefault(name, []).append((labels, value))
+        families: dict[str, list[tuple[str, float]]] = {}
+        for key, (name, value) in self._samples.items():
+            families.setdefault(name, []).append((key, value))
         for name, samples in families.items():
             lines.append(f"# TYPE {name} gauge")
-            for labels, value in samples:
-                if labels:
-                    label_str = ",".join(
-                        f'{k}="{self._escape_label_value(v)}"' for k, v in sorted(labels.items())
-                    )
-                    lines.append(f"{name}{{{label_str}}} {self._format_value(value)}")
-                else:
-                    lines.append(f"{name} {self._format_value(value)}")
-        return "\n".join(lines)
+            lines.extend(f"{key} {self._format_value(value)}" for key, value in samples)
+        return "\n".join(lines) + "\n" if lines else ""
 
     def to_dict(self) -> dict[str, Any]:
         return {

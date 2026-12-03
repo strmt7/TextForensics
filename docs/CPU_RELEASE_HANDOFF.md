@@ -71,7 +71,8 @@ Both Python cells missed the injected replacement failures because the
 fixtures compared the temporary-directory spelling against the resolved
 destination. A Linux run through a symlinked temporary directory reproduced
 all 24 assertion failures. Resolving each fixture root made all five tests
-pass under the same alias on each of the six local installations.
+pass under the same alias on each of the six local installations. The
+corrected hosted run passed macOS and Windows on Python 3.11 and 3.15.
 [First macOS job](https://github.com/strmt7/TextForensics/actions/runs/47162297810/job/144452829590) · [Hosted run for the fixture correction](https://github.com/strmt7/TextForensics/actions/runs/47165022263)
 
 Adding the archive job step changed the workflow bytes cited by the
@@ -117,8 +118,22 @@ still takes a fresh sample. Five interleaved local report calls per
 revision had median durations of 0.20264 seconds before the change and
 0.10173 seconds after it. Both groups used the same temporary storage
 path and the standard readiness checks. The focused diagnostics and
-mutation suites passed 151 tests and 8,171 subtests.
+mutation suites passed 151 tests and 8,171 subtests. Six installed builds
+verified that the report sections share a sample and standalone exports
+take fresh measurements.
 [Blocking CPU sampling behavior](https://psutil.io/api/#psutil.cpu_percent) · [Diagnostics regression](../tests/test_diagnostics.py)
+
+Prometheus export now writes newline-terminated lines and spells missing
+numeric samples `NaN`. Unquoted label names follow the label-name grammar,
+which excludes the colon allowed in metric family names. The exporter
+reuses the escaped series key already built when recording a sample.
+A comparison recorded 10,000 updates with 5,359 distinct series and
+matched the previous finite samples byte for byte after accounting for
+the required terminal newline. The Prometheus parser read all 5,359
+series. The median for ten exports across nine interleaved batches fell
+from 0.08409 seconds to 0.02431 seconds on CPython 3.12.3.
+The focused checks passed 153 tests and 8,171 subtests.
+[Prometheus text format](https://prometheus.io/docs/instrumenting/exposition_formats/) · [Prometheus names and labels](https://prometheus.io/docs/concepts/data_model/)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),

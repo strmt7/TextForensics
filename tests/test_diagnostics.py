@@ -46,6 +46,25 @@ class TestMetricsSnapshot:
         prom = snapshot.to_prometheus_format()
         assert "cpu_percent" in prom
 
+    def test_prometheus_format_uses_unquoted_label_names(self):
+        snapshot = MetricsSnapshot()
+        with pytest.raises(ValueError, match="Invalid Prometheus label name"):
+            snapshot.add_metric("latency", 2.0, {"user:role": "reviewer"})
+        assert snapshot.to_prometheus_format() == ""
+        assert snapshot.to_dict()["metrics"] == {}
+
+    def test_prometheus_text_terminates_sample_lines(self):
+        snapshot = MetricsSnapshot()
+        snapshot.add_metric("latency", float("nan"), {"node": "unknown"})
+        snapshot.add_metric("latency", float("inf"), {"node": "overflow"})
+        snapshot.add_metric("latency", float("-inf"), {"node": "underflow"})
+        assert snapshot.to_prometheus_format() == (
+            "# TYPE latency gauge\n"
+            'latency{node="unknown"} NaN\n'
+            'latency{node="overflow"} +Inf\n'
+            'latency{node="underflow"} -Inf\n'
+        )
+
     def test_prometheus_series_update_matches_json_snapshot(self):
         snapshot = MetricsSnapshot()
         snapshot.add_metric("queue_size", 1, {"route": "summary", "worker": "main"})
