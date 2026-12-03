@@ -33,15 +33,17 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 detector-result checkpoint passed 7,656 CPU tests and 8,703
+The December 3 registry publication checkpoint passed 7,658 CPU tests and 8,703
 subtests with five Windows or optional-tool skips. Its installed matrix
 covered wheels on Python 3.11–3.15 and a source install on Python 3.12.
-All six ran the two live health examples, the complete result and
-callback checks, and 13 general guide examples. All 18 schemas passed
-validation, strict package metadata passed, and two clean builds
-produced identical wheel and source archive bytes. The local release
-verifier passed the selected lint, golden, scan, and bundle gates.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/10b00a94366b20d9cb57ff74b8ea8f1edabee3ba)
+All six validated both registry formats, legacy line endings, replacement
+retry, and 14 general guide examples. All 18 schemas passed validation,
+strict package metadata passed, and two clean builds produced identical
+wheel and source archive bytes. The local release verifier passed the
+selected lint, golden, scan, and bundle gates. The earlier detector-result
+checkpoint passed 7,656 CPU tests and 8,703 subtests, and its six installs
+ran the observatory examples and callback checks.
+[Verified registry revision](https://github.com/strmt7/TextForensics/commit/83276c909ae3e3b4fed0b99bbe6fe25edff76878) · [Verified observatory revision](https://github.com/strmt7/TextForensics/commit/10b00a94366b20d9cb57ff74b8ea8f1edabee3ba)
 
 The formatting follow-up passed all 33 claims and regenerated the report
 card byte for byte. Every installed package from the later CPU checkpoint
@@ -2017,8 +2019,9 @@ serialization, registry lookup, evaluation, and application. It documents
 the native score scale and which API preserves the eligibility flag.
 The executable syntax tree is unchanged, and 588 mutation entries
 retain their original operators and source text. The focused suites
-passed 399 tests and 8,121 subtests. All six local
-installations ran the 15 guide examples, including artifact reload and
+passed 399 tests and 8,121 subtests. Strict documentation and package
+metadata passed and the archives were reproducible. All six installed
+variants ran the 15 guide examples, including artifact reload and
 exact-identity selection for a diagnostic curve.
 [Calibration artifact example](PYTHON_API.md#apply-a-calibration-artifact)
 
