@@ -504,10 +504,6 @@ class DiagnosticsEngine:
         self.readiness_assessor = ReadinessAssessor()
         self._register_default_checks()
 
-        # Performance tracking
-        self._latencies: list[float] = []
-        self._requests: list[float] = []
-        self._errors: list[float] = []
         self._start_time = time.time()
 
     def _register_default_checks(self) -> None:
@@ -608,7 +604,12 @@ class DiagnosticsEngine:
         self.metrics_collector.record_request()
 
     def get_operational_indicators(self) -> OperationalIndicators:
-        """Get current operational indicators."""
+        """Sample host, storage, and application activity.
+
+        Returns:
+            Current resource measurements, readiness flags for the database
+            and storage, and recent application latency and rates.
+        """
         stats = self.metrics_collector.get_stats()
 
         # Get system metrics
@@ -679,11 +680,16 @@ class DiagnosticsEngine:
         return health
 
     def get_metrics_snapshot(self) -> MetricsSnapshot:
-        """Generate a privacy-safe metrics snapshot."""
-        snapshot = MetricsSnapshot()
+        """Sample current measurements for export.
 
-        # Add operational metrics
-        indicators = self.get_operational_indicators()
+        Returns:
+            A snapshot of numeric resource and application metrics.
+        """
+        return self._snapshot_from_indicators(self.get_operational_indicators())
+
+    @staticmethod
+    def _snapshot_from_indicators(indicators: OperationalIndicators) -> MetricsSnapshot:
+        snapshot = MetricsSnapshot()
         snapshot.add_metric("cpu_percent", indicators.cpu_percent)
         snapshot.add_metric("memory_percent", indicators.memory_percent)
         snapshot.add_metric("disk_percent", indicators.disk_percent)
@@ -696,7 +702,12 @@ class DiagnosticsEngine:
         return snapshot
 
     def run_diagnostics(self) -> dict[str, Any]:
-        """Run comprehensive diagnostics and return full report."""
+        """Run readiness checks and collect the diagnostic report.
+
+        Returns:
+            Readiness checks, storage and system details, and both the
+            operational indicators and metrics from one measurement sample.
+        """
         # Run readiness checks
         readiness_state, check_results = self.readiness_assessor.assess()
 
@@ -707,7 +718,7 @@ class DiagnosticsEngine:
         storage_health = self.get_storage_health()
 
         # Get metrics snapshot
-        metrics = self.get_metrics_snapshot()
+        metrics = self._snapshot_from_indicators(indicators)
 
         # Build report
         report = {

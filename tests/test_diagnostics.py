@@ -357,6 +357,19 @@ class TestDiagnosticsEngine:
         assert "metrics" in report
         assert "system" in report
 
+    def test_diagnostics_report_reuses_indicator_sample(self, monkeypatch, tmp_path):
+        engine = create_diagnostics_engine(storage_paths=[tmp_path])
+        samples = iter((12.0, 27.0))
+        monkeypatch.setattr(
+            "textforensics.diagnostics.psutil.cpu_percent", lambda interval: next(samples)
+        )
+
+        report = engine.run_diagnostics()
+        metrics = report["metrics"]["metrics"]
+        assert metrics["cpu_percent"] == 12.0
+        assert metrics == {name: report["operational"][name] for name in metrics}
+        assert engine.get_metrics_snapshot().metrics["cpu_percent"] == 27.0
+
     def test_readiness_assessment(self):
         engine = create_diagnostics_engine(storage_paths=[Path.cwd()])
         report = engine.run_diagnostics()

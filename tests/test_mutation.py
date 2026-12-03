@@ -1035,7 +1035,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.diagnostics": (
             11,
-            "999ce73ca6c5fb74d8cb13966f4cc2907c230f1371e96514a8619e876a5b97d5",
+            "aaa5b4cba6cd98c3807ca45f91e025812164cf99a626285971dc815f3a8f53c7",
         ),
         "textforensics.dsse": (
             4,

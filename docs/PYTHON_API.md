@@ -354,7 +354,9 @@ assert snapshot.to_prometheus_format().splitlines() == [
 Each sample series is identified by its metric name and labels. Updating
 an existing series preserves its latest value in both output formats.
 The optional `diagnostics` extra supports host readiness and resource
-checks through `DiagnosticsEngine`.
+checks through `DiagnosticsEngine`. `run_diagnostics()` uses one
+operational sample for the report's `operational` and `metrics` sections.
+Calling `get_metrics_snapshot()` separately takes a fresh sample.
 
 ## Inspect registered capability claims
 

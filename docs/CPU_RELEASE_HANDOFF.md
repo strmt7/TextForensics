@@ -109,6 +109,17 @@ exact CPython 3.12 package reproduced each artifact byte for byte. All
 four retained `criteria_not_met`.
 [Prometheus text exposition specification](https://prometheus.io/docs/instrumenting/exposition_formats/) · [Runnable Python example](PYTHON_API.md#record-local-diagnostics-and-export-metrics)
 
+A diagnostics report now derives its `operational` and `metrics` sections
+from the same operational sample. A regression test supplied two distinct
+CPU readings and showed that the previous report used both. The fixed
+report uses the first sample in both sections. A standalone metrics call
+still takes a fresh sample. Five interleaved local report calls per
+revision had median durations of 0.20264 seconds before the change and
+0.10173 seconds after it. Both groups used the same temporary storage
+path and the standard readiness checks. The focused diagnostics and
+mutation suites passed 151 tests and 8,171 subtests.
+[Blocking CPU sampling behavior](https://psutil.io/api/#psutil.cpu_percent) · [Diagnostics regression](../tests/test_diagnostics.py)
+
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
@@ -1858,7 +1869,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from existing test fixtures that deliberately compare
 string identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 184 function contracts across the recorded
+The documentation work covers 187 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 64 have an explicit `Args` section. The remaining
 four are case sealing, case verification, and validation-record signature
