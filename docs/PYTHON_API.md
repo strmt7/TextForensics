@@ -322,3 +322,36 @@ assert codec.decode(encoded, "forensic-bundle", validate=False) == report
 Malformed JSON and invalid UTF-8 raise `CodecError` at decode time. For a
 validation registry, the named Python validator and the CLI both check
 nested records against their declared evidence-record versions.
+
+## Record local diagnostics and export metrics
+
+Applications can use `MetricsCollector` to record their own request,
+error, and latency measurements. The collector expires old samples on
+reads and writes. Latency summaries use the active retention window.
+Request and error rates use at most the last minute of that window.
+
+```python
+from textforensics.diagnostics import MetricsCollector, MetricsSnapshot
+
+collector = MetricsCollector(window_seconds=10)
+collector.record_request()
+collector.record_latency(12.5)
+stats = collector.get_stats()
+assert stats["total_requests"] == 1
+assert stats["p95_latency_ms"] == 12.5
+
+snapshot = MetricsSnapshot()
+labels = {"operation": "local_review"}
+snapshot.add_metric("review_latency_ms", 10.0, labels)
+snapshot.add_metric("review_latency_ms", stats["p95_latency_ms"], labels)
+assert snapshot.to_dict()["metrics"] == {'review_latency_ms{operation="local_review"}': 12.5}
+assert snapshot.to_prometheus_format().splitlines() == [
+    "# TYPE review_latency_ms gauge",
+    'review_latency_ms{operation="local_review"} 12.5',
+]
+```
+
+Each sample series is identified by its metric name and labels. Updating
+an existing series preserves its latest value in both output formats.
+The optional `diagnostics` extra supports host readiness and resource
+checks through `DiagnosticsEngine`.

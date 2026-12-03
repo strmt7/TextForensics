@@ -28,13 +28,13 @@ hosted run is still required for release verification.
 
 ## Current CPU result and next implementation steps
 
-The December 3 frozen-input checkpoint passed 7,639 CPU tests and
-8,751 subtests with five Windows or optional-tool skips. Its
+The December 3 diagnostics checkpoint passed 7,642 CPU tests and
+8,753 subtests with five Windows or optional-tool skips. Its
 installed matrix covered wheels on Python 3.11–3.15 and a source install
 on Python 3.12. All 18 packaged schemas, strict package metadata, and the
 Sphinx build passed. Two clean builds produced identical wheel and source
 archive bytes for that source revision.
-[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/b22a5e86d36c1ee858ff79a4114b62611afdc830)
+[Verified runtime revision](https://github.com/strmt7/TextForensics/commit/f1ab2f295ecefc6604bbaa41dd51f2087b871386)
 
 ### Archive publication qualification
 
@@ -50,9 +50,11 @@ that the second writer leaves a valid archive and its own member digest.
 
 All five publication tests passed locally on Linux against installed wheels
 on CPython 3.11–3.15 and the CPython 3.12 source installation. The relevant
-local suite passed 97 tests and 29 subtests. With the first writer's lock
-bypassed in a local test control, the new test detected concurrent
-publication in both archive formats.
+local suite passed 97 tests and 29 subtests. The full archive checkpoint
+passed 7,640 tests and 8,753 subtests with five skips. With the first
+writer's lock bypassed in a local test control, the new test detected
+concurrent publication in both archive formats.
+[Archive qualification revision](https://github.com/strmt7/TextForensics/commit/bb35e6d)
 
 Use the common command when comparing filesystems or installed builds.
 
@@ -69,8 +71,8 @@ Both Python cells missed the injected replacement failures because the
 fixtures compared the temporary-directory spelling against the resolved
 destination. A Linux run through a symlinked temporary directory reproduced
 all 24 assertion failures. Resolving each fixture root made all five tests
-pass under the same alias. The next hosted run will exercise the corrected
-fixtures. [First macOS job](https://github.com/strmt7/TextForensics/actions/runs/47162297810/job/144452829590)
+pass under the same alias on each of the six local installations.
+[First macOS job](https://github.com/strmt7/TextForensics/actions/runs/47162297810/job/144452829590) · [Hosted run for the fixture correction](https://github.com/strmt7/TextForensics/actions/runs/47165022263)
 
 ### Rolling diagnostics
 
@@ -85,6 +87,8 @@ checked the sample cap and a concurrent 4,000-request run. On CPython
 3.12.3, the median time to record 11,000 events in a synthetic workload
 fell from 3.32 seconds to 0.00745 seconds across three interleaved runs
 per revision. The benchmark times event recording with a fixed clock.
+The exact rolling-window revision passed 7,641 tests and 8,753 subtests
+with five skips.
 [Metrics contract and regressions](../tests/test_diagnostics.py)
 
 The Prometheus exporter now shares the JSON snapshot's update behavior.
@@ -92,7 +96,12 @@ Adding a sample with the same metric name and labels updates its value
 without emitting a second series. Distinct label sets retain separate
 samples. The focused diagnostics and mutation checks passed 150 tests
 and 8,171 subtests with the Prometheus parser installed.
-[Prometheus text exposition specification](https://prometheus.io/docs/instrumenting/exposition_formats/)
+All six local installations retained the latest sample for each series
+after 10,000 updates. The installed Python guide demonstrates both output
+formats. Replaying all four recorded OpAI-Bench native assessments on the
+exact CPython 3.12 package reproduced each artifact byte for byte. All
+four retained `criteria_not_met`.
+[Prometheus text exposition specification](https://prometheus.io/docs/instrumenting/exposition_formats/) · [Runnable Python example](PYTHON_API.md#record-local-diagnostics-and-export-metrics)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
