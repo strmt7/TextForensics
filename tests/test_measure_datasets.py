@@ -6,6 +6,7 @@ covered by the script's own runs, whose artifacts are the evidence.
 """
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -27,6 +28,35 @@ def _load_measure_module():
 @pytest.fixture(scope="module")
 def measure():
     return _load_measure_module()
+
+
+@pytest.mark.parametrize(
+    ("script", "loader"),
+    [
+        ("qualify_w8_raid_mage", "_load_cache_rows"),
+        ("reproduce_registry_baseline", "load_cache_jsonl"),
+        ("reproduce_w8a_mage", "_load_cache_jsonl"),
+        ("reproduce_w8a_raid", "_load_cache_jsonl"),
+        ("reproduce_w8a_raid_mage", "_load_cache_jsonl"),
+        ("reproduce_w8b_beemo", "_load_cache_jsonl"),
+        ("reproduce_w8b_detectrl_x", "_load_cache_jsonl"),
+        ("reproduce_w8c_ghostwriter", "load_cache_jsonl"),
+        ("reproduce_w8c_opai", "load_cache_jsonl"),
+    ],
+)
+def test_reproduction_preserves_unicode_in_cached_rows(tmp_path, monkeypatch, script, loader):
+    monkeypatch.syspath_prepend(str(SCRIPTS_DIR))
+    read = getattr(importlib.import_module(script), loader)
+    rows = [
+        {"text": "First\u0085second\u2028third\u2029fourth."},
+        {"text": "Last row without a file terminator."},
+    ]
+    path = tmp_path / "cache.jsonl"
+    original = "\r\n\r\n".join(json.dumps(row, ensure_ascii=False) for row in rows).encode("utf-8")
+    path.write_bytes(original)
+
+    assert read(path) == rows
+    assert path.read_bytes() == original
 
 
 def test_auroc_perfect_and_inverted(measure):

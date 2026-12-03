@@ -526,21 +526,17 @@ def _group_slices(
 
 
 def _load_cache_jsonl(path: Path) -> list[dict]:
-    # NOTE (W8-B recovery, 2026-11-16): split on "\n", NOT .splitlines().
-    # The cache writer (write_sample_cache) joins lines with "\n" and
-    # dumps with ensure_ascii=False, so raw U+0085 (NEL) bytes inside
-    # source texts are legal file content — and .splitlines() splits on
-    # U+0085, cutting two JSON lines mid-string in each W8 cache
-    # (train-w8: 16,002 fragments for 16,000 rows; test-w8: 8,002 for
-    # 8,000) and crashing json.loads with "Unterminated string".
-    # Both caches are valid JSONL when split on "\n" (verified:
-    # 16,000 + 8,000 lines, 0 parse errors) and their SHAs match the
-    # manifests and B's artifact provenance. This is a reproducer
-    # defect, not a cache/artifact defect. Original (Worker E,
-    # cb6f6f0) used .splitlines().
-    return [
-        json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip()
-    ]
+    """Load saved DetectRL-X rows for independent reproduction.
+
+    Args:
+        path: Local UTF-8 JSONL benchmark cache.
+
+    Returns:
+        Parsed rows with original text and metadata in file order.
+    """
+    # W8-B recovery found raw U+0085 in valid string values in both caches.
+    with path.open(encoding="utf-8") as cache:
+        return [json.loads(line) for line in cache if line.strip()]
 
 
 def _verify_partition(rows: list[dict], assignment: dict[int, str]) -> dict:

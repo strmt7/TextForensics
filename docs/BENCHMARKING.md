@@ -18,6 +18,12 @@ with observation and source document identifiers preserved. Keep local
 sample text and the cache manifest together when reproducing a study.
 [Preparing a dataset sample](PYTHON_API.md#prepare-a-dataset-row-for-a-local-benchmark)
 
+The cache uses UTF-8 JSON Lines. Reproduction readers preserve Unicode
+separators inside strings and accept LF or CRLF record endings. The
+November DetectRL-X reproduction recorded this case in the 16,000-row
+training cache and the 8,000-row test cache.
+[Archived DetectRL-X reader note](https://github.com/strmt7/TextForensics/blob/a4ab44b9bff8fdcfce755a1d00e9667530c63048/scripts/reproduce_w8b_detectrl_x.py#L528) · [JSON Lines format](https://jsonlines.org/)
+
 The RAID, OpAI-Bench, and GhostWriter measurement scripts and the joint
 RAID/MAGE qualification script can resume a raw JSONL checkpoint. Re-run
 the original command to reuse saved responses. The reader retains complete

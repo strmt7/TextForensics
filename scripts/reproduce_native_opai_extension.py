@@ -158,10 +158,8 @@ def measure_extension(client: ParquetRows, work: Path) -> dict:
     ):
         raise ValueError("Pinned Parquet shards did not reproduce both archived pilot files.")
     reserved_path.write_bytes(dev.read_bytes() + test.read_bytes())
-    reserved = {
-        json.loads(line)["source_document_id"]
-        for line in reserved_path.read_text(encoding="utf-8").splitlines()
-    }
+    with reserved_path.open(encoding="utf-8") as reserved_rows:
+        reserved = {json.loads(line)["source_document_id"] for line in reserved_rows}
     groups = select_pairs(client, reserved)
     report = {
         "dataset_revision": REVISION,

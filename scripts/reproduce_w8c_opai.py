@@ -287,9 +287,16 @@ def slice_metrics(slice_id: str, labels, scores, verdicts, group_ids) -> dict:
 
 
 def load_cache_jsonl(path: Path) -> list[dict]:
-    return [
-        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
-    ]
+    """Load local UTF-8 JSONL rows in their saved order.
+
+    Args:
+        path: Cache file used by the benchmark.
+
+    Returns:
+        Parsed rows with original text and metadata.
+    """
+    with path.open(encoding="utf-8") as cache:
+        return [json.loads(line) for line in cache if line.strip()]
 
 
 def main(argv: list[str] | None = None) -> int:

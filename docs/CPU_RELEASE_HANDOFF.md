@@ -339,6 +339,15 @@ computed the same 10,000 exclusion hashes. Median peak Python-traced
 allocation fell from 32.542 MiB to 1.526 MiB in that workload.
 [Frozen corpus formats](OBSERVATORY.md#prepare-a-frozen-probe-corpus) · [JSON Lines format](https://jsonlines.org/)
 
+The follow-up applies line-oriented reads in the reproduction tools. The
+nine cache readers returned the same rows as before on the tracked
+example. Each also passed a fixture with literal Unicode separators,
+CRLF records, a blank line and an unterminated final record. Beemo now
+uses the first parsed snapshot for prompt counts. The OpAI-Bench
+extension reads reserved source identities from its saved input file in
+the same way. The focused measurement and reproduction suites passed
+65 tests. These checks exercise cache reads and preserve the saved data.
+
 ### Recover interrupted sample fetches
 
 The RAID, OpAI-Bench and GhostWriter measurement scripts and the joint
@@ -2172,7 +2181,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 457 function contracts across the recorded
+The documentation work covers 466 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named

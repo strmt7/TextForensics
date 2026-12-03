@@ -475,6 +475,19 @@ def assign_partitions(rows: list[dict], components: list[list[int]]) -> dict[int
     return assignment
 
 
+def _load_cache_jsonl(path: Path) -> list[dict]:
+    """Load saved Beemo rows for independent reproduction.
+
+    Args:
+        path: Local UTF-8 JSONL benchmark cache.
+
+    Returns:
+        Parsed rows with original text and metadata in file order.
+    """
+    with path.open(encoding="utf-8") as cache:
+        return [json.loads(line) for line in cache if line.strip()]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -512,11 +525,7 @@ def main(argv: list[str] | None = None) -> int:
         cache_sha == b["provenance"]["cache"]["file_sha256"],
         f"{cache_sha[:12]}... vs artifact {b['provenance']['cache']['file_sha256'][:12]}...",
     )
-    raw_rows = [
-        json.loads(line)
-        for line in CACHE_FILE.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    raw_rows = _load_cache_jsonl(CACHE_FILE)
     check(
         "cache row count 19683",
         len(raw_rows) == 19683 == b["provenance"]["cache"]["rows"],
@@ -698,11 +707,7 @@ def main(argv: list[str] | None = None) -> int:
     # --- 5. Inspection counts ---
     insp = b["inspection"]
     check("inspection raw_rows_fetched 2187", insp["raw_rows_fetched"] == 2187)
-    prompt_ids = {
-        json.loads(line)["meta"]["prompt_id"]
-        for line in CACHE_FILE.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    }
+    prompt_ids = {row["meta"]["prompt_id"] for row in raw_rows}
     check(
         "inspection prompt_ids_unique 2187 (recomputed)",
         len(prompt_ids) == 2187,
