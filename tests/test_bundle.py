@@ -7,6 +7,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from textforensics.bundle import (
     BUNDLE_SCHEMA,
@@ -343,6 +344,34 @@ class MissingManifestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             result = verify_bundle(Path(tmp) / "no_such.tar.gz")
             self.assertFalse(result.valid)
+
+
+class BundleReaderReuseTests(unittest.TestCase):
+    def test_verification_opens_each_archive_once(self):
+        import tarfile
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = _make_multi_file_dir(root)
+            tar_path = root / "case.tar.gz"
+            zip_path = root / "case.zip"
+            pack_bundle(source, tar_path)
+            pack_bundle(source, zip_path)
+
+            with patch.object(tarfile, "open", wraps=tarfile.open) as open_tar:
+                result = verify_bundle(tar_path)
+                self.assertTrue(result.valid, result.errors)
+                self.assertEqual(len(result.per_file_status), 3)
+                self.assertEqual(open_tar.call_count, 1)
+
+            with patch.object(
+                zipfile.ZipFile, "__init__", autospec=True, side_effect=zipfile.ZipFile.__init__
+            ) as open_zip:
+                result = verify_bundle(zip_path)
+                self.assertTrue(result.valid, result.errors)
+                self.assertEqual(len(result.per_file_status), 3)
+                self.assertEqual(open_zip.call_count, 1)
 
 
 class ListBundleTests(unittest.TestCase):

@@ -15,15 +15,17 @@ import hashlib
 import json
 import tarfile
 import zipfile
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from os.path import samestat
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from .atomic_io import atomic_write_bytes
 
 BUNDLE_SCHEMA = "textforensics.bundle-manifest/v1"
+_ArchiveReader = tarfile.TarFile | zipfile.ZipFile
 
 
 # ---------------------------------------------------------------------------
@@ -339,29 +341,27 @@ def _validate_manifest_contract(manifest_data: Any) -> tuple[BundleManifest | No
         return None, [f"Failed to parse manifest: {exc}"]
 
 
-def _list_archive_members(
-    bundle_file: Path, fmt: str
-) -> tuple[list[tuple[str, int]] | None, str | None]:
-    """List ``(name, size)`` members of a bundle archive (C18).
+def _open_archive_members(
+    source: BinaryIO, fmt: str, handles: ExitStack
+) -> tuple[_ArchiveReader | None, list[tuple[str, int]], str | None]:
+    """Open one reader and list its members before verifying their contents.
 
-    The container is opened and validated regardless of file-map
-    contents — an empty map must never skip this step.  Returns
-    ``(members, None)`` or ``(None, error)``.  Duplicate member
-    names (exact or case-insensitive collisions) are an error: a
-    duplicate would let one copy shadow another behind the manifest
-    (the C05 ambiguity, applied to the legacy format).
+    The caller owns the reader through ``handles``. Duplicate names and
+    case-insensitive collisions remain errors in both formats.
     """
+    archive: _ArchiveReader
     try:
         if fmt == "tar.gz":
-            with tarfile.open(bundle_file, "r:gz") as tar:
-                members = [(m.name, m.size) for m in tar.getmembers() if m.isfile()]
+            # The caller's ExitStack closes the reader after verification.
+            archive = handles.enter_context(tarfile.open(mode="r:gz", fileobj=source))  # noqa: SIM115
+            members = [(m.name, m.size) for m in archive.getmembers() if m.isfile()]
         elif fmt == "zip":
-            with zipfile.ZipFile(bundle_file, "r") as zf:
-                members = [(info.filename, info.file_size) for info in zf.infolist()]
+            archive = handles.enter_context(zipfile.ZipFile(source, "r"))
+            members = [(info.filename, info.file_size) for info in archive.infolist()]
         else:  # pragma: no cover - format validated before this call
-            return None, f"Unsupported format: {fmt}"
+            return None, [], f"Unsupported format: {fmt}"
     except (tarfile.TarError, zipfile.BadZipFile, EOFError, OSError, ValueError) as exc:
-        return None, f"Bundle is not a readable {fmt} archive: {exc}"
+        return None, [], f"Bundle is not a readable {fmt} archive: {exc}"
     names = [name for name, _ in members]
     seen: dict[str, str] = {}
     duplicates: list[str] = []
@@ -370,7 +370,7 @@ def _list_archive_members(
             duplicates.append(name)
         seen[name] = name
     if duplicates:
-        return None, "Duplicate member names in archive: " + ", ".join(sorted(duplicates))
+        return None, [], "Duplicate member names in archive: " + ", ".join(sorted(duplicates))
     folded_seen: dict[str, str] = {}
     collisions: list[str] = []
     for name in names:
@@ -379,8 +379,8 @@ def _list_archive_members(
             collisions.append(name)
         folded_seen[folded] = name
     if collisions:
-        return None, "Member names collide case-insensitively: " + ", ".join(sorted(collisions))
-    return members, None
+        return None, [], "Member names collide case-insensitively: " + ", ".join(sorted(collisions))
+    return archive, members, None
 
 
 def verify_bundle(
@@ -449,117 +449,107 @@ def verify_bundle(
     errors: list[str] = []
     per_file_status: dict[str, str] = {}
 
-    # 1. Verify archive-level digest
-    archive_bytes = bundle_file.read_bytes()
-    actual_digest = _sha256(archive_bytes)
-    bundle_match = actual_digest == manifest.bundle_digest
-    if not bundle_match:
-        errors.append(
-            f"Archive digest mismatch: expected {manifest.bundle_digest}, got {actual_digest}"
-        )
+    with bundle_file.open("rb") as source, ExitStack() as handles:
+        # 1. Verify archive-level digest
+        digest = hashlib.sha256()
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+        actual_digest = digest.hexdigest()
+        source.seek(0)
+        bundle_match = actual_digest == manifest.bundle_digest
+        if not bundle_match:
+            errors.append(
+                f"Archive digest mismatch: expected {manifest.bundle_digest}, got {actual_digest}"
+            )
 
-    # 2. Optional: compare against supplied expected digest
-    if expected_digest is not None and actual_digest != expected_digest:
-        errors.append(
-            f"Digest does not match expected: expected {expected_digest}, got {actual_digest}"
-        )
+        # 2. Optional: compare against supplied expected digest
+        if expected_digest is not None and actual_digest != expected_digest:
+            errors.append(
+                f"Digest does not match expected: expected {expected_digest}, got {actual_digest}"
+            )
 
-    # 3. Open and validate the container (C18): the member set must
-    # match the manifest map exactly, and every member must respect
-    # the per-file and total caps — before any member is read.
-    fmt = manifest.format
-    members, member_error = _list_archive_members(bundle_file, fmt)
-    if member_error is not None:
-        errors.append(member_error)
-        return BundleVerificationResult(
-            valid=False,
-            per_file_status=per_file_status,
-            bundle_digest_match=bundle_match,
-            expected_digest=expected_digest or "",
-            actual_digest=actual_digest,
-            errors=errors,
-        )
-    assert members is not None
-    member_sizes = dict(members)
-    for name in sorted(set(member_sizes) - set(manifest.per_file_digests)):
-        per_file_status[name] = "extra"
-        errors.append(f"Archive contains {name}, which the manifest does not list")
-    for name in sorted(set(manifest.per_file_digests) - set(member_sizes)):
-        per_file_status[name] = "missing"
-        errors.append(f"File not found in archive: {name}")
-    for name, size in members:
-        if size > MAX_BUNDLE_FILE_BYTES:
-            per_file_status[name] = "error"
-            errors.append(f"{name} exceeds the {MAX_BUNDLE_FILE_BYTES}-byte per-file cap")
-    if sum(size for _, size in members) > MAX_BUNDLE_TOTAL_BYTES:
-        errors.append(f"Bundle exceeds the {MAX_BUNDLE_TOTAL_BYTES}-byte total cap")
+        # 3. Open and validate the container (C18): the member set must
+        # match the manifest map exactly, and every member must respect
+        # the per-file and total caps — before any member is read.
+        archive, members, member_error = _open_archive_members(source, manifest.format, handles)
+        if member_error is not None:
+            errors.append(member_error)
+            return BundleVerificationResult(
+                valid=False,
+                per_file_status=per_file_status,
+                bundle_digest_match=bundle_match,
+                expected_digest=expected_digest or "",
+                actual_digest=actual_digest,
+                errors=errors,
+            )
+        assert archive is not None
+        member_sizes = dict(members)
+        for name in sorted(set(member_sizes) - set(manifest.per_file_digests)):
+            per_file_status[name] = "extra"
+            errors.append(f"Archive contains {name}, which the manifest does not list")
+        for name in sorted(set(manifest.per_file_digests) - set(member_sizes)):
+            per_file_status[name] = "missing"
+            errors.append(f"File not found in archive: {name}")
+        for name, size in members:
+            if size > MAX_BUNDLE_FILE_BYTES:
+                per_file_status[name] = "error"
+                errors.append(f"{name} exceeds the {MAX_BUNDLE_FILE_BYTES}-byte per-file cap")
+        if sum(size for _, size in members) > MAX_BUNDLE_TOTAL_BYTES:
+            errors.append(f"Bundle exceeds the {MAX_BUNDLE_TOTAL_BYTES}-byte total cap")
 
-    # 4. Verify per-file digests
-    total_decompressed = 0
-    for rel, expected in sorted(manifest.per_file_digests.items()):
-        if rel in per_file_status:
-            continue
-        try:
-            if fmt == "tar.gz":
-                with tarfile.open(bundle_file, "r:gz") as tar:
-                    member = tar.getmember(rel)
+        # 4. Verify per-file digests
+        total_decompressed = 0
+        for rel, expected in sorted(manifest.per_file_digests.items()):
+            if rel in per_file_status:
+                continue
+            try:
+                if isinstance(archive, tarfile.TarFile):
+                    member = archive.getmember(rel)
                     if member.size > MAX_BUNDLE_FILE_BYTES:
                         per_file_status[rel] = "error"
                         errors.append(
                             f"{rel} exceeds the {MAX_BUNDLE_FILE_BYTES}-byte per-file cap"
                         )
                         continue
-                    f = tar.extractfile(member)
-                    if f is None:
+                    stream = archive.extractfile(member)
+                    if stream is None:
                         per_file_status[rel] = "missing"
                         errors.append(f"Cannot extract {rel} (not a regular file)")
                         continue
-                    data = _read_capped(f, limit=MAX_BUNDLE_FILE_BYTES, what=rel)
-            elif fmt == "zip":
-                with zipfile.ZipFile(bundle_file, "r") as zf:
-                    info = zf.getinfo(rel)
-                    if info.file_size > MAX_BUNDLE_FILE_BYTES:
-                        per_file_status[rel] = "error"
-                        errors.append(
-                            f"{rel} exceeds the {MAX_BUNDLE_FILE_BYTES}-byte per-file cap"
-                        )
-                        continue
-                    with zf.open(info) as f:
-                        data = _read_capped(f, limit=MAX_BUNDLE_FILE_BYTES, what=rel)
-            else:
-                per_file_status[rel] = "unsupported_format"
-                errors.append(f"Unsupported format: {fmt}")
-                continue
+                else:
+                    stream = archive.open(rel)
+                with stream:
+                    data = _read_capped(stream, limit=MAX_BUNDLE_FILE_BYTES, what=rel)
 
-            total_decompressed += len(data)
-            if total_decompressed > MAX_BUNDLE_TOTAL_BYTES:
-                per_file_status[rel] = "error"
-                errors.append(f"Bundle exceeds the {MAX_BUNDLE_TOTAL_BYTES}-byte total cap")
-                break
+                total_decompressed += len(data)
+                if total_decompressed > MAX_BUNDLE_TOTAL_BYTES:
+                    per_file_status[rel] = "error"
+                    errors.append(f"Bundle exceeds the {MAX_BUNDLE_TOTAL_BYTES}-byte total cap")
+                    break
 
-            # Compute digest
-            if rel.endswith(".json"):
-                try:
-                    obj = json.loads(data)
-                    file_digest = _sha256(_canonical_json_bytes(obj))
-                except (json.JSONDecodeError, ValueError):
+                # Compute digest
+                if rel.endswith(".json"):
+                    try:
+                        obj = json.loads(data)
+                        file_digest = _sha256(_canonical_json_bytes(obj))
+                    except (json.JSONDecodeError, ValueError):
+                        file_digest = _sha256(data)
+                else:
                     file_digest = _sha256(data)
-            else:
-                file_digest = _sha256(data)
 
-            if file_digest == expected:
-                per_file_status[rel] = "ok"
-            else:
-                per_file_status[rel] = "tampered"
-                errors.append(
-                    f"File digest mismatch for {rel}: expected {expected}, got {file_digest}"
-                )
-        except KeyError:
-            per_file_status[rel] = "missing"
-            errors.append(f"File not found in archive: {rel}")
-        except Exception as exc:
-            per_file_status[rel] = "error"
-            errors.append(f"Error verifying {rel}: {exc}")
+                if file_digest == expected:
+                    per_file_status[rel] = "ok"
+                else:
+                    per_file_status[rel] = "tampered"
+                    errors.append(
+                        f"File digest mismatch for {rel}: expected {expected}, got {file_digest}"
+                    )
+            except KeyError:
+                per_file_status[rel] = "missing"
+                errors.append(f"File not found in archive: {rel}")
+            except Exception as exc:
+                per_file_status[rel] = "error"
+                errors.append(f"Error verifying {rel}: {exc}")
 
     return BundleVerificationResult(
         valid=len(errors) == 0,

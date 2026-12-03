@@ -15,20 +15,28 @@ import tempfile
 import unittest
 import warnings
 import zipfile
+from contextlib import ExitStack
 from pathlib import Path
+from unittest.mock import patch
 
 from textforensics.bundle import (
     BUNDLE_SCHEMA,
     MAX_BUNDLE_COMPRESSED_BYTES,
     MAX_BUNDLE_FILE_BYTES,
     MAX_MANIFEST_BYTES,
-    _list_archive_members,
+    _open_archive_members,
     _sha256,
     _validate_manifest_contract,
     verify_bundle,
 )
 
 ZERO_10M = b"\x00" * MAX_BUNDLE_FILE_BYTES
+
+
+def _list_archive_members(path, fmt):
+    with path.open("rb") as source, ExitStack() as handles:
+        _, members, error = _open_archive_members(source, fmt, handles)
+    return (members, None) if error is None else (None, error)
 
 
 def _manifest(archive, *, fmt="zip", per_file, archive_bytes=None, bundle_digest=None, **overrides):
@@ -190,14 +198,18 @@ class ListArchiveMembersTests(unittest.TestCase):
                 error,
             )
 
-    def test_directory_is_os_error(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            members, error = _list_archive_members(Path(tmp), "tar.gz")
-            self.assertIsNone(members)
-            self.assertTrue(
-                error.startswith("Bundle is not a readable tar.gz archive: "),
-                error,
-            )
+    def test_archive_read_os_error(self):
+        with (
+            io.BytesIO() as source,
+            ExitStack() as handles,
+            patch.object(tarfile, "open", side_effect=OSError("archive storage unavailable")),
+        ):
+            _, members, error = _open_archive_members(source, "tar.gz", handles)
+        self.assertEqual(members, [])
+        self.assertEqual(
+            error,
+            "Bundle is not a readable tar.gz archive: archive storage unavailable",
+        )
 
     def test_invalid_utf8_zip_filename_is_value_error(self):
         # A zip member name with invalid UTF-8 bytes and the UTF-8 flag
