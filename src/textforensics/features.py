@@ -67,6 +67,15 @@ CONTRACTION_RE = re.compile(
 
 
 def _cv(values: list[int]) -> float:
+    """Compute relative dispersion for a list of lengths.
+
+    Args:
+        values: Measured word counts per sentence or paragraph.
+
+    Returns:
+        Population standard deviation divided by mean, or zero when there
+        are fewer than two values or the mean is zero.
+    """
     if len(values) < 2:
         return 0.0
     mean = statistics.mean(values)
@@ -76,12 +85,29 @@ def _cv(values: list[int]) -> float:
 
 
 def _entropy(counts: Counter[str], total: int) -> float:
+    """Measure the entropy of the token frequencies.
+
+    Args:
+        counts: Token counts with one positive count per observed token.
+        total: Sum of the token counts.
+
+    Returns:
+        Shannon entropy in bits, or zero when there are no tokens.
+    """
     if not total:
         return 0.0
     return -sum((n / total) * math.log2(n / total) for n in counts.values())
 
 
 def _sentence_starts(sentences: list[str]) -> list[str]:
+    """Collect lowercase token prefixes for sentence-opening diagnostics.
+
+    Args:
+        sentences: Sentence text in input order.
+
+    Returns:
+        Space-joined first two tokens per sentence with at least one token.
+    """
     starts: list[str] = []
     for sentence in sentences:
         words = [match[0] for match in islice(WORD_RE.finditer(sentence.lower()), 2)]
@@ -91,6 +117,14 @@ def _sentence_starts(sentences: list[str]) -> list[str]:
 
 
 def _split_structure(clean: str) -> tuple[list[str], list[str]]:
+    """Find the sentence and paragraph segments used by the feature extractor.
+
+    Args:
+        clean: Input text with its outer whitespace stripped.
+
+    Returns:
+        Lists of nonempty sentence and paragraph strings in input order.
+    """
     sentences = [segment for part in SENTENCE_RE.split(clean) if (segment := part.strip())]
     if not sentences and clean:
         sentences = [clean]
@@ -99,7 +133,15 @@ def _split_structure(clean: str) -> tuple[list[str], list[str]]:
 
 
 def text_counts(text: str, *, word_count: int | None = None) -> dict[str, int]:
-    """Return report counts, reusing a word count measured with WORD_RE if provided."""
+    """Count the input units used by built-in analysis.
+
+    Args:
+        text: Input text to count.
+        word_count: Existing word count for this text using ``WORD_RE``, if available.
+
+    Returns:
+        Counts of word tokens, sentences, and paragraphs under the built-in rules.
+    """
     clean = text.strip()
     sentences, paragraphs = _split_structure(clean)
     if word_count is None:
@@ -112,6 +154,17 @@ def text_counts(text: str, *, word_count: int | None = None) -> dict[str, int]:
 
 
 def extract_features(text: str) -> dict[str, Any]:
+    """Measure the built-in detector's stylometric input features.
+
+    Args:
+        text: Text to tokenize and segment with the built-in rules.
+
+    Returns:
+        Counts, length dispersion, vocabulary ratios, entropy in bits, and
+        recurring phrase, token, and punctuation measurements. Phrase densities
+        use occurrences per 100 tokens. Punctuation rates use occurrences per
+        sentence. Empty denominators are handled by the feature-specific rules.
+    """
     clean = text.strip()
     lower_words = [word.lower() for word in WORD_RE.findall(clean)]
     token_count = len(lower_words)
@@ -171,7 +224,15 @@ def extract_features(text: str) -> dict[str, Any]:
 
 
 def benign_variants(text: str) -> dict[str, str]:
-    """Create meaning-preserving formatting variants for verdict stability checks."""
+    """Prepare formatting variants for diagnostic stability checks.
+
+    Args:
+        text: Original text to measure.
+
+    Returns:
+        The original, whitespace-normalized, punctuation-normalized, and
+        plain-list variants. Different labels may have identical text.
+    """
     whitespace = re.sub(r"[ \t]+", " ", text)
     whitespace = re.sub(r"\n{3,}", "\n\n", whitespace)
     ascii_punct = (
@@ -205,7 +266,15 @@ def benign_variants(text: str) -> dict[str, str]:
 
 
 def audit_naturalness(text: str) -> list[dict[str, str]]:
-    """Return transparent editing observations; does not rewrite or optimize for detector evasion."""
+    """Describe writing patterns for editorial review.
+
+    Args:
+        text: Draft to inspect.
+
+    Returns:
+        Issue and suggestion pairs derived from the measured features, including
+        a general review note when no issue crosses its threshold.
+    """
     f = extract_features(text)
     issues: list[dict[str, str]] = []
 

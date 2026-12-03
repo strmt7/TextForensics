@@ -2173,7 +2173,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 358 local links and headings. The
+The active Markdown audit checked 360 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2186,7 +2186,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 479 function contracts across the recorded
+The documentation work covers 497 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named
@@ -2216,8 +2216,18 @@ review includes supplied quantitative metrics when the card has no
 explicit top-level metrics. A populated existing card produced identical
 JSON and Markdown bytes before and after the change. The focused suites
 passed 262 tests and 8,121 subtests and checked all 38 model card mutation
-entries at their live operators.
-[Model card example](PYTHON_API.md#save-a-detector-model-card)
+entries at their live operators. Strict package metadata, reproducible
+archives and all 18 schemas passed. CPython 3.15.2 wheel and source
+installations ran the 21 current Python examples.
+[Model card example](PYTHON_API.md#save-a-detector-model-card) · [Verified package revision](https://github.com/strmt7/TextForensics/commit/36b6272d1c33262c372552885aefed33f15cfe64)
+
+The built-in diagnostics pass documents 18 function contracts and the
+fields of the shared result types. It describes the comparison's token
+counts, the skipped-robustness default, and the legacy reliability field.
+Executable syntax trees for the engine, features, and result types are
+unchanged. The focused suites passed 152 tests and 8,130 subtests, and
+all 38 engine proof entries retained their live operators and source text.
+[Built-in diagnostics example](PYTHON_API.md#read-built-in-analysis-diagnostics)
 
 The evidence and validation pass covers 67 functions and methods in the
 two record modules. It adds docstrings to 56 previously undocumented

@@ -12,6 +12,14 @@ from .models import AnalysisResult, AnalyzerResult
 
 
 def _weighted_score(results: list[AnalyzerResult]) -> float:
+    """Combine analyzer scores with a reliability floor on each weight.
+
+    Args:
+        results: Nonempty list of built-in analyzer results.
+
+    Returns:
+        Weighted mean of the native scores using a minimum weight of 0.05.
+    """
     weights = [max(0.05, result.reliability) for result in results]
     return sum(
         result.score * weight for result, weight in zip(results, weights, strict=False)
@@ -19,6 +27,15 @@ def _weighted_score(results: list[AnalyzerResult]) -> float:
 
 
 def _disagreement(results: list[AnalyzerResult]) -> float:
+    """Summarize dispersion across the built-in analyzer scores.
+
+    Args:
+        results: Analyzer results for one text.
+
+    Returns:
+        Twice the population standard deviation, capped at one. With fewer
+        than two results, return zero.
+    """
     if len(results) < 2:
         return 0.0
     return min(
@@ -30,12 +47,33 @@ def _disagreement(results: list[AnalyzerResult]) -> float:
 def _base_score(
     text: str,
 ) -> tuple[float, list[AnalyzerResult], dict]:
+    """Score text once with the built-in feature rules and analyzers.
+
+    Args:
+        text: Text representation to analyze.
+
+    Returns:
+        The weighted native score, individual analyzer results, and features.
+    """
     features = extract_features(text)
     results = run_builtin_analyzers(features)
     return _weighted_score(results), results, features
 
 
 def _verdict(score: float, diagnostic_reliability: float) -> str:
+    """Interpret a native score under the built-in reliability threshold.
+
+    Args:
+        score: Aggregate native pattern score.
+        diagnostic_reliability: Uncalibrated reliability for this input.
+
+    Returns:
+        ``insufficient_evidence``, ``machine_like_patterns``,
+        ``human_like_patterns``, or ``indeterminate``.
+
+    Raises:
+        ValueError: Either number is nonfinite.
+    """
     if not math.isfinite(float(score)):
         raise ValueError("score must be finite.")
     if not math.isfinite(float(diagnostic_reliability)):
@@ -85,6 +123,16 @@ def _analyze_text_internal(
     *,
     include_robustness: bool = True,
 ) -> AnalysisResult:
+    """Produce engine diagnostics after validation at the analysis entry point.
+
+    Args:
+        text: Validated text to analyze.
+        include_robustness: Whether to score distinct formatting variants.
+
+    Returns:
+        Aggregate and individual scores, feature values, reliability, stability,
+        and warnings. When skipped, the robustness field uses its default of 1.0.
+    """
     score, results, features = _base_score(text)
     disagreement = _disagreement(results)
 
@@ -160,6 +208,19 @@ def _analyze_text_internal(
 
 @dataclass(slots=True)
 class ComparisonResult:
+    """Hold the built-in analysis and token comparison for two revisions.
+
+    Attributes:
+        similarity: Case-sensitive token sequence similarity in [0, 1].
+        before_score: Native score of the original text.
+        after_score: Native score of the revised text.
+        score_delta: Revised score minus original score.
+        before_verdict: Engine verdict for the original text.
+        after_verdict: Engine verdict for the revised text.
+        words_added_estimate: Inserted tokens and the added side of replacements.
+        words_removed_estimate: Deleted tokens and the removed side of replacements.
+    """
+
     similarity: float
     before_score: float
     after_score: float
@@ -170,6 +231,7 @@ class ComparisonResult:
     words_removed_estimate: int
 
     def to_dict(self) -> dict:
+        """Return a serialized copy of the scores, verdicts, and token changes."""
         return asdict(self)
 
 
@@ -181,8 +243,8 @@ def compare_texts(before: str, after: str) -> ComparisonResult:
         after: Non-empty revised text.
 
     Returns:
-        Both scores and verdicts, the score difference, a token-based
-        similarity ratio, and estimated added and removed word counts.
+        Both scores and verdicts, after minus before score, and token-based
+        similarity. A replacement contributes to both token change counts.
 
     Raises:
         ValueError: Either text is empty.
@@ -254,21 +316,17 @@ def builtin_inference_identity(
     calibration_id: str | None = None,
     regime: str | None = None,
 ):
-    """Current inference identity of the built-in heuristic engine.
+    """Build the inference identity for the current built-in detector.
 
-    Returns an :class:`textforensics.evidence.InferenceIdentity`. The
-    return annotation is deliberately omitted: the class is imported
-    lazily inside the function (below) so this module keeps its exact
-    import block — and the line numbers of the functions above, which
-    the mutation baseline pins — unchanged.
+    Args:
+        config_hash: Configuration digest for the invocation, when known.
+        calibration_id: Calibration artifact identifier, when known.
+        regime: Input editing regime used for calibration lookup, when known.
 
-    The fixed fields (detector id/version, provider, model, native
-    score semantics) come from the constants above; ``config_hash``,
-    ``calibration_id`` and ``regime`` have no engine-side value and
-    must be supplied by the caller. An identity with any of them left
-    ``None`` is partially bound: it can state what ran, but it can
-    never select or apply a calibration artifact — the manager and the
-    adapter refuse a partially-bound identity fail-closed.
+    Returns:
+        An ``InferenceIdentity`` with the engine's detector, version, provider,
+        model and native score descriptor. Selecting a calibration requires
+        all three caller-supplied fields.
     """
     from .evidence import InferenceIdentity
 

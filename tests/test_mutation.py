@@ -1051,7 +1051,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.engine": (
             8,
-            "fbce3e4068ddfca61cd68b5d478084a45ecbaed0450c4bb9a7aa9927b81b956b",
+            "6e2234bcaa748e0ac6d990fde6c4ced1a1d89627049972e1acf3323bfd3c4415",
         ),
         "textforensics.evidence": (
             71,
@@ -2010,7 +2010,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in engine_unobs},
-            {(22, 22), (102, 16), (111, 8), (112, 12)},
+            {(39, 22), (150, 16), (159, 8), (160, 12)},
         )
         self.assertEqual({e["source_text"] for e in engine_unobs}, {"2", "0.0", "1.0"})
         # Two functions, hence two fingerprints (the three
@@ -2487,7 +2487,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(engine_domain), 1)
         self.assertEqual({e["occurrence"] for e in engine_domain}, {0})
         self.assertEqual({e["function"] for e in engine_domain}, {"_weighted_score"})
-        self.assertEqual({tuple(e["start_pos"]) for e in engine_domain}, {(17, 81)})
+        self.assertEqual({tuple(e["start_pos"]) for e in engine_domain}, {(25, 81)})
         self.assertEqual({e["source_text"] for e in engine_domain}, {"False"})
         self.assertEqual(
             {e["operator"] for e in engine_domain},

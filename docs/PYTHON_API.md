@@ -284,6 +284,34 @@ are positions in the entire file. The sampler rejects an incomplete
 sample and the observed counts are available for comparison with the
 dataset plan.
 
+## Read built-in analysis diagnostics
+
+The built-in engine measures text-pattern features and reports its
+native score, verdict, and diagnostic reliability. The engineering
+analysis dictionary exposes `diagnostic_reliability` alongside the
+legacy `confidence` field. Both contain the same uncalibrated value.
+For validation coverage and provenance, use the forensic bundle.
+
+```python
+from textforensics import analyze_text, compare_texts
+from textforensics.features import text_counts
+
+before = "The crew inspected the bridge. Work resumed Friday."
+after = "The crew inspected the bridge. Repair work resumed Friday."
+result = analyze_text(before).to_dict()
+assert result["word_count"] == text_counts(before)["word_count"]
+assert result["diagnostic_reliability"] == result["confidence"]
+
+change = compare_texts(before, after)
+assert change.score_delta == round(change.after_score - change.before_score, 4)
+```
+
+The comparison uses case-sensitive word tokens. Replacing a token can
+count once towards additions and once towards removals. A skipped
+robustness check uses the engine's stability default. Use the default
+`analyze_text` options when you need measured formatting stability.
+[Current evidence and interpretation](TRUST_MODEL.md)
+
 ## Run one local detector
 
 Use the execution helper when you need one adapter observation. It
