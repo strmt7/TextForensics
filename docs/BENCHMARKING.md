@@ -12,6 +12,12 @@ Use multiple public benchmarks because no single dataset represents deployment:
 
 Additional datasets require clear license, provenance and evaluation purpose.
 
+The Python dataset adapters map upstream records into local samples. A
+sample with a known binary label can be exported as a benchmark row,
+with observation and source document identifiers preserved. Keep local
+sample text and the cache manifest together when reproducing a study.
+[Preparing a dataset sample](PYTHON_API.md#prepare-a-dataset-row-for-a-local-benchmark)
+
 ## Split discipline
 
 Never use the final evaluation split for model training, detector selection, threshold selection, calibration, ensemble weighting or prompt tuning.

@@ -126,3 +126,38 @@ against the original corpus. Compare snapshots from the same probe set and
 inspect the report's coverage and claim eligibility before interpreting a
 change as drift.
 [Drift observatory](OBSERVATORY.md)
+
+## Prepare a dataset row for a local benchmark
+
+Dataset adapters normalize upstream rows, preserve source identifiers,
+and retain mixed-origin metadata when a binary label is unavailable.
+Convert known human and AI examples with `to_benchmark_row` before
+writing labeled benchmark JSONL. The local cache keeps the normalized
+observations and a companion manifest.
+
+```python
+from pathlib import Path
+
+from textforensics import get_spec, map_row
+from textforensics.datasets import read_sample_cache, write_sample_cache
+
+spec = get_spec("raid")
+# A synthetic example of the upstream row shape.
+raw = {
+    "id": "example-human-01",
+    "generation": "The committee reviewed the updated maintenance schedule.",
+    "model": "human",
+}
+rows = map_row(spec.key, raw, config="raid", split="train")
+cache = Path("artifacts") / "sample-cache"
+write_sample_cache(spec, "raid", "train", rows, cache_dir=cache)
+normalized = read_sample_cache(spec, "raid", "train", cache_dir=cache)
+benchmark_row = normalized[0].to_benchmark_row()
+assert benchmark_row["label"] == "human"
+assert benchmark_row["source_id"] == "example-human-01"
+```
+
+Record the source dataset licence and revision when building a real
+benchmark. Keep shared source identifiers when splitting samples for fit
+and final evaluation.
+[Benchmark datasets and split discipline](BENCHMARKING.md)

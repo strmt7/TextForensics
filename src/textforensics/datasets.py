@@ -807,7 +807,12 @@ class NormalizedRow:
     source_document_id: str | None = None
 
     def to_jsonl(self) -> dict[str, Any]:
-        """Serialise for the JSONL cache (benchmark-fingerprint format)."""
+        """Build the mapping stored in a normalized local dataset cache.
+
+        Returns:
+            The sample text, reference label, source identifiers, and
+            accompanying metadata.
+        """
         row = {
             "text": self.text,
             "label": self.label,
@@ -823,7 +828,16 @@ class NormalizedRow:
         return row
 
     def to_benchmark_row(self) -> dict[str, str]:
-        """Export a binary example with its available source links for a local benchmark."""
+        """Build a binary JSONL row for local benchmark evaluation.
+
+        Returns:
+            The text, human or AI label, and available source identifiers
+            used to keep related samples in the same split.
+
+        Raises:
+            DatasetFetchError: The binary label or source document
+                identifier is invalid.
+        """
         if type(self.label) is not int or self.label not in (0, 1):
             raise DatasetFetchError("A binary benchmark row requires a known human or AI label.")
         row = {
@@ -1294,15 +1308,28 @@ SPECS: dict[str, DatasetSpec] = {
 
 
 def get_spec(key: str) -> DatasetSpec:
-    """Return the spec for a dataset key, or raise KeyError."""
+    """Look up a dataset in the supported benchmark catalogue.
+
+    Args:
+        key: Catalogue key for the dataset.
+
+    Returns:
+        The dataset's source, licence, and available split metadata.
+
+    Raises:
+        KeyError: The dataset key is unknown.
+    """
     return SPECS[key]
 
 
 def require_licence(spec: DatasetSpec) -> None:
-    """Enforce the pre-download licence gate.
+    """Check whether the dataset has a recorded licence for fetching.
+
+    Args:
+        spec: Catalogue entry whose licence status is checked.
 
     Raises:
-        DatasetLicenceError: If the dataset's licence is unresolved.
+        DatasetLicenceError: The licence is unresolved.
     """
     if spec.licence_status != LICENCE_VERIFIED or not spec.licence:
         raise DatasetLicenceError(
@@ -1313,10 +1340,11 @@ def require_licence(spec: DatasetSpec) -> None:
 
 
 def default_cache_dir() -> Path:
-    """Local cache directory for downloaded dataset samples.
+    """Resolve the default local dataset cache directory.
 
-    XDG cache by default; override with TEXTFORENSICS_DATASETS_DIR.
-    The cache lives outside the repo so dataset text is never committed.
+    Returns:
+        The path from ``TEXTFORENSICS_DATASETS_DIR``, or the dataset
+        directory under the configured XDG or home cache.
     """
     override = os.environ.get("TEXTFORENSICS_DATASETS_DIR")
     if override:
@@ -1327,13 +1355,34 @@ def default_cache_dir() -> Path:
 
 
 def cache_path(key: str, config: str, split: str, *, cache_dir: Path | None = None) -> Path:
-    """JSONL cache file for one fetched sample."""
+    """Locate a normalized dataset sample in the local cache.
+
+    Args:
+        key: Dataset catalogue key.
+        config: Dataset configuration name.
+        split: Dataset split name.
+        cache_dir: Optional cache root. The default uses the configured
+            local dataset cache.
+
+    Returns:
+        The JSONL cache path for the requested sample.
+    """
     root = cache_dir or default_cache_dir()
     return root / key / config / f"{split}.jsonl"
 
 
 def manifest_path(key: str, config: str, split: str, *, cache_dir: Path | None = None) -> Path:
-    """Manifest file next to a cache file (source, date, counts, hash)."""
+    """Locate the digest manifest beside a cached sample.
+
+    Args:
+        key: Dataset catalogue key.
+        config: Dataset configuration name.
+        split: Dataset split name.
+        cache_dir: Optional cache root.
+
+    Returns:
+        The companion manifest path for the cached sample.
+    """
     return cache_path(key, config, split, cache_dir=cache_dir).with_suffix(".manifest.json")
 
 
@@ -1361,6 +1410,21 @@ class DatasetsServerClient:
         user_agent: str = "TextForensics/0.2.0 (research evaluation)",
         expected_revision: str | None = None,
     ) -> None:
+        """Configure the datasets-server metadata and row client.
+
+        Args:
+            base_url: Service endpoint.
+            timeout_s: Request timeout in seconds.
+            retries: Number of additional attempts after a recoverable
+                request failure.
+            user_agent: User-Agent value used for the requests.
+            expected_revision: Optional upstream revision that each
+                response must identify.
+
+        Raises:
+            DownloadError: The endpoint does not meet the client URL
+                contract.
+        """
         _require_https_or_loopback_http(base_url)
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
@@ -1404,12 +1468,32 @@ class DatasetsServerClient:
         raise DatasetFetchError(f"GET {url} failed after {self.retries + 1} attempts: {last_error}")
 
     def splits(self, hf_id: str) -> list[dict[str, Any]]:
-        """Return the (config, split) pairs the server knows for a dataset."""
+        """List configurations and splits reported by the viewer.
+
+        Args:
+            hf_id: Hub dataset identifier.
+
+        Returns:
+            The split metadata entries returned by the viewer.
+
+        Raises:
+            DatasetFetchError: The request fails or the revision differs.
+        """
         payload = self._get_json("/splits", {"dataset": hf_id})
         return list(payload.get("splits", []))
 
     def size(self, hf_id: str) -> dict[str, Any]:
-        """Return the server's row/byte counts for a dataset."""
+        """Read the viewer's dataset size metadata.
+
+        Args:
+            hf_id: Hub dataset identifier.
+
+        Returns:
+            The reported row and byte counts.
+
+        Raises:
+            DatasetFetchError: The request fails or the revision differs.
+        """
         payload = self._get_json("/size", {"dataset": hf_id})
         return dict(payload.get("size", {}))
 
@@ -1422,7 +1506,24 @@ class DatasetsServerClient:
         offset: int = 0,
         length: int = ROWS_PER_REQUEST,
     ) -> list[dict[str, Any]]:
-        """Fetch one page of rows (at most 100) for a config/split."""
+        """Read and validate a page of raw dataset rows.
+
+        Args:
+            hf_id: Hub dataset identifier.
+            config: Viewer configuration name.
+            split: Viewer split name.
+            offset: Zero-based index of the first row.
+            length: Maximum number of rows requested, up to 100.
+
+        Returns:
+            Raw row mappings in viewer row order.
+
+        Raises:
+            ValueError: The requested length exceeds the viewer page
+                limit.
+            DatasetFetchError: The request fails or its revision, row
+                indexes, or cell contents are incomplete or invalid.
+        """
         if length > ROWS_PER_REQUEST:
             raise ValueError(f"datasets-server serves at most {ROWS_PER_REQUEST} rows per request")
         payload = self._get_json(
@@ -1461,13 +1562,25 @@ def fetch_sample(
     client: DatasetsServerClient | None = None,
     cache_dir: Path | None = None,
 ) -> list[dict[str, Any]]:
-    """Fetch the first ``n`` raw rows of a config/split, paginated.
+    """Read the first requested rows of a dataset split.
 
-    Enforces the licence gate. Rows are returned in server row-index
-    order (deterministic); no randomness is involved. Raises
-    :class:`DatasetFetchError` if the server returns fewer rows than
-    requested without explanation (a short page is treated as an error,
-    never silently padded).
+    Args:
+        spec: Dataset catalogue entry, including the licence status.
+        config: Viewer configuration name.
+        split: Viewer split name.
+        n: Number of raw rows to fetch.
+        client: Optional viewer client. The default uses the public service.
+        cache_dir: Reserved compatibility argument. Persist normalized
+            samples through ``write_sample_cache``.
+
+    Returns:
+        The requested raw rows in row-index order.
+
+    Raises:
+        DatasetLicenceError: The licence is unresolved.
+        ValueError: The requested row count is non-positive.
+        DatasetFetchError: The request fails or the split ends before
+            the requested count is reached.
     """
     require_licence(spec)
     if n <= 0:
@@ -1497,12 +1610,19 @@ def fetch_sample(
 
 
 def sample_offsets(total: int, n: int) -> list[int]:
-    """Evenly spaced row offsets covering ``0 .. total - 1``.
+    """Select deterministic, approximately evenly spaced row indexes.
 
-    Deterministic (no randomness): offset ``i`` is ``i * total // n``.
-    Used when a split is ordered by testbed or label, so first-*n*
-    sampling would return one side only (MAGE train is blocked by
-    ``src``; see the MAGE mapper). ``n`` must not exceed ``total``.
+    Args:
+        total: Total rows available in the split.
+        n: Number of rows to select.
+
+    Returns:
+        Increasing zero-based indexes. Index ``i`` is
+        ``i * total // n`` for ``0 <= i < n``.
+
+    Raises:
+        ValueError: Either count is non-positive or the requested sample
+            is larger than the split.
     """
     if total <= 0:
         raise ValueError("total must be positive")
@@ -1522,14 +1642,24 @@ def fetch_strided_sample(
     *,
     client: DatasetsServerClient | None = None,
 ) -> list[dict[str, Any]]:
-    """Fetch ``n`` rows evenly spaced across a config/split.
+    """Read a deterministic sample spanning a dataset split.
 
-    Same licence gate and determinism guarantees as
-    :func:`fetch_sample`; each offset is one ``/rows`` request of
-    length 1, so this costs ``n`` requests. This is the sampling
-    method for every wave-1 measurement: all five splits are ordered
-    by testbed/model (RAID first-200 rows are all human), so first-*n*
-    sampling would return one side only.
+    Args:
+        spec: Dataset catalogue entry, including the licence status.
+        config: Viewer configuration name.
+        split: Viewer split name.
+        n: Number of raw rows to fetch.
+        total: Total number of rows available in the selected split.
+        client: Optional viewer client. Each selected offset needs one
+            request.
+
+    Returns:
+        The requested rows in increasing row-offset order.
+
+    Raises:
+        DatasetLicenceError: The licence is unresolved.
+        ValueError: The requested counts cannot produce a sample.
+        DatasetFetchError: A request fails or a requested row is missing.
     """
     require_licence(spec)
     client = client or DatasetsServerClient()
@@ -2089,15 +2219,27 @@ def map_row(
     row_index: int | None = None,
     source_file: str | None = None,
 ) -> list[NormalizedRow]:
-    """Normalise one raw server row to TextForensics rows.
+    """Convert one upstream record to TextForensics sample rows.
 
-    Returns a list because one Beemo record expands to ~10 rows and one
-    DetectRL-X row expands to 2 (3 for Ternary). The licence gate is
-    enforced here too: mapping is part of fetching, so an unresolved
-    licence refuses before any row is normalised. ``row_index`` is the
-    row's index in its source file; only DetectRL-X needs it (the file
-    has no id field), and its mapper fails closed without it. Supply the
-    upstream file name when reading a different DetectRL-X strategy.
+    Args:
+        key: Dataset catalogue key.
+        row: Raw record using that dataset's field names.
+        config: Configuration that supplied the record.
+        split: Split that supplied the record.
+        row_index: Position in the upstream file. DetectRL-X requires
+            this for stable sample identifiers.
+        source_file: Upstream file name for DetectRL-X. The default
+            selects the registered binary source file.
+
+    Returns:
+        One or more normalized rows with their source identifiers and
+        reference labels or mixed-origin metadata.
+
+    Raises:
+        KeyError: The dataset key is unknown.
+        DatasetLicenceError: The dataset's licence is unresolved.
+        DatasetFetchError: The record cannot be mapped or its source
+            location is incomplete.
     """
     spec = get_spec(key)
     require_licence(spec)
@@ -2123,28 +2265,27 @@ def write_sample_cache(
     fetched_from: str | None = None,
     filename: str | None = None,
 ) -> tuple[Path, Path]:
-    """Write normalised rows as JSONL cache + manifest, return both paths.
+    """Write a normalized JSONL sample and a companion manifest.
 
-    The manifest records the source, the fetch date, the row count and
-    the SHA-256 of the cache file, so a cached sample can be re-verified
-    without re-downloading.
+    The manifest records the checksum of the persisted sample bytes and
+    its provenance. A read checks the manifest digest before consuming
+    the sample.
 
-    The UTF-8/LF byte encoding is defined exactly once and hashed only
-    after it is committed: the cache file and the manifest are both
-    written as bytes through atomic temp+replace, and the manifest's
-    ``file_sha256`` is the digest of the persisted bytes read back
-    from disk after the write (audit W6/CORE-08), so it describes
-    what is actually on disk on every platform. The manifest is
-    published after the cache file; if the manifest write fails, the
-    exception propagates and the stale manifest fails any later read closed
-    (digest mismatch) instead of silently vouching for new bytes.
+    Args:
+        spec: Dataset catalogue entry.
+        config: Configuration recorded in the sample.
+        split: Split recorded in the sample.
+        normalized: Normalized rows to write.
+        cache_dir: Optional local cache root.
+        fetched_from: Source location recorded in the manifest, if supplied.
+        filename: Optional plain file name for a separate JSONL sample.
 
-    ``filename`` overrides the cache file name (plain file name only,
-    e.g. ``"train-segments.jsonl"``) — used when a second sample of
-    the same config/split must coexist with the first, as the U4
-    segment cache does next to the U1 document cache. The manifest
-    takes the matching ``.manifest.json`` name. Default preserves the
-    ``<split>.jsonl`` layout.
+    Returns:
+        The paths to the saved sample and its companion manifest.
+
+    Raises:
+        ValueError: The file override is outside the plain-name contract.
+        OSError: An output cannot be written.
     """
     from datetime import date
 
@@ -2204,20 +2345,28 @@ def read_sample_cache(
     cache_dir: Path | None = None,
     filename: str | None = None,
 ) -> list[NormalizedRow]:
-    """Read normalised rows back from a JSONL cache file.
+    """Read normalized JSONL rows from the local cache.
 
-    When the manifest written by :func:`write_sample_cache` is present,
-    it is verified before any row is consumed: the SHA-256 of the
-    persisted bytes must match ``file_sha256``, the manifest must name
-    this file, and the row count must match. A mismatch raises
-    :class:`DatasetFetchError` — cached scientific evidence is never
-    consumed on a digest that does not describe the bytes on disk
-    (audit W4/CORE-08). A cache written without a manifest (e.g. by an
-    older version) is read as before, with no digest to verify against.
+    The reader checks a present manifest against the saved sample's
+    filename, digest, and row count. Earlier samples can have the JSONL
+    file alone.
 
-    ``filename`` is the ``write_sample_cache`` override: the plain
-    file name of a coexisting second sample of the same config/split
-    (e.g. ``"train-segments.jsonl"``).
+    Args:
+        spec: Dataset catalogue entry.
+        config: Cached configuration name.
+        split: Cached split name.
+        cache_dir: Optional local cache root.
+        filename: Plain file name override used when writing the sample.
+
+    Returns:
+        Normalized rows in the order stored in the sample.
+
+    Raises:
+        FileNotFoundError: The requested sample is not cached.
+        ValueError: The file override is outside the plain-name contract
+            or a cached row cannot be decoded.
+        DatasetFetchError: The companion manifest disagrees with the
+            saved sample.
     """
     path = cache_path(spec.key, config, split, cache_dir=cache_dir)
     if filename is not None:

@@ -1682,6 +1682,13 @@ formats through the CLI. The exact CPU run passed 7,623 tests and
 formats, strict metadata checks passed, and Sphinx built the guide
 with warnings treated as errors.
 
+The dataset pass documents 17 catalogue, viewer, normalization, and
+sample-cache contracts. The Python guide uses a synthetic upstream row
+to demonstrate normalization, cache replay, and binary benchmark export
+without requiring a network service. It records source identifiers and
+the distinction between raw sample rows and evaluation labels.
+[Dataset example](PYTHON_API.md#prepare-a-dataset-row-for-a-local-benchmark)
+
 A source inventory found 870 public-named functions and methods across
 67 Python modules. This count includes module helpers with public-style
 names. Of those definitions, 270 had no docstring. The package root
