@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter, defaultdict
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from reproduce_llmtrace_interval_metrics import summarize_human_topics
@@ -63,6 +64,31 @@ def document_state(flagged: list[Span], human_like: int) -> str:
     return "abstained"
 
 
+def eligible_targets(text: str, sentences: list[Span]) -> list[tuple[int, int]]:
+    targets = []
+    for index, (start, end) in enumerate(sentences):
+        words = len(WORD_RE.findall(text[start:end]))
+        if words >= MIN_WORDS_FOR_VERDICT:
+            targets.append((index, words))
+    return targets
+
+
+def score_target_contexts(
+    text: str, sentences: list[Span], indices: Sequence[int]
+) -> Iterator[tuple[int, list[float]]]:
+    """Score the same targets across context radii in input order."""
+    cache: dict[Span, float] = {}
+    for radius in CONTEXT_RADII:
+        scores = []
+        for index in indices:
+            start = sentences[max(0, index - radius)][0]
+            end = sentences[min(index + radius, len(sentences) - 1)][1]
+            if (start, end) not in cache:
+                cache[start, end] = analyze_text(text[start:end], include_robustness=False).score
+            scores.append(cache[start, end])
+        yield radius, scores
+
+
 def observe_windows(text: str, reference: list[Span], windows: list[Span]) -> tuple[str, Counter]:
     """Score length-eligible windows and compare their nested matching limits."""
     eligible = []
@@ -98,13 +124,8 @@ def observe_windows(text: str, reference: list[Span], windows: list[Span]) -> tu
 
 def observe_fixed_targets(text: str, reference: list[Span], sentences: list[Span]) -> dict:
     """Change scoring context while keeping the emitted ranges and length gate fixed."""
-    targets = []
-    for index, (start, end) in enumerate(sentences):
-        words = len(WORD_RE.findall(text[start:end]))
-        if words >= MIN_WORDS_FOR_VERDICT:
-            targets.append((index, words))
-
-    scores: dict[Span, float] = {}
+    targets = eligible_targets(text, sentences)
+    indices = [index for index, _ in targets]
     baseline: list[str] = []
     results: dict[int, tuple[str, Counter]] = {}
     common = Counter(
@@ -113,20 +134,12 @@ def observe_fixed_targets(text: str, reference: list[Span], sentences: list[Span
         reference_characters=sum(end - start for start, end in reference),
         targets_too_short=len(sentences) - len(targets),
     )
-    for radius in CONTEXT_RADII:
+    for radius, scores in score_target_contexts(text, sentences, indices):
         counts = common.copy()
         flagged = []
         current = []
-        for index, words in targets:
-            context = (
-                sentences[max(0, index - radius)][0],
-                sentences[min(index + radius, len(sentences) - 1)][1],
-            )
-            if context not in scores:
-                scores[context] = analyze_text(
-                    text[slice(*context)], include_robustness=False
-                ).score
-            verdict = segment_verdict(scores[context], words)
+        for (index, words), score in zip(targets, scores, strict=True):
+            verdict = segment_verdict(score, words)
             current.append(verdict)
             counts[f"targets_{verdict}"] += 1
             start, end = sentences[index]
@@ -144,11 +157,9 @@ def observe_fixed_targets(text: str, reference: list[Span], sentences: list[Span
     return results
 
 
-def compare_windows(validation: Path, test: Path, *, fixed_targets: bool = False) -> dict:
-    validation_topics, test_topics = verify_splits(validation, test)
-    comparisons = defaultdict(lambda: defaultdict(Counter))
-    human_topics = defaultdict(lambda: defaultdict(set))
-    exclusions = Counter()
+def english_validation_rows(
+    validation: Path, exclusions: Counter
+) -> Iterator[tuple[dict, list[Span]]]:
     for row in read_split(validation, VALIDATION_SHA256):
         if row["lang"] != "eng":
             exclusions["language"] += 1
@@ -161,6 +172,35 @@ def compare_windows(validation: Path, test: Path, *, fixed_targets: bool = False
         if not text.strip() or len(text.encode()) > MAX_INPUT_BYTES:
             exclusions["outside_input_limits"] += 1
             continue
+        yield row, reference
+
+
+def validation_metadata(validation_topics: int, test_topics: int) -> dict:
+    return {
+        "dataset_revision": REVISION,
+        "validation_sha256": VALIDATION_SHA256,
+        "test_sha256": TEST_SHA256,
+        "validation_topics": validation_topics,
+        "test_topics": test_topics,
+        "scored_split": "validation",
+        "scored_language": "eng",
+        "analysis_profile": "verbatim/v1",
+        "offset_unit": "unicode_code_point",
+        "sentence_profile": LEGACY_SENTENCE_PROFILE,
+        "detector_id": BuiltinHeuristicDetector.detector_id,
+        "detector_version": BuiltinHeuristicDetector.detector_version,
+        "min_words_for_verdict": MIN_WORDS_FOR_VERDICT,
+        "max_input_bytes": MAX_INPUT_BYTES,
+    }
+
+
+def compare_windows(validation: Path, test: Path, *, fixed_targets: bool = False) -> dict:
+    validation_topics, test_topics = verify_splits(validation, test)
+    comparisons = defaultdict(lambda: defaultdict(Counter))
+    human_topics = defaultdict(lambda: defaultdict(set))
+    exclusions = Counter()
+    for row, reference in english_validation_rows(validation, exclusions):
+        text = row["text"]
         sentences = list(iter_sentence_spans(text, sentence_profile=LEGACY_SENTENCE_PROFILE))
         label = row["label"]
         genre = row.get("data_type") or "unknown"
@@ -184,22 +224,9 @@ def compare_windows(validation: Path, test: Path, *, fixed_targets: bool = False
             if fixed_targets
             else "textforensics.llmtrace-window-diagnostic/v1"
         ),
-        "dataset_revision": REVISION,
-        "validation_sha256": VALIDATION_SHA256,
-        "test_sha256": TEST_SHA256,
-        "validation_topics": validation_topics,
-        "test_topics": test_topics,
-        "scored_split": "validation",
-        "scored_language": "eng",
-        "analysis_profile": "verbatim/v1",
-        "offset_unit": "unicode_code_point",
-        "sentence_profile": LEGACY_SENTENCE_PROFILE,
-        "detector_id": BuiltinHeuristicDetector.detector_id,
-        "detector_version": BuiltinHeuristicDetector.detector_version,
+        **validation_metadata(validation_topics, test_topics),
         "ai_threshold": AI_THRESHOLD,
         "human_threshold": HUMAN_THRESHOLD,
-        "min_words_for_verdict": MIN_WORDS_FOR_VERDICT,
-        "max_input_bytes": MAX_INPUT_BYTES,
         "iou_thresholds": [str(threshold) for threshold in DEFAULT_IOU_THRESHOLDS],
         "excluded_validation_rows": dict(exclusions),
     }

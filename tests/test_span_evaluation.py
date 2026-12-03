@@ -154,3 +154,48 @@ def test_context_diagnostic_holds_target_offsets_and_length_rule(monkeypatch):
     assert counts["targets_too_short"] == 2
     assert counts["targets_human_like_to_ai_like"] == counts["flagged_matches_at_9/10"] == 1
     assert counts["decided_characters"] == counts["flagged_reference_overlap"] == len(target)
+
+
+def test_rank_projection_distinguishes_full_partial_zero_and_short_targets(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    study = importlib.import_module("reproduce_llmtrace_target_ranking")
+    unit = " ".join(["Word"] * 20) + "."
+    text = "\r\n".join([unit, unit, unit, "Short."])
+    spans = list(study.iter_sentence_spans(text, sentence_profile=study.LEGACY_SENTENCE_PROFILE))
+    start, end = spans[0]
+    reference = [(start, start + 5), (start + 5, end), (spans[1][0], spans[1][0] + 5), spans[3]]
+
+    counts, labels, indices = study.project_targets(text, spans, reference)
+
+    assert counts == {"fully_covered": 1, "partially_covered": 1, "no_overlap": 1, "too_short": 1}
+    assert labels == [1, 0]
+    assert indices == [0, 2]
+
+
+def test_rank_averages_comparable_documents_within_each_source(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    study = importlib.import_module("reproduce_llmtrace_target_ranking")
+
+    def document(topic, baseline, context):
+        return study.RankedDocument(topic, {}, [1, 0], {0: baseline, 1: context, 2: context})
+
+    high, low, tied = [0.8, 0.2], [0.2, 0.8], [0.5, 0.5]
+    measurements = study.summarize_rankings(
+        [
+            document("first", high, tied),
+            document("first", high, tied),
+            document("second", low, low),
+            study.RankedDocument("no_within_doc_comparison", {}, [1], {0: [1], 1: [1], 2: [1]}),
+        ],
+        paired_interval=True,
+    )
+
+    assert measurements["documents_with_both_classes"] == 3
+    assert measurements["topics_with_comparable_documents"] == 2
+    assert measurements["radii"]["0"]["source_mean_within_document_auroc"] == 0.5
+    assert measurements["radii"]["0"]["pooled_auroc"] == 0.75
+    assert measurements["radii"]["1"]["source_mean_within_document_auroc"] == 0.25
+    assert measurements["radii"]["1"]["paired_change_from_no_context"] == {
+        "estimate": -0.25,
+        "interval_95": [-0.5, 0.0],
+    }

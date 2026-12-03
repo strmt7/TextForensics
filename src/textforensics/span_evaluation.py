@@ -30,6 +30,14 @@ def intersect_length(reference: Sequence[Span], predicted: Sequence[Span]) -> in
     return sum(overlap for _, _, overlap in _overlaps(reference, predicted))
 
 
+def span_overlap_lengths(reference: Sequence[Span], targets: Sequence[Span]) -> list[int]:
+    """Count shared code points for each target in two ordered, disjoint range sets."""
+    lengths = [0] * len(targets)
+    for _, index, overlap in _overlaps(reference, targets):
+        lengths[index] += overlap
+    return lengths
+
+
 def _validate_ranges(ranges: Sequence[Span], char_count: int, name: str) -> None:
     previous_end = 0
     for index, span in enumerate(ranges):
