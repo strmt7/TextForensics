@@ -171,6 +171,11 @@ its original timestamp, and throughput counts requests in the preceding
 minute by that timestamp. `get_all_alerts(since=...)` uses an inclusive UTC
 instant. It interprets a datetime without a time zone as UTC.
 
+Reports, alert callbacks, and alert lookups receive copies of observation
+metadata. Changes made by a consumer apply to that copy. Call
+`check_detector_health()` on the high-level monitor for state and score,
+or `get_detector_health()` when you need the retained measurements and alerts.
+
 ```python
 from datetime import UTC, datetime, timedelta
 

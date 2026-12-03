@@ -32,7 +32,8 @@ import uuid
 from bisect import bisect_right
 from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from copy import deepcopy
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -2076,13 +2077,14 @@ class HealthMetric:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the measurement with an independent copy of its metadata."""
         return {
             "name": self.name,
             "value": self.value,
             "unit": self.unit,
             "timestamp": self.timestamp,
             "detector_id": self.detector_id,
-            "metadata": self.metadata,
+            "metadata": deepcopy(self.metadata),
         }
 
 
@@ -2111,6 +2113,7 @@ class HealthAlert:
             raise ValueError("HealthAlert metric_value and threshold must be finite")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the alert with its severity string and copied metadata."""
         return {
             "alert_id": self.alert_id,
             "detector_id": self.detector_id,
@@ -2120,8 +2123,12 @@ class HealthAlert:
             "metric_value": self.metric_value,
             "threshold": self.threshold,
             "timestamp": self.timestamp,
-            "metadata": self.metadata,
+            "metadata": deepcopy(self.metadata),
         }
+
+    def _copy(self) -> HealthAlert:
+        """Copy the alert and its mutable metadata for a caller."""
+        return replace(self, metadata=deepcopy(self.metadata) if self.metadata else {})
 
 
 @dataclass
@@ -2137,6 +2144,11 @@ class DetectorHealthReport:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the report and its retained measurements and alerts.
+
+        Returns:
+            A report dictionary with independent lists and metadata.
+        """
         return {
             "detector_id": self.detector_id,
             "overall_state": self.overall_state.value,
@@ -2144,10 +2156,18 @@ class DetectorHealthReport:
             "metrics": {k: [m.to_dict() for m in v] for k, v in self.metrics.items()},
             "alerts": [a.to_dict() for a in self.alerts],
             "last_updated": self.last_updated,
-            "metadata": self.metadata,
+            "metadata": deepcopy(self.metadata),
         }
 
     def save(self, path: Path) -> bool:
+        """Write the health report to a UTF-8 JSON file.
+
+        Args:
+            path: Destination file for the report.
+
+        Returns:
+            Whether serialization and atomic publication succeeded.
+        """
         try:
             # W5 item 4: atomic publication — a failed save returns
             # False with the previous report untouched, never half-written.
@@ -2161,6 +2181,15 @@ class DetectorHealthReport:
 
     @classmethod
     def load(cls, path: Path) -> DetectorHealthReport | None:
+        """Read a stored health report and reconstruct its records.
+
+        Args:
+            path: Path to the UTF-8 JSON report.
+
+        Returns:
+            The restored report, or ``None`` when the file is absent, unreadable,
+            or its health score, measurements, or alerts are invalid.
+        """
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             # S19/S18: validate stored values fail-closed. A bad
@@ -2568,7 +2597,7 @@ class DetectorHealthMonitor:
                 unit=unit,
                 timestamp=observed_at,
                 detector_id=detector_id,
-                metadata=metadata or {},
+                metadata=deepcopy(metadata) if metadata else {},
             )
             for metric_name, value, unit in measurements
         ]
@@ -2687,7 +2716,7 @@ class DetectorHealthMonitor:
 
         for alert in emitted:
             if self.alert_callback:
-                self.alert_callback(alert)
+                self.alert_callback(alert._copy())
 
     def get_report(self, detector_id: str) -> DetectorHealthReport:
         """Take a snapshot of a detector's operational health.
@@ -2696,8 +2725,8 @@ class DetectorHealthMonitor:
             detector_id: Identifier for the detector to inspect.
 
         Returns:
-            A report with the current state, retained observations, and
-            alerts. Metadata records the latest observation time when
+            A report with the current state and copies of retained observations
+            and alerts. Its metadata records the latest observation time when
             available and names checks without sufficient fresh data.
         """
         now = datetime.now(UTC)
@@ -2708,8 +2737,16 @@ class DetectorHealthMonitor:
             health_score=score,
             last_updated=now.isoformat(),
         )
-        report.metrics = {k: list(v) for k, v in self._metrics.get(detector_id, {}).items()}
-        report.alerts = [a for a in self._alerts if a.detector_id == detector_id]
+        report.metrics = {
+            name: [
+                replace(metric, metadata=deepcopy(metric.metadata) if metric.metadata else {})
+                for metric in series
+            ]
+            for name, series in self._metrics.get(detector_id, {}).items()
+        }
+        report.alerts = [
+            alert._copy() for alert in self._alerts if alert.detector_id == detector_id
+        ]
         all_metrics = [m for series in report.metrics.values() for m in series]
         if all_metrics:
             latest = max(
@@ -2778,14 +2815,14 @@ class DetectorHealthMonitor:
             since: Inclusive cutoff. Naive times are read as UTC.
 
         Returns:
-            A list of retained alerts at or after the cutoff, or all retained
-            alerts when the cutoff is omitted.
+            Copies of retained alerts at or after the cutoff, or copies of all
+            retained alerts when the cutoff is omitted.
         """
         if since is None:
-            return list(self._alerts)
+            return [alert._copy() for alert in self._alerts]
         cutoff = self._observation_time(since)
         return [
-            alert
+            alert._copy()
             for alert in self._alerts
             if (emitted_at := self._parse_metric_timestamp(alert.timestamp)) is not None
             and emitted_at >= cutoff
@@ -2895,8 +2932,7 @@ class HighLevelDetectorHealthMonitor:
         Returns:
             The state and operational health score, in that order.
         """
-        report = self.get_detector_health(detector_id)
-        return report.overall_state, report.health_score
+        return self.monitor._compute_overall_health(detector_id)
 
 
 def create_health_monitor(

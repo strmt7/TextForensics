@@ -248,6 +248,18 @@ state, score, and retained series lengths in that workload. The change
 reduced health evaluations for each scored result from four to one.
 [Recording one result](OBSERVATORY.md#record-one-detector-result)
 
+The monitor now copies mutable metadata at ingestion and when returning
+reports, alert lookups, callback arguments, or serialized dictionaries.
+The three regressions reproduced mutations through the submitted metadata,
+a returned report, and a callback. The state-and-score entry point reads
+the same calculations directly. In seven paired batches with 384 synthetic
+detector results, its median was 1.900 ms before and 0.761 ms after. Full
+reports took 1.928 ms before and 4.828 ms after with the copies. Paired
+results had the same state, score and report data. The focused suites
+passed 324 tests and 8,121 subtests. All 299 observatory mutation entries
+retained their live operators.
+[Live health interface](OBSERVATORY.md#monitor-live-detector-health)
+
 ### Registry publication
 
 The runtime evidence and validation registry writers now share the
@@ -2190,7 +2202,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 360 local links and headings. The
+The active Markdown audit checked 361 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2202,8 +2214,9 @@ Python files with 279,734 lines. It also checked 121 JSON files, one JSONL
 file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
+[Census revision](https://github.com/strmt7/TextForensics/commit/a69c9a613675f66a2263655250e6dd6937d8474c)
 
-The documentation work covers 505 function contracts across the recorded
+The documentation work covers 511 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named

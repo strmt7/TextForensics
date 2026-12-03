@@ -302,6 +302,44 @@ class TestDetectorHealthMonitor:
         after = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=1)
         assert len(m.get_all_alerts(since=after)) == 0
 
+    def test_recorded_metric_metadata_is_independent_of_the_input(self):
+        monitor = DetectorHealthMonitor()
+        submitted = {"slice": {"names": ["news"]}}
+        monitor.record_metric("d1", "latency_ms", 25, metadata=submitted)
+        submitted["slice"]["names"].append("essays")
+
+        [metric] = monitor.get_report("d1").metrics["latency_ms"]
+        assert metric.metadata == {"slice": {"names": ["news"]}}
+
+    def test_health_report_and_its_dictionary_own_their_metadata(self):
+        monitor = DetectorHealthMonitor()
+        monitor.record_metric("d1", "latency_ms", 25, metadata={"slice": {"names": ["news"]}})
+        report = monitor.get_report("d1")
+        [metric] = report.metrics["latency_ms"]
+        [exported_metric] = report.to_dict()["metrics"]["latency_ms"]
+        exported_metric["metadata"]["slice"]["names"].append("essays")
+        assert metric.metadata == {"slice": {"names": ["news"]}}
+
+        metric.metadata["slice"]["names"].append("reports")
+        [latest] = monitor.get_report("d1").metrics["latency_ms"]
+        assert latest.metadata == {"slice": {"names": ["news"]}}
+
+    def test_monitor_alert_consumers_own_their_metadata(self):
+        def callback(alert):
+            alert.metadata["reviewed"] = True
+
+        monitor = DetectorHealthMonitor(alert_callback=callback)
+        monitor.record_error("d1", True)
+        [alert] = monitor.get_all_alerts()
+        assert alert.metadata == {}
+
+        alert.metadata["reviewed"] = False
+        since = datetime.datetime.fromisoformat(alert.timestamp)
+        [latest] = monitor.get_all_alerts(since=since)
+        assert latest.metadata == {}
+        [rendered] = monitor.get_report("d1").to_dict()["alerts"]
+        assert rendered["metadata"] == {}
+
     def test_report_save_load_roundtrip(self):
         m = DetectorHealthMonitor()
         for _ in range(5):
@@ -466,13 +504,18 @@ class TestHighLevelDetectorHealthMonitor:
         assert all_health["d1"].overall_state == HealthState.HEALTHY
         assert all_health["d2"].overall_state == HealthState.CRITICAL
 
-    def test_check_detector_health_returns_state_and_score(self):
+    def test_check_detector_health_returns_state_and_score(self, monkeypatch):
         h = create_detector_health_monitor()
         import random
 
         random.seed(11)
         for _ in range(30):
             h.record_detector_result("d1", 10.0, score=random.random(), is_error=False)
+
+        def unexpected_report(detector_id):
+            raise AssertionError(f"State-only check requested a full report for {detector_id}")
+
+        monkeypatch.setattr(h.monitor, "get_report", unexpected_report)
         state, score = h.check_detector_health("d1")
         assert state == HealthState.HEALTHY
         assert score == 1.0
