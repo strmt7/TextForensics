@@ -43,7 +43,7 @@ from .execution_policy import (
     ExecutionPolicy,
     assert_execution_allowed,
 )
-from .probe_metrics import normalize_score_direction, strict_json_loads
+from .probe_metrics import normalize_score_direction, strict_json_dumps, strict_json_loads
 
 __all__ = [
     # Longitudinal drift observatory (from drift.py)
@@ -2159,20 +2159,21 @@ class DetectorHealthReport:
         }
 
     def save(self, path: Path) -> bool:
-        """Write the health report to a UTF-8 JSON file.
+        """Write the health report to a strict UTF-8 JSON file.
 
         Args:
             path: Destination file for the report.
 
         Returns:
-            Whether serialization and atomic publication succeeded.
+            Whether serialization and atomic publication succeeded. Invalid
+            JSON values leave any previous report file intact.
         """
         try:
             # W5 item 4: atomic publication — a failed save returns
             # False with the previous report untouched, never half-written.
             atomic_write_text(
                 path,
-                json.dumps(self.to_dict(), indent=2, ensure_ascii=False),
+                strict_json_dumps(self.to_dict(), indent=2, ensure_ascii=False),
             )
             return True
         except Exception:
@@ -2187,14 +2188,13 @@ class DetectorHealthReport:
 
         Returns:
             The restored report, or ``None`` when the file is absent, unreadable,
-            or its health score, measurements, or alerts are invalid.
+            or contains invalid JSON, a health score outside zero to one, or
+            invalid measurements or alerts.
         """
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            # S19/S18: validate stored values fail-closed. A bad
-            # severity string raises in HealthAlert.__post_init__;
-            # nonfinite numbers and an out-of-range score are rejected
-            # here instead of being loaded as if they were evidence.
+            data = strict_json_loads(path.read_text(encoding="utf-8"))
+            # The codec checks finite JSON numbers. These fields also
+            # need a numeric type and must fit their measurement ranges.
             health_score = data["health_score"]
             if (
                 not isinstance(health_score, (int, float))

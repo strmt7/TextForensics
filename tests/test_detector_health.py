@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import json
 import tempfile
 from pathlib import Path
 
@@ -354,6 +355,31 @@ class TestDetectorHealthMonitor:
             assert loaded.overall_state == HealthState.CRITICAL
             assert loaded.health_score == r.health_score
             assert len(loaded.alerts) == len(r.alerts)
+
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+    def test_report_save_preserves_previous_bytes_when_metadata_is_nonfinite(
+        self, tmp_path: Path, value: float
+    ) -> None:
+        report = DetectorHealthMonitor().get_report("d1")
+        path = tmp_path / "health.json"
+        assert report.save(path)
+        original = path.read_bytes()
+
+        report.metadata["review"] = {"measurements": [value]}
+        assert report.save(path) is False
+        assert path.read_bytes() == original
+
+    @pytest.mark.parametrize("token", ["NaN", "Infinity", "-Infinity", "1e999"])
+    def test_report_load_rejects_nonfinite_nested_metadata(
+        self, tmp_path: Path, token: str
+    ) -> None:
+        report = DetectorHealthMonitor().get_report("d1")
+        report.metadata["review"] = ["PLACEHOLDER"]
+        payload = json.dumps(report.to_dict()).replace('"PLACEHOLDER"', token)
+        path = tmp_path / "health.json"
+        path.write_text(payload, encoding="utf-8")
+
+        assert DetectorHealthReport.load(path) is None
 
     def test_report_load_nonexistent_returns_none(self):
         result = DetectorHealthReport.load(

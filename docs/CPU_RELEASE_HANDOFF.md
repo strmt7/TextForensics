@@ -239,6 +239,14 @@ passed, with 289 tests and 8,121 subtests. The executable syntax and all
 299 observatory mutation proofs were checked against the previous source.
 [Python health report example](PYTHON_API.md#save-a-live-detector-health-report)
 
+Health-report persistence uses the shared artifact JSON codec. Seven
+regression cases reproduced successful writes of nonfinite metadata or
+acceptance of nonfinite values in older files, including exponent
+overflow. Invalid saves now preserve the previous file, and invalid
+loads return no report. The valid UTF-8 fixture keeps identical bytes.
+The focused tests passed 297 cases and 8,121 subtests.
+[Health-report format](OBSERVATORY.md#monitor-live-detector-health)
+
 Each health report now retains its state, measurements, and alerts when
 later reports are read. A regression held a healthy report while adding
 high-latency observations and reproduced its previous mutation into a

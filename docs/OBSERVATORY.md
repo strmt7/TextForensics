@@ -227,6 +227,12 @@ the units and direction for both thresholds. Set `inverted=True` when
 lower measurements indicate worse health.
 [Python report example](PYTHON_API.md#save-a-live-detector-health-report)
 
+Saved health reports use UTF-8 JSON and require finite numbers throughout,
+including in metadata. They use the shared artifact limit of 100 levels
+of JSON nesting. A failed save leaves any prior report file intact.
+Loading invalid numbers or malformed measurements returns no report.
+[JSON number grammar](https://www.rfc-editor.org/rfc/rfc8259#section-6)
+
 ### Record one detector result
 
 Use the result monitor when the latency, score, and call outcome come

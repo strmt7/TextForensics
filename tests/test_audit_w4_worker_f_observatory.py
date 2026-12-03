@@ -955,10 +955,12 @@ def test_report_load_health_score_above_maximum_2():
         assert report is None
 
 
-def test_report_load_nonfinite_metric_rejected():
-    """(1990,26) ZeroIterationForLoop#20 + (1991,30) #21: a report
-    with a non-finite metric value must be rejected (load returns
-    None). The mutants skip the metric loop entirely and load it."""
+@pytest.mark.parametrize("value", [float("inf"), "bad measurement"])
+def test_report_load_invalid_metric_rejected(value):
+    """Reject nonfinite JSON numbers and invalid measurement types.
+
+    Skipping either metric loop would accept the string as a measurement.
+    """
     import tempfile
 
     with tempfile.TemporaryDirectory() as td:
@@ -967,7 +969,7 @@ def test_report_load_nonfinite_metric_rejected():
                 "latency_ms": [
                     {
                         "name": "latency_ms",
-                        "value": float("inf"),
+                        "value": value,
                         "unit": "ms",
                         "timestamp": "2026-01-01T00:00:00+00:00",
                         "detector_id": "det-a",

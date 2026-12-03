@@ -7,8 +7,8 @@ Kill evidence for the seven runtime survivors in textforensics.observatory:
   Byte-exact assertions kill indent 2->3 / 2->1 and ensure_ascii
   False->True (a non-ASCII snapshot value must stay raw UTF-8); a NaN
   payload must raise ValueError, killing allow_nan False->True.
-* ``DetectorHealthReport.save`` (line 1968):
-  ``json.dumps(self.to_dict(), indent=2, ensure_ascii=False)``.
+* ``DetectorHealthReport.save``:
+  ``strict_json_dumps(self.to_dict(), indent=2, ensure_ascii=False)``.
   Byte-exact assertions kill indent 2->3 / 2->1 and ensure_ascii
   False->True (non-ASCII metadata must stay raw UTF-8).
 """
