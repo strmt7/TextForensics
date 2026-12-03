@@ -458,7 +458,6 @@ class TestS18HealthStalenessAndUnknown:
         assert r.overall_state == HealthState.UNKNOWN
         assert r.health_score == 0.0
 
-
     @pytest.mark.parametrize("native_score", [-2.0, 40.0])
     def test_entropy_waits_for_enough_unit_scale_scores(self, native_score):
         monitor = DetectorHealthMonitor()

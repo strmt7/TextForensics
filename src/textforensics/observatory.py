@@ -2510,7 +2510,10 @@ class DetectorHealthMonitor:
         now = now or datetime.now(UTC)
         missing: list[str] = []
         for check in self._health_checks.get(detector_id, []):
-            if len(self._fresh_values(detector_id, check.source_metric, now=now)) < check.min_samples:
+            if (
+                len(self._fresh_values(detector_id, check.source_metric, now=now))
+                < check.min_samples
+            ):
                 missing.append(check.name)
         return missing
 
@@ -2611,7 +2614,11 @@ class DetectorHealthMonitor:
         """
         observed_at = self._observation_time(timestamp)
         self.record_metric(
-            detector_id, "request_timestamp", observed_at.timestamp(), "timestamp", timestamp=observed_at
+            detector_id,
+            "request_timestamp",
+            observed_at.timestamp(),
+            "timestamp",
+            timestamp=observed_at,
         )
 
     def _append_alert(self, alert: HealthAlert) -> None:
