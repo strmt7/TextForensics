@@ -53,6 +53,18 @@ def test_offset_and_overlap_counts_follow_the_report(study, monkeypatch):
     assert counts["scored_documents"] == 1
 
 
+def test_unicode_candidate_preserves_original_offsets(study):
+    text = " \tПервое. Второе?\r\nÉtage! ٢ шага. lower.  "
+    spans = study.unicode_partition(text)
+    assert [text[start:end] for start, end in spans] == [
+        "Первое.",
+        "Второе?",
+        "Étage!",
+        "٢ шага. lower.",
+    ]
+    assert study.unicode_partition("\n ") == []
+
+
 @pytest.mark.parametrize(
     "topic,test_text", [("parent", "Separate text"), ("other", "  café  notes ")]
 )
