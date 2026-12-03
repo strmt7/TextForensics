@@ -1487,7 +1487,17 @@ def seal_case_file(
     observations = build_detector_observations(
         bundle, dispositions=process_section["evidence_dispositions"]
     )
-    validation_refs, refs_gaps = build_validation_refs(bundle, validation_registry, now=timestamp)
+    reference_time = timestamp
+    trust_map = bundle.get("trust_map")
+    if isinstance(trust_map, Mapping) and trust_map.get("schema") == TRUST_SCHEMA_V3:
+        summary = trust_map.get("evidence_registry")
+        if isinstance(summary, Mapping) and "derivation" in summary:
+            assessed_at = summary.get("assessed_at_utc", trust_map.get("generated_at_utc"))
+            if isinstance(assessed_at, str):
+                reference_time = assessed_at
+    validation_refs, refs_gaps = build_validation_refs(
+        bundle, validation_registry, now=reference_time
+    )
     if limitations is not None:
         if not isinstance(limitations, Mapping):
             raise ValueError("limitations must be a mapping.")

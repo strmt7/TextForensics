@@ -1011,11 +1011,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             96,
-            "cb04e74f46a57d8eaf74a641add1d22d24ff23afac8b83d9cc8e75316674a181",
+            "f7e5d0fc9fe420e4c1ca7111c351317a6ed565893da01691b54a2384125d4431",
         ),
         "textforensics.cli": (
             10,
-            "6b010291909ac135386f5033b4f11e5de30048b19ceaae5d719eab22a14409ae",
+            "7f4450d7368a576b44f693e60ac883503833d0abe8a5392dfb09fdc71fa1e331",
         ),
         "textforensics.consensus": (
             28,
@@ -1099,7 +1099,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "75d0316091af2d838234fc9b6b37c62c35a600cf22d8fe80d371425cecd6430e",
+            "283ba5367ce745b9ce83353c39ac3e120ead1dbce3caeaa29b1166425428d2d1",
         ),
         "textforensics.result_codec": (
             25,
@@ -1750,7 +1750,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 95,
                 100,
                 105,
-                111,
+                114,
                 130,
                 192,
                 193,
@@ -2052,14 +2052,14 @@ class EquivalentBaselineTests(unittest.TestCase):
         # re-appended as the same unobservable-value entry.)
         casefile_unobs = [e for e in unobservable if e["module"] == "textforensics.casefile"]
         self.assertEqual(len(casefile_unobs), 4)
-        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 31, 54, 92})
+        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 32, 54, 92})
         self.assertEqual(
             {e["function"] for e in casefile_unobs},
             {"_compare_scores", "replay_case_file", "write_case_file"},
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in casefile_unobs},
-            {(1837, 73), (1898, 24), (2654, 16), (2656, 63)},
+            {(1847, 73), (1908, 24), (2664, 16), (2666, 63)},
         )
         self.assertEqual(
             {e["source_text"] for e in casefile_unobs},
@@ -2532,7 +2532,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(casefile_domain), 27)
         self.assertEqual(
             {e["occurrence"] for e in casefile_domain},
-            {1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24},
+            {1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 24, 25},
             "occurrences must match the casefile re-derived survivor list "
             "(2118-item session, 1330 killed / 788 surviving) plus the "
             "W2 proof and F2 re-proof appends",

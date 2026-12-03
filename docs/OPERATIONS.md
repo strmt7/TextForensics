@@ -140,6 +140,32 @@ license, detector ID and version as strings. A malformed record stops
 configuration loading before analysis. Python callers can edit a
 `registry.to_dict()` copy and construct a new registry to derive its new ID.
 
+### Creating a v3 Trust Map
+
+Pass `--validation-registry` to `report` or `case export` for a Trust Map
+based on the U1 validation records. When multiple configured detectors can
+run, select the one to assess with `--validation-detector ID`. The report
+still records all detector outcomes. Include a matching probe summary
+with `--longitudinal-evidence` when it is available for the assessment
+instant. A deterministic export can set `--evidence-as-of` to preserve
+that instant independently of the case's fixed display timestamp.
+
+```bash
+textforensics report --file essay.txt --declared-conditions conditions.json \
+  --validation-registry validation.json --evidence-as-of 2026-11-07T00:00:00Z \
+  --evidence-fpr-ceiling 0.05 -o report.json
+textforensics case export --file essay.txt --declared-conditions conditions.json \
+  --validation-registry validation.json --evidence-as-of 2026-11-07T00:00:00Z \
+  --longitudinal-evidence probe-summary.json --deterministic --seal -o case.json
+```
+
+The `validation_refs` in a case use the same assessment instant as its
+Trust Map. They record each matching record's effective status. The
+Trust Map's dimension states additionally account for policy checks
+such as the false-positive ceiling. Use the record's own revalidation
+date for this registry type. The `--evidence-max-age-days` and split
+artifact switches belong to the runtime evidence registry.
+
 ### Replaying a v3 Trust Map
 
 For a case whose Trust Map uses `textforensics.trust-map/v3`, supply its

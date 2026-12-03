@@ -75,6 +75,19 @@ Previously the same detector could contribute two report observations and
 two robustness records. A single failure still appears once in the report.
 [Report assembly](ARCHITECTURE.md#110-report-builder-srctextforensicsreportpy)
 
+The paired benchmark checkpoint `187852b` passed 7,523 tests and 8,683
+subtests with five skips. Each of six installed packages verified 200
+independently tabulated paired cohorts and reproduced the full pilot
+plus four domain tables.
+
+The CLI can now derive a v3 Trust Map directly while building a report
+or exporting a case. Its output preserves the registry, assessed detector,
+measurement policy, original assessment time and optional probe digest.
+The report and archived replay use the same detector, clock and registry.
+The CLI tests exercise both JSON and ZIP case formats, with the original
+probe summary and with that summary missing.
+[Creating and replaying v3 cases](OPERATIONS.md#creating-a-v3-trust-map)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.

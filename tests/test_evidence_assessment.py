@@ -555,3 +555,115 @@ def test_archived_v1_assessment_replays_registered_cutoff_policy(evidence, tmp_p
     ):
         assert result["scope"]["trust_map_states"] == "rederived"
         assert not result["errors"]
+
+
+def test_cli_exports_v3_report_and_replays_both_case_formats_at_the_assessment_time(tmp_path):
+    from tests.test_validation_trustmap import make_record_dict, registry_of
+
+    registry = registry_of(make_record_dict(domain=("news",), fpr_value=0, fpr_ci=(0, 0)))
+    registry_path, probes_path, cases_path, report_path, conditions_path = (
+        tmp_path / name
+        for name in ("registry.json", "probes.json", "case.json", "report.json", "conditions.json")
+    )
+    registry.save(registry_path)
+    conditions_path.write_text(
+        json.dumps({"language": "en", "domain_genre": "news", "editing_regime": "human_only"})
+    )
+    probes_path.write_text(
+        json.dumps(
+            {
+                "detector_id": BuiltinHeuristicDetector.detector_id,
+                "detector_version": BuiltinHeuristicDetector.detector_version,
+                "corpus_fingerprint": "a" * 64,
+                "consecutive_clean_full_runs": 2,
+                "clean_full_run_ids": ["full-1", "full-2"],
+            }
+        )
+    )
+    cli = [sys.executable, "-m", "textforensics.cli"]
+    options = [
+        "--text",
+        TEXT,
+        "--declared-conditions",
+        str(conditions_path),
+        "--validation-registry",
+        str(registry_path),
+        "--longitudinal-evidence",
+        str(probes_path),
+        "--evidence-as-of",
+        "2026-11-07T01:00:00+01:00",
+        "--evidence-fpr-ceiling",
+        "0.01",
+        "--deterministic",
+    ]
+    subprocess.run(
+        [*cli, "report", *options, "-o", str(report_path)], check=True, capture_output=True
+    )
+    report = json.loads(report_path.read_text())
+    trust = report["trust_map"]
+    assert trust["schema"] == "textforensics.trust-map/v3"
+    dims = {dim["dimension"]: dim["state"] for dim in trust["dimensions"]}
+    assert dims["human_false_positive_evidence"] == "partial"
+    assert dims["temporal_version_stability"] == "supported"
+    assert trust["generated_at_utc"] == "2026-11-07T00:00:00+00:00"
+    assert trust["evidence_registry"]["registry_id"] == registry.registry_id
+    assert trust["evidence_registry"]["derivation"]["fpr_ceiling"] == 0.01
+    assert report["evidence_registry"] == trust["evidence_registry"]
+    assert TEXT not in report_path.read_text()
+    subprocess.run(
+        [*cli, "case", "export", *options, "-o", str(cases_path), "--seal"],
+        check=True,
+        capture_output=True,
+    )
+    case = json.loads(cases_path.read_text())
+    assert (
+        case["forensic_bundle"]["trust_map"]["evidence_registry"]["assessed_at_utc"]
+        == trust["generated_at_utc"]
+    )
+    assert case["validation_refs"][0]["records"][0]["effective_status"] == "supported"
+    for path in (cases_path, cases_path.with_suffix(".sealed.zip")):
+        command = [
+            *cli,
+            "case",
+            "verify",
+            str(path),
+            "--validation-registry",
+            str(registry_path),
+            "--replay-local",
+            "--text",
+            TEXT,
+        ]
+        missing = subprocess.run(command, capture_output=True)
+        assert missing.returncode == 2
+        verified = subprocess.run(
+            [*command, "--longitudinal-evidence", str(probes_path)], check=True, capture_output=True
+        )
+        replay = json.loads(verified.stdout)["replay"]
+        assert replay["scope"]["trust_map_states"] == "rederived"
+        assert replay["scope"]["compared_observations"] == 1
+    for flag in ("--evidence-registry", "--evidence-config", "--evidence-max-age-days"):
+        conflict = subprocess.run([*cli, "report", *options, flag, "90"], capture_output=True)
+        assert conflict.returncode and b"own validation options" in conflict.stderr
+
+
+def test_report_selects_one_configured_detector_for_v3_measurements():
+    from textforensics.validation import ValidationRegistry
+
+    class AnotherDetector(BuiltinHeuristicDetector):
+        detector_id = "example/second"
+
+    registry = ValidationRegistry()
+    detectors = [BuiltinHeuristicDetector(), AnotherDetector()]
+    with pytest.raises(ValueError, match="Select one available detector"):
+        build_forensic_bundle(TEXT, detectors=detectors, validation_registry=registry)
+    bundle = build_forensic_bundle(
+        TEXT,
+        detectors=detectors,
+        validation_registry=registry,
+        validation_detector_id=AnotherDetector.detector_id,
+    ).to_dict()
+    assert (
+        bundle["trust_map"]["evidence_registry"]["derivation"]["detector_id"]
+        == AnotherDetector.detector_id
+    )
+    assert len(bundle["detector_results"]) == 2

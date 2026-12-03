@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .analysis_input import AnalysisProfile, prepare_analysis_text
 from .conditions import InputConditions, extract_conditions
@@ -52,6 +52,9 @@ from .execution_policy import (
 from .features import benign_variants, text_counts
 from .ledger import text_sha256, verify_ledger
 from .trust import TrustMap, assess_trust_map
+
+if TYPE_CHECKING:
+    from .validation import ValidationRegistry
 
 BUNDLE_SCHEMA = "textforensics.forensic-bundle/v2"
 LEGACY_BUNDLE_SCHEMA = "textforensics.forensic-bundle/v1"
@@ -443,6 +446,9 @@ def build_forensic_bundle(
     evidence_as_of: datetime | str | None = None,
     observations: Iterable[Mapping[str, Any]] | None = None,
     analysis_profile: AnalysisProfile | None = None,
+    validation_registry: ValidationRegistry | None = None,
+    validation_detector_id: str | None = None,
+    longitudinal: Mapping[str, Any] | None = None,
 ) -> ForensicBundle:
     """Build the forensic bundle for ``text``.
 
@@ -465,6 +471,10 @@ def build_forensic_bundle(
     LF before detector execution, condition extraction, and robustness
     probes. If supplying observations, prepare the text before collecting
     them and pass that prepared text here.
+
+    Supply a validation registry to derive a v3 Trust Map. When several
+    detectors can run, select the assessed detector by ID. A matching
+    longitudinal probe summary supplies stability evidence.
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")
@@ -481,7 +491,19 @@ def build_forensic_bundle(
             raise ValueError("fixed_timestamp must be an ISO-8601 timestamp.") from exc
     if registry_path is not None:
         registry = load_registry(registry_path)
-    if evidence_as_of is not None and registry is None:
+    if validation_registry is not None and (
+        registry is not None
+        or verify_evidence
+        or evidence_root is not None
+        or disjointness is not None
+        or trust_max_age_days is not None
+    ):
+        raise ValueError("Choose one registry and its corresponding evidence options.")
+    if validation_registry is None and (
+        validation_detector_id is not None or longitudinal is not None
+    ):
+        raise ValueError("A validation detector or probe summary requires a validation registry.")
+    if evidence_as_of is not None and registry is None and validation_registry is None:
         raise ValueError("evidence_as_of requires an evidence registry.")
 
     # Shared execution boundary (IF-01/IF-03): default local-only, explicit
@@ -521,6 +543,21 @@ def build_forensic_bundle(
         raise ValueError("Configured detector IDs must be unique.")
     effective_policy.resolve_against(configured_ids)
     detector_list, skipped_detectors = filter_detectors_by_policy(detector_list, effective_policy)
+    validation_detector = None
+    if validation_registry is not None:
+        if validation_detector_id is None and len(detector_list) == 1:
+            validation_detector = detector_list[0]
+        else:
+            validation_detector = next(
+                (
+                    detector
+                    for detector in detector_list
+                    if detector.detector_id == validation_detector_id
+                ),
+                None,
+            )
+        if validation_detector is None:
+            raise ValueError("Select one available detector for the validation registry.")
 
     predictions: list[DetectorPrediction] = []
     failures: list[DetectorFailure] = []
@@ -594,16 +631,33 @@ def build_forensic_bundle(
         trust_kwargs["now"] = assessment.assessed_at_utc
         trust_kwargs["native_verdict_fpr"] = assessment.native_verdict_fpr
         registry_summary["assessment"] = assessment.to_dict()
-    trust_map: TrustMap = assess_trust_map(
-        conditions,
-        predictions,
-        registry=registry,
-        robustness=robustness,
-        failure_count=len(failures),
-        registry_verified=registry_verified,
-        generated_at_utc=generated_at_utc,
-        **trust_kwargs,
-    )
+    if validation_detector is None or validation_registry is None:
+        trust_map: TrustMap = assess_trust_map(
+            conditions,
+            predictions,
+            registry=registry,
+            robustness=robustness,
+            failure_count=len(failures),
+            registry_verified=registry_verified,
+            generated_at_utc=generated_at_utc,
+            **trust_kwargs,
+        )
+    else:
+        from .validation import derive_trust_map
+
+        trust_map = derive_trust_map(
+            conditions,
+            validation_registry,
+            detector_id=validation_detector.detector_id,
+            detector_version=validation_detector.detector_version,
+            now=generated_at_utc if evidence_as_of is None else evidence_as_of,
+            fpr_ceiling=DEFAULT_FPR_CEILING if trust_fpr_ceiling is None else trust_fpr_ceiling,
+            predictions=predictions,
+            robustness=robustness,
+            failure_count=len(failures),
+            longitudinal=longitudinal,
+        )
+        registry_summary = dict(trust_map.evidence_registry or {})
 
     # Strip runtime_ms from detector output in deterministic mode.
     if deterministic:
@@ -666,7 +720,7 @@ def build_forensic_bundle(
             "remain visible with their denominators in robustness.completeness "
             "and do not support a stability claim."
         )
-    if registry is None:
+    if registry is None and validation_registry is None:
         limitations.append(
             "No validation evidence registry was supplied; evidence dimensions cannot be supported."
         )

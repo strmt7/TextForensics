@@ -358,6 +358,46 @@ def _local_evidence_options(args: argparse.Namespace, *, replay: bool = False) -
     return options
 
 
+def _validation_options(args: argparse.Namespace) -> dict[str, Any]:
+    options: dict[str, Any] = {}
+    if args.validation_registry:
+        from .validation import load_validation_registry
+
+        options["validation_registry"] = load_validation_registry(args.validation_registry)
+    if args.longitudinal_evidence:
+        if not args.validation_registry:
+            raise ValueError("--longitudinal-evidence requires --validation-registry.")
+        summary = bounded_json_loads(Path(args.longitudinal_evidence).read_bytes())
+        if not isinstance(summary, dict):
+            raise ValueError("--longitudinal-evidence requires a JSON object.")
+        options["longitudinal"] = summary
+    return options
+
+
+def _report_evidence_options(args: argparse.Namespace) -> dict[str, Any]:
+    if not args.validation_registry:
+        if args.validation_detector:
+            raise ValueError("--validation-detector requires --validation-registry.")
+        return {**_local_evidence_options(args), **_validation_options(args)}
+    if any(
+        value is not None
+        for value in (
+            args.evidence_config,
+            args.evidence_registry,
+            args.evidence_root,
+            args.evidence_split,
+            args.evidence_max_age_days,
+        )
+    ):
+        raise ValueError("Use --validation-registry with its own validation options.")
+    return {
+        **_validation_options(args),
+        "validation_detector_id": args.validation_detector,
+        "evidence_as_of": args.evidence_as_of,
+        "trust_fpr_ceiling": args.evidence_fpr_ceiling,
+    }
+
+
 def _read_declared_conditions(path: str | None) -> dict[str, Any] | None:
     if path is None:
         return None
@@ -395,18 +435,7 @@ def _verify_case_cli(args: argparse.Namespace, settings: Settings) -> int:
             preserve_newlines=args.replay_local,
         )
 
-    evidence = _local_evidence_options(args, replay=True)
-    if args.validation_registry:
-        from .validation import load_validation_registry
-
-        evidence["validation_registry"] = load_validation_registry(args.validation_registry)
-    if args.longitudinal_evidence:
-        if not args.validation_registry:
-            raise ValueError("--longitudinal-evidence requires --validation-registry.")
-        summary = bounded_json_loads(Path(args.longitudinal_evidence).read_bytes())
-        if not isinstance(summary, dict):
-            raise ValueError("--longitudinal-evidence requires a JSON object.")
-        evidence["longitudinal"] = summary
+    evidence = {**_local_evidence_options(args, replay=True), **_validation_options(args)}
     if data[:4] == b"PK\x03\x04":
         if args.timestamp_token is not None:
             raise ValueError(
@@ -1422,6 +1451,21 @@ def build_parser() -> argparse.ArgumentParser:
         )
     for command in (report, case_export):
         command.add_argument(
+            "--validation-registry",
+            metavar="FILE",
+            help="Use a U1 validation registry to derive a v3 Trust Map.",
+        )
+        command.add_argument(
+            "--validation-detector",
+            metavar="ID",
+            help="Select the detector assessed against the validation registry when more than one can run.",
+        )
+        command.add_argument(
+            "--longitudinal-evidence",
+            metavar="FILE",
+            help="Include a matching probe summary in the v3 Trust Map.",
+        )
+        command.add_argument(
             "--declared-conditions",
             metavar="FILE",
             help="JSON object describing the input language, domain or editing regime.",
@@ -1730,6 +1774,10 @@ def _render_saved_report(args: argparse.Namespace) -> int:
         args.fixed_timestamp,
         args.remote_detector,
         args.analysis_profile,
+        args.evidence_config,
+        args.validation_registry,
+        args.validation_detector,
+        args.longitudinal_evidence,
         args.evidence_registry,
         args.evidence_root,
         args.evidence_split,
@@ -2274,7 +2322,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             execution_policy=_policy_for_cli(args, settings),
             analysis_profile=args.analysis_profile,
             declared_conditions=_read_declared_conditions(args.declared_conditions),
-            **_local_evidence_options(args),
+            **_report_evidence_options(args),
         )
         data = bundle.to_dict()
         if args.deterministic:
@@ -2304,6 +2352,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 key = load_sealing_key(args.signing_key)
                 signing_seed = base64.b64decode(key["seed_b64"])
                 signer = {"identity": key["identity"], "role": key["role"]}
+            evidence = _report_evidence_options(args)
             bundle = build_forensic_bundle(
                 _read_text(args.file, settings, text=args.text),
                 ledger_path=args.ledger,
@@ -2312,7 +2361,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 execution_policy=_policy_for_cli(args, settings),
                 analysis_profile=args.analysis_profile,
                 declared_conditions=_read_declared_conditions(args.declared_conditions),
-                **_local_evidence_options(args),
+                **evidence,
             )
             bundle_dict = bundle.to_dict()
             if args.deterministic:
@@ -2347,6 +2396,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 signing_seed=signing_seed,
                 signer=signer,
                 determinism=determinism,
+                validation_registry=evidence.get("validation_registry"),
             )
             print(args.output)
             case_data = json.loads(Path(args.output).read_text(encoding="utf-8"))
