@@ -443,6 +443,11 @@ for filename, original, load in (
     assert loaded.records_for("example/local-review") == ()
 ```
 
+Both `save()` methods stage UTF-8 JSON with LF line endings in the
+destination directory before replacing the target. A failed replacement
+leaves the previous file available. The loaders also accept existing
+registry files with CRLF line endings.
+
 The empty registries are suitable for testing the file workflow and
 produce no supported coverage. See the operator guide for replaying a
 case with its original populated registry and evidence files.

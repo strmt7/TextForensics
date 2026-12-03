@@ -207,6 +207,23 @@ state, score, and retained series lengths in that workload. The change
 reduced health evaluations for each scored result from four to one.
 [Recording one result](OBSERVATORY.md#record-one-detector-result)
 
+### Registry publication
+
+The runtime evidence and validation registry writers now share the
+atomic file writer. Both stage UTF-8 JSON with LF line endings, flush
+the staged file, replace the destination, and attempt to flush the
+parent directory. The loaders continue to accept older CRLF files.
+Both writers passed regressions that observe the published bytes at
+directory sync, inject a replacement failure, verify the previous file
+and temporary-file cleanup, and retry successfully. The earlier writers
+failed the directory-sync assertion.
+
+On Linux, the previous and current writers produced identical bytes
+for a synthetic runtime record and the checked-in 15-record validation
+registry. Both results loaded with their original registry IDs. Hosted
+Windows and macOS results for this revision still need verification.
+[Registry Python example](PYTHON_API.md#load-and-inspect-evidence-registries) · [Python text streams](https://docs.python.org/3.14/library/io.html#io.TextIOWrapper) · [Python file replacement](https://docs.python.org/3.14/library/os.html#os.replace)
+
 ### Detector catalog and HTTP API
 
 The CLI, HTTP and browser routes, and MCP tool now build each detector
@@ -1959,7 +1976,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 314 local links and headings. The
+The active Markdown audit checked 315 local links and headings. The
 emergency-stop operator example still references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)

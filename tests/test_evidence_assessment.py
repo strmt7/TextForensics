@@ -11,6 +11,7 @@ from dataclasses import replace
 import pytest
 
 from tests.test_audit_w2_worker_a import _v2_record
+from textforensics import atomic_io
 from textforensics.benchmark import prove_disjointness
 from textforensics.casefile import replay_case_file, seal_case_file
 from textforensics.conditions import extract_conditions
@@ -31,6 +32,7 @@ from textforensics.evidence import (
 from textforensics.report import build_forensic_bundle
 from textforensics.schema import load_schema, validate, validate_forensic_bundle
 from textforensics.sealed_bundle import pack_sealed_bundle, verify_sealed_bundle
+from textforensics.validation import ValidationRegistry
 
 TEXT = "We counted the samples again before writing the measurements in the station notebook. " * 12
 WHEN = "2026-11-06T00:00:00+00:00"
@@ -191,6 +193,42 @@ def test_registry_summary_orders_active_evaluations_by_instant_and_preserves_spe
         assert summary["latest_evaluation"] == times[2]
     no_active = EvidenceRegistry([records[-1]]).summary()
     assert no_active["earliest_evaluation"] is no_active["latest_evaluation"] is None
+
+
+@pytest.mark.parametrize("registry_type", [EvidenceRegistry, ValidationRegistry])
+def test_registry_publication_sync_and_retry(registry_type, tmp_path, monkeypatch):
+    target = tmp_path / "registry.json"
+    original = registry_type((), created_at_utc="2026-11-06T00:00:00Z")
+    legacy = json.dumps(original.to_dict(), indent=2).replace("\n", "\r\n") + "\r\n"
+    target.write_bytes(legacy.encode("utf-8"))
+    assert registry_type.load(target).to_dict() == original.to_dict()
+
+    updated = registry_type((), created_at_utc="2026-11-07T00:00:00Z")
+    expected = (json.dumps(updated.to_dict(), indent=2, ensure_ascii=False) + "\n").encode()
+    synced = []
+
+    def observe_directory_sync(directory):
+        synced.append((directory, target.read_bytes()))
+
+    monkeypatch.setattr(atomic_io, "sync_directory", observe_directory_sync)
+    updated.save(target)
+    assert target.read_bytes() == expected
+    assert synced == [(target.parent, expected)]
+
+    def fail_replacement(*args):
+        raise OSError("replacement blocked")
+
+    with monkeypatch.context() as patches:
+        patches.setattr(atomic_io.os, "replace", fail_replacement)
+        with pytest.raises(OSError, match="replacement blocked"):
+            original.save(target)
+
+    assert target.read_bytes() == expected
+    assert synced == [(target.parent, expected)]
+    assert list(target.parent.iterdir()) == [target]
+    original.save(target)
+    assert registry_type.load(target).to_dict() == original.to_dict()
+    assert len(synced) == 2
 
 
 def test_registry_snapshot_owns_slice_metrics_and_declared_sequences():
@@ -695,8 +733,6 @@ def test_cli_exports_v3_report_and_replays_both_case_formats_at_the_assessment_t
 
 
 def test_report_selects_one_configured_detector_for_v3_measurements():
-    from textforensics.validation import ValidationRegistry
-
     class AnotherDetector(BuiltinHeuristicDetector):
         detector_id = "example/second"
 

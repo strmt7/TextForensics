@@ -86,12 +86,9 @@ The module has no third-party dependencies.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import math
-import os
-import tempfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -99,6 +96,7 @@ from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any
 
+from .atomic_io import atomic_write_text
 from .conditions import EDITING_REGIMES, HUMAN_THEN_MACHINE_EDITED, InputConditions
 
 EVIDENCE_SCHEMA = "textforensics.validation-evidence/v1"
@@ -2723,7 +2721,7 @@ class EvidenceRegistry:
         return registry
 
     def save(self, path: str | Path) -> None:
-        """Publish the runtime registry as UTF-8 JSON.
+        """Publish the runtime registry as UTF-8 JSON with LF line endings.
 
         Args:
             path: Destination file. Missing parent directories are created.
@@ -2732,29 +2730,8 @@ class EvidenceRegistry:
         Raises:
             OSError: The registry could not be staged or written.
         """
-        target = Path(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
         rendered = json.dumps(self.to_dict(), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-        temp_path: str | None = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                dir=target.parent,
-                prefix=f".{target.name}.",
-                suffix=".tmp",
-                delete=False,
-            ) as handle:
-                temp_path = handle.name
-                handle.write(rendered)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, target)
-            temp_path = None
-        finally:
-            if temp_path is not None:
-                with contextlib.suppress(FileNotFoundError):
-                    os.unlink(temp_path)
+        atomic_write_text(path, rendered)
 
     @classmethod
     def load(cls, path: str | Path, *, verify_id: bool = True) -> EvidenceRegistry:
