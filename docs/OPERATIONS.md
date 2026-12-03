@@ -327,6 +327,34 @@ those files change. HTTP and MCP case exports include matching evidence
 references. Case verification loads the configuration's registry and
 summary and uses the assessment time and policy recorded by the case.
 
+### Create the HTTP app in Python
+
+Install the `api` extra for the ASGI app. Install `httpx` to use the in-process
+test client in this example. Pass a `Settings` instance to set application
+options explicitly. `create_app()` without settings reads the environment.
+
+```python
+from fastapi.testclient import TestClient
+
+from textforensics.api import create_app
+from textforensics.config import Settings
+
+with TestClient(create_app(Settings())) as client:
+    response = client.post(
+        "/v1/report",
+        json={"text": "The crew inspected the bridge and recorded the river level."},
+    )
+    response.raise_for_status()
+    result = response.json()
+    assert result["schema"] == "textforensics.forensic-bundle/v2"
+    assert result["input"]["raw_text_included"] is False
+```
+
+`/healthz` and `/readyz` confirm the app responds. `/v1/detectors` returns
+the detector catalog and plugin health from one discovery. Use `/v1/report`
+to inspect detector observations and coverage, or `/v1/case` to obtain the portable
+JSON case file. Detector support is assessed for each report's input.
+
 ## Saving reports and benchmark results
 
 Use a distinct destination when saving the output of `report`,

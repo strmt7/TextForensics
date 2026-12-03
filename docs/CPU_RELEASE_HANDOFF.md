@@ -157,6 +157,18 @@ and include events recorded at that instant. The focused observatory and
 mutation suites passed 450 tests and 8,178 subtests.
 [Live health example](OBSERVATORY.md#monitor-live-detector-health) · [Python datetime comparisons](https://docs.python.org/3/library/datetime.html#datetime-objects)
 
+### Detector catalog and HTTP API
+
+The CLI, HTTP and browser routes, and MCP tool now build each detector
+catalog and its plugin health from one discovery. The HTTP regression
+records one adapter discovery for a request. Plain CLI output retains
+its empty plugin health list unless health or rich output is selected.
+A comparison of seven interleaved batches of 50 catalog calls returned
+identical data for the stable installed adapters. On CPython 3.12.3, the
+median fell from 0.38922 seconds to 0.19406 seconds in that local workload.
+The HTTP route contracts now appear in the generated OpenAPI schema.
+[HTTP application example](OPERATIONS.md#create-the-http-app-in-python)
+
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
 [probe-run provenance](#probe-run-source-revision),
 [case and archive exports](#plain-case-and-archive-output-paths),
@@ -1905,7 +1917,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 216 function contracts across the recorded
+The documentation work covers 230 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 64 have an explicit `Args` section. The remaining
 four are case sealing, case verification, and validation-record signature

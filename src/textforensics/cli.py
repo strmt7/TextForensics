@@ -44,7 +44,7 @@ from .constants import (
     EXIT_INCOMPLETE,
     EXIT_OK,
 )
-from .detectors import BuiltinHeuristicDetector, list_detector_health, list_detector_metadata
+from .detectors import BuiltinHeuristicDetector, list_detector_inventory
 from .emergency_stop import EmergencyStopSentinel
 from .engine import analyze_text, compare_texts
 from .execution_policy import ExecutionPolicy, is_execution_stopped
@@ -2509,10 +2509,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             _write_json(None, result.to_dict(result_version=args.result_version))
 
     elif args.command == "detectors":
-        payload = {
-            "detectors": list_detector_metadata(),
-            "plugin_health": list_detector_health() if args.health or args.rich else [],
-        }
+        payload = list_detector_inventory(include_health=args.health or args.rich)
         if args.rich:
             from .rich_output import print_detector_health
 

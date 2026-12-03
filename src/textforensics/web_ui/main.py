@@ -53,7 +53,7 @@ from ..config import (
     is_unspecified_host,
     validate_text_input,
 )
-from ..detectors import list_detector_health, list_detector_metadata
+from ..detectors import list_detector_inventory
 from ..emergency_stop import EmergencyStopError
 from ..evidence import EvidenceArtifactError
 from ..execution_policy import (
@@ -779,10 +779,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/v1/detectors")
     def detectors() -> dict[str, Any]:
-        return {
-            "detectors": list_detector_metadata(),
-            "plugin_health": list_detector_health(),
-        }
+        return list_detector_inventory()
 
     # ── Collaboration REST endpoints ──────────────────────────────────────
 

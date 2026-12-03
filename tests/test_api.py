@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import unittest
+from unittest.mock import patch
 
 from textforensics.config import Settings
 from textforensics.probe_metrics import MAX_JSON_DEPTH
@@ -217,6 +218,17 @@ class ApiTests(unittest.TestCase):
         payload = response.json()
         self.assertTrue(payload["detectors"])
         self.assertTrue(payload["plugin_health"])
+
+    def test_detector_inventory_uses_one_discovery(self):
+        from textforensics.detectors import discover_detector_registry
+
+        with patch(
+            "textforensics.detectors.discover_detector_registry", wraps=discover_detector_registry
+        ) as discover:
+            response = self.client.get("/v1/detectors")
+
+        self.assertEqual(response.status_code, 200)
+        discover.assert_called_once_with()
 
     def test_unknown_route_returns_404(self):
         response = self.client.get("/v1/does-not-exist")

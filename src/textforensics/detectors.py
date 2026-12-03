@@ -747,14 +747,18 @@ def discover_detectors() -> dict[str, Detector]:
     return discover_detector_registry().detectors
 
 
-def list_detector_metadata() -> list[dict[str, str]]:
+def list_detector_metadata(*, registry: DetectorRegistry | None = None) -> list[dict[str, str]]:
     """List the identities of discovered detectors.
+
+    Args:
+        registry: Optional discovery result to reuse. Omit to discover adapters.
 
     Returns:
         Detector ID, detector version, and method family for each usable
         adapter, ordered by detector ID.
     """
-    registry = discover_detector_registry()
+    if registry is None:
+        registry = discover_detector_registry()
     return [
         {
             "detector_id": item.detector_id,
@@ -765,13 +769,35 @@ def list_detector_metadata() -> list[dict[str, str]]:
     ]
 
 
-def list_detector_health() -> list[dict[str, Any]]:
+def list_detector_health(*, registry: DetectorRegistry | None = None) -> list[dict[str, Any]]:
     """List the recorded discovery status of detector adapters.
+
+    Args:
+        registry: Optional discovery result to reuse. Omit to discover adapters.
 
     Returns:
         Serialized health rows for the built-in and plugin entries.
     """
-    return [row.to_dict() for row in discover_detector_registry().plugin_health]
+    if registry is None:
+        registry = discover_detector_registry()
+    return [row.to_dict() for row in registry.plugin_health]
+
+
+def list_detector_inventory(*, include_health: bool = True) -> dict[str, Any]:
+    """Build the detector catalog from a single discovery result.
+
+    Args:
+        include_health: Include serialized discovery results when true.
+
+    Returns:
+        Detector identities and plugin health. The health list is empty when
+        ``include_health`` is false.
+    """
+    registry = discover_detector_registry()
+    return {
+        "detectors": list_detector_metadata(registry=registry),
+        "plugin_health": list_detector_health(registry=registry) if include_health else [],
+    }
 
 
 def detector_execution(detector: Any) -> str:

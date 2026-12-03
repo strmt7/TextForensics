@@ -8,7 +8,7 @@ from .analysis_input import AnalysisProfile
 from .casefile import seal_case_file
 from .conditions import normalize_declared_conditions
 from .config import Settings, ensure_bind_allowed, validate_text_input
-from .detectors import list_detector_health, list_detector_metadata
+from .detectors import list_detector_inventory
 from .execution_policy import (
     ExecutionPolicy,
     RemoteConsentError,
@@ -37,6 +37,8 @@ def _require_api() -> None:
 if BaseModel is not None:
 
     class TextRequest(BaseModel):
+        """Text submitted to a detector analysis or review operation."""
+
         text: str
         # Outbound remote-adapter consent (IF-01). Default is local-only:
         # remote detectors run only when their IDs are listed here AND
@@ -46,15 +48,32 @@ if BaseModel is not None:
         remote_consent: bool = False
 
     class ReportRequest(TextRequest):
+        """Report input with optional text profile and declared conditions."""
+
         analysis_profile: AnalysisProfile | None = None
         declared_conditions: dict[str, str | None] | None = None
 
     class CompareRequest(BaseModel):
+        """Original and revised texts for a comparative review."""
+
         before: str
         after: str
 
 
-def create_app(settings: Settings | None = None):
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create the TextForensics HTTP application.
+
+    Args:
+        settings: Application settings. Omit to read the environment.
+
+    Returns:
+        An ASGI app with the configured evidence context loaded for reports.
+
+    Raises:
+        RuntimeError: The API extra is unavailable.
+        OSError: A configured evidence file could not be read.
+        ValueError: The supplied configuration is invalid.
+    """
     _require_api()
     from .engine import analyze_text, compare_texts
     from .evidence_context import service_evidence_options
@@ -203,25 +222,34 @@ def create_app(settings: Settings | None = None):
 
     @app.get("/healthz", include_in_schema=False)
     def health() -> dict[str, str]:
+        """Confirm that the HTTP process responds."""
         return {"status": "ok"}
 
     @app.get("/readyz", include_in_schema=False)
     def ready() -> dict[str, str]:
+        """Confirm that the configured application has started."""
         return {"status": "ready"}
 
     @app.get("/version")
     def version_info() -> dict[str, str]:
+        """Return the application name and installed version."""
         return {"name": "TextForensics", "version": get_version()}
 
     @app.get("/v1/detectors")
     def detectors() -> dict[str, Any]:
-        return {
-            "detectors": list_detector_metadata(),
-            "plugin_health": list_detector_health(),
-        }
+        """List adapter identities and plugin health from the same discovery."""
+        return list_detector_inventory()
 
     @app.post("/v1/analyze")
     def analyze(req: TextRequest):
+        """Summarize local baseline observations for the submitted text.
+
+        Args:
+            req: Text to analyze.
+
+        Returns:
+            The baseline result with scores, verdict, and diagnostic limitations.
+        """
         assert_execution_allowed()
         return analyze_text(checked(req.text)).to_dict()
 
@@ -242,21 +270,53 @@ def create_app(settings: Settings | None = None):
 
     @app.post("/v1/report")
     def report(req: ReportRequest):
+        """Build a forensic report with the configured evidence context.
+
+        Args:
+            req: Text and optional analysis profile and known conditions.
+
+        Returns:
+            A report with detector observations, Trust Map coverage, and provenance.
+        """
         return report_for_request(req)
 
     @app.post("/v1/case")
     def case(req: ReportRequest):
+        """Package the report as a portable JSON case.
+
+        Args:
+            req: Text and optional analysis profile and known conditions.
+
+        Returns:
+            A case file carrying the report and its evidence references.
+        """
         return seal_case_file(
             report_for_request(req), validation_registry=evidence.get("validation_registry")
         )
 
     @app.post("/v1/audit")
     def audit(req: TextRequest):
+        """Review structural and stylistic features of the submitted text.
+
+        Args:
+            req: Text to review.
+
+        Returns:
+            The naturalness audit and its diagnostic findings.
+        """
         assert_execution_allowed()
         return audit_naturalness(checked(req.text))
 
     @app.post("/v1/compare")
     def compare(req: CompareRequest):
+        """Compare local diagnostic observations for two versions of a text.
+
+        Args:
+            req: Original and revised texts.
+
+        Returns:
+            Both analyses and their diagnostic changes.
+        """
         assert_execution_allowed()
         before = checked(req.before)
         after = checked(req.after)
@@ -282,6 +342,17 @@ def __getattr__(name: str) -> FastAPI | None:
 
 
 def serve_api(settings: Settings | None = None) -> None:
+    """Run the HTTP app through Uvicorn until shutdown.
+
+    Args:
+        settings: Host, port, log settings, and evidence configuration.
+            Omit to read the environment.
+
+    Raises:
+        RuntimeError: The API extra or server dependency is unavailable.
+        OSError: A configured evidence file could not be read.
+        ValueError: The supplied configuration is invalid.
+    """
     settings = settings or Settings.from_env()
     ensure_bind_allowed(settings.host, allow_remote=settings.allow_remote)
 

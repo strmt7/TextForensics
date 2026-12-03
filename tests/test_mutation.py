@@ -1015,7 +1015,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "7fb51496027eac706e9416a75299c5a26a17a668d7ab1431418219c4d4bc42a7",
+            "24e74aa77886545db192e112a14c18fc6db525baa26707e8d8bcf4c2a554b0b3",
         ),
         "textforensics.consensus": (
             28,
@@ -1031,7 +1031,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.detectors": (
             23,
-            "858f11623a9f9af569b6e47000cff89ead15cc05f7fb8991dd902f647a686bf0",
+            "b140ba673ca8c7722b3b4fb2e19349b552d957066c40f71f4eeeb6662de4f521",
         ),
         "textforensics.diagnostics": (
             11,
@@ -1750,7 +1750,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 92,
                 94,
                 95,
-                100,
+                103,
                 105,
                 130,
                 148,
@@ -2461,7 +2461,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # source text is the two-word operator.
         det_domain = [e for e in domain if e["module"] == "textforensics.detectors"]
         self.assertEqual(len(det_domain), 4)
-        self.assertEqual({e["occurrence"] for e in det_domain}, {0, 4, 6, 7})
+        self.assertEqual({e["occurrence"] for e in det_domain}, {0, 6, 7, 10})
         self.assertEqual(
             {e["function"] for e in det_domain},
             {"normalize_prediction", "execute_detector", "run_all_detectors"},
@@ -2477,7 +2477,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in det_domain},
-            {(352, 75), (855, 4), (913, 28), (936, 4)},
+            {(352, 75), (881, 4), (939, 28), (962, 4)},
         )
         self.assertEqual(
             {e["id"] for e in det_domain},

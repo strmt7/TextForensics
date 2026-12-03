@@ -9,7 +9,7 @@ from ._bounded_json import bounded_json_loads
 from .analysis_input import AnalysisProfile
 from .casefile import seal_case_file
 from .config import Settings, validate_text_input
-from .detectors import list_detector_health, list_detector_metadata
+from .detectors import list_detector_inventory
 from .execution_policy import (
     ExecutionPolicy,
     RemoteConsentError,
@@ -145,12 +145,7 @@ def _server(*, text_only: bool = False):
     def detector_health() -> str:
         """List detector adapters and plugin-loading health without analyzing text."""
         # Read-only introspection: not gated by emergency stop.
-        return dumped(
-            {
-                "detectors": list_detector_metadata(),
-                "plugin_health": list_detector_health(),
-            }
-        )
+        return dumped(list_detector_inventory())
 
     @tool
     def localize_text_patterns(
