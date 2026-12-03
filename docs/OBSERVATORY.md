@@ -154,9 +154,11 @@ assert monitor.get_all_alerts(since=now)[0].metric_value == 0.0
 
 The recorded request is outside the throughput window, so the example
 produces a zero-throughput alert. The report lists any checks that lack
-sufficient fresh observations. Live operational health describes the
-recorded events. Corpus-level verdict stability and false-positive
-evidence come from scheduled probe runs.
+sufficient fresh observations. The score entropy check requires ten
+fresh scores on the zero-to-one scale. Other finite scores are retained
+for inspection. Live operational health describes the recorded events.
+Corpus-level verdict stability and false-positive evidence come from
+scheduled probe runs.
 
 ## Trust Map threading
 

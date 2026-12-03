@@ -1078,8 +1078,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "c06d831f6554f947bf9253b07350288470fac3b8596cba77d4042580fb5bf715",
         ),
         "textforensics.observatory": (
-            62,
-            "bdfa4a9dc770c6a2a50422ad1581d9587bad3867d78ef2b695ea17f39123bd56",
+            50,
+            "51e11ef77a64ef08ea7675bea182f8227876556801ce018fbd2eed9f7d124eb4",
         ),
         "textforensics.ollama": (
             3,
@@ -1222,8 +1222,8 @@ class EquivalentBaselineTests(unittest.TestCase):
         finally:
             Path(temp_path).unlink(missing_ok=True)
 
-    def test_baseline_file_loads_with_7006_entries(self):
-        """The baseline has exactly 7006 verified equivalent mutants.
+    def test_baseline_file_loads_with_6983_entries(self):
+        """The baseline has exactly 6983 verified equivalent mutants.
 
         69 annotation BitOr mutants + 4 unreachable-condition
         NumberReplacer mutants for trust (see the baseline file's header
@@ -1428,13 +1428,14 @@ class EquivalentBaselineTests(unittest.TestCase):
         Shared FPR observation aggregation removes two duplicate checks (7015 -> 7013).
         The compact split reader removes one group-key JSON sort flag (7013 -> 7012).
         Reusing the archive reader removes six redundant format and size sites (7012 -> 7006).
+        The shared score histogram removes 23 sites from the two former histogram paths.
         """
         self.assertEqual(self.baseline["version"], 1)
         self.assertEqual(self.baseline["source_run"], "42393966895")
         self.assertEqual(self.baseline["source_commit"], "153b5ab")
         entries = self.baseline["entries"]
-        self.assertEqual(len(entries), 7006)
-        self.assertEqual(len({e["id"] for e in entries}), 7006, "entry ids must be unique")
+        self.assertEqual(len(entries), 6983)
+        self.assertEqual(len({e["id"] for e in entries}), 6983, "entry ids must be unique")
         keys = {
             (
                 e["module"],
@@ -1445,7 +1446,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             )
             for e in entries
         }
-        self.assertEqual(len(keys), 7006, "match keys must be unique")
+        self.assertEqual(len(keys), 6983, "match keys must be unique")
         from collections import Counter
 
         self.assertEqual(
@@ -1453,7 +1454,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             {
                 "core/AddNot": 13,
                 "core/ExceptionReplacer": 21,
-                "core/NumberReplacer": 235,
+                "core/NumberReplacer": 212,
                 "core/ReplaceAndWithOr": 12,
                 "core/ReplaceBinaryOperator_Add_BitOr": 14,
                 "core/ReplaceBinaryOperator_Add_BitXor": 4,
@@ -1645,11 +1646,11 @@ class EquivalentBaselineTests(unittest.TestCase):
                 self.assertEqual(len(entry["source_fingerprint"]), 64)
 
     def test_runtime_entries(self):
-        """The 1070 runtime entries carry their equivalence proofs."""
+        """The 1047 runtime entries carry their equivalence proofs."""
         runtime = [
             e for e in self.baseline["entries"] if e["kind"] in self.runner.BASELINE_RUNTIME_KINDS
         ]
-        self.assertEqual(len(runtime), 1070)
+        self.assertEqual(len(runtime), 1047)
         unreachable = [e for e in runtime if e["kind"] == "unreachable-condition"]
         self.assertEqual(len(unreachable), 23)
         by_id = {e["id"]: e for e in runtime}
@@ -1689,7 +1690,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(by_id["textforensics.trust:core/NumberReplacer:45"]["source_text"], "0")
         unobservable = [e for e in runtime if e["kind"] == "unobservable-value"]
-        self.assertEqual(len(unobservable), 241)
+        self.assertEqual(len(unobservable), 219)
         self.assertEqual(
             {e["occurrence"] for e in unobservable},
             {
@@ -1758,30 +1759,8 @@ class EquivalentBaselineTests(unittest.TestCase):
                 193,
                 210,
                 211,
-                234,
-                235,
-                236,
-                237,
-                238,
-                239,
-                240,
-                241,
-                242,
-                243,
-                244,
-                245,
-                246,
-                247,
-                248,
-                249,
-                250,
-                251,
-                252,
-                253,
-                254,
-                255,
-                316,
-                317,
+                296,
+                297,
                 510,
                 511,
                 548,
@@ -1850,7 +1829,6 @@ class EquivalentBaselineTests(unittest.TestCase):
                 "_compute_content_hash",
                 "_compute_contract_info",
                 "_compute_sample_hashes",
-                "_create_score_distribution_check.check",
                 "_disagreement",
                 "_family_vote",
                 "_get_api_version",
@@ -1901,15 +1879,6 @@ class EquivalentBaselineTests(unittest.TestCase):
                 "//",
                 "0",
                 "0.0",
-                "0.1",
-                "0.2",
-                "0.3",
-                "0.4",
-                "0.5",
-                "0.6",
-                "0.7",
-                "0.8",
-                "0.9",
                 "0x00000004",
                 "0x0008",
                 "0x10000000",
@@ -2141,7 +2110,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # (W7: the F re-proof append added dsse 1 and ed25519 17
         # (new modules): 795 -> 813.)
         domain = [e for e in runtime if e["kind"] == "domain-equivalent"]
-        self.assertEqual(len(domain), 800)
+        self.assertEqual(len(domain), 799)
         self.assertEqual(
             {e["module"] for e in domain},
             {
@@ -2970,7 +2939,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertIn("1 unexplained", result.stdout)
         self.assertIn("textforensics.trust:124:19 (core/AddNot:8)", result.stdout)
         self.assertIn("Full mutation results in", result.stdout)
-        self.assertEqual(len(summary["equivalent_dormant_ids"]), 7006)
+        self.assertEqual(len(summary["equivalent_dormant_ids"]), 6983)
         self.assertNotIn(summary["equivalent_dormant_ids"][0], result.stdout)
 
     def test_summary_reports_excluded_count(self):
@@ -2990,7 +2959,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             "baseline_entries",
         ):
             self.assertIn(key, summary, f"summary is missing {key}")
-        self.assertEqual(summary["baseline_entries"], 7006)
+        self.assertEqual(summary["baseline_entries"], 6983)
         self.assertEqual(summary["equivalent"], 2)
         self.assertEqual(summary["equivalent_dormant"], len(self.baseline["entries"]) - 2)
         self.assertEqual(summary["equivalent_superseded"], 0)
@@ -3148,7 +3117,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         Regression test for the Core 3.11 CI stall (test 2562 exceeded
         10 minutes on CPython 3.11.18): ``validate_baseline_entry``
         used to re-read, re-parse and re-walk the module for every one
-        of the 7006 entries. The per-module context cache must parse
+        of the 6983 entries. The per-module context cache must parse
         each of the 46 modules once, and a second full classify must
         parse nothing. (The cache cap in scripts/run_mutation.py is
         64: at the W3 cap of 32 the 37-module W4 baseline evicted
@@ -3166,7 +3135,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         try:
             runner.ast.parse = counting_parse
             summary = runner.classify_baseline([], self.baseline, self.project_root)
-            self.assertEqual(summary["baseline_entries"], 7006)
+            self.assertEqual(summary["baseline_entries"], 6983)
             self.assertEqual(len(summary["stale_baseline_entries"]), 0)
             self.assertEqual(calls["n"], 46, "one parse per distinct module")
             # A second full classify hits the cache: no further parses,
@@ -3253,7 +3222,7 @@ class EquivalentBaselineTests(unittest.TestCase):
     def test_domain_equivalent_mutants_accepted(self):
         """Survivors matching re-validated domain-equivalent entries are accepted (exit 0)."""
         runtime = [e for e in self.baseline["entries"] if e["kind"] == "domain-equivalent"]
-        self.assertEqual(len(runtime), 800)
+        self.assertEqual(len(runtime), 799)
         self.assertEqual(
             {e["module"] for e in runtime},
             {
@@ -3304,9 +3273,9 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         records = [self._record_for_entry(e, "survived") for e in runtime]
         summary = self.runner.parse_results(records, self.baseline, self.project_root)
-        self.assertEqual(summary["total"], 800)
-        self.assertEqual(summary["surviving"], 800)
-        self.assertEqual(summary["equivalent"], 800)
+        self.assertEqual(summary["total"], 799)
+        self.assertEqual(summary["surviving"], 799)
+        self.assertEqual(summary["equivalent"], 799)
         self.assertEqual(summary["unexplained_surviving"], 0)
         self.assertEqual(summary["equivalent_mutants"], [e["id"] for e in runtime])
         result = self._check_summary(summary)
@@ -3316,7 +3285,7 @@ class EquivalentBaselineTests(unittest.TestCase):
     def test_unobservable_value_mutants_accepted(self):
         """Survivors matching re-validated unobservable-value entries are accepted (exit 0)."""
         runtime = [e for e in self.baseline["entries"] if e["kind"] == "unobservable-value"]
-        self.assertEqual(len(runtime), 241)
+        self.assertEqual(len(runtime), 219)
         module_paths = {
             "textforensics.policy": str(self.project_root / "src" / "textforensics" / "policy.py"),
             "textforensics.benchmark": str(
@@ -3395,9 +3364,9 @@ class EquivalentBaselineTests(unittest.TestCase):
             for e in runtime
         ]
         summary = self.runner.parse_results(records, self.baseline, self.project_root)
-        self.assertEqual(summary["total"], 241)
-        self.assertEqual(summary["surviving"], 241)
-        self.assertEqual(summary["equivalent"], 241)
+        self.assertEqual(summary["total"], 219)
+        self.assertEqual(summary["surviving"], 219)
+        self.assertEqual(summary["equivalent"], 219)
         self.assertEqual(summary["unexplained_surviving"], 0)
         self.assertEqual(summary["equivalent_mutants"], [e["id"] for e in runtime])
         result = self._check_summary(summary)

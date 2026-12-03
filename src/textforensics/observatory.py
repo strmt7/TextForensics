@@ -29,6 +29,7 @@ import math
 import statistics
 import time
 import uuid
+from bisect import bisect_right
 from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -2045,10 +2046,6 @@ def summarize_alerts(alerts: Sequence[DriftAlert]) -> dict[str, Any]:
 # Live per-detector operational health (merged from detector_health.py,
 # Phase 2 wave e)
 # ---------------------------------------------------------------------------
-# NOTE: numpy is an optional import below (np=None fallback to a manual
-# histogram); psutil-style process health lives in diagnostics.py, not here.
-
-
 class HealthState(StrEnum):
     """Overall health state of a detector."""
 
@@ -2321,22 +2318,28 @@ def _create_error_rate_check() -> HealthCheck:
     )
 
 
+_SCORE_ENTROPY_BIN_COUNT = 10
+_SCORE_ENTROPY_EDGES = tuple(
+    index / _SCORE_ENTROPY_BIN_COUNT for index in range(1, _SCORE_ENTROPY_BIN_COUNT)
+)
+
+
+def _is_unit_score(value: float) -> bool:
+    return 0.0 <= value <= 1.0
+
+
 def _create_score_distribution_check() -> HealthCheck:
     def check(values: list[float]) -> tuple[bool, float]:
         # Check for suspicious score distributions (too uniform = low entropy)
         # Returns (passed, entropy_ratio) where passed=True means healthy (high entropy)
+        values = [value for value in values if _is_unit_score(value)]
         if len(values) < 10:
             return True, 1.0
         # Calculate entropy of score distribution
-        bins = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
-        if np is not None:
-            hist, _ = np.histogram(values, bins=bins)
-        else:
-            # Manual histogram (numpy is an optional dependency)
-            hist = [0] * 10
-            for v in values:
-                idx = min(int(v * 10), 9)
-                hist[idx] += 1
+        hist = [0] * _SCORE_ENTROPY_BIN_COUNT
+        for value in values:
+            idx = bisect_right(_SCORE_ENTROPY_EDGES, value)
+            hist[idx] += 1
         total = sum(hist)
         if total == 0:
             return True, 1.0
@@ -2388,13 +2391,6 @@ def _create_throughput_check() -> HealthCheck:
         # Lower throughput is worse: the direction is inverted.
         inverted=True,
     )
-
-
-# Import json and hashlib at module level
-try:
-    import numpy as np
-except ImportError:
-    np = None
 
 
 # S18: an observation older than this is stale evidence. It is
@@ -2488,11 +2484,14 @@ class DetectorHealthMonitor:
         ``HEALTH_OBSERVATION_MAX_AGE_SECONDS``), unparseable
         timestamps, and nonfinite values are excluded: they are not
         evidence, and must never make a report healthy.
+        The score entropy check uses observations on the unit scale.
         """
         now = now or datetime.now(UTC)
         values: list[float] = []
         for metric in self._metrics[detector_id].get(source_metric, []):
             if not math.isfinite(metric.value):
+                continue
+            if source_metric == "score" and not _is_unit_score(metric.value):
                 continue
             observed_at = self._parse_metric_timestamp(metric.timestamp)
             if observed_at is None:
@@ -2586,6 +2585,15 @@ class DetectorHealthMonitor:
         score: float,
         timestamp: str | datetime | None = None,
     ) -> None:
+        """Record a detector score for inspection and operational checks.
+
+        Args:
+            detector_id: Identifier for the measured detector.
+            score: Finite score. The entropy check uses scores from zero to
+                one, inclusive. Scores on other scales remain in the report.
+            timestamp: Observation time as a datetime or ISO-8601 string.
+                Defaults to the current UTC time.
+        """
         self.record_metric(detector_id, "score", score, "ratio", timestamp=timestamp)
 
     def record_request(self, detector_id: str, timestamp: str | datetime | None = None) -> None:

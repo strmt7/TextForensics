@@ -10,6 +10,7 @@ short real timeouts (<=0.05 s); no long real sleeps.
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 from datetime import UTC, datetime, timedelta, timezone
@@ -425,6 +426,33 @@ class TestS18HealthStalenessAndUnknown:
         r = m.get_report("d1")
         assert r.overall_state == HealthState.UNKNOWN
         assert r.health_score == 0.0
+
+
+    @pytest.mark.parametrize("native_score", [-2.0, 40.0])
+    def test_entropy_waits_for_enough_unit_scale_scores(self, native_score):
+        monitor = DetectorHealthMonitor()
+        for score in [0.15] * 9 + [native_score] * 10:
+            monitor.record_score("d1", score)
+
+        report = monitor.get_report("d1")
+        assert report.overall_state == HealthState.UNKNOWN
+        assert report.metadata["checks_without_fresh_data"] == [
+            "latency_p95",
+            "error_rate",
+            "score_distribution_entropy",
+            "throughput",
+        ]
+        assert report.metrics["score"][-1].value == native_score
+        assert report.alerts == []
+
+    def test_entropy_keeps_scores_below_an_edge_in_the_lower_bin(self):
+        monitor = DetectorHealthMonitor()
+        for score in [math.nextafter(0.9, 0.0)] * 5 + [0.9] * 5:
+            monitor.record_score("d1", score)
+
+        report = monitor.get_report("d1")
+        assert report.overall_state == HealthState.HEALTHY
+        assert report.alerts == []
 
 
 # ---------------------------------------------------------------------------

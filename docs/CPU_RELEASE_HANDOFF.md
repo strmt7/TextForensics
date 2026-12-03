@@ -157,6 +157,19 @@ and include events recorded at that instant. The focused observatory and
 mutation suites passed 450 tests and 8,178 subtests.
 [Live health example](OBSERVATORY.md#monitor-live-detector-health) · [Python datetime comparisons](https://docs.python.org/3/library/datetime.html#datetime-objects)
 
+The score entropy check now uses one histogram on fresh unit-scale
+scores. The previous fallback could raise on a negative native score or
+fold larger scores into the highest bin. Finite native scores outside
+zero to one remain visible in reports and stay outside the entropy
+sample. The new implementation uses half-open bins with a closed final
+bin, including the floating-point neighbor immediately below 0.9 in the
+lower bin. An independent interval count matched all 1,000 generated
+cohorts and 75,009 observations. The refactor removed 23 obsolete mutation
+sites from the old histogram code and revalidated the 301 remaining
+observatory entries. The focused suites passed 453 tests and 8,132
+subtests.
+[Histogram interval convention](https://numpy.org/doc/stable/reference/generated/numpy.histogram.html#notes)
+
 ### Detector catalog and HTTP API
 
 The CLI, HTTP and browser routes, and MCP tool now build each detector
@@ -167,6 +180,8 @@ A comparison of seven interleaved batches of 50 catalog calls returned
 identical data for the stable installed adapters. On CPython 3.12.3, the
 median fell from 0.38922 seconds to 0.19406 seconds in that local workload.
 The HTTP route contracts now appear in the generated OpenAPI schema.
+The installed CPython 3.12 wheel verified one discovery per catalog
+through the CLI, HTTP and browser routes, and MCP.
 [HTTP application example](OPERATIONS.md#create-the-http-app-in-python)
 
 December 3 checkpoints cover [drift output paths](#drift-input-files-and-run-history),
@@ -1917,7 +1932,7 @@ file, seven TOML files, 25 YAML files, and six JavaScript files. The two
 compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 
-The documentation work covers 230 function contracts across the recorded
+The documentation work covers 231 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 68 that
 accept parameters, 64 have an explicit `Args` section. The remaining
 four are case sealing, case verification, and validation-record signature
