@@ -350,8 +350,10 @@ by another saved row stops the run and leaves the checkpoint available for
 inspection. The regressions cover a complete record without a newline,
 a partially written UTF-8 character, a Unicode separator inside a saved
 row, and corruption before another record. The dataset and measurement
-suites passed 161 tests and 23 subtests.
-[Benchmarking procedure](BENCHMARKING.md#benchmark-families)
+suites passed 161 tests and 23 subtests. Clean builds were reproducible,
+strict package metadata and all 18 schemas passed, and both clean
+CPython 3.15.2 installations verified the repair and Unicode cases.
+[Benchmarking procedure](BENCHMARKING.md#benchmark-families) · [Checkpoint code revision](https://github.com/strmt7/TextForensics/commit/a4ab44b9bff8fdcfce755a1d00e9667530c63048)
 
 ### Qualify score-shift alerts for paired probes
 
@@ -384,6 +386,9 @@ for byte. An independent check matched 3,200 exact assignments across
 1. Define the paired null and show when exchanging run labels within an
    item is valid. When related items share a source group, plan assignment
    at that level and record how unknown grouping limits the analysis.
+   The frozen v1 manifest identifies rows. Record source-document identities
+   under a versioned corpus format before qualifying source-group inference.
+   [Metadata audit](RESEARCH.md#source-grouping-in-the-frozen-v100-manifest)
 2. Compare exact assignments for small cohorts with deterministic sampled
    assignments for larger ones. Record the seed, computation budget,
    effective count, effect size, and raw and adjusted tail probabilities.
@@ -2154,7 +2159,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 351 local links and headings. The
+The active Markdown audit checked 356 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and

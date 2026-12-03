@@ -159,6 +159,41 @@ python scripts/reproduce_paired_score_shift.py
 
 [Reproduction script](../scripts/reproduce_paired_score_shift.py) · [Paired probe implementation steps](CPU_RELEASE_HANDOFF.md#qualify-score-shift-alerts-for-paired-probes)
 
+#### Source grouping in the frozen v1.0.0 manifest
+
+The December 3 metadata audit found 400 item hashes and 400 distinct
+`(source_dataset, source_config, source_split, source_id)` tuples. None
+of the 50 transformed probes' original text hashes matches a retained
+item. These identifiers support exact linkage where it is available. The
+manifest provides no document-group field covering all 400 probes.
+[Frozen manifest](probe-corpus/v1.0.0/manifest.json) · [Probe corpus schema in Python](../src/textforensics/probe_corpus.py)
+
+The MAGE adapter derives its row key from text. The RAID and Beemo adapters
+carry lineage and prompt metadata through normalization, and DetectRL-X
+derives a shared source-document key from the human text. The v1 builder
+saves row keys and transformed base hashes. Use a future manifest version
+to retain documented, dataset-specific group identities and mark unknown
+links explicitly. Qualify exchanges at the level where run labels are
+exchangeable under the chosen null. Group fields document the design and
+still require a justification for that assumption.
+[Dataset adapters](../src/textforensics/datasets.py) · [Corpus builder](../scripts/build_probe_corpus.py) · [Winkler et al., multi-level block permutation](https://pubmed.ncbi.nlm.nih.gov/26074200/)
+
+Run this check from the checkout root. It reads the committed manifest.
+
+```python
+import json
+from pathlib import Path
+
+manifest = Path("docs/probe-corpus/v1.0.0/manifest.json")
+items = json.loads(manifest.read_bytes())["items"]
+fields = ("source_dataset", "source_config", "source_split", "source_id")
+row_keys = {tuple(item[field] for field in fields) for item in items}
+hashes = {item["content_sha256"] for item in items}
+bases = {item["base_content_sha256"] for item in items if item["base_content_sha256"]}
+assert (len(items), len(row_keys), len(hashes), len(bases)) == (400, 400, 400, 50)
+assert not hashes & bases
+```
+
 ### Within-document localization
 
 The NIST handbook gives an upper bound of `(k - 1) / sqrt(k)` for a
