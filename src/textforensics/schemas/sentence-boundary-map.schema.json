@@ -1,0 +1,37 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/sentence-boundary-map.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics sentence boundary map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "sentence_profile", "unicode_version", "offset_unit", "input", "spans"],
+  "properties": {
+    "schema": {"const": "textforensics.sentence-boundary-map/v1"},
+    "sentence_profile": {"enum": ["legacy/v1", "unicode-uppercase/v1"]},
+    "unicode_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "offset_unit": {"const": "unicode_code_point"},
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["analysis_profile", "sha256", "char_count"],
+      "properties": {
+        "analysis_profile": {"enum": ["verbatim/v1", "canonical-lf/v1"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "char_count": {"type": "integer", "minimum": 1}
+      }
+    },
+    "spans": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "prefixItems": [
+          {"type": "integer", "minimum": 0},
+          {"type": "integer", "minimum": 1}
+        ],
+        "items": false
+      }
+    }
+  }
+}

@@ -1010,7 +1010,7 @@ case formats. A separate comparison preserved 144 deterministic reports
 with the older condition vocabulary byte for byte.
 [Directional evidence checkpoint](https://github.com/strmt7/TextForensics/commit/ddbda43f3f5e5a7641bd2fa10a754627ba4c372b)
 
-The package now ships 17 named schemas. Use `schema validate --type
+The `8f4a7f9` checkpoint shipped 17 named schemas. Use `schema validate --type
 input-conditions` to check the extracted conditions in a saved report.
 The new editing direction requires version 2. Validation and replay
 also accept earlier version 1 objects with their original vocabulary.
@@ -1066,6 +1066,13 @@ with the same five platform and tool skips. Wheels installed on Python
 3.11–3.15 and a source install on 3.12 reproduced the diagnostic byte
 for byte. The installed wheel also replayed an archived sealed ZIP case.
 [Verified span diagnostic revision](https://github.com/strmt7/TextForensics/commit/a40259e3acdc5bcb7debc73263939a1d2a25cde7)
+
+`localize boundaries` exposes the measured Unicode partition and the
+legacy mixed-origin partition through a single geometry API. Its
+schema records the rule, text representation, Unicode database version,
+source digest and code point ranges. The report builder and the LLMTrace
+reproduction share the same implementation.
+[Boundary map commands](OPERATIONS.md#inspecting-sentence-boundaries)
 
 1. Compare the ICU and pure-Python prototypes in size and latency on
    independent annotated text that includes abbreviations, quotes and

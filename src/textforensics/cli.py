@@ -77,6 +77,11 @@ from .policy import (
 )
 from .probe_metrics import strict_json_loads
 from .report import build_forensic_bundle
+from .sentence_boundaries import (
+    SENTENCE_PROFILES,
+    UNICODE_SENTENCE_PROFILE,
+    build_sentence_boundary_map,
+)
 from .verify import _decode_case_file_bytes, _verify_loaded_case, verify_all
 
 
@@ -694,7 +699,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     localize = sub.add_parser(
         "localize",
-        help="Score consecutive text segments for diagnostic localization, diff texts, and detect anomalous segments.",
+        help="Inspect sentence boundaries, score segments, compare texts or detect anomalous segments.",
     )
     # Add old-style arguments for backward compatibility
     localize.add_argument("--file", "-f")
@@ -705,7 +710,7 @@ def build_parser() -> argparse.ArgumentParser:
     localize.add_argument(
         "subcommand",
         nargs="?",
-        choices=["diff", "anomalies", "segments"],
+        choices=["diff", "anomalies", "segments", "boundaries"],
         help="Operation to perform (default: segments).",
     )
     # Diff arguments
@@ -728,6 +733,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Include the within-document reference and attainable z-score bound for anomalies.",
     )
     localize.add_argument("--rich", action="store_true", help="Use Rich-formatted terminal output")
+    localize.add_argument(
+        "--sentence-profile",
+        choices=SENTENCE_PROFILES,
+        help=f"Sentence rule for boundaries (default: {UNICODE_SENTENCE_PROFILE}).",
+    )
+    localize.add_argument(
+        "--analysis-profile",
+        choices=(CANONICAL_LF,),
+        help="Normalize line endings to LF before locating boundaries.",
+    )
 
     compare = sub.add_parser("compare", help="Compare two text versions.")
     compare.add_argument("before")
@@ -2138,7 +2153,21 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
         if args.include_reference and subcommand != "anomalies":
             raise ValueError("--include-reference requires localize anomalies.")
-        if subcommand == "diff":
+        if subcommand != "boundaries" and (args.sentence_profile or args.analysis_profile):
+            raise ValueError("Sentence and analysis profiles require localize boundaries.")
+        if subcommand == "boundaries":
+            if args.file2 or (args.file and args.file1):
+                raise ValueError("Choose one input file for localize boundaries.")
+            source = args.file or args.file1
+            if source and args.output and Path(source).resolve() == Path(args.output).resolve():
+                raise ValueError("Choose a boundary-map output path distinct from the input file.")
+            result = build_sentence_boundary_map(
+                _read_text(source, settings, preserve_newlines=True),
+                sentence_profile=args.sentence_profile or UNICODE_SENTENCE_PROFILE,
+                analysis_profile=args.analysis_profile,
+            )
+            _write_json(args.output, result, compact=True)
+        elif subcommand == "diff":
             if not args.file1 or not args.file2:
                 raise ValueError("diff requires file1 and file2 arguments")
             text1 = _read_file_text(args.file1, settings)

@@ -498,10 +498,12 @@ def _valid_payloads() -> dict[str, dict]:
     """One minimal valid synthetic payload per shipped schema."""
     from textforensics.conditions import extract_conditions
     from textforensics.localize import assess_segment_anomalies
+    from textforensics.sentence_boundaries import build_sentence_boundary_map
 
     return {
         "input-conditions": extract_conditions("One sentence.").to_dict(),
         "segment-anomaly-assessment": assess_segment_anomalies("One sentence.", threshold=0),
+        "sentence-boundary-map": build_sentence_boundary_map("One sentence."),
         "runtime-evidence-registry": {
             "schema": "textforensics.evidence-registry/v1",
             "records": [],
@@ -761,6 +763,21 @@ class SchemaRegistryCompletenessTests(unittest.TestCase):
         self.assertIn("evidence-manifest", list_schemas())
         self.assertIn("mixed-origin-report", list_schemas())
         self.assertIn("probe-run", list_schemas())
+
+    def test_sentence_boundary_map_checks_source_bounds_and_order(self):
+        from textforensics.sentence_boundaries import build_sentence_boundary_map
+
+        actual = build_sentence_boundary_map("Вход. Выход.")
+        self.assertEqual(validate(actual, "sentence-boundary-map"), [])
+        for bad in ([2, 1], [1, 7], [6, 100]):
+            with self.subTest(bad=bad):
+                unsafe = {**actual, "spans": [actual["spans"][0], bad]}
+                self.assertTrue(
+                    any(
+                        error.startswith("spans.1:")
+                        for error in validate(unsafe, "sentence-boundary-map")
+                    )
+                )
 
     def test_every_listed_schema_loads(self):
         for name in list_schemas():

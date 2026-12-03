@@ -54,7 +54,8 @@ from typing import Any
 
 from .detectors import BuiltinHeuristicDetector
 from .engine import analyze_text
-from .features import SENTENCE_RE, WORD_RE
+from .features import WORD_RE
+from .sentence_boundaries import split_sentences_with_offsets as split_sentences_with_offsets
 
 REPORT_SCHEMA = "textforensics.mixed-origin-report/v1"
 
@@ -234,21 +235,6 @@ def segment_covered_regimes(
 
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def split_sentences_with_offsets(text: str) -> list[tuple[str, int, int]]:
-    """Return each v1 sentence and its half-open Unicode code point range."""
-    end = len(text.rstrip())
-    if end == 0:
-        return []
-    start = len(text) - len(text.lstrip())
-    sentences = []
-    for separator in SENTENCE_RE.finditer(text, start, end):
-        stop = separator.start()
-        sentences.append((text[start:stop], start, stop))
-        start = separator.end()
-    sentences.append((text[start:end], start, end))
-    return sentences
 
 
 def _segment_evidence(score: float, n_words: int) -> str:

@@ -1015,7 +1015,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "9cd53ec4103cba3539a0b21f9649680e210cc4252ec3adad0c18431386a82881",
+            "7d2ce6d9ec8e4de4270232a077a49ac39040ee8e1e80f94aa179ee840866a4b3",
         ),
         "textforensics.consensus": (
             28,
@@ -1071,7 +1071,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.mixed_origin": (
             11,
-            "83f7c2f4d2ce4da32cc4a79838b6548c4efedd04572a60e118d275dde920431b",
+            "cc4fe02fdb1ad3308ea3935d9bf1d9f4a7363f97452d75b6818eda18f39c0f8b",
         ),
         "textforensics.model_card": (
             8,
@@ -1115,7 +1115,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.schema": (
             6,
-            "283200425ce74d0573d7ccc6ea06e8febdf8ced029eaf5ce2b3b1ac72bdb0188",
+            "9854dfb72fae63dbc655db7547cb19eddc62a81247c2f1e6dd6325bcede708ba",
         ),
         "textforensics.sealed_bundle": (
             34,

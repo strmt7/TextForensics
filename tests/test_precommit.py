@@ -101,6 +101,7 @@ class TestValidateSchemas:
             "runtime-evidence-registry.schema.json",
             "sealed-bundle-manifest.schema.json",
             "segment-anomaly-assessment.schema.json",
+            "sentence-boundary-map.schema.json",
             "trust-map.schema.json",
             "validation-registry.schema.json",
         ]

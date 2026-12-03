@@ -75,6 +75,7 @@ _SCHEMA_NAMES = {
     "runtime-evidence-registry": "runtime-evidence-registry.schema.json",
     "sealed-bundle-manifest": "sealed-bundle-manifest.schema.json",
     "segment-anomaly-assessment": "segment-anomaly-assessment.schema.json",
+    "sentence-boundary-map": "sentence-boundary-map.schema.json",
     "trust-map": "trust-map.schema.json",
     "validation-registry": "validation-registry.schema.json",
 }
@@ -359,6 +360,14 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
         record_validator = _get_validator(load_schema("evidence-record"))
         for index, record in enumerate(bundle["records"]):
             errors.extend(_schema_errors(record_validator, record, "records", index))
+    elif schema_name == "sentence-boundary-map" and not errors:
+        length = bundle["input"]["char_count"]
+        previous_end = 0
+        for index, (start, end) in enumerate(bundle["spans"]):
+            if not previous_end <= start < end <= length:
+                errors.append(f"spans.{index}: expected an ordered non-overlapping source range.")
+            else:
+                previous_end = end
     return errors
 
 

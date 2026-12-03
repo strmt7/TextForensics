@@ -348,6 +348,28 @@ on text containing CR or CRLF. Check `input.content_hash` against the
 chosen representation before using its offsets. A withheld verdict
 returns exit code 1 and includes the segment evidence.
 
+### Inspecting sentence boundaries
+
+`localize boundaries` writes a compact `textforensics.sentence-boundary-map/v1`
+object with the source digest, character count, and ordered ranges. The
+default `unicode-uppercase/v1` profile recognizes Unicode uppercase
+letters and decimal digits following sentence punctuation and whitespace.
+Choose `legacy/v1` to align the ranges with a mixed-origin report. Both
+profiles record the interpreter's Unicode database version.
+
+```bash
+textforensics localize boundaries draft.txt --output boundaries.json
+textforensics localize boundaries draft.txt --sentence-profile legacy/v1 --output legacy.json
+textforensics schema validate --type sentence-boundary-map boundaries.json
+```
+
+The map uses `[start, end)` ranges in Unicode code points. Use the same
+text representation when looking up a range. Add `--analysis-profile
+canonical-lf/v1` to reproduce LF-normalized input. The map contains
+the hash and offsets so a recipient with the source can inspect it locally.
+The named validator checks range order and bounds against the character count.
+The Python API is `textforensics.sentence_boundaries.build_sentence_boundary_map`.
+
 ## Interpreting localized anomalies
 
 `localize anomalies` compares word entropy, sentence-length variation

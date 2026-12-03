@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import unicodedata
 from bisect import bisect_left
 from collections import Counter, defaultdict
@@ -21,13 +20,12 @@ from textforensics.mixed_origin import (
     build_mixed_origin_report,
     split_sentences_with_offsets,
 )
+from textforensics.sentence_boundaries import iter_sentence_spans
 
 REVISION = "332053804f8798177ff2ecb1148e1839ed429ba3"
 VALIDATION_SHA256 = "478c91dc43e07024388853e87cddac4e1cf347e3d93f4ade00f3b48c69d66910"
 TEST_SHA256 = "0b879a39d7a1c1147636f87e8f6a626a46c8e5cdf83a85d0c00a636c1c08e97e"
 MAX_INPUT_BYTES = Settings().max_input_bytes
-_AFTER_SENTENCE_MARK = re.compile(r"(?<=[.!?])\s++")
-_OPENERS = frozenset("\"'“‘(")
 
 Span = tuple[int, int]
 
@@ -110,22 +108,6 @@ def boundary_distance(edges: list[int], point: int) -> int:
     return min(abs(edge - point) for edge in nearest)
 
 
-def unicode_partition(text: str) -> list[Span]:
-    """Use Unicode uppercase letters and decimal digits after punctuation."""
-    end = len(text.rstrip())
-    if not end:
-        return []
-    start = len(text) - len(text.lstrip())
-    ranges = []
-    for separator in _AFTER_SENTENCE_MARK.finditer(text, start, end):
-        following = text[separator.end()]
-        if following.isupper() or following.isdecimal() or following in _OPENERS:
-            ranges.append((start, separator.start()))
-            start = separator.end()
-    ranges.append((start, end))
-    return ranges
-
-
 def count_boundaries(partition: list[Span], spans: list[Span], counts: Counter) -> None:
     for position, field in ((0, "start"), (1, "end")):
         edges = [span[position] for span in partition]
@@ -186,7 +168,7 @@ def compare_boundaries(path: Path, expected_digest: str) -> dict:
         if spans is None or not text.strip() or len(text.encode()) > MAX_INPUT_BYTES:
             continue
         current = [(start, end) for _, start, end in split_sentences_with_offsets(text)]
-        candidate = unicode_partition(text)
+        candidate = list(iter_sentence_spans(text))
         for method, partition in (("current", current), ("unicode_candidate", candidate)):
             counts = summary[row["lang"]][method]
             counts["documents"] += 1

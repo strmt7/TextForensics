@@ -202,7 +202,11 @@ EXPECTED_PROBE_SCHEMA_LOAD = [
         (
             "raise",
             "ValueError",
-            "Unknown schema 'no-such-schema'. Available: candidate-manifest, case-file, detector-result, enterprise-policy, evidence-manifest, evidence-record, evidence-registry, forensic-bundle, input-conditions, mixed-origin-report, probe-run, run-artifact, runtime-evidence-registry, sealed-bundle-manifest, segment-anomaly-assessment, trust-map, validation-registry",
+            "Unknown schema 'no-such-schema'. Available: candidate-manifest, case-file, "
+            "detector-result, enterprise-policy, evidence-manifest, evidence-record, "
+            "evidence-registry, forensic-bundle, input-conditions, mixed-origin-report, "
+            "probe-run, run-artifact, runtime-evidence-registry, sealed-bundle-manifest, "
+            "segment-anomaly-assessment, sentence-boundary-map, trust-map, validation-registry",
         ),
     ),
     (

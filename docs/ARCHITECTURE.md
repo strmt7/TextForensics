@@ -703,6 +703,7 @@ report = verify_case_file(case_payload)
 | `textforensics.detector-result/v1` and `/v2` | `schemas/detector-result.schema.json` | Detector prediction output |
 | `textforensics.forensic-bundle/v1` and `/v2` | `schemas/forensic-bundle.schema.json` | Full analysis report with v2 as the current writer |
 | `textforensics.input-conditions/v1` and `/v2` | `schemas/input-conditions.schema.json` | Observed and declared evidence-matching conditions |
+| `textforensics.sentence-boundary-map/v1` | `schemas/sentence-boundary-map.schema.json` | Sentence ranges in a versioned source representation |
 | `textforensics.evidence-record/v1` and `/v2` | `schemas/evidence-record.schema.json` | Scoped validation results with native-verdict support in v2 |
 | `textforensics.case-file/v1` through `/v4` | `schemas/case-file.schema.json` | Portable artifact with v4 as the default seal |
 | `textforensics.trust-map/v1` through `/v3` | `schemas/trust-map.schema.json` | Trust assessment with versioned derivation |
