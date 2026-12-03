@@ -322,7 +322,7 @@ EXPECTED_PROBE_MC_FROM_DICT = [
         "md-stripped",
         (
             "ok",
-            "'# Model Card: Test Detector v1.0.0\\n\\n## Model Details\\n- **Name**: Test Detector\\n- **Version**: 1.0.0\\n- **Detector ID**: test/detector\\n- **Family**: test\\n- **Architecture**: transformer\\n- **Framework**: pytorch\\n- **License**: Apache-2.0\\n- **Owner**: Test\\n- **Contact**: test@test.com\\n\\n## Intended Use\\n**Primary Use Cases**: AI text detection\\n**Out of Scope**: Creative writing\\n**Target Users**: Researchers\\n\\n## Metrics\\n\\n## Quantitative Analysis\\n- ROC AUC: 0.97\\n- PR AUC: 0.96\\n- Calibration Error: 0.02'",
+            "'# Model Card: Test Detector v1.0.0\\n\\n## Model Details\\n- **Name**: Test Detector\\n- **Version**: 1.0.0\\n- **Detector ID**: test/detector\\n- **Family**: test\\n- **Architecture**: transformer\\n- **Framework**: pytorch\\n- **License**: Apache-2.0\\n- **Owner**: Test\\n- **Contact**: test@test.com\\n\\n## Intended Use\\n**Primary Use Cases**: AI text detection\\n**Out of Scope**: Creative writing\\n**Target Users**: Researchers\\n\\n## Metrics\\n- **accuracy**: 0.95 ratio (CI: (0.93, 0.97)) - RAID/test\\n\\n## Quantitative Analysis\\n- ROC AUC: 0.97\\n- PR AUC: 0.96\\n- Calibration Error: 0.02'",
         ),
     ),
     (
