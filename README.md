@@ -135,10 +135,13 @@ signature (`--signing-key`, keys made by `case keygen` — see
 [Sealing keys](docs/SEALING_KEYS.md)), T3 RFC 3161 timestamp
 (`--timestamp-url`, free TSAs labelled non-qualified).
 
+For the digest check, set `EXPECTED_CASE_SHA256` to the published SHA-256
+of the ZIP.
+
 ```bash
 textforensics case keygen --output sealing-key.json --public-out sealing-key.pub.json
 textforensics case export --file essay.txt --output case.json --seal --signing-key sealing-key.json
-textforensics case verify case.sealed.zip --public-key sealing-key.pub.json --expect-digest <sha256>
+textforensics case verify case.sealed.zip --public-key sealing-key.pub.json --expect-digest "$EXPECTED_CASE_SHA256"
 textforensics case verify case.json --text-file essay.txt   # compare the input hash
 textforensics case verify case.sealed.zip --replay-local --text-file essay.txt
 ```

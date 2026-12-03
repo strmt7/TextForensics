@@ -541,6 +541,22 @@ supports comparison at UTC day resolution.
 
 ## Benchmarks
 
+### Dataset licence check on December 3, 2026
+
+The public metadata and README at each revision below were inspected
+for release-wide dataset terms. The GitHub repository licence fields
+are null, and the MixSet card has no licence field or licence tag.
+M4 and M4GT-Bench also describe terms for individual source datasets
+in their papers. The loader status for these four releases is
+`licence_unresolved` pending terms for the exact corpus.
+
+| Dataset | Public record reviewed |
+| --- | --- |
+| MixSet | [Pinned dataset card](https://huggingface.co/datasets/ONE-Lab/MixSet/blob/b6063c77f660c2ef2e17461d85c24219a88f7d19/README.md) |
+| DetectRL | [Pinned repository README](https://github.com/NLP2CT/DetectRL/blob/3472f0ae3cc81133c821e901f6d5c8f79c60dd23/README.md) |
+| M4 | [Pinned repository README](https://github.com/mbzuai-nlp/M4/blob/628bf0fcb2e8c6b7ffa71fd1af6be413aced8f7d/README.md) · [EACL paper](https://aclanthology.org/2024.eacl-long.83/) |
+| M4GT-Bench | [Pinned repository README](https://github.com/mbzuai-nlp/M4GT-Bench/blob/e33e38b2871f38331056ea7acd35cc1e4c0f97f5/README.md) · [ACL paper](https://aclanthology.org/2024.acl-long.218/) |
+
 ### RAID
 https://github.com/liamdugan/raid
 

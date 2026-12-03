@@ -2095,7 +2095,9 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
 The active Markdown audit checked 332 local links and headings. The
-emergency-stop operator example still references an obsolete import and
+command parser accepted 88 shell examples across 22 active pages.
+The case guide uses a quoted variable for the expected ZIP digest.
+The emergency-stop operator example references an obsolete import and
 is a follow-up for the deferred operations-control review.
 [Evidence report card](evidence/report-card.md)
 
