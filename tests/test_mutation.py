@@ -999,7 +999,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.bundle": (
             13,
-            "6f1ffe53b4775404d3eb6a8883316729622859c2b697b082e0866b9295e1bc9a",
+            "4dabd6412055d0fa990bb56df0c424a69756c1a753d5becd1fb38e407c41ccab",
         ),
         "textforensics.bundle_consistency": (
             6,

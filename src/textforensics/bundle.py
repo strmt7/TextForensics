@@ -17,7 +17,6 @@ import os
 import shutil
 import stat
 import tarfile
-import tempfile
 import zipfile
 from contextlib import ExitStack, suppress
 from dataclasses import asdict, dataclass, field
@@ -223,6 +222,17 @@ def _create_zip(files: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
+def _copy_recovery_archive(source: Path, destination: Path) -> None:
+    try:
+        os.link(source, destination)
+    except OSError:
+        with source.open("rb") as original, destination.open("wb") as copy:
+            shutil.copyfileobj(original, copy, length=1024 * 1024)
+            copy.flush()
+            shutil.copystat(source, destination)
+            os.fsync(copy.fileno())
+
+
 def _stage_archive(archive: Path, data: bytes, staged: Path, backup: Path) -> bool:
     """Stage an archive and retain the original file if it exists."""
     try:
@@ -232,10 +242,7 @@ def _stage_archive(archive: Path, data: bytes, staged: Path, backup: Path) -> bo
     if mode is not None:
         if not stat.S_ISREG(mode):
             raise OSError(f"Bundle archive destination must be a regular file: {archive}")
-        try:
-            os.link(archive, backup)
-        except OSError:
-            shutil.copy2(archive, backup)
+        _copy_recovery_archive(archive, backup)
 
     with staged.open("wb") as stream:
         stream.write(data)
@@ -246,54 +253,120 @@ def _stage_archive(archive: Path, data: bytes, staged: Path, backup: Path) -> bo
     return mode is not None
 
 
+def _bundle_stage_directories(archive: Path, manifest: Path) -> tuple[Path, Path]:
+    archive_key = os.fsencode(os.path.normcase(archive))
+    manifest_key = os.fsencode(os.path.normcase(manifest))
+    key = _sha256(archive_key + b"\0" + manifest_key)
+    return (
+        archive.parent / f".bundle-archive-{_sha256(archive_key)}",
+        manifest.parent / f".bundle-manifest-{key}",
+    )
+
+
+def _claim_bundle_stage(folder: Path) -> None:
+    """Open a workspace owned by this bundle writer."""
+    try:
+        folder.mkdir(mode=0o700)
+    except FileExistsError:
+        if not folder.is_dir() or folder.is_symlink():
+            raise OSError(f"Bundle staging location is unavailable: {folder}") from None
+    owner = folder / "textforensics-bundle-stage-v1"
+    if owner.is_dir() and not owner.is_symlink():
+        return
+    if next(folder.iterdir(), None) is not None:
+        raise OSError(f"Bundle staging directory contains unrelated files: {folder}")
+    owner.mkdir()
+    sync_directory(folder)
+    sync_directory(folder.parent)
+
+
+def _claim_bundle_destination(archive_folder: Path, manifest_folder: Path) -> None:
+    _claim_bundle_stage(archive_folder)
+    pair = archive_folder / f"destination-{manifest_folder.name}"
+    for previous in archive_folder.glob("destination-*"):
+        if previous != pair:
+            raise OSError(
+                f"Retry the interrupted bundle with its original companion destination. "
+                f"Recovery files are in {archive_folder}"
+            )
+    pair.mkdir(exist_ok=True)
+    sync_directory(archive_folder)
+    _claim_bundle_stage(manifest_folder)
+
+
+def _finish_bundle_stage(
+    archive: Path, manifest: Path, archive_folder: Path, manifest_folder: Path
+) -> None:
+    """Resolve an interrupted publication and clear its readiness marker."""
+    staged_archive = archive_folder / "archive"
+    staged_manifest = manifest_folder / "manifest.json"
+    backup = archive_folder / "previous"
+    ready_existing = archive_folder / "publish-existing"
+    ready_new = archive_folder / "publish-new"
+    ready = ready_existing if ready_existing.is_dir() else ready_new
+    if ready.is_dir():
+        if not staged_archive.exists() and staged_manifest.exists():
+            if ready == ready_existing:
+                if not backup.is_file():
+                    raise OSError(f"Previous bundle archive is missing from {archive_folder}")
+                restored = archive_folder / "restore"
+                restored.unlink(missing_ok=True)
+                try:
+                    _copy_recovery_archive(backup, restored)
+                    restored.replace(archive)
+                except OSError as exc:
+                    raise OSError(
+                        f"{exc}. The previous bundle archive is saved at {backup}"
+                    ) from exc
+            else:
+                archive.unlink(missing_ok=True)
+        sync_directory(archive.parent)
+        sync_directory(manifest.parent)
+        ready.rmdir()
+        sync_directory(archive_folder)
+
+
+def _clear_bundle_stage(archive_folder: Path, manifest_folder: Path) -> None:
+    for folder in (manifest_folder, archive_folder):
+        owner = folder / "textforensics-bundle-stage-v1"
+        for staged in folder.iterdir():
+            if staged != owner and not staged.name.startswith("destination-"):
+                staged.unlink()
+        for pair in folder.glob("destination-*"):
+            pair.rmdir()
+        owner.rmdir()
+        folder.rmdir()
+        sync_directory(folder.parent)
+
+
 def _publish_bundle_pair(
     archive: Path, archive_data: bytes, manifest: Path, manifest_data: bytes
 ) -> None:
-    """Stage both outputs and restore the old archive if publication fails."""
-    with (
-        file_lock(archive),
-        tempfile.TemporaryDirectory(
-            dir=manifest.parent, prefix=".bundle-manifest-", ignore_cleanup_errors=True
-        ) as folder,
-    ):
-        staged_manifest = Path(folder) / "manifest.json"
-        atomic_write_bytes(staged_manifest, manifest_data)
-        archive_folder = Path(tempfile.mkdtemp(dir=archive.parent, prefix=".bundle-archive-"))
-        staged_archive = archive_folder / "archive"
-        backup = archive_folder / "previous"
-        keep_recovery_copy = False
+    """Publish a staged bundle under the writer lock, recovering a prior interruption."""
+    archive_folder, manifest_folder = _bundle_stage_directories(archive, manifest)
+    staged_archive = archive_folder / "archive"
+    staged_manifest = manifest_folder / "manifest.json"
+    backup = archive_folder / "previous"
+    with file_lock(archive):
+        if archive_folder.exists() or manifest_folder.exists():
+            _claim_bundle_destination(archive_folder, manifest_folder)
+            _finish_bundle_stage(archive, manifest, archive_folder, manifest_folder)
+            _clear_bundle_stage(archive_folder, manifest_folder)
+        _claim_bundle_destination(archive_folder, manifest_folder)
         try:
+            atomic_write_bytes(staged_manifest, manifest_data)
             existed = _stage_archive(archive, archive_data, staged_archive, backup)
-            try:
-                staged_archive.replace(archive)
-                staged_manifest.replace(manifest)
-            except BaseException:
-                # A successful replacement consumes its staged name. This also
-                # covers interruption immediately after either system call.
-                if staged_archive.exists() or not staged_manifest.exists():
-                    raise
-                try:
-                    if existed:
-                        backup.replace(archive)
-                    else:
-                        archive.unlink(missing_ok=True)
-                except BaseException as restore_error:
-                    if backup.exists():
-                        keep_recovery_copy = True
-                        message = f"The previous bundle archive is saved at {backup}"
-                        if isinstance(restore_error, OSError):
-                            raise OSError(f"{restore_error}. {message}") from restore_error
-                        restore_error.add_note(message)
-                    raise
-                sync_directory(archive.parent)
-                raise
+            ready = archive_folder / ("publish-existing" if existed else "publish-new")
+            ready.mkdir()
+            sync_directory(archive_folder)
+            sync_directory(manifest_folder)
+            staged_archive.replace(archive)
             sync_directory(archive.parent)
-            if manifest.parent != archive.parent:
-                sync_directory(manifest.parent)
+            staged_manifest.replace(manifest)
         finally:
-            if not keep_recovery_copy:
-                with suppress(OSError):
-                    shutil.rmtree(archive_folder)
+            _finish_bundle_stage(archive, manifest, archive_folder, manifest_folder)
+            with suppress(OSError):
+                _clear_bundle_stage(archive_folder, manifest_folder)
 
 
 def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleManifest:
@@ -314,7 +387,14 @@ def pack_bundle(case_file_path: str | Path, output_path: str | Path) -> BundleMa
     if manifest_path == archive_path:
         raise ValueError("Choose distinct locations for the bundle and companion manifest.")
     lock_path = archive_path.with_name(archive_path.name + ".lock")
-    files = _collect_files(case_file_path, (target, manifest_path, lock_path))
+    archives, manifests = _bundle_stage_directories(archive_path, manifest_path)
+    source = Path(case_file_path).resolve()
+    if source.is_relative_to(archives) or source.is_relative_to(manifests):
+        raise ValueError("Choose a bundle source outside the previous publication workspace.")
+    files = _collect_files(
+        case_file_path,
+        (target, manifest_path, lock_path, archives, manifests, archives / "previous"),
+    )
 
     if not files:
         raise ValueError("No files found to bundle.")

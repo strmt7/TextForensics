@@ -352,7 +352,7 @@ class BundlePublicationTests(unittest.TestCase):
             source.write_bytes(b"Second draft of the field notes.\n")
 
             def reject_manifest_and_restore(src, dst):
-                if dst == manifest or Path(src).name == "previous":
+                if dst == manifest or Path(src).name == "restore":
                     raise OSError("destination cannot be replaced")
                 return replace(src, dst)
 
@@ -368,6 +368,79 @@ class BundlePublicationTests(unittest.TestCase):
             self.assertEqual(manifest.read_bytes(), previous_manifest)
             preserved.replace(archive)
             self.assertTrue(verify_bundle(archive).valid)
+
+    def test_next_pack_recovers_a_writer_that_exits_between_replacements(self):
+        import os
+        import subprocess
+        import sys
+        import textwrap
+        from itertools import product
+        from unittest.mock import patch
+
+        from textforensics import bundle
+
+        child = textwrap.dedent(
+            """
+            import os
+            from pathlib import Path
+            import sys
+            from unittest.mock import patch
+            from textforensics.bundle import pack_bundle
+
+            source, archive = map(Path, sys.argv[1:])
+            replace = os.replace
+
+            def stop_before_companion(src, dst):
+                result = replace(src, dst)
+                if dst == archive:
+                    os._exit(23)
+                return result
+
+            with patch.object(os, "replace", side_effect=stop_before_companion):
+                pack_bundle(source, archive)
+            """
+        )
+        env = {**os.environ, "PYTHONPATH": str(Path(bundle.__file__).resolve().parents[1])}
+        for ext, preexisting in product(("zip", "tar.gz"), (False, True)):
+            with (
+                self.subTest(format=ext, preexisting=preexisting),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                root = Path(tmp)
+                source = root / "notes.txt"
+                archive = root / f"case.{ext}"
+                manifest = root / f"{archive.name}.manifest.json"
+                if preexisting:
+                    source.write_bytes(b"First draft of the field notes.\n")
+                    pack_bundle(source, archive)
+                previous = {
+                    path: path.read_bytes() for path in (archive, manifest) if path.exists()
+                }
+                source.write_bytes(b"Second draft of the field notes.\n")
+
+                stopped = subprocess.run(
+                    [sys.executable, "-c", child, source, archive],
+                    env=env,
+                    capture_output=True,
+                    check=False,
+                    timeout=15,
+                )
+                self.assertEqual(stopped.returncode, 23, stopped.stderr.decode(errors="replace"))
+                self.assertTrue(archive.exists())
+                self.assertFalse(verify_bundle(archive).valid)
+
+                with (
+                    patch.object(
+                        bundle, "atomic_write_bytes", side_effect=OSError("retry stopped")
+                    ),
+                    self.assertRaisesRegex(OSError, "retry stopped"),
+                ):
+                    pack_bundle(source, archive)
+
+                actual = {path: path.read_bytes() for path in (archive, manifest) if path.exists()}
+                self.assertEqual(actual, previous)
+                self.assertEqual(verify_bundle(archive).valid, preexisting)
+                self.assertEqual(list(root.glob(".bundle-*")), [])
 
 
 class TamperingTests(unittest.TestCase):
