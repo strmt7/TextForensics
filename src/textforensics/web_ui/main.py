@@ -37,7 +37,12 @@ except ImportError:  # pragma: no cover - optional dependency
 
 from .._bounded_json import bounded_json_loads
 from .._build_info import get_version
-from .._report_render import _calibrated_display, _calibrated_value, _text_items
+from .._report_render import (
+    _calibrated_display,
+    _calibrated_value,
+    _native_score_bounds,
+    _text_items,
+)
 from .._report_render import render_html_report as _build_html_report
 from ..analysis_input import AnalysisProfile, prepare_analysis_text
 from ..conditions import (
@@ -1517,6 +1522,10 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
     report carries the canonical calibrated probability (never a
     legacy bare value), the trust map, the limitations and the
     provenance needed to match the JSON export of the same bundle.
+
+    Args:
+        writer: CSV writer that receives section, field, and value rows.
+        data: Forensic bundle mapping containing the display fields.
     """
     consensus = data.get("consensus", {})
     prob_str, cal_id_str = _calibrated_display(consensus)
@@ -1544,6 +1553,11 @@ def _write_csv_report(writer: csv.writer, data: dict[str, Any]) -> None:
         row("Detector", "Family", det.get("detector_family", ""))
         row("Detector", "Score", det.get("score", ""))
         row("Detector", "Score Semantics", det.get("score_semantics", ""))
+        if direction := det.get("native_score_direction"):
+            row("Detector", "Native Score Direction", direction)
+        if bounds := _native_score_bounds(det):
+            row("Detector", "Native Score Minimum", bounds[0])
+            row("Detector", "Native Score Maximum", bounds[1])
         row("Detector", "Verdict", det.get("verdict", ""))
         row("Detector", "Calibrated AI Probability", probability)
         row("Detector", "Calibration ID", calibration_id)

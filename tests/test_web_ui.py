@@ -515,6 +515,8 @@ class TestExportEndpoint:
                     "detector_id": "test/count",
                     "score": 17,
                     "score_semantics": "Native count of observations",
+                    "native_score_direction": "lower_means_ai",
+                    "score_range": [-20, 100],
                     "verdict": "human_like",
                     "calibrated_ai_probability": 0.0,
                     "calibration_id": "count-cal-v2",
@@ -550,6 +552,9 @@ class TestExportEndpoint:
             rows = list(csv.reader(response.text.splitlines()))
             assert ["Detector", "Score", "17"] in rows
             assert ["Detector", "Score Semantics", "Native count of observations"] in rows
+            assert ["Detector", "Native Score Direction", "lower_means_ai"] in rows
+            assert ["Detector", "Native Score Minimum", "-20"] in rows
+            assert ["Detector", "Native Score Maximum", "100"] in rows
             assert ["Detector", "Calibrated AI Probability", "0.0"] in rows
             assert ["Detector", "Calibration ID", "count-cal-v2"] in rows
             assert ["Detector", "Calibrated AI Probability", "Not calibrated"] in rows
@@ -562,6 +567,8 @@ class TestExportEndpoint:
         else:
             assert '<th scope="col">Native score</th>' in response.text
             assert "Native count of observations" in response.text
+            assert "Lower scores indicate more AI-like patterns" in response.text
+            assert "Declared range -20 to 100" in response.text
             assert "0.0" in response.text
             assert "count-cal-v2" in response.text
             assert "Not calibrated" in response.text

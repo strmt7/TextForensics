@@ -18,7 +18,16 @@ def _escape(value: object) -> str:
 def _calibrated_value(
     observation: dict[str, Any], calibration_key: str
 ) -> tuple[int | float, str] | None:
-    """Return a displayable probability together with its calibration identity."""
+    """Read a calibrated estimate for display.
+
+    Args:
+        observation: Detector observation or ensemble consensus mapping.
+        calibration_key: Field containing the relevant calibration ID.
+
+    Returns:
+        A numeric probability in [0, 1] and its calibration ID, or ``None``
+        when the pair is absent or invalid.
+    """
     value = observation.get("calibrated_ai_probability")
     cal_id = observation.get(calibration_key)
     if (
@@ -33,7 +42,15 @@ def _calibrated_value(
 
 
 def _calibrated_display(consensus: dict[str, Any]) -> tuple[str, str]:
-    """Format the ensemble probability and its calibration identity."""
+    """Format an ensemble probability and its calibration identity.
+
+    Args:
+        consensus: Consensus fields from a forensic bundle.
+
+    Returns:
+        Percentage text rounded to one decimal place and the calibration ID.
+        Both labels read ``Not calibrated`` when a displayable pair is absent.
+    """
     calibrated = _calibrated_value(consensus, "ensemble_calibration_id")
     if calibrated:
         value, cal_id = calibrated
@@ -41,7 +58,35 @@ def _calibrated_display(consensus: dict[str, Any]) -> tuple[str, str]:
     return "Not calibrated", "Not calibrated"
 
 
+def _native_score_bounds(observation: dict[str, Any]) -> tuple[int | float, int | float] | None:
+    """Read the declared native score bounds for a report view.
+
+    Args:
+        observation: Detector observation containing optional score metadata.
+
+    Returns:
+        The two numeric bounds in declared order, or ``None`` when absent
+        or malformed.
+    """
+    declared_range = observation.get("score_range")
+    if (
+        isinstance(declared_range, (list, tuple))
+        and len(declared_range) == 2
+        and all(type(value) in (int, float) for value in declared_range)
+    ):
+        return declared_range[0], declared_range[1]
+    return None
+
+
 def _native_score_details(observation: dict[str, Any]) -> str:
+    """Describe the meaning and scale of a detector's native score.
+
+    Args:
+        observation: Detector observation with optional score metadata.
+
+    Returns:
+        HTML annotations for available semantics, direction, and declared bounds.
+    """
     semantics = observation.get("score_semantics")
     direction = {
         "higher_means_ai": "Higher scores indicate more AI-like patterns",
@@ -49,19 +94,23 @@ def _native_score_details(observation: dict[str, Any]) -> str:
         "unknown": "Score direction unknown",
         "not_applicable": "Score direction unavailable",
     }.get(str(observation.get("native_score_direction", "")))
-    declared_range = observation.get("score_range")
     details = [semantics, direction]
-    if (
-        isinstance(declared_range, (list, tuple))
-        and len(declared_range) == 2
-        and all(type(value) in (int, float) for value in declared_range)
-    ):
-        minimum, maximum = declared_range
+    if bounds := _native_score_bounds(observation):
+        minimum, maximum = bounds
         details.append(f"Declared range {minimum} to {maximum}")
     return "".join(f"<small>{_escape(detail)}</small>" for detail in details if detail)
 
 
 def _text_items(data: dict[str, Any], field: str) -> list[str]:
+    """Select the text entries in a report field.
+
+    Args:
+        data: Mapping containing the field.
+        field: Field holding a list of text items.
+
+    Returns:
+        Nonempty strings in their original order, or an empty list.
+    """
     values = data.get(field)
     if not isinstance(values, list):
         return []
@@ -69,6 +118,14 @@ def _text_items(data: dict[str, Any], field: str) -> list[str]:
 
 
 def _trust_dimension_explanation(dimension: dict[str, Any]) -> str:
+    """Render context for a Trust Map dimension.
+
+    Args:
+        dimension: One dimension with reason and optional evidence and limitations.
+
+    Returns:
+        An HTML fragment with the available context.
+    """
     notes = []
     for field, label in (("evidence_refs", "Evidence references"), ("limitations", "Limitations")):
         items = []
@@ -86,7 +143,18 @@ def _trust_dimension_explanation(dimension: dict[str, Any]) -> str:
 
 
 def load_saved_bundle(path: Path) -> dict[str, Any]:
-    """Load the fields needed to render a saved forensic bundle."""
+    """Read a saved forensic bundle for rendering.
+
+    Args:
+        path: Path to the UTF-8 bundle JSON.
+
+    Returns:
+        The bundle mapping after checking its schema pair and the rendered fields.
+
+    Raises:
+        OSError: The saved bundle could not be read.
+        ValueError: JSON, schema identifiers, or rendered fields are invalid.
+    """
     from .probe_metrics import strict_json_loads
     from .schema import validate_bundle_trust_map_pair
 
@@ -124,7 +192,15 @@ def load_saved_bundle(path: Path) -> dict[str, Any]:
 
 
 def render_html_report(data: dict[str, Any]) -> str:
-    """Render a standalone HTML view of a forensic bundle."""
+    """Render a standalone HTML view of a forensic bundle.
+
+    Args:
+        data: Bundle mapping from the report builder or the saved bundle loader.
+
+    Returns:
+        An HTML document with consensus, detector observations, Trust Map,
+        limitations, and report provenance.
+    """
     generated_at = data.get("generated_at_utc") or "N/A"
     consensus = data.get("consensus", {})
     verdict = consensus.get("verdict", "unknown")

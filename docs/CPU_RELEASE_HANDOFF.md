@@ -33,6 +33,11 @@ of deferred release verification.
 
 ## Current CPU result and next implementation steps
 
+The December 3 dataset cache revision passed 7,689 CPU tests and 8,703
+subtests with five Windows or optional-tool skips. The 24 consecutive
+batches covered all 7,694 collected items across 251 files.
+[Verified cache reader revision](https://github.com/strmt7/TextForensics/commit/a69c9a613675f66a2263655250e6dd6937d8474c)
+
 The December 3 model card revision passed 7,688 CPU tests and 8,703
 subtests with five Windows or optional-tool skips. Its 24 consecutive
 batches covered all 7,693 collected items across 251 files. One earlier
@@ -70,9 +75,9 @@ the cache, probe, diagnostics, and live health scenarios.
 
 The installed retry checkpoint reproduced all four OpAI-Bench assessments
 byte for byte. Each retained `criteria_not_met`. The hosted CI and mutation
-workflows for the later analyzer contracts revision were queued at the
+workflows for the later live health revision were queued at the
 latest check.
-[Hosted CI](https://github.com/strmt7/TextForensics/actions/runs/47199878547) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47199878707)
+[Hosted CI](https://github.com/strmt7/TextForensics/actions/runs/47201725807) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47201725760)
 
 The formatting follow-up passed all 33 claims and regenerated the report
 card byte for byte. Every installed package from the later CPU checkpoint
@@ -257,8 +262,9 @@ detector results, its median was 1.900 ms before and 0.761 ms after. Full
 reports took 1.928 ms before and 4.828 ms after with the copies. Paired
 results had the same state, score and report data. The focused suites
 passed 324 tests and 8,121 subtests. All 299 observatory mutation entries
-retained their live operators.
-[Live health interface](OBSERVATORY.md#monitor-live-detector-health)
+retained their live operators. Wheel and source installs on CPython
+3.15.2 reproduced the callback isolation and saved-report replay.
+[Live health interface](OBSERVATORY.md#monitor-live-detector-health) · [Installed health revision](https://github.com/strmt7/TextForensics/commit/9455a631701930333de24abe74de5df0cc8577c6)
 
 ### Registry publication
 
@@ -345,6 +351,18 @@ served the documented routes over loopback. Both passed history with
 retention enabled and disabled, comparison, and JSON, CSV and HTML export.
 [Workspace HTTP routes](INSTALLATION.md#browser-workspace-http-routes) · [Workspace code revision](https://github.com/strmt7/TextForensics/commit/877677e8c5ade484a5be8e402fc45ba8f11dbd67)
 
+### Native score metadata in CSV downloads
+
+CSV downloads now retain a detector's declared native score direction
+and lower and upper bounds. The CSV regression reproduced the missing
+fields on a detector with a negative lower bound and a scale whose lower
+values appear more AI-like. The HTML view already showed those fields.
+Both views now read the bounds in the same way. The observations retain
+their separate calibration values and identities. The focused workspace,
+report and mutation suites passed 217 tests and 8,127 subtests. The 116
+workspace mutation entries retain the same operators and source text.
+[Workspace download behavior](INSTALLATION.md#using-the-browser-workspace)
+
 ### Unicode text in cached JSON Lines
 
 The dataset cache, frozen probe corpus, holdback reader, and corpus
@@ -381,6 +399,7 @@ Python-traced allocation fell from 50.415 MiB to 34.984 MiB. The regression
 also covers an earlier cache with CRLF, a Unicode blank line and no final
 newline. The focused dataset, probe, and mutation suites passed 225 tests
 and 8,144 subtests, and all 90 dataset mutation entries were checked again.
+Clean wheel and source installations retained exact Unicode bytes and digests.
 
 ### Recover interrupted sample fetches
 
@@ -2202,7 +2221,7 @@ suite passed 118 tests and 8,171 subtests before the exact full run.
 
 The read-only claims gate passed all 33 claims and regenerated the evidence
 report card byte for byte. The checked-in registry passed validation.
-The active Markdown audit checked 361 local links and headings. The
+The active Markdown audit checked 362 local links and headings. The
 command parser accepted 88 shell examples across 22 active pages.
 The case guide uses a quoted variable for the expected ZIP digest.
 The emergency-stop operator example references an obsolete import and
@@ -2216,7 +2235,7 @@ compile warnings came from test fixtures that deliberately compare string
 identity. This pass records syntax and inventory coverage.
 [Census revision](https://github.com/strmt7/TextForensics/commit/a69c9a613675f66a2263655250e6dd6937d8474c)
 
-The documentation work covers 511 function contracts across the recorded
+The documentation work covers 520 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
 verification remain pending. The wider inventory counted 958 public-named

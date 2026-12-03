@@ -210,6 +210,8 @@ non-loopback guard applies: `--host 0.0.0.0` without
    charts appear when the result contains calibrated estimates.
 3. Use **Download JSON**, **CSV**, or **HTML** to save the current result.
    Downloads come from the same server report shown in the workspace.
+   The HTML and CSV views include the detector's declared native score
+   direction and bounds when available. CSV includes those as field rows.
 4. Open an earlier result under **Analysis history**. **This tab** keeps
    the latest 20 results until the page closes or reloads. Opening a tab
    result restores its submitted text and declarations. **Server** opens
