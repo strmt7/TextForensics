@@ -181,7 +181,7 @@ __all__ = [
 ]
 
 PROBE_RUN_SCHEMA = "textforensics.probe-run/v1"
-
+RUN_HISTORY_GLOB = "run-*.json"
 # ---------------------------------------------------------------------------
 # Pre-registered thresholds (research §7.5/§7.6). These are design choices
 # recorded in every run manifest; changing one is a deliberate, documented
@@ -2650,7 +2650,7 @@ def load_run_history(directory: str | Path) -> list[dict[str, Any]]:
     target_dir = Path(directory)
     if not target_dir.is_dir():
         return []
-    runs = [load_run(path) for path in sorted(target_dir.glob("run-*.json"))]
+    runs = [load_run(path) for path in sorted(target_dir.glob(RUN_HISTORY_GLOB))]
     _check_unique_run_ids(runs)
     runs.sort(key=_run_at_sort_key)
     return runs

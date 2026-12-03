@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from importlib.resources import files
 from pathlib import Path
 from unittest.mock import patch
 
@@ -89,6 +90,32 @@ class CliTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         self.assertIn("diagnostic_reliability", payload)
         self.assertIn("confidence_semantics", payload)
+
+    def test_drift_reports_refuse_to_replace_corpus_or_snapshots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            corpus = root / "corpus.json"
+            samples = files("textforensics").joinpath("data", "drift_corpus.json").read_bytes()
+            corpus.write_bytes(samples)
+            baseline, current = root / "baseline.json", root / "current.json"
+            for path in (baseline, current):
+                result = self.run_cli("drift", "snapshot", "--corpus", str(corpus), "-o", str(path))
+                self.assertEqual(result.returncode, EXIT_OK, result.stderr)
+            originals = {path: path.read_bytes() for path in (corpus, baseline, current)}
+            cases = [(["snapshot"], corpus)] + [
+                ([command, str(baseline), str(current)], destination)
+                for command in ("compare", "report")
+                for destination in originals
+            ]
+            for command, destination in cases:
+                with self.subTest(command=command, destination=destination):
+                    result = self.run_cli(
+                        "drift", *command, "--corpus", str(corpus), "-o", str(destination)
+                    )
+                    self.assertEqual(result.returncode, EXIT_ERROR, result.stderr)
+                    self.assertIn("output path distinct from the input file", result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual({path: path.read_bytes() for path in originals}, originals)
 
     def test_analysis_outputs_refuse_to_replace_input_files(self):
         with tempfile.TemporaryDirectory() as tmp:

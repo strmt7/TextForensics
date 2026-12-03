@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import sys
 import types
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -159,6 +160,18 @@ def _registry_file(tmp_path: Path, detector_id: str = BUILTIN_ID) -> Path:
     return path
 
 
+def test_drift_snapshot_protects_the_default_corpus(tmp_path, monkeypatch):
+    original = files("textforensics").joinpath("data", "drift_corpus.json").read_bytes()
+    corpus = tmp_path / "data" / "drift_corpus.json"
+    corpus.parent.mkdir()
+    corpus.write_bytes(original)
+    monkeypatch.setattr("textforensics.cli.files", lambda package: tmp_path)
+
+    with pytest.raises(ValueError, match="Choose a drift output path distinct from the input file"):
+        _cli(["drift", "snapshot", "--output", str(corpus)])
+    assert corpus.read_bytes() == original
+
+
 def test_drift_run_without_corpus_module_exits_2(tmp_path, monkeypatch, capsys):
     manifest, manifest_path, texts_path, holdback_path = _write_fixture_files(tmp_path)
     # Block the import: a None entry in sys.modules makes `import`
@@ -228,6 +241,76 @@ def test_drift_run_full_succeeds(tmp_path, fake_modules, capsys):
     captured = capsys.readouterr()
     assert "baseline: no" in captured.out
     assert "longitudinal: 0 consecutive clean full run(s)" in captured.out
+
+
+def test_drift_run_protects_inputs_and_history_before_scoring(
+    tmp_path, fake_modules, monkeypatch, capsys
+):
+    from textforensics.cli import main
+
+    _, manifest, texts, holdback = _write_fixture_files(tmp_path)
+    registry = _registry_file(tmp_path)
+    history = tmp_path / "runs"
+    destination = tmp_path / "run-export.json"
+    base = [
+        "drift",
+        "run",
+        "--manifest",
+        str(manifest),
+        "--texts",
+        str(texts),
+        "--holdback",
+        str(holdback),
+        "--registry",
+        str(registry),
+        "--runs-dir",
+        str(history),
+    ]
+    assert _cli([*base, "-o", str(destination)]) == 0
+    (saved,) = history.glob("run-*.json")
+    assert destination.read_bytes() == saved.read_bytes()
+    assert _cli([*base, "--dry-run", "-o", str(history / "summary.json")]) == 0
+    capsys.readouterr()
+    protected = {path: path.read_bytes() for path in (manifest, texts, holdback, registry, saved)}
+    reserved = history / "run-duplicate.json"
+
+    def unexpected_run(**options):
+        pytest.fail("A rejected destination must stop the run before scoring.")
+
+    monkeypatch.setattr("textforensics.probe_runs.perform_probe_run", unexpected_run)
+    for path in (*protected, reserved):
+        monkeypatch.setattr(sys, "argv", ["textforensics", *base, "--dry-run", "-o", str(path)])
+        assert main() == 3
+        captured = capsys.readouterr()
+        assert "output path" in captured.err
+        assert not captured.out
+        assert {file: file.read_bytes() for file in protected} == protected
+    assert not reserved.exists()
+    assert list(history.glob("run-*.json")) == [saved]
+
+
+def test_drift_run_history_protects_symlinks_in_both_directions(tmp_path):
+    from textforensics.cli import _check_drift_history_output
+
+    history = tmp_path / "runs"
+    history.mkdir()
+    outside = tmp_path / "export.json"
+    outside.write_bytes(b"outside history")
+    saved = history / "run-existing.json"
+    saved.write_bytes(b"existing history")
+    alias = tmp_path / "alias.json"
+    stored_alias = history / "run-linked.json"
+    try:
+        alias.symlink_to(saved)
+        stored_alias.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("This environment cannot create file symlinks.")
+    for source in (alias, stored_alias, outside):
+        with pytest.raises(ValueError, match="run-history manifest namespace"):
+            _check_drift_history_output(str(source), str(history))
+    _check_drift_history_output(str(history / "export.json"), str(history))
+    assert saved.read_bytes() == b"existing history"
+    assert outside.read_bytes() == b"outside history"
 
 
 def test_drift_run_unknown_detector_exits_3(tmp_path, fake_modules, capsys):

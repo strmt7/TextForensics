@@ -1866,12 +1866,28 @@ def _render_saved_report(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _drift_observatory(corpus_path: str | None) -> DriftObservatory:
+def _drift_observatory(corpus_path: str | None, *, output: str | None = None) -> DriftObservatory:
     if corpus_path is not None:
+        _check_output_path(output, corpus_path, label="drift")
         return DriftObservatory(corpus_path=corpus_path)
     resource = files("textforensics").joinpath("data", "drift_corpus.json")
     with as_file(resource) as packaged_path:
+        _check_output_path(output, packaged_path, label="drift")
         return DriftObservatory(corpus_path=packaged_path)
+
+
+def _check_drift_history_output(output: str, runs_dir: str) -> None:
+    from .probe_runs import RUN_HISTORY_GLOB
+
+    history = Path(runs_dir).resolve()
+    requested = Path(output)
+    destination = requested.resolve()
+    if (
+        (requested.parent.resolve() == history and requested.match(RUN_HISTORY_GLOB))
+        or (destination.parent == history and destination.match(RUN_HISTORY_GLOB))
+        or any(path.resolve() == destination for path in history.glob(RUN_HISTORY_GLOB))
+    ):
+        raise ValueError("Choose a drift output path outside the run-history manifest namespace.")
 
 
 def _drift_run(args: argparse.Namespace) -> int:
@@ -1896,6 +1912,11 @@ def _drift_run(args: argparse.Namespace) -> int:
         )
         return EXIT_INCOMPLETE
 
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")
+    _check_output_path(
+        args.output, args.manifest, args.texts, args.holdback, registry_path, label="drift"
+    )
     manifest_path = Path(args.manifest)
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes.decode("utf-8"))
@@ -1916,6 +1937,10 @@ def _drift_run(args: argparse.Namespace) -> int:
         summarize_longitudinal,
     )
 
+    runs_dir = args.runs_dir or str(default_probe_runs_dir(corpus_version=parsed.version))
+    if args.output:
+        _check_drift_history_output(args.output, runs_dir)
+
     registry = discover_detector_registry()
     detector = registry.detectors.get(args.detector_id)
     if detector is None:
@@ -1933,9 +1958,6 @@ def _drift_run(args: argparse.Namespace) -> int:
         )
         return EXIT_ERROR
 
-    repo_root = Path(__file__).resolve().parent.parent.parent
-    registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")
-    runs_dir = args.runs_dir or str(default_probe_runs_dir(corpus_version=parsed.version))
     run = perform_probe_run(
         manifest=manifest,
         texts=probe_corpus.load_corpus_texts(Path(args.texts)),
@@ -2079,6 +2101,36 @@ def _drift_status(args: argparse.Namespace) -> int:
         print(f"Active watch from run {summary['watch']['run_id']}.", file=sys.stderr)
     if demotions:
         print(f"Active U3 demotions: {len(demotions)} record(s) stale.", file=sys.stderr)
+    return EXIT_OK
+
+
+def _run_drift(args: argparse.Namespace) -> int:
+    if args.drift_command == "snapshot":
+        observatory = _drift_observatory(args.corpus, output=args.output)
+        snapshot = observatory.take_snapshot(
+            allow_remote=bool(args.allow_remote),
+            snapshot_id=args.snapshot_id,
+            label=args.label,
+        )
+        _write_json(args.output, snapshot)
+    elif args.drift_command == "run":
+        return _drift_run(args)
+    elif args.drift_command == "status":
+        return _drift_status(args)
+    else:
+        _check_output_path(args.output, args.baseline, args.current, label="drift")
+        observatory = _drift_observatory(args.corpus, output=args.output)
+        baseline = DriftObservatory.read_snapshot_file(args.baseline)
+        current = DriftObservatory.read_snapshot_file(args.current)
+        report = observatory.compare_snapshots(baseline, current)
+        if args.drift_command == "report" and args.rich:
+            from .rich_output import print_drift_report
+
+            _write_rich_or_json(args.output, report, lambda: print_drift_report(report))
+        else:
+            _write_json(args.output, report)
+        if report["overall"]["status"] in DRIFT_INCOMPLETE_STATES:
+            return EXIT_INCOMPLETE
     return EXIT_OK
 
 
@@ -2629,31 +2681,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         serve_api(active)
 
     elif args.command == "drift":
-        if args.drift_command == "snapshot":
-            observatory = _drift_observatory(args.corpus)
-            snapshot = observatory.take_snapshot(
-                allow_remote=bool(args.allow_remote),
-                snapshot_id=args.snapshot_id,
-                label=args.label,
-            )
-            _write_json(args.output, snapshot)
-        elif args.drift_command == "run":
-            return _drift_run(args)
-        elif args.drift_command == "status":
-            return _drift_status(args)
-        else:
-            observatory = _drift_observatory(args.corpus)
-            baseline = DriftObservatory.read_snapshot_file(args.baseline)
-            current = DriftObservatory.read_snapshot_file(args.current)
-            report = observatory.compare_snapshots(baseline, current)
-            if args.drift_command == "report" and args.rich:
-                from .rich_output import print_drift_report
-
-                _write_rich_or_json(args.output, report, lambda: print_drift_report(report))
-            else:
-                _write_json(args.output, report)
-            if report["overall"]["status"] in DRIFT_INCOMPLETE_STATES:
-                return EXIT_INCOMPLETE
+        return _run_drift(args)
 
     elif args.command == "capability":
         return _run_capability(args)
