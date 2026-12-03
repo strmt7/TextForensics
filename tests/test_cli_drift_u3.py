@@ -448,3 +448,51 @@ def test_drift_status_shows_demotions(tmp_path, fake_modules, monkeypatch, capsy
     assert len(payload["demotions"]) == 1
     assert payload["demotions"][0]["effective_status"] == "stale"
     assert "Active U3 demotions: 1 record(s) stale." in captured.err
+
+
+def test_drift_status_uses_instants_across_corpora_and_can_reproduce_a_prior_snapshot(
+    tmp_path, monkeypatch, capsys
+):
+    from tests.test_probe_runs import _manifest
+    from textforensics import probe_runs
+
+    monkeypatch.setattr(
+        probe_runs, "default_probe_runs_dir", lambda *, corpus_version: tmp_path / corpus_version
+    )
+    early, late = "2026-11-07T00:00:00Z", "2026-11-07T00:00:00.000001+00:00"
+    for i, instant in enumerate((early, late)):
+        directory = tmp_path / f"{i + 1}.0.0"
+        probe_runs.save_run(
+            _manifest(
+                run_id=str(i) * 32,
+                run_at_utc=instant,
+                detector_id=BUILTIN_ID,
+                detector_version=f"v{i + 1}",
+                corpus_fingerprint=str(i) * 64,
+                metrics={"detector_id": BUILTIN_ID},
+            ),
+            directory,
+        )
+    command = [
+        "drift",
+        "status",
+        "--detector-id",
+        BUILTIN_ID,
+        "--registry",
+        str(tmp_path / "absent.json"),
+    ]
+    assert _cli(command) == 0
+    active = json.loads(capsys.readouterr().out)
+    assert active["detector_version"] == "v2"
+    assert active["corpus_fingerprint"] == "1" * 64
+    assert active["last_run_at_utc"] == late
+    assert _cli([*command, "--as-of", early]) == 0
+    archived = json.loads(capsys.readouterr().out)
+    assert archived["detector_version"] == "v1"
+    assert archived["corpus_fingerprint"] == "0" * 64
+    assert archived["last_run_at_utc"] == early
+    assert archived["assessed_at_utc"] == "2026-11-07T00:00:00+00:00"
+    assert _cli([*command, "--as-of", "2026-11-06T23:59:59.999999Z"]) == 0
+    empty = json.loads(capsys.readouterr().out)
+    assert empty["status"] == "no_runs"
+    assert empty["assessed_at_utc"] == "2026-11-06T23:59:59.999999+00:00"

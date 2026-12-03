@@ -1015,7 +1015,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "fb049dd8bc1a8b7216de52d127bc030aad3844aaa2c3fdaa28c9de9d215a3843",
+            "b44dee88bc95440b218e9121a93f9c01bb40e9fcfd79ab457131d85478a2013f",
         ),
         "textforensics.consensus": (
             28,
@@ -1750,7 +1750,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 95,
                 100,
                 105,
-                115,
+                118,
                 130,
                 192,
                 193,

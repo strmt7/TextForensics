@@ -188,7 +188,16 @@ textforensics drift run --manifest ... --texts ... --holdback ... --fail-on-tier
 textforensics drift status --detector-id textforensics/builtin-heuristic
 textforensics drift status --detector-id textforensics/builtin-heuristic \
   --detector-version 0.1.0 --runs-dir ~/.cache/textforensics/probe-runs/1.0.0
+textforensics drift status --detector-id textforensics/builtin-heuristic \
+  --as-of 2026-11-07T00:00:00Z > probe-summary.json
 ```
+
+`drift status` selects the most recent corpus and detector version by UTC
+instant, including when it reads several corpus directories. Use `--as-of`
+when preparing the probe summary for a historical assessment. The command
+includes runs with timestamps at or before that UTC instant and records
+the assessment time in the output. For historical registry demotions,
+supply the registry saved at that time through `--registry`.
 
 Exit codes for `drift run`: 0 the run completed (a Tier-1
 demotion is an expected outcome, not a failure); 1 with

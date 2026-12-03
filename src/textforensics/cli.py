@@ -1226,6 +1226,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     drift_status.add_argument("--detector-id", required=True, help="Detector ID.")
     drift_status.add_argument(
+        "--as-of",
+        metavar="UTC_TIMESTAMP",
+        help="Include only probe runs timestamped on or before this UTC instant.",
+    )
+    drift_status.add_argument(
         "--detector-version",
         help="Detector version (default: the latest run's version for the detector).",
     )
@@ -1933,6 +1938,8 @@ def _drift_status(args: argparse.Namespace) -> int:
     from datetime import UTC, datetime
 
     from .probe_runs import (
+        _parse_run_at_utc,
+        _run_at_sort_key,
         default_probe_runs_dir,
         has_u3_demotion,
         load_run_history,
@@ -1952,10 +1959,18 @@ def _drift_status(args: argparse.Namespace) -> int:
             for version_dir in sorted(cache_root.iterdir()):
                 if version_dir.is_dir():
                     history.extend(load_run_history(version_dir))
-            history.sort(key=lambda r: str(r.get("run_at_utc", "")))
-    detector_runs = [r for r in history if r.get("detector_id") == args.detector_id]
+    as_of = _parse_run_at_utc(args.as_of) if args.as_of is not None else None
+    detector_runs = [
+        run
+        for run in history
+        if run.get("detector_id") == args.detector_id
+        and (as_of is None or _run_at_sort_key(run) <= as_of)
+    ]
+    detector_runs.sort(key=_run_at_sort_key)
+    assessment = {"assessed_at_utc": as_of.isoformat()} if as_of is not None else {}
     if not detector_runs:
         payload = {
+            **assessment,
             "detector_id": args.detector_id,
             "status": "no_runs",
             "consecutive_clean_full_runs": 0,
@@ -1970,7 +1985,7 @@ def _drift_status(args: argparse.Namespace) -> int:
     detector_version = args.detector_version or str(detector_runs[-1].get("detector_version"))
     corpus_fingerprint = str(detector_runs[-1].get("corpus_fingerprint"))
     summary = summarize_longitudinal(
-        history,
+        detector_runs,
         detector_id=args.detector_id,
         detector_version=detector_version,
         corpus_fingerprint=corpus_fingerprint,
@@ -1980,7 +1995,7 @@ def _drift_status(args: argparse.Namespace) -> int:
     registry_path = args.registry or str(repo_root / "docs" / "validation" / "registry.json")
     if Path(registry_path).exists():
         registry = ValidationRegistry.load(registry_path)
-        now = datetime.now(UTC)
+        now = as_of if as_of is not None else datetime.now(UTC)
         for record in registry.records:
             if record.detector_id != args.detector_id:
                 continue
@@ -1994,7 +2009,7 @@ def _drift_status(args: argparse.Namespace) -> int:
                         ),
                     }
                 )
-    payload = {**summary, "status": "ok", "demotions": demotions}
+    payload = {**summary, **assessment, "status": "ok", "demotions": demotions}
     _write_json(None, payload)
     # Human summary goes to stderr so stdout stays pure JSON.
     print(

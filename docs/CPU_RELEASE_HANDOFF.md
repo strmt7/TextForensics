@@ -100,6 +100,14 @@ tests replay those cases from the CLI with the same configuration. The
 service loads the caller's registry and probe summary during startup.
 [Service configuration](OPERATIONS.md#configuring-evidence-for-a-service)
 
+`drift status` now compares the UTC timestamps when selecting an active
+corpus across cache directories. The previous lexical sort could choose an
+older whole-second timestamp over a later fractional timestamp. The new
+`--as-of` switch produces a snapshot at a historical UTC instant for an
+archived case. The regression test crosses a corpus and version change
+separated by one microsecond.
+[Probe summary commands](OBSERVATORY.md#cli-reference)
+
 1. Keep each source's revisions together when preparing new evidence.
    Export binary examples with `NormalizedRow.to_benchmark_row()`. RAID
    and OpAI-Bench caches carry the upstream parent in their metadata.

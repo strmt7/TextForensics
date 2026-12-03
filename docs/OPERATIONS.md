@@ -147,7 +147,8 @@ based on the U1 validation records. When multiple configured detectors can
 run, select the one to assess with `--validation-detector ID`. The report
 still records all detector outcomes. Include a matching probe summary
 with `--longitudinal-evidence` when it is available for the assessment
-instant. A deterministic export can set `--evidence-as-of` to preserve
+instant. Generate a historical summary with `textforensics drift status
+--as-of` at the same UTC instant. A deterministic export can set `--evidence-as-of` to preserve
 that instant independently of the case's fixed display timestamp.
 
 ```bash
