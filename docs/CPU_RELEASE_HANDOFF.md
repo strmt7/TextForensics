@@ -44,6 +44,62 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### V2 threshold artifact schemas
+
+The schema catalog exposes `threshold-selection` and `evaluation-result`
+for written v2 artifacts. Use `schema show` to export either schema and
+install the optional `jsonschema` dependency to validate a record.
+
+```bash
+textforensics schema validate selection.json --type threshold-selection
+textforensics schema validate evaluation.json --type evaluation-result
+```
+
+The catalog checks field types, operating-point rules, and complete
+held-out metadata. Diagnostic results may record an empty fit
+fingerprint. A rate with no denominator is represented by `null`.
+The verifier checks digests, count arithmetic, and replay. It also reads
+archived v1 results.
+[Calibration schema guide](CALIBRATION.md#44-schema-catalog) · [Schema implementation](https://github.com/strmt7/TextForensics/commit/6d411a2e75fbee011a9e9b57b583667f193aa6ba)
+
+The exact implementation passed 8,022 tests and 8,744 subtests in 24 CPU
+batches. It collected 8,027 tests across 255 files, with five expected skips.
+
+Clean Linux wheels on CPython 3.11–3.15 and a source install on 3.15
+listed all 24 schemas, validated the two v2 formats, and verified legacy
+threshold records. The wheel and source archives were reproducible
+at the default epoch and at epoch zero. The two new packaged schemas
+matched source byte for byte. All 22 existing schema files matched
+the preceding build and all 33 claims passed.
+
+Ajv 8.20.0 in strict mode, with format checking disabled, agreed with
+the Python validator on 20 v2 records. Each of seven deliberately
+introduced faults failed a corresponding test. The source census compiled
+413 Python files and 288,287 lines. The argument documentation test
+matched 597 sections to their signatures.
+
+A local reference-container check exhausted scratch space during the
+first CPU run. After reclaiming the disposable download cache and
+byte-identical scratch build copies, the interrupted batch was rerun on
+the same revision. The successful first batch and both attempt logs were
+retained.
+
+#### Verify threshold artifacts in the installed container
+
+1. Allow space for both the image build and the local runtime's filesystem
+   copy. Use the existing reproducibility command's container context to
+   stage the verified wheel and committed build inputs.
+   [Docker VFS storage](https://docs.docker.com/engine/storage/drivers/vfs-driver/)
+2. Run `schema list`, `schema show`, threshold selection, held-out
+   evaluation, and linked replay in the installed image with the same
+   synthetic fixtures used for wheel qualification. Record the image
+   revision and the reported artifact identities.
+3. Check how the image supplies optional validation dependencies.
+   Exercise `schema validate` in the installed profile that includes
+   `jsonschema`. Document the supported container commands and keep
+   the fixture, archive, and results linked to the exact build.
+   [Container installation](INSTALLATION.md#docker) · [Threshold workflow](OPERATIONS.md#32-calibration-replay)
+
 ### CLI threshold evaluation from a saved selection
 
 Use `select-threshold --result-version 2` to save the fitted cutoff.
@@ -77,21 +133,6 @@ target FPRs on mixed and single-class inputs. Each of seven deliberately
 introduced faults failed a corresponding test.
 The source census compiled 413 Python files and 288,175 lines. The
 argument documentation test matched 597 sections to their signatures.
-
-#### Publish schemas for v2 threshold artifacts
-
-1. Inventory required fields from both v2 serializers and compare them
-   with the independent verifier. Cover selection policy and counts,
-   evaluation modes, explicit denominators, and undefined rates.
-2. Register versioned schemas with the existing schema catalog and expose
-   them through `schema show` and `schema validate`. Keep digest,
-   arithmetic, score replay, and cross-artifact checks in the existing
-   verifier.
-3. Check both document shapes from the CLI, including an evaluation with
-   zero human rows and a diagnostic result. Exercise malformed counts and
-   incompatible operating points. Confirm the packaged schemas agree with
-   source and prior readers still verify archived v1 results.
-   [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/) · [Evaluation artifact](CALIBRATION.md#42-evaluation-result)
 
 ### Fit selection and held-out replay
 
