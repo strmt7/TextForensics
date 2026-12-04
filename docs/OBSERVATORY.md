@@ -137,8 +137,9 @@ results for qualification.
 With `jsonschema` installed, use the packaged v1 schema to check the
 structure of saved diagnostics. It checks the slice status and
 measurement fields, the exact or sampled seed convention, and the
-paired run-file digests when present. The comparison itself checks
-corpus linkage and computes the measurements.
+paired run-file digests when present. The validator also rejects
+nonfinite measurements. The comparison itself checks corpus linkage
+and computes the measurements.
 
 ```sh
 textforensics schema validate --type paired-probe-diagnostic paired-diagnostic.json

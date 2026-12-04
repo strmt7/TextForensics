@@ -51,6 +51,7 @@ try:
 except ImportError:
     jsonschema = None  # type: ignore[assignment]
 
+from .probe_metrics import reject_nonfinite_value
 from .trust import TRUST_DIMENSIONS, TRUST_STATES, TRUST_STATES_V3
 
 # The single declared Trust Map dimension set (C10/C23).  Aliased from
@@ -410,6 +411,7 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
 
     The same operation checks nested evidence records in a validation
     registry and ordered source ranges in a sentence-boundary map.
+    Paired probe diagnostics also require finite measurements.
 
     Args:
         bundle: The dictionary to validate.
@@ -439,6 +441,11 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
                 errors.append(f"spans.{index}: expected an ordered non-overlapping source range.")
             else:
                 previous_end = end
+    elif schema_name == "paired-probe-diagnostic" and not errors:
+        try:
+            reject_nonfinite_value(bundle)
+        except ValueError as exc:
+            errors.append(str(exc))
     return errors
 
 

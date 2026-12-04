@@ -173,6 +173,8 @@ def test_saved_comparison_rejects_foreign_scores_and_duplicate_slices(saved_pair
         (("slices", "human-short", "p_value_holm_adjusted"), 0.5),
         (("slices", "human-native", "paired_ks", "seed"), 1),
         (("slices", "human-native", "paired_scores_sha256"), "d" * 64 + "\n"),
+        (("slices", "human-native", "paired_ks", "p_value"), float("nan")),
+        (("slices", "human-native", "score_range"), [0, float("inf")]),
     ],
 )
 def test_saved_comparison_schema_rejects_inconsistent_report(saved_pair, path, value):
@@ -185,6 +187,21 @@ def test_saved_comparison_schema_rejects_inconsistent_report(saved_pair, path, v
         parent = parent[key]
     parent[path[-1]] = value
     assert validate(result, "paired-probe-diagnostic")
+
+
+def test_saved_comparison_schema_cli_rejects_numeric_overflow(saved_pair, tmp_path, capsys):
+    _, manifest, digest, reference, current, _ = saved_pair
+    result = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
+    )
+    encoded = json.dumps(result).replace('"score_range": [0, 1]', '"score_range": [0, 1e400]')
+    path = tmp_path / "overflow.json"
+    path.write_text(encoded, encoding="utf-8")
+    command = ["schema", "validate", "--type", "paired-probe-diagnostic", str(path)]
+    assert _run(build_parser().parse_args(command), Settings()) == EXIT_INCOMPLETE
+    report = json.loads(capsys.readouterr().out)
+    assert report["valid"] is False
+    assert "['slices']['human-native']['score_range'][1]" in report["errors"][0]
 
 
 def test_paired_compare_cli_uses_saved_files_and_retains_previous_output(saved_pair, tmp_path):
