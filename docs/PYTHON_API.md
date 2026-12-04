@@ -912,6 +912,32 @@ omits the final punctuation. To measure segmentation quality, supply
 reference ranges from a labeled evaluation set.
 [Inspecting sentence boundaries](OPERATIONS.md#inspecting-sentence-boundaries)
 
+## Locate mixed-origin evidence in the source
+
+```python
+from hashlib import sha256
+
+from textforensics.mixed_origin import build_mixed_origin_report
+
+text = (
+    "We hauled nets past the rusty gate at dawn before Livia dragged a chair onto the dock "
+    "and dropped her thermos into the river. The boat came back at noon."
+)
+report = build_mixed_origin_report(text, language="en", domain="news")
+assert report["verdict"] == "withheld"
+for segment in report["segments"]:
+    start, end = segment["span"]
+    digest = sha256(text[start:end].encode("utf-8")).hexdigest()
+    assert segment["text_hash"] == f"sha256:{digest}"
+```
+
+The example withholds its verdict because it has no validation coverage.
+For an assessed regime, pass a local `ValidationRegistry` as
+`validation_registry`. Its records are read once, with a single
+assessment time. Use the original Python string to recover each
+half-open character span. The report carries segment scores and hashes.
+[Mixed-origin CLI and source spans](OPERATIONS.md#locating-a-mixed-origin-reports-source-spans)
+
 ## Save a live detector health report
 
 Use a result monitor when the latency, score and error flag describe one

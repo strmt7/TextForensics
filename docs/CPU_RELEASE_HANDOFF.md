@@ -44,6 +44,45 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Mixed-origin coverage across segment lengths
+
+Implementation `a7552b7` evaluates each eligible registry record once
+at a shared UTC assessment time. A short and a long segment can draw
+coverage from different records when the language, domain, and
+inclusive length bounds match each segment. Registry-like Python
+callers can supply an iterator. Python requires an exhausted iterator
+to stay exhausted, so rescanning it for the next length previously
+withheld an otherwise covered verdict.
+[Operations](OPERATIONS.md#locating-a-mixed-origin-reports-source-spans) · [Python iterator contract](https://docs.python.org/3.15/library/stdtypes.html#iterator-types) · [Implementation](https://github.com/strmt7/TextForensics/commit/a7552b7bde4691e617b989d762c9793535ac8c45)
+
+The installed CLI reproduced all six reports from the preceding wheel
+byte for byte on Python 3.11–3.15 and from the source archive on 3.15.
+The Python entry point agreed for both lists and iterators of the
+archived records. The 64-record fixture reduced eligibility checks from
+128 to 64 across two relevant lengths. Another 1,920 generated cases
+matched an independent integer-range reference for directional and
+insufficient segment evidence. The input and registry bytes were
+preserved. Both distributions reproduced at epochs 1704067200 and
+zero, and all 27 packaged schemas matched the preceding wheel. The
+Python guide example passed on all six installations. All 74 runtime
+modules compiled on Python 3.11–3.15. The source census compiled all
+420 tracked Python files and matched the documented arguments of all
+70 parameterized package exports to their signatures.
+[Runnable Python example](PYTHON_API.md#locate-mixed-origin-evidence-in-the-source)
+
+The exact hash-pinned Core run on CPython 3.12.14 passed 8,245 tests and
+8,883 subtests with seven expected skips. Combined coverage reached
+87.90% against the 75% gate. The golden case matched its fixture. All
+6,977 mutation proof IDs were retained, and 72 affected records were
+checked at their live sites. The first full run caught missing operator
+text in five proof descriptions. The corrected descriptions passed the
+focused proof checks and the full rerun.
+
+Published checkpoint `185040b` passed 14 CI jobs, plus the container,
+reproducibility, and mutation workflows. The five hosted Core jobs
+stopped at pre-commit and skipped coverage upload.
+[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47438250438)
+
 ### Configuration changes on matched probes
 
 Implementation `9a1ccb0` records matched-probe changes in provider
@@ -5105,9 +5144,10 @@ of semantics, return ownership, and missing docstrings remains incremental.
 [Saved-run census revision](https://github.com/strmt7/TextForensics/commit/efcdc0089e4ab974446228cab66c8aa9f58686f9)
 
 The documentation work covers 524 function contracts across the recorded
-passes. The package root exports 76 distinct functions. Of the 70 that
-accept parameters, 68 have an explicit `Args` section. Case sealing and
-verification remain pending. The latest inventory counted 1,007 public-named
+passes. The package root exports 76 distinct functions. All 70 that
+accept parameters now have an explicit `Args` section. The four without
+a `Returns` or `Yields` section return `None` and document their
+effects or validation errors. The broader inventory counted 1,007 public-named
 definitions across 69 modules, including constructors and nested helpers,
 with 144 missing docstrings. The diagnostics pass documents another 15
 function and method contracts, including readiness results and storage units.

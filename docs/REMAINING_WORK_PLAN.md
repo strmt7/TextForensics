@@ -17,9 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint records configuration changes on matched probes,
-computes snapshot false-positive changes from matched counts, and
-preserves native ROC cutoffs in drift manifests. The
+The current checkpoint assesses mixed-origin segment coverage in one
+registry pass, records configuration changes on matched probes, and
+computes snapshot false-positive changes from matched counts. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -42,10 +42,21 @@ records the exact commits, package and coverage checks, and hosted results.
 4. Re-run the archived case and portable provenance examples from the
    selected wheel. Check CLI, Python, HTTP and MCP output contracts on
    the supported interfaces and record any runtime or evidence limits
-   in the release notes.
+   in the release notes. Replay mixed-origin inputs with several
+   segment lengths and check both length endpoints and withholding
+   where the eligible records leave a gap.
 5. The owner selects the hardware-dependent detector families, completes
    GPU qualification, and chooses the evidence and version for publication.
    The release checklist records the candidate and publication gates.
+
+Before selecting the candidate, update `save_explanation_report` to
+preserve an existing report when a write fails. A synthetic write error
+left the previous 505-byte JSON report as a 15-byte prefix. Reuse the
+shared output writer for regular files and preserve the current JSON
+format, requested-path behavior, and explicit raw-text option. Verify
+both successful output and a failed write against an existing report
+through the installed Python API.
+[Explanation export](../src/textforensics/explain.py) · [Python example](PYTHON_API.md#review-a-detector-explanation)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 

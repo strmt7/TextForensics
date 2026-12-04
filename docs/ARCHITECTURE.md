@@ -359,6 +359,13 @@ adds the older heuristic diagnostic for migration clients.
 
 ### 1.11 Reviewer diagnostics
 
+The mixed-origin report checks which measured segment lengths have
+eligible validation evidence for the input language and domain. It
+evaluates the registry in one pass at one assessment time. Different
+records can cover different lengths. The report carries its segments
+and coverage flag even when the verdict is withheld.
+[Mixed-origin operations](OPERATIONS.md#locating-a-mixed-origin-reports-source-spans)
+
 `CounterfactualExplainer` repeats a caller-supplied scorer after removing
 each segment. A reviewer can inspect score changes and see which
 perturbations scored, abstained, or failed. The saved report carries segment
