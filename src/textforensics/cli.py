@@ -871,6 +871,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_native_assessment.add_argument("--study-plan", help="Predeclared v1 study plan JSON.")
 
+    prepare_native_plan = sub.add_parser(
+        "prepare-native-study-plan",
+        help="Prepare a native study plan from a held-out split and prespecified targets.",
+    )
+    prepare_native_plan.add_argument("dataset", help="Original labeled evaluation JSONL.")
+    prepare_native_plan.add_argument(
+        "--development-dataset", required=True, help="Original development JSONL."
+    )
+    prepare_native_plan.add_argument("--pair-by", choices=SOURCE_GROUP_FIELDS, required=True)
+    prepare_native_plan.add_argument("--analysis-profile", choices=(CANONICAL_LF,))
+    prepare_native_plan.add_argument("--human-fpr-ceiling", type=float, required=True)
+    prepare_native_plan.add_argument("--minimum-ai-recall", type=float, required=True)
+    prepare_native_plan.add_argument("--minimum-decision-coverage", type=float, required=True)
+    prepare_native_plan.add_argument(
+        "--alpha", type=float, default=0.05, help="Familywise error allowance."
+    )
+    prepare_native_plan.add_argument(
+        "--family-slices", type=int, default=1, help="Prespecified number of slices."
+    )
+    prepare_native_plan.add_argument(
+        "--rerun-native",
+        action="store_true",
+        help="Require built-in detector replay at assessment.",
+    )
+    prepare_native_plan.add_argument("-o", "--output", help="Write the study plan to this path.")
+
     prepare_native_family = sub.add_parser(
         "prepare-native-study-family",
         help="Build a family registration from its prespecified study plan files.",
@@ -2772,6 +2798,24 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
     elif args.command == "assess-native":
         return _run_assess_native(args)
+
+    elif args.command == "prepare-native-study-plan":
+        from .native_study import prepare_native_study_plan
+
+        _check_output_path(args.output, args.dataset, args.development_dataset, label="study plan")
+        plan = prepare_native_study_plan(
+            args.dataset,
+            development_path=args.development_dataset,
+            pair_by=args.pair_by,
+            analysis_profile=args.analysis_profile,
+            human_fpr_ceiling=args.human_fpr_ceiling,
+            minimum_ai_recall=args.minimum_ai_recall,
+            minimum_decision_coverage=args.minimum_decision_coverage,
+            alpha=args.alpha,
+            family_slices=args.family_slices,
+            native_observations="reproduced" if args.rerun_native else "not_checked",
+        )
+        _write_json(args.output, plan)
 
     elif args.command == "prepare-native-study-family":
         from .native_study import prepare_native_study_family

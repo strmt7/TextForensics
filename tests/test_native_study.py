@@ -11,6 +11,8 @@ import pytest
 
 from tests.test_native_assessment import _holdout, _measure, _study_plan
 from tests.test_native_verdict_benchmark import CategoricalFixture
+from textforensics import native_study
+from textforensics.benchmark import DatasetFormatError, benchmark_native_jsonl
 from textforensics.native_assessment import assess_native_operating_point_from_plan
 from textforensics.native_study import (
     NATIVE_STUDY_FAMILY_SCHEMA,
@@ -20,6 +22,7 @@ from textforensics.native_study import (
     check_native_study_family_plans,
     load_registered_native_study_plan,
     prepare_native_study_family,
+    prepare_native_study_plan,
     verify_native_study_family,
 )
 from textforensics.schema import validate
@@ -66,6 +69,149 @@ def _family(*slices):
             for entry in slices
         ],
     }
+
+
+def _prepare_plan(paths, **overrides):
+    development, evaluation = paths
+    return prepare_native_study_plan(
+        evaluation,
+        development_path=development,
+        **{
+            "pair_by": "source_document_id",
+            "human_fpr_ceiling": 0.01,
+            "minimum_ai_recall": 0.5,
+            "minimum_decision_coverage": 0.8,
+            **overrides,
+        },
+    )
+
+
+def test_prepare_slice_plan_verifies_files_without_scoring_and_round_trips(tmp_path, monkeypatch):
+    development, evaluation = paths = _holdout(tmp_path)
+    evaluation.write_bytes(evaluation.read_bytes().replace(b"\n", b"\r\n"))
+    detector = CategoricalFixture()
+    prove = native_study._prove_native_split
+    layout = native_study._native_pair_layout
+    checks = []
+
+    def record_proof(*args, **kwargs):
+        checks.append("split")
+        return prove(*args, **kwargs)
+
+    def record_layout(*args, **kwargs):
+        checks.append("pairs")
+        return layout(*args, **kwargs)
+
+    monkeypatch.setattr(native_study, "_prove_native_split", record_proof)
+    monkeypatch.setattr(native_study, "_native_pair_layout", record_layout)
+    plan = _prepare_plan(paths, detector=detector, analysis_profile="canonical-lf/v1")
+
+    assert checks == ["split", "pairs"]
+    assert detector.inputs == []
+    assert plan["evaluation_sha256"] == _digest(evaluation)
+    assert validate(plan, "native-study-plan") == []
+    benchmark = benchmark_native_jsonl(
+        evaluation, development_path=development, detector=detector, study_plan=plan
+    )
+    assert _study_plan(benchmark) == plan
+    assessment = assess_native_operating_point_from_plan(benchmark, paths, plan)
+    entry = NativeStudySliceInputs(
+        "reference",
+        _write(tmp_path / "plan.json", plan),
+        _write(tmp_path / "assessment.json", assessment),
+        _write(tmp_path / "benchmark.json", benchmark),
+        paths,
+    )
+    registration = _write(
+        tmp_path / "family.json", prepare_native_study_family([(entry.slice_id, entry.study_plan)])
+    )
+    assert verify_native_study_family(registration, [entry])["verified"]
+
+
+def test_prepare_slice_plan_rejects_invalid_policy_before_opening_inputs(tmp_path):
+    with pytest.raises(ValueError, match="alpha must be a number"):
+        _prepare_plan((tmp_path / "missing-dev", tmp_path / "missing-eval"), alpha=0)
+
+
+@pytest.mark.parametrize("issue", ["linked-pairs", "missing-endpoint", "split-overlap"])
+def test_prepare_slice_plan_rejects_invalid_holdout_design(tmp_path, issue):
+    def adjust(rows):
+        if issue == "linked-pairs":
+            rows[0]["document_id"] = rows[2]["document_id"] = "shared source"
+        elif issue == "missing-endpoint":
+            rows.pop()
+
+    development, evaluation = paths = _holdout(tmp_path, change=adjust)
+    messages = {
+        "linked-pairs": "shares a declared source or normalized text",
+        "missing-endpoint": "exactly one human and one AI endpoint",
+        "split-overlap": "Development and evaluation datasets share",
+    }
+    if issue == "split-overlap":
+        development.write_bytes(evaluation.read_bytes().splitlines(keepends=True)[0])
+    detector = CategoricalFixture()
+
+    with pytest.raises(DatasetFormatError, match=messages[issue]):
+        _prepare_plan(paths, detector=detector)
+
+    assert detector.inputs == []
+
+
+def test_prepare_slice_plan_rejects_file_changed_after_split_proof(tmp_path, monkeypatch):
+    development, evaluation = _holdout(tmp_path)
+    prove = native_study._prove_native_split
+
+    def change_after_proof(*args, **kwargs):
+        proof = prove(*args, **kwargs)
+        evaluation.write_bytes(evaluation.read_bytes() + b"\n")
+        return proof
+
+    monkeypatch.setattr(native_study, "_prove_native_split", change_after_proof)
+    with pytest.raises(DatasetFormatError, match="paired evaluation bytes differ"):
+        _prepare_plan((development, evaluation))
+
+
+def test_prepare_slice_plan_cli_writes_a_replayable_plan_and_protects_inputs(tmp_path):
+    development, evaluation = _holdout(tmp_path)
+    output = tmp_path / "plan.json"
+    args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "prepare-native-study-plan",
+        str(evaluation),
+        "--development-dataset",
+        str(development),
+        "--pair-by",
+        "source_document_id",
+        "--human-fpr-ceiling",
+        "0.01",
+        "--minimum-ai-recall",
+        "0.5",
+        "--minimum-decision-coverage",
+        "0.8",
+        "--rerun-native",
+    ]
+    result = subprocess.run([*args, "-o", str(output)], capture_output=True, check=True)
+    assert result.stdout.decode().strip() == str(output)
+    saved = output.read_bytes()
+    plan = json.loads(saved)
+    assert plan["native_observations"] == "reproduced"
+    measured = benchmark_native_jsonl(evaluation, development_path=development, study_plan=plan)
+    assert _study_plan(measured, observations="reproduced") == plan
+
+    original = evaluation.read_bytes()
+    overwrite = subprocess.run([*args, "-o", str(evaluation)], capture_output=True, check=False)
+    assert overwrite.returncode == 3
+    assert b"output path distinct" in overwrite.stderr
+    assert evaluation.read_bytes() == original
+
+    invalid = subprocess.run(
+        [*args, "--alpha", "0", "-o", str(output)], capture_output=True, check=False
+    )
+    assert invalid.returncode == 3
+    assert b"alpha must be a number" in invalid.stderr
+    assert output.read_bytes() == saved
 
 
 def test_family_plan_check_reads_only_the_registered_plan_files(tmp_path, monkeypatch):

@@ -50,6 +50,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   files before any benchmark or assessment inputs are needed.
 - Planned native benchmarks reject shared declared sources and identical
   normalized text across different evaluation pairs before scoring.
+- `prepare-native-study-plan` writes a v1 plan from the verified split,
+  local detector identity, and prespecified targets without scoring text.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 

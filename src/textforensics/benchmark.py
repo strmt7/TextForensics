@@ -1428,7 +1428,11 @@ def _claim_pair_source_links(
 
 
 def _native_pair_layout(
-    path: str | Path, field: str, *, distinct_sources: bool = False
+    path: str | Path,
+    field: str,
+    *,
+    distinct_sources: bool = False,
+    expected_digest: str | None = None,
 ) -> tuple[list[tuple[int, int]], str, str]:
     """Read and validate the human and AI endpoint positions for each pair.
 
@@ -1436,6 +1440,7 @@ def _native_pair_layout(
         path: Labeled evaluation JSONL file.
         field: Source identifier field used to form pairs.
         distinct_sources: Require each known source link to belong to one pair.
+        expected_digest: Optional evaluation digest from a verified split proof.
 
     Returns:
         Sorted human and AI row positions, the assignment digest, and the
@@ -1472,6 +1477,8 @@ def _native_pair_layout(
         raise DatasetFormatError(
             "Pairing requires exactly one human and one AI endpoint per source."
         )
+    if expected_digest is not None and file_digest != expected_digest:
+        raise DatasetFormatError("The paired evaluation bytes differ from the verified split.")
     positions = sorted((pair["human"], pair["ai"]) for pair in sources.values())
     digest = hashlib.sha256((field + "\n").encode("ascii"))
     for human, ai in positions:
@@ -1488,6 +1495,33 @@ def _native_rate(numerator: int, denominator: int) -> dict[str, Any]:
         if denominator
         else None,
     }
+
+
+def _prove_native_split(
+    development: str | Path, evaluation: str | Path, *, strict: bool = True
+) -> DisjointnessProof:
+    """Require a verified split for native measurement or plan preparation.
+
+    Args:
+        development: Original development JSONL file.
+        evaluation: Original held-out JSONL file.
+        strict: Stop scanning on a malformed row.
+
+    Returns:
+        The verified development and evaluation fingerprints and row counts.
+
+    Raises:
+        DatasetFormatError: The split contains overlap or cannot be verified.
+    """
+    proof = prove_disjointness(development, evaluation, strict=strict)
+    if proof.status == "contaminated":
+        detail = _describe_overlap(proof.overlap_count, proof.group_overlap_count)
+        raise DatasetFormatError(f"Development and evaluation datasets share {detail}.")
+    if proof.status != "verified":
+        raise DatasetFormatError(
+            "Could not verify the development/evaluation split: " + "; ".join(proof.errors)
+        )
+    return proof
 
 
 def _require_native_plan_identities(plan: dict[str, Any], **identities: str | None) -> None:
@@ -1563,14 +1597,7 @@ def benchmark_native_jsonl(
         raise ValueError("Unsupported analysis profile.")
     proof = None
     if development_path is not None:
-        proof = prove_disjointness(development_path, path, strict=strict)
-        if proof.status == "contaminated":
-            detail = _describe_overlap(proof.overlap_count, proof.group_overlap_count)
-            raise DatasetFormatError(f"Development and evaluation datasets share {detail}.")
-        if proof.status != "verified":
-            raise DatasetFormatError(
-                "Could not verify the development/evaluation split: " + "; ".join(proof.errors)
-            )
+        proof = _prove_native_split(development_path, path, strict=strict)
         if study_plan is not None:
             _require_native_plan_identities(
                 study_plan,
@@ -1578,12 +1605,15 @@ def benchmark_native_jsonl(
                 evaluation_sha256=proof.evaluation_hash,
             )
     layout = (
-        _native_pair_layout(path, pair_by, distinct_sources=study_plan is not None)
+        _native_pair_layout(
+            path,
+            pair_by,
+            distinct_sources=study_plan is not None,
+            expected_digest=proof.evaluation_hash if proof is not None else None,
+        )
         if pair_by is not None
         else None
     )
-    if proof is not None and layout is not None and layout[2] != proof.evaluation_hash:
-        raise DatasetFormatError("The paired evaluation bytes differ from the verified split.")
     outcomes_by_row: list[str] = []
     counts = {
         label: {"ai_like": 0, "human_like": 0, "abstain": 0, "failed": 0}

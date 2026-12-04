@@ -166,12 +166,12 @@ The exact dataset preflight implementation passed 7,922 CPU tests and
 8,721 subtests across 24 batches, with five expected Windows or
 optional-tool skips. It collected 7,927 items from 255 test files.
 
-For plan preparation, derive the detector identity and split digests from
-the selected adapter and original files. Reuse disjointness and pair
-layout checks before writing a v1 plan, and take targets and family
-settings from the study design. Verify that preparation makes zero
-detector calls, rejects linked pairs, and emits a plan that the measurement
-and registration commands accept.
+`prepare-native-study-plan` and `prepare_native_study_plan` derive the
+detector identity and split digests from the selected local adapter and
+original files. They use the measurement path's split and pair-layout
+checks before writing a v1 plan. Targets and family settings come from
+the study design. Preparation makes zero detector calls.
+[Plan preparation and measurement](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
 Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
 3.15 exercised both commands with the registration. A reformatted plan
@@ -2210,9 +2210,9 @@ records the current gaps in qualified sample counts and confidence intervals.
    sources each even at zero flags. Plan additional sources for nonzero
    events, failures, exclusions, and power for recall and coverage. Record
    the analysis when repeated variants need a different uncertainty method.
-   Archive the dated study record and one JSON plan per prespecified slice
-   before inspecting the holdout outcomes. Record the original split
-   digests in each plan and run `schema validate --type native-study-plan PLAN`.
+   Run `prepare-native-study-plan` with the original split and planned
+   targets for every slice. Archive the resulting JSON plans with the
+   dated study record before inspecting holdout outcomes.
    Then run `prepare-native-study-family` with one `--plan ID PLAN` per
    slice and preserve the resulting registration in the dated study record.
    Reconcile the files with that copy using `check-native-study-family FAMILY`

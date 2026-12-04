@@ -437,31 +437,23 @@ check whether the difference comes from its floating-point math library.
 
 #### Replaying against a predeclared study plan
 
-Save a plan for each slice before inspecting the holdout results.
-Run `textforensics check development.jsonl edits.jsonl --source-groups`
-and copy its `training_hash` and `evaluation_hash` into the plan.
-Choose the detector identity, input profile, pairing field, and targets
-for the study. Use the same family size and error allowance across its
-prespecified slices. This template uses the built-in CPU detector and
-requires reproduced observations.
+Prepare a plan for each slice before inspecting its holdout results.
+Choose the pairing field and targets for the study. Use the same family
+size and error allowance across its prespecified slices. This example
+uses the built-in CPU adapter and requires replay at assessment time.
 
-```json
-{
-  "schema": "textforensics.native-study-plan/v1",
-  "detector_id": "textforensics/builtin-heuristic",
-  "detector_version": "0.1.0",
-  "analysis_profile": null,
-  "pair_by": "source_document_id",
-  "development_sha256": "<training_hash from the split proof>",
-  "evaluation_sha256": "<evaluation_hash from the split proof>",
-  "native_observations": "reproduced",
-  "human_fpr_ceiling": 0.01,
-  "minimum_ai_recall": 0.5,
-  "minimum_decision_coverage": 0.5,
-  "alpha": 0.05,
-  "family_slices": 4
-}
+```bash
+textforensics prepare-native-study-plan edits.jsonl --development-dataset development.jsonl \
+  --pair-by source_document_id --human-fpr-ceiling 0.01 --minimum-ai-recall 0.5 \
+  --minimum-decision-coverage 0.5 --alpha 0.05 --family-slices 4 \
+  --rerun-native -o study-plan.json
 ```
+
+Preparation checks the split and pair layout and writes the installed
+detector identity and exact split digests. It makes no detector calls.
+Use `--analysis-profile canonical-lf/v1` to choose that input profile.
+An invalid policy, linked pair, or unverified split exits with code 3
+before writing a plan.
 
 With `jsonschema` installed, run
 `textforensics schema validate --type native-study-plan study-plan.json`

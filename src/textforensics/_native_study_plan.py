@@ -105,12 +105,24 @@ def _validate_study_plan(plan: dict[str, Any]) -> None:
         raise ValueError(f"Expected a {NATIVE_STUDY_PLAN_SCHEMA} study plan.")
     if plan.keys() != {"schema", *_STUDY_SHARED_FIELDS, *_STUDY_TARGETS}:
         raise ValueError("The study plan must contain exactly the v1 identity and policy fields.")
-    for field in ("detector_id", "detector_version"):
-        if not isinstance(plan[field], str) or not plan[field].strip():
-            raise ValueError(f"Study plan {field} must be a nonblank string.")
     for field in ("development_sha256", "evaluation_sha256"):
         if not isinstance(plan[field], str) or not _SHA256.fullmatch(plan[field]):
             raise ValueError(f"Study plan {field} must be a lowercase SHA-256 digest.")
+    _validate_study_plan_settings(plan)
+
+
+def _validate_study_plan_settings(plan: dict[str, Any]) -> None:
+    """Validate detector metadata and operating-point settings independently of the files.
+
+    Args:
+        plan: Study plan settings including detector, input, and assessment policy.
+
+    Raises:
+        ValueError: A detector identity, input profile, or policy setting is invalid.
+    """
+    for field in ("detector_id", "detector_version"):
+        if not isinstance(plan[field], str) or not plan[field].strip():
+            raise ValueError(f"Study plan {field} must be a nonblank string.")
     if plan["analysis_profile"] not in (None, CANONICAL_LF):
         raise ValueError("The study plan analysis_profile is unsupported.")
     if plan["pair_by"] not in SOURCE_GROUP_FIELDS:

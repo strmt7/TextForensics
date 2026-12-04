@@ -196,7 +196,11 @@ with TemporaryDirectory() as work:
 ```
 
 Choose the family size and decision requirements before reviewing the
-held-out outcomes. Use `benchmark_native_jsonl(evaluation, development_path=development, study_plan=plan)`
+held-out outcomes. Build the v1 plan with `prepare_native_study_plan` from
+`textforensics.native_study`. Supply the evaluation path, development
+path, pair field, and operating-point settings. The function checks the
+split and pair layout and reads detector metadata without scoring text.
+Use `benchmark_native_jsonl(evaluation, development_path=development, study_plan=plan)`
 to apply the decoded plan before measurement. Supply `detector` for a
 local adapter other than the built-in adapter. The supplied adapter and
 verified split must match the plan. The pair layout checks known source

@@ -11,9 +11,14 @@ from typing import Any
 
 from ._native_study_plan import (
     _SHA256,
+    NATIVE_STUDY_PLAN_SCHEMA,
     _validate_family_policy,
     _validate_study_plan,
+    _validate_study_plan_settings,
 )
+from .analysis_input import AnalysisProfile
+from .benchmark import _native_pair_layout, _prove_native_split
+from .detectors import BuiltinHeuristicDetector, Detector, is_remote_detector
 from .native_assessment import verify_native_operating_point
 from .probe_metrics import strict_json_loads
 
@@ -97,6 +102,73 @@ def _family_policy_differences(
         for key, expected in (("alpha", alpha), ("family_slices", family_slices))
         if plan[key] != expected
     ]
+
+
+def prepare_native_study_plan(
+    evaluation: str | Path,
+    *,
+    development_path: str | Path,
+    pair_by: str,
+    human_fpr_ceiling: float,
+    minimum_ai_recall: float,
+    minimum_decision_coverage: float,
+    alpha: float = 0.05,
+    family_slices: int = 1,
+    native_observations: str = "not_checked",
+    analysis_profile: AnalysisProfile | None = None,
+    detector: Detector | None = None,
+) -> dict[str, Any]:
+    """Prepare one native study slice from the original split and planned policy.
+
+    Args:
+        evaluation: Held-out JSONL with labeled human and AI endpoints.
+        development_path: Original development JSONL used to check separation.
+        pair_by: Declared source identifier field used to form endpoint pairs.
+        human_fpr_ceiling: Maximum acceptable human false-positive rate.
+        minimum_ai_recall: Minimum acceptable recall on AI reference examples.
+        minimum_decision_coverage: Minimum decision rate for each class.
+        alpha: Familywise error allowance strictly between zero and one.
+        family_slices: Number of prespecified slices in the comparison family.
+        native_observations: Prespecified observation mode, ``not_checked`` or
+            ``reproduced``. The latter requires detector replay at assessment.
+        analysis_profile: Optional canonical line-ending profile.
+        detector: Local adapter supplying identity metadata. Defaults to the
+            built-in heuristic.
+
+    Returns:
+        A v1 study plan binding the settings to the verified split and
+        detector identity. Preparation inspects the data without scoring it.
+
+    Raises:
+        ValueError: The policy, detector, source pairs, or split is invalid.
+        OSError: An input file could not be read during pair layout.
+    """
+    adapter = BuiltinHeuristicDetector() if detector is None else detector
+    if is_remote_detector(adapter):
+        raise ValueError("Native study plan preparation requires a local detector.")
+    settings = {
+        "detector_id": adapter.detector_id,
+        "detector_version": adapter.detector_version,
+        "analysis_profile": analysis_profile,
+        "pair_by": pair_by,
+        "native_observations": native_observations,
+        "human_fpr_ceiling": human_fpr_ceiling,
+        "minimum_ai_recall": minimum_ai_recall,
+        "minimum_decision_coverage": minimum_decision_coverage,
+        "alpha": alpha,
+        "family_slices": family_slices,
+    }
+    _validate_study_plan_settings(settings)
+    proof = _prove_native_split(development_path, evaluation)
+    _native_pair_layout(
+        evaluation, pair_by, distinct_sources=True, expected_digest=proof.evaluation_hash
+    )
+    return {
+        "schema": NATIVE_STUDY_PLAN_SCHEMA,
+        **settings,
+        "development_sha256": proof.training_hash,
+        "evaluation_sha256": proof.evaluation_hash,
+    }
 
 
 def prepare_native_study_family(study_plans: Iterable[tuple[str, str | Path]]) -> dict[str, Any]:
