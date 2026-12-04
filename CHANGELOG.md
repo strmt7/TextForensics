@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Probe alerts use the calculated Wilson intervals, borderline verdict flip
+  rates, and paired calibration changes before display rounding. The Python
+  alert evaluator validates the human false-positive ceiling.
 - The API and web console explicitly disable FastAPI's native telemetry.
   Clean installations serve requests with current FastAPI versions while
   retaining TextForensics' local logging and diagnostics.

@@ -1052,6 +1052,79 @@ def test_tier2_ece_increase_above_threshold():
     assert any(a["tier"] == 2 and a["rule"] == "calibration_drift" for a in result["alerts"])
 
 
+def test_calibration_increase_is_measured_before_rounding_the_two_ece_values():
+    n = 50
+    labels = {str(index): 0 for index in range(n)}
+    slices = dict.fromkeys(labels, "human-native")
+    baseline = [
+        {
+            "sample_id": sample_id,
+            "score": 0.1,
+            "verdict": "human_like",
+            "calibration_id": "fixture",
+            "calibrated_ai_probability": 0.25,
+        }
+        for sample_id in labels
+    ]
+    current = [dict(record, calibrated_ai_probability=0.3000004) for record in baseline]
+    metrics = compute_run_metrics(**_metrics_kwargs(current, labels, slices, baseline=baseline))
+    calibration = metrics["slices"]["human-native"]["calibration"]
+    assert calibration["ece"] == 0.3
+    assert calibration["baseline_ece"] == 0.25
+    assert calibration["ece_increase"] == pytest.approx(0.0500004)
+    tiers = evaluate_tiers(metrics=metrics, detector_version="0.1.0")
+    [alert] = tiers["alerts"]
+    assert alert["rule"] == "calibration_drift"
+    assert alert["statistic"]["increase"] == calibration["ece_increase"]
+
+
+@pytest.mark.parametrize("cap", [True, -0.01, 1.01, float("nan"), 10**400])
+def test_fpr_cap_rejects_invalid_values_before_using_metrics(cap):
+    with pytest.raises(ProbeRunError, match="fpr_cap"):
+        evaluate_tiers(metrics={}, detector_version="0.1.0", fpr_cap=cap)
+
+
+def test_fpr_demotion_uses_the_measured_wilson_lower_bound():
+    n = 246
+    labels = {str(index): 0 for index in range(n)}
+    slices = dict.fromkeys(labels, "human-native")
+    records = [
+        {"sample_id": sample_id, "score": 0.1, "verdict": "ai_like" if index < 19 else "human_like"}
+        for index, sample_id in enumerate(labels)
+    ]
+    metrics = compute_run_metrics(**_metrics_kwargs(records, labels, slices))
+    fpr = metrics["slices"]["human-native"]["human_fpr"]
+    lower = fpr["fpr_ci"][0]
+    assert 0.0500001 < lower < 0.0500005
+    assert metrics["worst_slice_fpr"]["fpr_ci"] == fpr["fpr_ci"]
+    for cap in (0.05, 0.0500001):
+        tiers = evaluate_tiers(metrics=metrics, detector_version="0.1.0", fpr_cap=cap)
+        assert tiers["demote"]
+        [alert] = tiers["alerts"]
+        assert alert["statistic"]["fpr_ci"][0] == lower
+    assert not evaluate_tiers(metrics=metrics, detector_version="0.1.0", fpr_cap=lower)["demote"]
+
+
+def test_flip_watch_retains_a_rate_just_above_one_percent():
+    n = 20099
+    labels = {str(index): 0 for index in range(n)}
+    slices = dict.fromkeys(labels, "human-native")
+    current = [
+        {"sample_id": sample_id, "score": 0.1, "verdict": "human_like"} for sample_id in labels
+    ]
+    previous = [
+        dict(record, verdict="ai_like" if index < 201 else "human_like")
+        for index, record in enumerate(current)
+    ]
+    metrics = compute_run_metrics(**_metrics_kwargs(current, labels, slices, previous=previous))
+    flips = metrics["slices"]["human-native"]["flips"]
+    assert 0.01 < flips["flip_rate"] < 0.0100005
+    tiers = evaluate_tiers(metrics=metrics, detector_version="0.1.0")
+    assert not tiers["demote"]
+    assert len(tiers["alerts"]) == 2
+    assert all(alert["tier"] == 2 for alert in tiers["alerts"])
+
+
 def test_tier1_version_change_with_no_run_within_7_days():
     result = evaluate_tiers(
         metrics=_tier_metrics(),

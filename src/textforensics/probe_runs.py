@@ -618,12 +618,12 @@ def _verdict(record: Mapping[str, Any]) -> str:
     return str(verdict)
 
 
-def _display_shift_statistic(value: float | None, cutoff: float) -> float | None:
+def _round_for_cutoff(value: float | None, cutoff: float) -> float | None:
     """Apply report precision while preserving a statistic's decision boundary.
 
     Args:
         value: Calculated statistic, or None when it is unavailable.
-        cutoff: Alert threshold used to interpret the statistic.
+        cutoff: Decision threshold used to interpret the statistic.
 
     Returns:
         The display value, with full precision when rounding would land on
@@ -753,9 +753,9 @@ def _slice_metrics(
         if n_paired:
             ks = primitives.ks_statistic(baseline_scores, paired_current_scores)
             score_shift.update(
-                ks_statistic=_display_shift_statistic(ks, KS_EFFECT_SIZE),
+                ks_statistic=_round_for_cutoff(ks, KS_EFFECT_SIZE),
                 ks_pvalue=primitives.ks_pvalue(ks, n_paired, n_paired),
-                psi=_display_shift_statistic(
+                psi=_round_for_cutoff(
                     primitives.psi(baseline_scores, paired_current_scores), PSI_ACTION
                 ),
             )
@@ -797,9 +797,9 @@ def _slice_metrics(
             flips = {
                 "n": summary["n"],
                 "flips": summary["flips"],
-                "flip_rate": _round(summary["flip_rate"]),
+                "flip_rate": _round_for_cutoff(summary["flip_rate"], FLIP_RATE_TIER2),
                 "flip_rate_ci": [
-                    _round(summary["flip_rate_ci"][0]),
+                    _round_for_cutoff(summary["flip_rate_ci"][0], 0.0),
                     _round(summary["flip_rate_ci"][1]),
                 ],
                 "human_to_ai": summary["human_to_ai"],
@@ -813,8 +813,8 @@ def _slice_metrics(
     # Metric 3: calibration drift — ECE + Brier where calibrated
     # probabilities are emitted; conformal coverage is unavailable
     # (no conformal machinery exists in the repo; U5 is v1.1).
-    probs = [_calibrated_probability(current[item]) for item in labelled]
     current_prob_by_item = {item: _calibrated_probability(current[item]) for item in labelled}
+    probs = list(current_prob_by_item.values())
     n_calibrated_current = sum(1 for p in probs if p is not None)
     # S21: the baseline comparison uses an explicitly matched item set
     # — labelled items present in BOTH runs with a calibrated
@@ -823,7 +823,7 @@ def _slice_metrics(
     # computed only over the matched set when it covers every
     # labelled item, and withheld with disclosed counts otherwise.
     # Surviving inputs are never silently averaged as the slice ECE.
-    matched_items: list[str] = []
+    matched_baseline: dict[str, float] = {}
     n_calibrated_baseline = 0
     if baseline is not None:
         for item in labelled:
@@ -832,7 +832,7 @@ def _slice_metrics(
                 if baseline_prob is not None:
                     n_calibrated_baseline += 1
                     if current_prob_by_item[item] is not None:
-                        matched_items.append(item)
+                        matched_baseline[item] = baseline_prob
     calibration: dict[str, Any] = {
         "ece": None,
         "brier": None,
@@ -845,7 +845,7 @@ def _slice_metrics(
         # parse — or the KeyError the audit repro hit.
         "missing_calibration": None,
         "n_calibrated_current": n_calibrated_current,
-        "n_calibrated_paired": len(matched_items),
+        "n_calibrated_paired": len(matched_baseline),
         "n_calibrated_baseline": n_calibrated_baseline,
         "conformal_coverage": None,
         "conformal_status": "unavailable",
@@ -857,38 +857,37 @@ def _slice_metrics(
         "calibration_staleness_days": None,
     }
     if probs and all(p is not None for p in probs):
-        calibration["ece"] = _round(primitives.ece([float(p) for p in probs], item_labels))
-        calibration["brier"] = _round(primitives.brier([float(p) for p in probs], item_labels))
+        current_probs = [float(p) for p in probs]
+        ece = primitives.ece(current_probs, item_labels)
+        calibration["ece"] = _round(ece)
+        calibration["brier"] = _round(primitives.brier(current_probs, item_labels))
         # Baseline ECE for the Tier-2 calibration-drift rule (ECE increase
         # > 0.05): the matched set only, and only when it covers every
         # labelled item. A partial match withholds the aggregate.
         if baseline is not None:
-            if matched_items and len(matched_items) == len(labelled):
-                matched_labels = [int(labels[item]) for item in matched_items]
-                matched_baseline_probs = [
-                    float(_calibrated_probability(baseline[item]))  # type: ignore[arg-type]
-                    for item in matched_items
-                ]
-                calibration["baseline_ece"] = _round(
-                    primitives.ece(matched_baseline_probs, matched_labels)
+            if len(matched_baseline) == len(labelled):
+                baseline_ece = primitives.ece(list(matched_baseline.values()), item_labels)
+                calibration["baseline_ece"] = _round(baseline_ece)
+                calibration["ece_increase"] = _round_for_cutoff(
+                    ece - baseline_ece, ECE_INCREASE_TIER2
                 )
             else:
-                missing_item_ids = [item for item in labelled if item not in matched_items]
+                missing_item_ids = [item for item in labelled if item not in matched_baseline]
                 calibration["baseline_ece_reason"] = (
-                    f"baseline_ece unavailable: only {len(matched_items)} of "
+                    f"baseline_ece unavailable: only {len(matched_baseline)} of "
                     f"{len(labelled)} labelled items have a matched baseline "
                     "calibrated probability; the aggregate is withheld, not "
                     "averaged over the surviving inputs."
                 )
                 calibration["missing_calibration"] = {
                     "reason": (
-                        f"baseline_ece unavailable: only {len(matched_items)} of "
+                        f"baseline_ece unavailable: only {len(matched_baseline)} of "
                         f"{len(labelled)} labelled items have a matched baseline "
                         "calibrated probability; missing calibrated baseline "
                         f"probability for items {missing_item_ids}; the aggregate "
                         "is withheld, not averaged over the surviving inputs."
                     ),
-                    "n_matched": len(matched_items),
+                    "n_matched": len(matched_baseline),
                     "n_labelled": len(labelled),
                     "missing_item_ids": missing_item_ids,
                 }
@@ -947,7 +946,7 @@ def _slice_metrics(
             "n_human": n_human,
             "false_positives": false_positives,
             "fpr": _round(false_positives / n_human),
-            "fpr_ci": [_round(lo), _round(hi)],
+            "fpr_ci": [lo, hi],
             "fpr_claim_allowed": n_human >= MIN_SLICE_N_FOR_FPR_CLAIM,
             "cap": FPR_CAP_DEFAULT,
         }
@@ -1244,7 +1243,7 @@ def compute_run_metrics(
         ks_p = shift["ks_pvalue"]
         if ks_p is not None:
             ks_pvalues.append((slice_name, float(ks_p)))
-            shift["ks_pvalue"] = _display_shift_statistic(ks_p, KS_P_THRESHOLD)
+            shift["ks_pvalue"] = _round_for_cutoff(ks_p, KS_P_THRESHOLD)
 
     # Multiple-testing control (§7.5 rule 4): the family is the per-slice
     # KS tests in this run. Holm-adjusted p-values are recorded; the Tier-3
@@ -1253,7 +1252,7 @@ def compute_run_metrics(
     if ks_pvalues:
         adjusted = primitives.holm_adjusted([p for _, p in ks_pvalues])
         for (slice_name, _), adj in zip(ks_pvalues, adjusted, strict=True):
-            adjusted_pvalue = _display_shift_statistic(adj, KS_P_THRESHOLD)
+            adjusted_pvalue = _round_for_cutoff(adj, KS_P_THRESHOLD)
             holm_adjusted[slice_name] = adjusted_pvalue
             slice_metrics[slice_name]["score_shift"]["ks_pvalue_holm_adjusted"] = adjusted_pvalue
     # The score-shift status follows the Tier-3 rule (PSI or KS with
@@ -1283,9 +1282,7 @@ def compute_run_metrics(
     )
 
     overall_shift = overall["score_shift"]
-    overall_shift["ks_pvalue"] = _display_shift_statistic(
-        overall_shift["ks_pvalue"], KS_P_THRESHOLD
-    )
+    overall_shift["ks_pvalue"] = _round_for_cutoff(overall_shift["ks_pvalue"], KS_P_THRESHOLD)
 
     # Worst human-slice FPR (never the mean) across claimable human slices.
     claimable = {
@@ -1299,7 +1296,7 @@ def compute_run_metrics(
         worst_fpr = {
             "slice": worst["slice"],
             "fpr": _round(worst["fpr"]),
-            "fpr_ci": [_round(worst["fpr_ci"][0]), _round(worst["fpr_ci"][1])],
+            "fpr_ci": list(worst["fpr_ci"]),
             "n_human": worst["n_human"],
         }
 
@@ -1430,7 +1427,7 @@ def evaluate_tiers(
         previous_provider_metadata: Provider metadata from the previous run.
         provider_metadata: Provider metadata from the current run.
         run_at: Optional current run time for version age checks.
-        fpr_cap: Human false-positive ceiling used for a claimable slice.
+        fpr_cap: Finite human false-positive ceiling from zero to one.
 
     Returns:
         Alerts, breaches to carry forward for persistence, and demote and watch
@@ -1438,9 +1435,15 @@ def evaluate_tiers(
         follows the performance and version-change rules.
 
     Raises:
-        ProbeRunError: The current detector version is missing or invalid.
+        ProbeRunError: The detector version or false-positive ceiling is invalid.
     """
     detector_version = _require_nonempty_string(detector_version, "detector_version")
+    try:
+        fpr_cap = require_finite_number(fpr_cap, "fpr_cap")
+    except (ValueError, OverflowError) as exc:
+        raise ProbeRunError("fpr_cap must be a finite number in [0, 1].") from exc
+    if not 0.0 <= fpr_cap <= 1.0:
+        raise ProbeRunError("fpr_cap must be a finite number in [0, 1].")
     previous_breaches = list(previous_breaches or [])
     previous_keys = {
         _breach_key(str(b.get("rule", "")), str(b.get("slice", ""))) for b in previous_breaches
@@ -1671,12 +1674,14 @@ def evaluate_tiers(
         baseline_ece = calibration.get("baseline_ece")
         n_calibrated_paired = calibration.get("n_calibrated_paired")
         if (
-            ece is not None
-            and baseline_ece is not None
-            and n_calibrated_paired is not None
-            and n_calibrated_paired >= MIN_SLICE_N
-            and (ece - baseline_ece) > ECE_INCREASE_TIER2
+            ece is None
+            or baseline_ece is None
+            or n_calibrated_paired is None
+            or n_calibrated_paired < MIN_SLICE_N
         ):
+            continue
+        increase = calibration.get("ece_increase", ece - baseline_ece)
+        if increase is not None and increase > ECE_INCREASE_TIER2:
             watch = True
             _alert(
                 tier=2,
@@ -1685,14 +1690,14 @@ def evaluate_tiers(
                 statistic={
                     "ece": ece,
                     "baseline_ece": baseline_ece,
-                    "increase": ece - baseline_ece,
+                    "increase": increase,
                     "n_calibrated_paired": n_calibrated_paired,
                 },
                 threshold=ECE_INCREASE_TIER2,
                 consecutive_runs=1,
                 action="investigate",
                 detail=(
-                    f"ECE increased by {ece - baseline_ece} (>{ECE_INCREASE_TIER2}) on slice {slice_name!r} "
+                    f"ECE increased by {increase} (>{ECE_INCREASE_TIER2}) on slice {slice_name!r} "
                     f"over {n_calibrated_paired} matched calibrated items. Trust Map watch; human review required."
                 ),
             )

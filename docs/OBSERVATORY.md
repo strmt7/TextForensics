@@ -328,8 +328,9 @@ observatory. Retain the saved evidence for each decision.
 
 The 100-observation floor controls eligibility for the observatory's
 human-FPR demotion rule. The denominator counts present human-labeled
-observations, including recorded abstentions. The rule then compares
-the lower Wilson bound with the configured ceiling. With zero false
+observations, including recorded abstentions. The rule compares the
+calculated lower Wilson bound with the configured ceiling. JSON reports
+retain both interval bounds at their calculated precision. With zero false
 positives in 100 independent human observations, the upper bound of
 a two-sided 95% Wilson interval is 3.70%. It takes 381 independent
 observations with zero false positives to bring that bound to 1% or lower.
@@ -351,7 +352,9 @@ its calculated precision when rounding would land on the cutoff. The overall
 score shift can report `screening_only` for an unadjusted KS signal. A KS
 alert requires an eligible slice with a Holm-adjusted result. The Wilson
 intervals reported with observed verdict rates assume independent trials.
-Related source items can reduce the effective sample size.
+Related source items can reduce the effective sample size. Verdict flip rates keep their calculated precision
+at the alert cutoff. `calibration.ece_increase` measures the change on the
+same labeled items before rounding the two displayed ECE values.
 [Two-sample KS](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html) · [Wilson intervals](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats._result_classes.BinomTestResult.proportion_ci.html) · [Holm adjustment](https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html)
 
 For a separate analysis with matched scores and verified source groups,
