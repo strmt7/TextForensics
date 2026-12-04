@@ -496,6 +496,31 @@ def _compare_thresholds(
     }
 
 
+def _calibration_comparison_identity(observation: Mapping[str, Any]) -> tuple[Any, ...] | None:
+    """Read the recorded context required to compare a calibrated probability.
+
+    Args:
+        observation: One normalized detector observation in a snapshot.
+
+    Returns:
+        A comparison key, or ``None`` when the calibration ID or a remote
+        provider version is unavailable.
+    """
+    calibration_id = observation.get("calibration_id")
+    execution = observation.get("execution")
+    provider_version = observation.get("provider_version")
+    if not calibration_id or (execution == "remote" and not provider_version):
+        return None
+    return (
+        calibration_id,
+        observation.get("detector_version"),
+        observation.get("detector_family"),
+        execution,
+        provider_version,
+        _native_score_contract(observation),
+    )
+
+
 def _compare_calibration(
     pairs: Sequence[tuple[dict[str, Any], dict[str, Any], str]],
     *,
@@ -503,12 +528,25 @@ def _compare_calibration(
     shift_threshold: float,
     min_samples: int,
 ) -> dict[str, Any]:
+    """Compare calibration metadata and probabilities in paired observations.
+
+    Args:
+        pairs: Baseline and current observations joined by sample ID.
+        claim_allowed: Whether enough paired observations support a drift claim.
+        shift_threshold: Minimum absolute probability change to flag.
+        min_samples: Minimum compatible probability pairs required for a shift alert.
+
+    Returns:
+        Calibration changes, distribution metrics for compatible pairs,
+        and the count of numeric pairs excluded for incompatible context.
+    """
     baseline_values: list[float] = []
     current_values: list[float] = []
     deltas: list[float] = []
     id_changes: list[dict[str, Any]] = []
     baseline_ids: list[Any] = []
     current_ids: list[Any] = []
+    incompatible_pairs = 0
 
     for baseline, current, sample_id in pairs:
         baseline_id = baseline.get("calibration_id")
@@ -537,6 +575,10 @@ def _compare_calibration(
         )
         if baseline_probability is None or current_probability is None:
             continue
+        identity = _calibration_comparison_identity(baseline)
+        if identity is None or identity != _calibration_comparison_identity(current):
+            incompatible_pairs += 1
+            continue
         baseline_values.append(baseline_probability)
         current_values.append(current_probability)
         deltas.append(current_probability - baseline_probability)
@@ -555,6 +597,7 @@ def _compare_calibration(
     significant = bool(claim_allowed and (calibration_id_changed or probability_shift_significant))
     return {
         "n_paired_probabilities": len(deltas),
+        "n_incompatible_probability_pairs": incompatible_pairs,
         "baseline": baseline_summary,
         "current": current_summary,
         "mean_abs_delta": _round(mean_abs_delta),
@@ -569,6 +612,8 @@ def _compare_calibration(
         "status": (
             "calibration_drift"
             if significant
+            else "incompatible_calibration_context"
+            if not deltas and incompatible_pairs
             else "no_calibrated_probabilities"
             if not deltas and not id_changes
             else "stable"
@@ -1824,6 +1869,14 @@ class DriftObservatory:
                     "calibration_artifact_changed",
                     "warning",
                     f"Calibration artifact changed on {calibration['calibration_id_change_count']} samples.",
+                )
+            )
+        if calibration["n_incompatible_probability_pairs"]:
+            findings.append(
+                _finding(
+                    "incompatible_calibration_context",
+                    "info",
+                    f"Excluded {calibration['n_incompatible_probability_pairs']} probability pairs with different or unavailable calibration context.",
                 )
             )
         if calibration["probability_shift_significant"]:

@@ -60,6 +60,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   from both and flag coverage gaps when matched observations are stable.
 - New snapshots record their human reference set. Comparisons withhold
   false-positive counts and rates when the loaded labels disagree.
+- Snapshot comparisons count probability shifts only among pairs with
+  matching calibration and detector context. Artifact changes remain
+  visible as separate findings.
 - Browser comparisons show each run's Trust Map reasons, references,
   and limitations, and flag context changes when coverage states match.
   Rich terminal reports also show dimension references and limitations.

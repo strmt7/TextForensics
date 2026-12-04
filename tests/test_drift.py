@@ -766,6 +766,34 @@ class SnapshotComparisonTests(unittest.TestCase):
             detector_report["calibration_drift"]["calibration_id_change_count"],
             len(sample_ids),
         )
+        self.assertEqual(
+            detector_report["calibration_drift"]["n_incompatible_probability_pairs"],
+            len(sample_ids),
+        )
+        self.assertFalse(detector_report["behavioral_drift_detected"])
+        self.assertTrue(detector_report["configuration_drift_detected"])
+        self.assertEqual(
+            [f["code"] for f in detector_report["findings"]],
+            ["calibration_artifact_changed", "incompatible_calibration_context"],
+        )
+        self.assertEqual(
+            [(a.category, a.severity) for a in generate_drift_alerts([detector_report])],
+            [("calibration", "warning")],
+        )
+
+        for row in current["records"]:
+            row["calibration_id"] = "cal-v1"
+        report = obs.compare_snapshots(baseline, current)
+        detector_report = report["detectors"][0]
+        self.assertTrue(detector_report["behavioral_drift_detected"])
+        self.assertFalse(detector_report["configuration_drift_detected"])
+        self.assertEqual(
+            [f["code"] for f in detector_report["findings"]], ["calibrated_probability_shift"]
+        )
+        self.assertEqual(
+            [(a.category, a.severity) for a in generate_drift_alerts([detector_report])],
+            [("calibration", "critical")],
+        )
 
     def test_configuration_only_drift_emits_alerts(self):
         observatory = self._make_obs()

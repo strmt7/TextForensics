@@ -331,6 +331,80 @@ class CompareCalibrationTests(unittest.TestCase):
         self.assertTrue(result["calibration_id_changed"])
         self.assertEqual(result["calibration_id_change_count"], 2)
         self.assertTrue(result["significant"])
+        self.assertEqual(result["n_paired_probabilities"], 0)
+        self.assertEqual(result["n_incompatible_probability_pairs"], 2)
+        self.assertIsNone(result["max_abs_delta"])
+        self.assertFalse(result["probability_shift_significant"])
+
+    def test_only_compatible_probability_pairs_count_toward_shift(self):
+        baseline = {"calibration_id": "cal-v1", "calibrated_ai_probability": 0.1}
+        compatible = {**baseline, "calibrated_ai_probability": 0.3}
+        incompatible = {"calibration_id": "cal-v2", "calibrated_ai_probability": 0.9}
+        pairs = [(baseline, compatible, "s1"), (baseline, incompatible, "s2")]
+        too_few = _compare_calibration(
+            pairs, claim_allowed=True, shift_threshold=0.1, min_samples=2
+        )
+        self.assertEqual(too_few["n_paired_probabilities"], 1)
+        self.assertEqual(too_few["n_incompatible_probability_pairs"], 1)
+        self.assertFalse(too_few["probability_shift_significant"])
+
+        result = _compare_calibration(
+            [*pairs, (baseline, {**baseline, "calibrated_ai_probability": 0.25}, "s3")],
+            claim_allowed=True,
+            shift_threshold=0.1,
+            min_samples=2,
+        )
+        self.assertEqual(result["n_paired_probabilities"], 2)
+        self.assertEqual(result["n_incompatible_probability_pairs"], 1)
+        self.assertEqual(result["max_abs_delta"], 0.2)
+        self.assertTrue(result["probability_shift_significant"])
+
+    def test_unchanged_id_requires_compatible_recorded_detector_context(self):
+        baseline = {
+            "calibration_id": "cal-v1",
+            "detector_version": "1",
+            "detector_family": "heuristic",
+            "execution": "remote",
+            "provider_version": "a",
+            "score_semantics": "native score",
+            "native_score_direction": "higher_means_ai",
+            "score_range": [0.0, 1.0],
+            "calibrated_ai_probability": 0.1,
+        }
+        cases = (
+            {"detector_version": "2"},
+            {"detector_family": "other"},
+            {"provider_version": "b"},
+            {"provider_version": None},
+            {"execution": "local"},
+            {"score_semantics": "updated native score"},
+            {"native_score_direction": "lower_means_ai"},
+            {"score_range": [0.0, 5.0]},
+        )
+        for changes in cases:
+            with self.subTest(changes=changes):
+                current = {**baseline, **changes, "calibrated_ai_probability": 0.9}
+                result = _compare_calibration(
+                    [(baseline, current, "s1")],
+                    claim_allowed=True,
+                    shift_threshold=0.05,
+                    min_samples=1,
+                )
+                self.assertEqual(result["status"], "incompatible_calibration_context")
+                self.assertEqual(result["n_paired_probabilities"], 0)
+                self.assertEqual(result["n_incompatible_probability_pairs"], 1)
+                self.assertFalse(result["probability_shift_significant"])
+                self.assertFalse(result["calibration_id_changed"])
+
+        unknown = {**baseline, "provider_version": None}
+        result = _compare_calibration(
+            [(unknown, unknown, "s1")],
+            claim_allowed=True,
+            shift_threshold=0.05,
+            min_samples=1,
+        )
+        self.assertEqual(result["status"], "incompatible_calibration_context")
+        self.assertEqual(result["n_incompatible_probability_pairs"], 1)
 
     def test_calibration_status_calibrated_drift(self):
         pairs = [

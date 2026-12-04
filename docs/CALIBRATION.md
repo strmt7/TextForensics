@@ -1068,7 +1068,7 @@ Calibration artifacts are detector-version-bound. The following changes **invali
 The drift observatory (`observatory.py`) automatically detects calibration-relevant changes:
 
 - `calibration_artifact_changed` → calibration artifact changed between snapshots
-- `calibrated_probability_shift` → probability distribution shifted
+- `calibrated_probability_shift` → probabilities shifted among pairs with matching calibration and detector context
 - `score_distribution_shift` → raw scores moved significantly
 - `human_false_positive_rate_increase` → human false-positive rate increased
 

@@ -50,7 +50,12 @@ calculation remains available with the loaded corpus labels.
 Python callers can pass the comparison's per-detector results to
 `generate_drift_alerts()`. A detector with sufficient evidence can
 produce an alert for a changed calibration artifact or supported input
-conditions even when the observed scores and verdicts agree. Use
+conditions even when the observed scores and verdicts agree. Calibrated
+probability shifts use pairs with the same calibration ID, detector
+version and family, execution mode, and native score contract. Remote
+observations also need matching recorded provider versions. The report
+counts excluded numeric pairs in `n_incompatible_probability_pairs`
+and applies the sample minimum to the remaining pairs. Use
 `filter_alerts()` for exact filters and `summarize_alerts()` to count
 all labels. The optional critical label affects probability-shift and
 human false-positive warnings. The summary records custom labels under
