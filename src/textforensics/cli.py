@@ -1386,6 +1386,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--output", "-o", help="Write the source-group audit to this JSON file."
     )
 
+    corpus_check = drift_sub.add_parser(
+        "corpus-check", help="Verify the frozen manifest, texts, and labels without scoring."
+    )
+    corpus_check.add_argument(
+        "--manifest", required=True, help="Frozen probe-corpus manifest JSON."
+    )
+    corpus_check.add_argument("--texts", required=True, help="Frozen corpus text JSONL.")
+    corpus_check.add_argument("--holdback", required=True, help="Frozen holdback label JSONL.")
+
     paired_compare = drift_sub.add_parser(
         "paired-compare", help="Compare matched scores in two saved probe runs."
     )
@@ -1442,7 +1451,7 @@ def build_parser() -> argparse.ArgumentParser:
     drift_run.add_argument(
         "--holdback",
         required=True,
-        help="Path to the holdback JSONL file (item_id -> label). Labels are read only after scoring.",
+        help="Holdback label JSONL. The runner joins labels to observations after scoring.",
     )
     drift_run.add_argument(
         "--scope",
@@ -1452,8 +1461,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     drift_run.add_argument(
         "--detector-id",
-        default="textforensics/builtin-heuristic",
-        help="Detector to score with (default: textforensics/builtin-heuristic).",
+        default=BuiltinHeuristicDetector.detector_id,
+        help="Detector to score with (default: %(default)s).",
     )
     drift_run.add_argument(
         "--detector-version",
@@ -2188,6 +2197,31 @@ def _drift_corpus_audit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _drift_corpus_check(args: argparse.Namespace) -> int:
+    """Verify the complete frozen probe input before starting a run.
+
+    Args:
+        args: Paths to the frozen manifest, corpus texts, and holdback labels.
+
+    Returns:
+        Success after reporting the verified corpus. The command creates
+        no run, history, or registry records.
+
+    Raises:
+        OSError: An input file could not be read.
+        ValueError: The manifest is malformed or an input fails verification.
+    """
+    from .probe_corpus import verify_corpus_files
+
+    _, manifest, _ = _read_frozen_probe_manifest(args.manifest)
+    problems = verify_corpus_files(Path(args.texts), Path(args.holdback), manifest)
+    if problems:
+        raise ValueError("probe corpus verification failed:\n  - " + "\n  - ".join(problems))
+    print(f"Verified probe corpus {manifest.version} ({len(manifest.items)} items).")
+    print(f"Corpus fingerprint: {manifest.items_sha256}")
+    return EXIT_OK
+
+
 def _read_hashed_json(path: str) -> tuple[Any, str]:
     """Read a saved JSON artifact and hash the exact parsed bytes.
 
@@ -2282,13 +2316,20 @@ def _drift_paired_verify(args: argparse.Namespace) -> int:
 
 
 def _drift_run(args: argparse.Namespace) -> int:
-    """Run one U3 probe run (``tf drift run``).
+    """Score the selected cohort and report the resulting drift checks.
 
-    Exit codes: 0 the run completed (a Tier-1 demotion is an expected
-    outcome, not a failure); 1 with ``--fail-on-tier1`` when a Tier-1
-    alert fired; 2 when the probe-corpus module is not available yet
-    (the corpus half merges separately); 3 on input errors (raised
-    ValueError/OSError/RuntimeError are converted by ``main``).
+    Args:
+        args: Frozen input paths, detector selection, run scope, registry,
+            publication settings, and optional output path.
+
+    Returns:
+        The CLI status for completion, a requested Tier-1 gate failure,
+        an unavailable corpus module, or an input verification error.
+
+    Raises:
+        OSError: An input or output file could not be accessed.
+        ValueError: A path or run input is invalid.
+        RuntimeError: The run could not complete.
     """
     try:
         from . import probe_corpus
@@ -2524,6 +2565,8 @@ def _run_drift(args: argparse.Namespace) -> int:
         return _drift_status(args)
     elif args.drift_command == "corpus-audit":
         return _drift_corpus_audit(args)
+    elif args.drift_command == "corpus-check":
+        return _drift_corpus_check(args)
     elif args.drift_command == "paired-compare":
         return _drift_paired_compare(args)
     elif args.drift_command == "paired-verify":

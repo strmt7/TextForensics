@@ -780,10 +780,20 @@ Do not assume a paper's headline result transfers to a new model family, domain 
 
 ## Fairness / false-positive references
 
-A prominent 2023 study reported substantial false-positive concerns for non-native English writing in several public detectors:
-https://arxiv.org/abs/2304.02819
+Liang et al. reported frequent false flags on the non-native English
+essays in their study of seven detectors. Their comparisons concern
+the particular essays, detectors, and study conditions.
+[Patterns, 2023](https://doi.org/10.1016/j.patter.2023.100779)
 
-Later research has also shown that carefully constructed detectors can behave differently in controlled domains, reinforcing the need for domain- and population-specific evidence rather than universal claims.
+Stowe et al. evaluated 16 detector systems or variants on student
+essays. English-language learner essays were more likely to be flagged
+by most tested systems, and the authors also observed disparities in
+some intersecting subgroups. The direction and size of other effects
+varied across detectors. Record locally relevant human populations in
+the study plan where the data permits it. Prespecify feasible subgroup
+and intersection checks, report the denominator and decision coverage
+for each, and keep insufficiently sampled slices visible.
+[ACL, July 2026](https://aclanthology.org/2026.acl-long.109/)
 
 ## Product-landscape anchor
 

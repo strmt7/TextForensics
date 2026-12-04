@@ -410,7 +410,13 @@ def test_manifest_from_dict_rejects_unknown_format():
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str):
+def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str, capsys, monkeypatch):
+    import sys
+
+    from textforensics import detectors
+    from textforensics.cli import main
+    from textforensics.constants import EXIT_ERROR, EXIT_OK
+
     # Build items from real texts, then write matching files: the
     # freeze check must pass end to end.
     items: list[pc.ProbeCorpusItem] = []
@@ -451,10 +457,44 @@ def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str):
     assert labels.keys() == {item.item_id for item in items}
     assert labels[items[0].item_id]["note"] == "A\u2028B"
     assert set(pc.load_corpus_texts(corpus_path)) == {item.item_id for item in items}
+
+    manifest_path = tmp_path / pc.MANIFEST_FILE_NAME
+    pc.write_manifest(manifest_path, manifest)
+    monkeypatch.setattr(detectors, "discover_detector_registry", lambda: pytest.fail("scored"))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "textforensics",
+            "drift",
+            "corpus-check",
+            "--manifest",
+            str(manifest_path),
+            "--texts",
+            str(corpus_path),
+            "--holdback",
+            str(holdback_path),
+        ],
+    )
+    assert main() == EXIT_OK
+    assert f"Corpus fingerprint: {manifest.items_sha256}\n" in capsys.readouterr().out
+    assert set(tmp_path.iterdir()) == {manifest_path, corpus_path, holdback_path}
+
     # Tamper with one text byte: verification must fail.
     tampered = corpus_bytes.replace(b"Exact probe", b"Exacx probe", 1)
     corpus_path.write_bytes(tampered)
     assert pc.verify_corpus_files(corpus_path, holdback_path, manifest) != []
+    assert main() == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "corpus file SHA-256 does not match the manifest" in captured.err
+
+    corpus_path.write_bytes(corpus_bytes)
+    holdback_path.write_bytes(holdback_bytes.replace(b'"label": 0', b'"label": 1', 1))
+    assert main() == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "holdback file SHA-256 does not match the manifest" in captured.err
 
 
 @pytest.mark.parametrize(

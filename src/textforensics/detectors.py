@@ -8,7 +8,14 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .conditions import EDITING_REGIMES
-from .engine import analyze_text
+from .engine import (
+    BUILTIN_DETECTOR_ID,
+    BUILTIN_DETECTOR_MODEL_ID,
+    BUILTIN_DETECTOR_PROVIDER,
+    BUILTIN_DETECTOR_VERSION,
+    BUILTIN_SCORE_SEMANTICS,
+    analyze_text,
+)
 from .execution_policy import (
     CancellationToken,
     ExecutionPolicy,
@@ -585,8 +592,8 @@ def validate_prediction(
 
 
 class BuiltinHeuristicDetector:
-    detector_id = "textforensics/builtin-heuristic"
-    detector_version = "0.1.0"
+    detector_id = BUILTIN_DETECTOR_ID
+    detector_version = BUILTIN_DETECTOR_VERSION
     detector_family = "stylometric-heuristic"
     # Pure function of the input text: re-running it returns the same
     # score, verdict and version, so replay can reproduce it exactly.
@@ -631,7 +638,7 @@ class BuiltinHeuristicDetector:
             detector_family=self.detector_family,
             execution="local",
             score=result.score,
-            score_semantics=("higher_means_more_machine_like; uncalibrated pattern score"),
+            score_semantics=BUILTIN_SCORE_SEMANTICS,
             verdict=verdict,
             threshold=None,
             calibrated_ai_probability=None,
@@ -657,9 +664,9 @@ class BuiltinHeuristicDetector:
             calibration=None,
             runtime={
                 "mode": "local",
-                "provider": "textforensics",
+                "provider": BUILTIN_DETECTOR_PROVIDER,
                 "provider_version": self.detector_version,
-                "model_id": "builtin-stylometric-heuristic",
+                "model_id": BUILTIN_DETECTOR_MODEL_ID,
                 "device": "cpu",
             },
         )

@@ -95,6 +95,22 @@ inspect the metadata and `to_dict()` to work with copies of the
 provenance records.
 [Build and verify a grouped corpus](probe-corpus/README.md#build-a-grouped-corpus)
 
+Run the installed preflight on the corpus host before scoring. It checks
+the manifest, both file digests, item coverage, and the text digests and
+counts. It reports the verified corpus fingerprint and writes no history.
+
+```bash
+probe_corpus="$HOME/.cache/textforensics/probe-corpus/1.0.0"
+textforensics drift corpus-check \
+  --manifest "$probe_corpus/manifest.json" \
+  --texts "$probe_corpus/corpus.jsonl" \
+  --holdback "$probe_corpus/holdback.jsonl"
+```
+
+Use the fingerprint to confirm that the next command uses the intended
+cohort. Dataset permissions and source lineage still need the corpus
+record. `corpus-audit` reports lineage coverage from manifest metadata.
+
 `drift run` verifies the three files together. It checks the digest again
 on the exact text-file bytes it loads for scoring and on the holdback bytes
 it reads after scoring. A read that differs from the manifest stops the
@@ -528,9 +544,9 @@ the relevant month. Select `event-driven` for a full probe after a version
 change. Use the January full run to review the year's evidence and
 whether the frozen cohort still represents the declared use case.
 
-Run the three-file workflow on the corpus host using the configured cache
-paths or an equivalent scheduler. The GitHub workflow's machinery check
-uses synthetic data. An automatic schedule with an unavailable corpus
+Run `drift corpus-check` on the corpus host, then use the configured cache
+paths or an equivalent scheduler for the scored run. The GitHub workflow's
+machinery check uses synthetic data. An automatic schedule with an unavailable corpus
 records `skipped`. A manual dispatch with an unavailable corpus records
 `skipped` and exits with an error so the request is visible.
 

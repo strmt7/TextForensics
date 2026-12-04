@@ -1017,7 +1017,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "30238e312a01661caf45f8c3cebef1dfb59b6da8e778245560aa3da684f87b36",
+            "87ed6a379e3b2437c63abb9a6fe7f95dc4b54f72b796e0073c72f1831eaa2248",
         ),
         "textforensics.consensus": (
             26,
@@ -1033,7 +1033,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.detectors": (
             23,
-            "2f27153fc874b5f140083fc99ff9c96d9fac11e3ca5fdf668700e887ebe47a2a",
+            "4e3001d61858f128630bbb98fa308d08c3aca1b96b3f3c0f8c3cca7b1962c0bd",
         ),
         "textforensics.diagnostics": (
             11,
@@ -1759,7 +1759,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 103,
                 105,
                 130,
-                168,
+                169,
                 190,
                 191,
                 210,
@@ -1814,7 +1814,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             "Paired diagnostic replay moved it to 151, applying a study plan to 157, "
             "loading a registered slice to 162, and writing a held-out "
             "threshold evaluation moved it to 166. Explicit historical "
-            "registry snapshots moved it to 168. "
+            "registry snapshots moved it to 168, then corpus preflight to 169. "
             "Reusing the build identity "
             "in probe runs moved the abstention sites from 80/81 to 76/77. "
             "Sharing score scale validation moved them to 92/93. "
@@ -2459,7 +2459,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in det_domain},
-            {(352, 75), (881, 4), (939, 28), (962, 4)},
+            {(359, 75), (888, 4), (946, 28), (969, 4)},
         )
         self.assertEqual(
             {e["id"] for e in det_domain},

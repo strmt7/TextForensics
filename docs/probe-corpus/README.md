@@ -197,6 +197,11 @@ the items in that slice. Earlier grouped manifests can omit these
 records. Retain the local input records to audit the recorded source
 digests and revision claims.
 
+For an installed TextForensics package, use `drift corpus-check` with
+the same three files to verify them before scoring. The preflight uses
+the same file checks as `drift run` and leaves run history untouched.
+[Installed preflight](../OBSERVATORY.md#prepare-a-frozen-probe-corpus)
+
 In JSONL holdback files, write `0` and `1` as integer literals.
 Boolean and decimal literals decode to different Python types and
 fail the label check.
