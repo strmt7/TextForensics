@@ -207,6 +207,13 @@ Probability calibration has its own fit, validation and provenance. The
 threshold result supplies an operating point for the detector's native score.
 [Measurement and probability calibration](CALIBRATION.md) · [Executable Python workflow](PYTHON_API.md#check-a-dataset-before-measuring-an-operating-point)
 
+Native categorical qualification starts with a paired verdict benchmark.
+It checks the source-group split, human false-positive rate, AI recall,
+and decision coverage for both classes against a predeclared family
+budget. A reviewer can replay the saved assessment with the original
+benchmark, split files, and recorded observation check.
+[Native assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point)
+
 ### 1.6 Provenance (`src/textforensics/ledger.py`)
 
 Tamper-evident local draft ledger:
@@ -569,12 +576,14 @@ FastAPI-based HTTP server:
 
 ### 5.4 MCP Server (`src/textforensics/mcp_server.py`, `mcp_tools.py`)
 
-Model Context Protocol integration for AI tooling:
-- Exposes analysis as MCP tools for LLM agents
-- Tools return compact JSON text with the schema for each operation
-- A standard launch includes the SDK's structured result field. Launch with
-  `--text-only` when the client consumes tool text blocks.
-- Same privacy guarantees as other interfaces
+The MCP server adapts the analysis, drift, dataset fingerprint, and result
+codec operations to the SDK. Drift, fingerprint, and codec tools accept a
+JSON-encoded `params` argument. Their standalone handlers exchange Python
+dictionaries, so callers can use and test them without an MCP session.
+A standard launch includes compact JSON text and the SDK's structured
+result field, following the protocol's guidance for clients that read
+text blocks. Those clients can use `--text-only` to receive one copy.
+[MCP artifact operations](OPERATIONS.md#inspect-artifacts-through-mcp) · [MCP result specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#structured-content)
 
 ### 5.5 Browser UI (`src/textforensics/web_ui/`)
 

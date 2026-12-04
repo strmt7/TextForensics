@@ -44,6 +44,47 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+`verify-native-assessment` replays an archived operating-point assessment
+using its original paired benchmark and development and evaluation files.
+It checks the canonical benchmark identity, then uses the recorded
+targets, family size, alpha, and detector replay mode. A reproduced
+assessment keeps its original statistical outcome. The tool's result
+reports replay success and lists any differing fields.
+[Assessment procedure](CALIBRATION.md#checking-a-predeclared-operating-point) · [Python example](PYTHON_API.md#replay-a-paired-operating-point-assessment)
+
+Both distribution formats reproduced byte for byte and passed strict
+metadata checks and fresh-install replay on CPython 3.15. Fresh wheels
+on Linux with CPython 3.11–3.15 reproduced the same synthetic archive.
+The candidate also replayed an assessment saved by the preceding wheel.
+Keep the original runtime with study artifacts because cross-platform
+floating-point libraries can differ in the final bits of a p-value.
+[Replay implementation](https://github.com/strmt7/TextForensics/commit/05573d6472dbf1da07e880c5c7ca59fe3a06ec80)
+
+The exact implementation revision passed 7,851 CPU tests and 8,704
+subtests across 24 batches. It collected 7,856 items from 254 files
+and recorded five Windows or optional-tool skips. All 19 packaged
+schemas passed their checks. A concurrent claims build temporarily
+exhausted scratch space. The affected batch passed when rerun alone.
+
+The next qualification run needs the approved source release, original
+document groups, independent holdout, and a study plan that fixes the
+targets before scoring. Replay each prespecified slice, retain failed
+and incomplete results, and record the evidence decision for that slice.
+Until the held-out human results qualify, the worst-slice human
+false-positive rate remains unknown.
+[Qualification steps](#prospective-cpu-qualification-procedure) · [Remaining decisions](#remaining-decisions-and-recommended-order)
+
+The MCP documentation now lists the payload and result fields for seven
+drift, dataset, and codec operations. Their Python handlers describe
+inputs and returns using the contributor format. Both MCP stdio modes
+exercised those operations. The sample-level contamination result now
+points readers to the separate source-group check required for qualification.
+The documentation check matched 546 structured argument descriptions to
+their source signatures.
+[MCP operator reference](OPERATIONS.md#inspect-artifacts-through-mcp) · [Documentation review](#python-api-and-documentation-review)
+
+### Earlier replay and arithmetic checkpoints
+
 `drift paired-verify` reproduces a saved comparison using its original
 manifest and run files. It checks their three digests and compares all
 saved report fields with a new calculation using the recorded slice

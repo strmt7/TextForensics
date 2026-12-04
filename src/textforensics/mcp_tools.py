@@ -248,14 +248,13 @@ def verify_case_file(params: dict[str, Any]) -> dict[str, Any]:
 def drift_snapshot(params: dict[str, Any]) -> dict[str, Any]:
     """Take a detector drift snapshot from observations.
 
-    Expected input keys:
-        corpus (list[dict] or dict): drift corpus with samples
-        observations (list[dict]): normalised observations
-        failures (list[dict], optional)
-        taken_at (str, optional): ISO timestamp
-        snapshot_id (str, optional)
-        label (str, optional)
-        detector_ids (list[str], optional)
+    Args:
+        params: A drift ``corpus`` and normalized ``observations``. Optional
+            keys supply recorded ``failures``, an ISO ``taken_at`` timestamp,
+            a ``snapshot_id``, a ``label``, and selected ``detector_ids``.
+
+    Returns:
+        A tool response with the new ``snapshot`` or an input error.
     """
     try:
         corpus = params["corpus"]
@@ -288,10 +287,13 @@ def drift_snapshot(params: dict[str, Any]) -> dict[str, Any]:
 def drift_compare(params: dict[str, Any]) -> dict[str, Any]:
     """Compare two drift snapshots.
 
-    Expected input keys:
-        corpus (list[dict] or dict): drift corpus with samples
-        baseline (dict): baseline snapshot
-        current (dict): current snapshot
+    Args:
+        params: The drift ``corpus`` and its ``baseline`` and ``current``
+            snapshot objects.
+
+    Returns:
+        A tool response with the comparison ``report`` or an input error.
+        The exit code distinguishes drift and incomplete comparisons.
     """
     try:
         corpus = params["corpus"]
@@ -316,11 +318,15 @@ def drift_compare(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def drift_report(params: dict[str, Any]) -> dict[str, Any]:
-    """Generate a drift report from stored snapshots.
+    """Compare the first and last entries in an ordered snapshot history.
 
-    Expected input keys:
-        corpus (list[dict] or dict): drift corpus with samples
-        snapshots (list[dict]): stored snapshots in order
+    Args:
+        params: The drift ``corpus`` and at least two ``snapshots`` in the
+            order supplied by the caller. The operation validates each entry.
+
+    Returns:
+        A tool response with the ``report``, snapshot count and both endpoint
+        IDs, or an input error. The exit code reflects the comparison outcome.
     """
     try:
         corpus = params["corpus"]
@@ -363,6 +369,15 @@ def drift_report(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _drift_exit_code(report: dict[str, Any]) -> int:
+    """Map a drift comparison's overall status to a tool exit code.
+
+    Args:
+        report: Drift comparison with its overall status.
+
+    Returns:
+        Incomplete for unavailable comparisons, downgraded when drift is
+        detected, or success for other statuses.
+    """
     status = report.get("overall", {}).get("status")
     if status in constants.DRIFT_INCOMPLETE_STATES:
         return constants.EXIT_INCOMPLETE
@@ -377,16 +392,17 @@ def _drift_exit_code(report: dict[str, Any]) -> int:
 
 
 def fingerprint_dataset(params: dict[str, Any]) -> dict[str, Any]:
-    """Create a dataset fingerprint.
+    """Fingerprint a local JSON Lines dataset.
 
-    Expected input keys:
-        path (str): path to the JSONL dataset file
-        name (str): dataset identifier
-        version (str, optional): dataset version
-        split (str, optional): split type
-        filters (dict, optional): applied filters
-        strict (bool, optional): fail on invalid JSON
-        include_text (bool, optional): include text in sample hashes
+    Args:
+        params: The local JSONL ``path`` and dataset ``name``. Optional
+            keys are ``version`` (default ``1.0.0``), ``split`` (default
+            ``test``), ``filters`` metadata, ``strict`` (default true), and
+            ``include_text`` (default false). Set ``include_text`` to bind
+            both labels and text to each sample digest.
+
+    Returns:
+        A tool response with the serialized ``fingerprint`` or an input error.
     """
     try:
         path = params["path"]
@@ -411,14 +427,17 @@ def fingerprint_dataset(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def check_contamination(params: dict[str, Any]) -> dict[str, Any]:
-    """Check for benchmark contamination between two datasets.
+    """Verify two dataset fingerprints and compare their sample hashes.
 
-    Expected input keys:
-        dataset1_path (str): path to first JSONL dataset
-        fingerprint1 (dict): fingerprint dict for dataset 1
-        dataset2_path (str): path to second JSONL dataset
-        fingerprint2 (dict): fingerprint dict for dataset 2
-        strict (bool, optional): strict JSON parsing
+    Args:
+        params: Local JSONL paths in ``dataset1_path`` and ``dataset2_path``
+            and their serialized ``fingerprint1`` and ``fingerprint2``.
+            ``strict`` controls strict JSONL parsing and defaults to true.
+
+    Returns:
+        A tool response with the ``contamination_check`` or an input error.
+        Shared samples or fingerprint verification problems downgrade the
+        result. Use ``prove_disjointness`` for a source-group proof.
     """
     try:
         path1 = params["dataset1_path"]
@@ -466,11 +485,14 @@ def check_contamination(params: dict[str, Any]) -> dict[str, Any]:
 def result_encode(params: dict[str, Any]) -> dict[str, Any]:
     """Encode a forensic result with schema validation.
 
-    Expected input keys:
-        data (dict): result data to encode
-        schema (str): schema name (e.g., "forensic-bundle", "detector-result")
-        canonical (bool, optional): use canonical JSON (default: true)
-        validate (bool, optional): validate on encode (default: true)
+    Args:
+        params: Result object ``data`` and the named ``schema``, such as
+            ``forensic-bundle``. ``canonical`` selects canonical JSON and
+            ``validate`` enables schema validation. Both default to true.
+
+    Returns:
+        A tool response with the ``encoded`` JSON and its UTF-8 byte count
+        in ``size_bytes``, or an encoding error.
     """
     try:
         data = params["data"]
@@ -510,11 +532,15 @@ def result_encode(params: dict[str, Any]) -> dict[str, Any]:
 def result_decode(params: dict[str, Any]) -> dict[str, Any]:
     """Decode a forensic result with schema validation.
 
-    Expected input keys:
-        encoded (str or bytes): encoded result
-        schema (str): schema name (e.g., "forensic-bundle", "detector-result")
-        validate (bool, optional): validate on decode (default: true)
-        strict_version (bool, optional): reject unknown versions (default: false)
+    Args:
+        params: ``encoded`` JSON as a string or UTF-8 bytes and its named
+            ``schema``. ``validate`` enables schema validation and defaults
+            to true. ``strict_version`` rejects unknown versions and defaults
+            to false. MCP clients supply the JSON as a string.
+
+    Returns:
+        A tool response with the ``decoded`` object and its schema marker,
+        or an error. A migration error has a downgraded exit code.
     """
     try:
         encoded = params["encoded"]

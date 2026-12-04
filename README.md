@@ -325,6 +325,13 @@ This identifies writing patterns and quality suggestions. It does not guarantee 
 textforensics compare draft-v1.txt draft-v2.txt --json
 ```
 
+### Replay a held-out assessment
+
+Use `assess-native` to check a predeclared operating point on paired
+held-out observations. Use `verify-native-assessment` with the saved
+assessment, benchmark, and original split files to reproduce the result.
+[Paired assessment and replay](docs/CALIBRATION.md#checking-a-predeclared-operating-point)
+
 ## HTTP API
 
 From a source checkout, install the API extra and start the local server.
@@ -369,6 +376,7 @@ The MCP surface uses the same core semantics as the CLI/API and includes tools f
 - naturalness auditing.
 
 Tool results use compact JSON text with structured evidence and limitations.
+[MCP artifact operations](docs/OPERATIONS.md#inspect-artifacts-through-mcp)
 
 ## OCI containers
 

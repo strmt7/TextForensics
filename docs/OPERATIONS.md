@@ -386,6 +386,37 @@ the portable JSON case file. Detector support is assessed for each
 report's input. The generated `/docs` and `/openapi.json` endpoints
 describe the request bodies.
 
+## Inspect artifacts through MCP
+
+For these tools, pass the listed payload as a JSON string in the MCP
+`params` argument. The standalone Python handlers take the payload as a
+dictionary. The result includes `success` and `exit_code`. Check both
+fields because a completed comparison can be downgraded or incomplete.
+
+| Tool | Required payload keys | Result fields on completion |
+| --- | --- | --- |
+| `drift_snapshot` | `corpus`, `observations` | `snapshot` |
+| `drift_compare` | `corpus`, `baseline`, `current` | `report` |
+| `drift_report` | `corpus`, `snapshots` with two or more entries in comparison order | `report`, `snapshot_count`, `baseline_snapshot_id`, `current_snapshot_id` |
+| `fingerprint_dataset` | `path`, `name` | `fingerprint` |
+| `check_contamination` | `dataset1_path`, `fingerprint1`, `dataset2_path`, `fingerprint2` | `contamination_check` |
+| `result_encode` | `data`, `schema` | `encoded`, `size_bytes` |
+| `result_decode` | `encoded`, `schema` | `decoded`, `schema` |
+
+Use the same corpus for both snapshots. `drift_report` validates the
+history and compares its first and last entries. `fingerprint_dataset`
+reads a JSONL file accessible to the server. `check_contamination` verifies
+the supplied fingerprints and compares sample hashes. Check the nested
+`verified` field for a completed fingerprint check. A held-out study also
+needs the source-group proof from `prove_disjointness`.
+[Python split guide](PYTHON_API.md#check-a-dataset-before-measuring-an-operating-point)
+
+`result_encode` and `result_decode` validate schemas by default. Use
+the same named schema at both ends, such as `detector-result`. The size in
+the encoded response counts UTF-8 bytes. The decoded response's `schema`
+is the schema marker found in the object, which can be null if absent.
+[Python result-codec guide](PYTHON_API.md#encode-and-inspect-an-interchange-artifact)
+
 ## Saving reports and benchmark results
 
 Use a distinct destination when saving the output of `report`,
