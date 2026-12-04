@@ -1013,7 +1013,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             96,
-            "e58874c4d316fc6ae616b380fc31924a79aa5de2b3070a58442f4fe21b6cadb6",
+            "fb7154aad38e18ab0b23c1abd4e4d1c0cf5d5b8f34e4636fd4be30c7d98517ba",
         ),
         "textforensics.cli": (
             10,
@@ -1738,6 +1738,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 37,
                 38,
                 51,
+                52,
                 54,
                 55,
                 56,
@@ -2033,7 +2034,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # re-appended as the same unobservable-value entry.)
         casefile_unobs = [e for e in unobservable if e["module"] == "textforensics.casefile"]
         self.assertEqual(len(casefile_unobs), 4)
-        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 32, 54, 92})
+        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 32, 52, 92})
         self.assertEqual(
             {e["function"] for e in casefile_unobs},
             {"_compare_scores", "replay_case_file", "write_case_file"},

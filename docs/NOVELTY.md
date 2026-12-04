@@ -52,7 +52,7 @@ For the current input, determine whether detector performance has actually been 
 Track behavior over time on an immutable probe corpus. Treat detector/provider versions as changing instruments, not timeless truths.
 
 ### 3. False-positive-first auditing
-Make nearest-slice human FPR, uncertainty and unsupported regimes central to the report.
+Show the scope and uncertainty of human false-positive measurements alongside unsupported regimes.
 
 ### 4. Strict calibration semantics
 Separate:

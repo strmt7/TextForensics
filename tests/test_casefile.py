@@ -5,7 +5,9 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from textforensics.casefile import (
     CASE_SCHEMA,
@@ -56,7 +58,7 @@ from textforensics.detectors import DETECTOR_SCHEMA_V2, DetectorPrediction
 from textforensics.evidence import EvidenceRegistry
 from textforensics.report import build_forensic_bundle
 from textforensics.trust import assess_trust_map
-from textforensics.validation import ValidationRegistry, derive_trust_map
+from textforensics.validation import ValidationRecord, ValidationRegistry, derive_trust_map
 
 TEXT = (
     "I tested the device twice yesterday and wrote down what changed. "
@@ -2127,6 +2129,70 @@ class CasefileMutationKillTests(unittest.TestCase):
         self.assertEqual(fpr["n"], 80)
         self.assertEqual(fpr["method"], "wilson")
         self.assertEqual(refs[0]["records"][0]["regime"], {"domain": "news"})
+
+    def test_build_validation_refs_use_one_clock_and_preserve_slice_ids(self):
+        from tests.test_validation_trustmap import make_record_dict
+
+        records = [
+            ValidationRecord.from_dict(make_record_dict(record_id=f"evr-20261106-case-{index}"))
+            for index in range(2)
+        ]
+        registry, _, _ = self._fake_registry({"textforensics/builtin-heuristic": records})
+        clock = datetime.fromisoformat(records[0].limits.next_revalidation_due + "T23:59:59+00:00")
+        with patch(
+            "textforensics.validation._now_utc", side_effect=[clock, clock + timedelta(seconds=1)]
+        ) as query:
+            refs, gaps = build_validation_refs(self._bundle(), registry)
+        query.assert_called_once_with()
+        self.assertEqual(gaps, [])
+        self.assertEqual(
+            [row["effective_status"] for row in refs[0]["records"]], ["supported", "supported"]
+        )
+        self.assertEqual(
+            [row["fpr_native"]["slice_id"] for row in refs[0]["records"]],
+            [record.metrics[0].slice_id for record in records],
+        )
+
+    def test_case_limitations_identify_a_reported_slice_and_stale_record(self):
+        records = [
+            {
+                "record_id": "record-a",
+                "effective_status": "stale",
+                "fpr_native": {
+                    "slice_id": "population-a",
+                    "value": 0.02,
+                    "n": 200,
+                    "ci_lower": 0.01,
+                    "ci_upper": 0.04,
+                },
+            },
+        ]
+        result = build_limitations({}, [{"records": records}])
+        disclosure = result["plain_language"]["human_fpr"]
+        self.assertIn("A recorded human false-positive rate", disclosure)
+        self.assertIn("population-a", disclosure)
+        self.assertIn("CI [0.0100, 0.0400]", disclosure)
+        self.assertIn("effective status was stale", disclosure)
+        self.assertNotIn("95%", disclosure)
+        self.assertNotIn("Nearest", disclosure)
+
+    def test_explicit_case_reference_time_retains_the_latest_observation_per_detector(self):
+        registry, _, _ = self._fake_registry()
+        bundle = self._bundle()
+        observed = bundle["detector_results"][0]
+        bundle["detector_results"] = [
+            dict(observed, detector_id="z", detector_version="1"),
+            dict(observed, detector_id="a", detector_version="1"),
+            dict(observed, detector_id="a", detector_version="2"),
+        ]
+        with patch("textforensics.validation._now_utc") as clock:
+            refs, gaps = build_validation_refs(bundle, registry, now="2026-11-07")
+        clock.assert_not_called()
+        self.assertEqual(gaps, [])
+        self.assertEqual(
+            [(row["detector_id"], row["detector_version"]) for row in refs],
+            [("a", "2"), ("z", "1")],
+        )
 
     def test_build_validation_refs_metrics_edge_cases(self):
         _, _, FakeRecord = self._fake_registry()

@@ -20,7 +20,7 @@ False positives can cluster by language, writing style, domain, length and other
 - human false-positive rates,
 - slice-level evaluation,
 - abstention,
-- nearest-slice validation evidence,
+- validation evidence for matched regimes,
 - transparent disagreement,
 - Trust Map coverage.
 

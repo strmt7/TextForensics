@@ -847,18 +847,18 @@ def build_validation_refs(
     """Build the v3 ``validation_refs`` pointers into the U1 registry.
 
     For each observed detector, the references list matching records
-    with their stored and effective statuses and nearest-slice human
-    false-positive rates. Each reference records the registry ID as
-    its digest so a verifier can resolve the pointer against the same
-    registry.
+    with their stored and effective statuses. The first recorded
+    slice supplies a native human false-positive measurement and its
+    slice ID when available. Each reference records the registry ID
+    as its digest.
 
     Args:
         bundle: Serialized forensic bundle with input conditions and
             observed detector identities.
         registry: Validation registry that supplies matching records.
             A value of ``None`` records a missing registry as a gap.
-        now: ISO-8601 assessment time for effective record statuses.
-            When omitted, status checks use the current UTC time.
+        now: Assessment time as an ISO-8601 date or datetime string.
+            Defaults to one current UTC instant for all references.
 
     Returns:
         The validation references and any gaps in producing them.
@@ -870,7 +870,7 @@ def build_validation_refs(
                 "reason": "No validation registry was supplied at seal time; no evidence pointers were recorded.",
             }
         ]
-    from .validation import INPUT_EDITING_REGIME_MAP, effective_status
+    from .validation import INPUT_EDITING_REGIME_MAP, _now_utc, effective_status
 
     conditions_payload = bundle.get("input_conditions")
     try:
@@ -884,19 +884,13 @@ def build_validation_refs(
         ]
     mapped_editing = INPUT_EDITING_REGIME_MAP.get(conditions.effective_editing_regime, "unknown")
     refs: list[dict[str, Any]] = []
-    detector_ids = sorted(
-        {
-            str(result.get("detector_id"))
-            for result in bundle.get("detector_results", [])
-            if isinstance(result, Mapping) and result.get("detector_id")
-        }
-    )
     observations = {
         str(result.get("detector_id")): result
         for result in bundle.get("detector_results", [])
         if isinstance(result, Mapping) and result.get("detector_id")
     }
-    for detector_id in detector_ids:
+    assessment_time = _now_utc() if now is None else now
+    for detector_id in sorted(observations):
         records = registry.matching(
             language=conditions.effective_language
             if conditions.effective_language != "und"
@@ -913,9 +907,10 @@ def build_validation_refs(
         for record in records:
             payload = record.to_dict()
             metrics = payload.get("metrics") or []
+            first_slice = metrics[0] if metrics else None
             fpr_native = None
-            if metrics and isinstance(metrics[0], Mapping):
-                raw_fpr = metrics[0].get("fpr_native")
+            if isinstance(first_slice, Mapping):
+                raw_fpr = first_slice.get("fpr_native")
                 if isinstance(raw_fpr, Mapping):
                     fpr_native = {
                         "value": raw_fpr.get("value"),
@@ -924,13 +919,16 @@ def build_validation_refs(
                         "ci_upper": raw_fpr.get("ci_upper"),
                         "method": raw_fpr.get("method"),
                     }
+                    slice_id = first_slice.get("slice_id")
+                    if isinstance(slice_id, str) and slice_id:
+                        fpr_native["slice_id"] = slice_id
             regime = payload.get("regime") or {}
             record_refs.append(
                 {
                     "record_id": record.record_id,
                     "stored_status": record.status,
                     "effective_status": effective_status(
-                        record, detector_version=str(detector_version), now=now
+                        record, detector_version=str(detector_version), now=assessment_time
                     ),
                     "regime": regime,
                     "fpr_native": fpr_native,
@@ -957,9 +955,9 @@ def build_limitations(
 ) -> dict[str, Any]:
     """Build the v3 ``limitations`` section (D6 disclosure + D8).
 
-    The human-FPR sentence names the nearest matching record when the
-    validation refs carry one. Otherwise, it discloses that no
-    human false-positive evidence is available for this regime.
+    The human false-positive disclosure identifies the first reported
+    measurement and its record's effective status when available. With
+    no measurement, it reports unknown worst-slice coverage.
 
     Args:
         bundle: Serialized forensic bundle with its limitations.
@@ -976,29 +974,31 @@ def build_limitations(
         "regime in the validation records supplied at seal time; the "
         "worst-slice human false-positive rate is unknown."
     )
-    for ref in validation_refs or []:
-        for record in ref.get("records", []):
-            fpr = record.get("fpr_native") or {}
-            if fpr.get("value") is None:
-                continue
-            value = fpr["value"]
-            ci_lower = fpr.get("ci_lower")
-            ci_upper = fpr.get("ci_upper")
-            n_value = fpr.get("n")
-            if ci_lower is not None and ci_upper is not None:
-                fpr_text = (
-                    f"Nearest-slice human false-positive rate: {value:.4f} "
-                    f"(95% CI [{ci_lower:.4f}, {ci_upper:.4f}], n={n_value}) "
-                    f"from validation record {record.get('record_id')}."
-                )
-            else:
-                fpr_text = (
-                    f"Nearest-slice human false-positive rate: {value:.4f} "
-                    f"(n={n_value}) from validation record {record.get('record_id')}."
-                )
-            break
-        if "Nearest-slice" in fpr_text:
-            break
+    records = (record for ref in validation_refs or [] for record in ref.get("records", []))
+    for record in records:
+        fpr = record.get("fpr_native") or {}
+        value = fpr.get("value")
+        if value is None:
+            continue
+        ci_lower = fpr.get("ci_lower")
+        ci_upper = fpr.get("ci_upper")
+        details: list[str] = []
+        if ci_lower is not None and ci_upper is not None:
+            details.append(f"CI [{ci_lower:.4f}, {ci_upper:.4f}]")
+        sample_count = fpr.get("n")
+        if sample_count is not None:
+            details.append(f"n={sample_count}")
+        estimate = f"{value:.4f}"
+        if details:
+            estimate += f" ({', '.join(details)})"
+        reference = f"validation record {record.get('record_id')}"
+        if fpr.get("slice_id"):
+            reference += f", slice {fpr['slice_id']}"
+        fpr_text = f"A recorded human false-positive rate of {estimate} appears in {reference}."
+        status = record.get("effective_status")
+        if isinstance(status, str) and status:
+            fpr_text += f" The validation record's effective status was {status}."
+        break
     bundle_limitations = bundle.get("limitations")
     return {
         "plain_language": {

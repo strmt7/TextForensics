@@ -166,6 +166,11 @@ detector comparison can still complete. Replay reports
 `inconclusive` result when the other checks pass. An invalid recorded
 assessment time yields `invalid_validation_assessment_time` and `failed`.
 
+The case limitations identify the source record of a reported native
+human false-positive rate, with its recorded slice ID and effective
+status when available. The Trust Map evaluates the required evidence
+slices under its own coverage policy.
+
 Python callers may supply a single `DisjointnessProof` or a mapping from
 evidence record ID to its proof. Replay checks the same proof digest and
 re-reads the referenced files when the assessment used verification.

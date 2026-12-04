@@ -133,7 +133,7 @@ No top-level ensemble probability until there is:
 - length,
 - domain,
 - editing robustness,
-- nearest-slice human FPR,
+- human false-positive evidence by applicable slice,
 - detector diversity/disagreement,
 - benign stability,
 - temporal/version stability.
