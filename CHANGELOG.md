@@ -237,6 +237,12 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Probe runs retain observed verdicts with unavailable native scores.
+  The v2 archive represents those scores as null, and numeric-score
+  runs continue to use v1. Paired diagnostics count scoreless outcomes
+  as missing score pairs.
+- Probe runs use one UTC clock for timestamps and calibration age. Missing
+  offsets mean UTC, and invalid times produce field-specific errors.
 - Saved probe run score-shift metrics compare the same scored probe IDs.
   The reported pair count and the alert floor now use the measured cohort.
 - Drift reports retain finite means, medians, and pooled spread on wide

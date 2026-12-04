@@ -112,6 +112,15 @@ Each retained list must agree with the corresponding count when loaded.
 A run with missing outcomes cannot serve as a baseline or clear a
 registry demotion.
 
+A run with numeric native scores uses `textforensics.probe-run/v1`.
+A run with an unavailable native score uses `textforensics.probe-run/v2`
+and records `null` for that score while retaining the verdict, probe
+ID, and any calibration metadata. `drift status` can read both versions
+in the same history. A scoreless outcome contributes to coverage and
+verdict comparisons. A score comparison requires a native score from
+both runs for that probe.
+[Probe-run schema](../src/textforensics/schemas/probe-run.schema.json)
+
 ## Inspect source-group coverage
 
 Use the frozen manifest to count group assignments before preparing a
@@ -270,6 +279,12 @@ namespace. An output that resolves to one of these paths returns status
 its manifest to a separate file.
 
 ## Read the measurements and alerts
+
+`perform_probe_run()` and `compute_run_metrics()` use UTC for run times
+and calibration age. Python datetimes and calibration timestamp strings
+without an offset are interpreted as UTC. Offset-aware inputs retain
+their represented instant when converted. An invalid run time fails
+before scoring or saving history.
 
 A probe contributes to score shift only when both the reference and the
 current observation have a native score for its ID. `score_shift.n_paired`

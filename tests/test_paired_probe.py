@@ -80,6 +80,19 @@ def test_saved_comparison_counts_exclusions_and_retains_unavailable_slice_in_hol
     assert unavailable["missing_score_pairs"] == unavailable["items"]
 
 
+def test_saved_comparison_counts_scoreless_outcomes_as_missing_score_pairs(saved_pair):
+    _, manifest, digest, reference, current, ids = saved_pair
+    current["schema"] = "textforensics.probe-run/v2"
+    current["score_series"][ids[0]].update(score=None, verdict="abstain")
+    result = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
+    )
+    measured = result["slices"]["human-native"]
+    assert measured["missing_score_pairs"] == measured["items"] - 6
+    assert measured["comparable_pairs"] == 3
+    assert validate(result, "paired-probe-diagnostic") == []
+
+
 def test_sampled_saved_comparison_is_invariant_to_record_and_slice_order(saved_pair):
     _, manifest, digest, reference, current, _ = saved_pair
     options = {"manifest_sha256": digest, "assignment_budget": 4, "seed": 17}

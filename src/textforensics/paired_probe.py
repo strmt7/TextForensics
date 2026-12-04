@@ -65,7 +65,7 @@ def _slice_diagnostic(
     scales: set[_ScoreScale] = set()
     for item_id in ids:
         before, after = reference.get(item_id), current.get(item_id)
-        if before is None or after is None:
+        if before is None or after is None or before["score"] is None or after["score"] is None:
             missing += 1
             continue
         group = groups.get(item_id)

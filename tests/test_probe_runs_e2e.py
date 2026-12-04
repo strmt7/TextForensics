@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -19,11 +19,14 @@ from tests.test_validation_trustmap import make_record_dict, registry_of
 from textforensics import _build_info
 from textforensics.detectors import DetectorPrediction
 from textforensics.probe_runs import (
+    ProbeRunError,
     git_code_sha,
+    load_run_history,
     perform_probe_run,
     summarize_longitudinal,
     validate_run_manifest,
 )
+from textforensics.schema import validate_probe_run
 from textforensics.validation import ValidationRegistry
 
 DETECTOR_ID = "test/stub-detector"
@@ -215,6 +218,41 @@ def test_probe_code_sha_checks_an_explicit_source_root(tmp_path, monkeypatch):
     assert git_code_sha(repo_root=tmp_path) == "unknown"
 
 
+def test_live_probe_clock_interprets_naive_time_as_utc(tmp_path):
+    class RejectImplicitLocalTime(datetime):
+        def astimezone(self, tz=None):
+            assert self.utcoffset() is not None, "naive run time reached the system time zone"
+            return super().astimezone(tz)
+
+    manifest, texts, holdback = _build_corpus()
+    run = _run(
+        manifest,
+        texts,
+        holdback,
+        StubDetector(),
+        tmp_path,
+        dry_run=True,
+        run_at=RejectImplicitLocalTime(2026, 12, 4),
+    )
+    assert run["run_at_utc"] == "2026-12-04T00:00:00Z"
+
+
+def test_live_probe_clock_rejects_utc_overflow_before_scoring(tmp_path):
+    manifest, texts, holdback = _build_corpus()
+    detector = StubDetector()
+    with pytest.raises(ProbeRunError, match=r"run_at.*UTC"):
+        _run(
+            manifest,
+            texts,
+            holdback,
+            detector,
+            tmp_path,
+            run_at=datetime.max.replace(tzinfo=timezone(-timedelta(hours=1))),
+        )
+    assert detector.calls == 0
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_first_run_is_baseline_and_clean(tmp_path, primitives, monkeypatch):
     code_sha = "b" * 40
     monkeypatch.setitem(_build_info.BUILD_INFO, "source_commit", code_sha)
@@ -236,6 +274,60 @@ def test_first_run_is_baseline_and_clean(tmp_path, primitives, monkeypatch):
     # No raw text anywhere in the manifest.
     assert "lorem ipsum" not in json.dumps(run)
     assert json.loads((tmp_path / f"run-{run['run_id']}.json").read_bytes())["code_sha"] == code_sha
+
+
+def test_scoreless_abstention_round_trips_into_the_next_run(tmp_path):
+    class ScorelessDetector(StubDetector):
+        def detect(self, text):
+            prediction = super().detect(text)
+            if self.calls == 1:
+                prediction.score = None
+                prediction.verdict = "abstain"
+                prediction.threshold = None
+            else:
+                prediction.native_score_direction = "higher_means_ai"
+            return prediction
+
+    manifest, texts, holdback = _build_corpus()
+    manifest["items"] = manifest["items"][:2]
+    manifest["items_sha256"] = hashlib.sha256(
+        json.dumps(manifest["items"], sort_keys=True).encode()
+    ).hexdigest()
+    first_id = manifest["items"][0]["item_id"]
+    first = _run(
+        manifest,
+        texts,
+        holdback,
+        ScorelessDetector(),
+        tmp_path,
+        run_at=datetime(2026, 12, 4, tzinfo=UTC),
+    )
+    assert first["schema"] == "textforensics.probe-run/v2"
+    assert first["score_series"][first_id]["score"] is None
+    assert first["score_series"][first_id]["verdict"] == "abstain"
+    assert first["completeness"]["abstained_item_ids"] == [first_id]
+    assert first["metrics"]["overall"]["n"] == 2
+    assert first["metrics"]["score_direction"] == "higher_means_ai"
+    assert not first["completeness"]["support_eligible"]
+    assert validate_probe_run(first) == []
+
+    mislabeled = {**first, "schema": "textforensics.probe-run/v1"}
+    assert validate_probe_run(mislabeled)
+    with pytest.raises(ProbeRunError, match="score"):
+        validate_run_manifest(mislabeled)
+
+    second = _run(
+        manifest,
+        texts,
+        holdback,
+        StubDetector(),
+        tmp_path,
+        run_at=datetime(2026, 12, 5, tzinfo=UTC),
+    )
+    assert second["schema"] == "textforensics.probe-run/v1"
+    assert second["metrics"]["overall"]["flips"]["from_abstain"] == 1
+    assert validate_probe_run(second) == []
+    assert load_run_history(tmp_path) == [first, second]
 
 
 def test_two_clean_runs_give_two_consecutive_clean_full_runs(tmp_path, primitives):

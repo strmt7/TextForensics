@@ -18,6 +18,7 @@ import math
 import random
 import sys
 import types
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -595,6 +596,55 @@ def test_compute_run_metrics_calibrated_detector_gets_ece_brier(stub_primitives)
     assert calibration["brier"] is not None and 0.0 <= calibration["brier"] <= 1.0
     # Conformal coverage stays unavailable even for a calibrated detector.
     assert calibration["conformal_status"] == "unavailable"
+
+
+@pytest.mark.parametrize(
+    ("now", "created"),
+    [
+        (datetime(2026, 12, 4), "2026-12-01T22:00:00Z"),
+        (datetime(2026, 12, 4, tzinfo=UTC), "2026-12-01T22:00:00"),
+        (
+            datetime(2026, 12, 4, 8, tzinfo=timezone(timedelta(hours=8))),
+            "2026-12-02T03:00:00+05:00",
+        ),
+    ],
+)
+def test_probe_metrics_calibration_age_uses_one_utc_instant(now, created):
+    records, labels, slices = _make_records(
+        seed=17, human_native=1, human_short=0, ai_current=0, ai_paraphrased=0, calibrated=True
+    )
+    metrics = compute_run_metrics(
+        **_metrics_kwargs(records, labels, slices),
+        calibration_created_at={"cal-2026-11-07": created},
+        now=now,
+    )
+    for result in (metrics["slices"]["human-native"], metrics["overall"]):
+        assert result["calibration"]["calibration_staleness_days"] == 2
+
+
+@pytest.mark.parametrize("created", ["invalid", "9999-12-31T23:59:59-01:00"])
+def test_probe_metrics_invalid_used_calibration_time_names_the_record(created):
+    records, labels, slices = _make_records(
+        seed=17, human_native=1, human_short=0, ai_current=0, ai_paraphrased=0, calibrated=True
+    )
+    with pytest.raises(ProbeRunError, match=r"calibration_created_at.*cal-2026-11-07"):
+        compute_run_metrics(
+            **_metrics_kwargs(records, labels, slices),
+            calibration_created_at={"cal-2026-11-07": created},
+            now=datetime(2026, 12, 4, tzinfo=UTC),
+        )
+
+
+def test_probe_metrics_rejects_out_of_range_utc_before_using_observations():
+    class UnreadableRecords:
+        def __iter__(self):
+            raise AssertionError("the assessment clock must be checked first")
+
+    with pytest.raises(ProbeRunError, match=r"now.*UTC"):
+        compute_run_metrics(
+            **_metrics_kwargs(UnreadableRecords(), {}, {}),
+            now=datetime.max.replace(tzinfo=timezone(-timedelta(hours=1))),
+        )
 
 
 def test_compute_run_metrics_attacked_tpr_uses_human_reference(stub_primitives):

@@ -21,7 +21,7 @@ What this module owns:
 * The pre-registered alert thresholds (research §7.5/§7.6). They are
   module constants and are recorded in every run manifest, so a run's
   verdicts are reproducible from the manifest alone.
-* The probe-run record (``textforensics.probe-run/v1``): corpus
+* The probe-run record (``textforensics.probe-run/v1`` and ``/v2``): corpus
   version + freeze fingerprint, detector/provider metadata, code SHA,
   baseline + previous run linkage, per-slice + overall metrics, the
   three-tier alerts, demotions applied/cleared, watches, and gap
@@ -126,6 +126,7 @@ if TYPE_CHECKING:
 from ._build_info import _get_source_commit, get_build_info
 from .atomic_io import atomic_write_bytes, file_lock, sync_directory
 from .datasets import default_cache_dir
+from .evidence import _as_utc
 from .execution_policy import CompletenessAccounting
 from .probe_metrics import (
     normalize_score_direction,
@@ -144,6 +145,7 @@ from .validation import (
 
 __all__ = [
     "PROBE_RUN_SCHEMA",
+    "PROBE_RUN_SCHEMA_V2",
     "ALPHA_PER_RUN",
     "PSI_STABLE",
     "PSI_ACTION",
@@ -181,6 +183,7 @@ __all__ = [
 ]
 
 PROBE_RUN_SCHEMA = "textforensics.probe-run/v1"
+PROBE_RUN_SCHEMA_V2 = "textforensics.probe-run/v2"
 RUN_HISTORY_GLOB = "run-*.json"
 # ---------------------------------------------------------------------------
 # Pre-registered thresholds (research §7.5/§7.6). These are design choices
@@ -430,17 +433,25 @@ def _records_from_series(series: Mapping[str, Mapping[str, Any]]) -> list[dict[s
 
 
 def _series_from_records(records: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Reduce snapshot records to the stored score series (no raw text)."""
+    """Keep the observation fields used by later probe comparisons.
+
+    Args:
+        records: Current snapshot observations with unique probe IDs.
+
+    Returns:
+        Scores, verdicts, and calibration and score context keyed by item ID.
+        An unavailable native score remains None.
+
+    Raises:
+        ProbeRunError: An observation is missing its ID or carries invalid values.
+    """
     series: dict[str, dict[str, Any]] = {}
     for record in records:
         sample_id = record.get("sample_id")
         if not isinstance(sample_id, str) or not sample_id:
             raise ProbeRunError("snapshot records need a non-empty sample_id.")
-        score = _score(record)
-        if score is None:
-            raise ProbeRunError(f"snapshot record for {sample_id!r} has no score.")
         series[sample_id] = {
-            "score": score,
+            "score": _score(record),
             "verdict": _verdict(record),
             "calibrated_ai_probability": _calibrated_probability(record),
             "calibration_id": record.get("calibration_id"),
@@ -450,6 +461,51 @@ def _series_from_records(records: Sequence[Mapping[str, Any]]) -> dict[str, dict
             "score_range": record.get("score_range"),
         }
     return series
+
+
+def _probe_instant(value: datetime | None, field_name: str) -> datetime:
+    """Normalize a probe operation's assessment clock to UTC.
+
+    Args:
+        value: Caller-supplied instant, or None to read the current UTC time.
+        field_name: Public argument name included in error messages.
+
+    Returns:
+        An aware UTC datetime. Naive values are interpreted as UTC.
+
+    Raises:
+        ProbeRunError: The argument is invalid or cannot be represented in UTC.
+    """
+    if value is None:
+        return datetime.now(UTC)
+    if not isinstance(value, datetime):
+        raise ProbeRunError(f"{field_name} must be a datetime.")
+    try:
+        return _as_utc(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ProbeRunError(f"{field_name} must represent a UTC timestamp.") from exc
+
+
+def _calibration_created_time(value: str, calibration_id: str) -> datetime:
+    """Read a referenced calibration timestamp in the probe run's UTC clock.
+
+    Args:
+        value: ISO-8601 creation timestamp for the calibration artifact.
+        calibration_id: Record identifier included in error messages.
+
+    Returns:
+        An aware UTC datetime. Naive timestamps are interpreted as UTC.
+
+    Raises:
+        ProbeRunError: The timestamp cannot be parsed or represented in UTC.
+    """
+    try:
+        return _as_utc(datetime.fromisoformat(str(value)))
+    except (OverflowError, ValueError) as exc:
+        raise ProbeRunError(
+            f"calibration_created_at[{calibration_id!r}] must be an ISO-8601 timestamp "
+            "representable in UTC."
+        ) from exc
 
 
 def _score(record: Mapping[str, Any]) -> float | None:
@@ -748,14 +804,19 @@ def _slice_metrics(
         if baseline_ids or current_ids:
             calibration["calibration_id_changed"] = baseline_ids != current_ids
     if calibration_created_at:
-        ages: list[int] = []
-        for item in present:
-            cal_id = current[item].get("calibration_id")
-            if cal_id is not None and str(cal_id) in calibration_created_at:
-                created = datetime.fromisoformat(str(calibration_created_at[str(cal_id)]))
-                ages.append((now - created).days)
-        if ages:
-            calibration["calibration_staleness_days"] = max(ages)
+        calibration_ids = {
+            str(calibration_id)
+            for item in present
+            if (calibration_id := current[item].get("calibration_id")) is not None
+        }
+        ages = (
+            (
+                now
+                - _calibration_created_time(calibration_created_at[calibration_id], calibration_id)
+            ).days
+            for calibration_id in sorted(calibration_ids & calibration_created_at.keys())
+        )
+        calibration["calibration_staleness_days"] = max(ages, default=None)
 
     # Metric 4: human-slice FPR at the declared operating point (verdicts)
     # + Wilson CI. A claim needs n_human >= 100; below that the rate is
@@ -978,8 +1039,9 @@ def compute_run_metrics(
         detector_id: Identifier of the detector being measured.
         primitives: Optional alternative implementation of the metric
             functions.
-        calibration_created_at: Optional timestamps keyed by calibration ID.
-        now: Instant used to assess calibration age.
+        calibration_created_at: Optional ISO-8601 timestamps by calibration ID.
+            Timestamps without an offset mean UTC.
+        now: Instant used to assess calibration age. Naive datetimes mean UTC.
 
     Returns:
         JSON-compatible per-slice and overall measurements with coverage.
@@ -991,12 +1053,13 @@ def compute_run_metrics(
     """
     primitives = load_probe_metrics(primitives)
     detector_id = _require_nonempty_string(detector_id, "detector_id")
-    now = now or datetime.now(UTC)
+    now = _probe_instant(now, "now")
     current = _records_by_item(current_records)
     baseline = _records_by_item(baseline_records) if baseline_records is not None else None
     previous = _records_by_item(previous_records) if previous_records is not None else None
 
-    # S09: one score direction per run, from the shared contract.
+    # S09: one direction for all native scores in the run.
+    # Scoreless observations still contribute verdicts and coverage.
     # Records that never declared one are "unknown" (never guessed);
     # two different known directions in one run cannot be aggregated
     # — their scores are not comparable — and fail closed. The same
@@ -1006,10 +1069,11 @@ def compute_run_metrics(
     # repro shows (lower_score_direction_ignored), so that mix fails
     # closed too. A run that is uniformly "unknown" stays computable:
     # direction-dependent metrics are then withheld, not guessed.
-    directions = {
-        normalize_score_direction(record.get("native_score_direction"))
-        for record in current.values()
-    }
+    directions = set()
+    for record in current.values():
+        direction = normalize_score_direction(record.get("native_score_direction"))
+        if record.get("score") is not None:
+            directions.add(direction)
     known_directions = directions - {"unknown"}
     if len(known_directions) > 1 or (known_directions and "unknown" in directions):
         raise ProbeRunError(
@@ -2216,7 +2280,8 @@ def build_run_manifest(
         demotions_cleared: Optional result of clearing registry demotions.
         watches: Optional watch records issued by the current run.
         gaps: Additional limitations observed during the run.
-        score_series: Optional per-item score and verdict records.
+        score_series: Optional per-item scores and verdicts. A missing native
+            score is represented by None and selects the v2 manifest format.
         completeness: Optional accounting of the selected and measured items.
 
     Returns:
@@ -2241,8 +2306,14 @@ def build_run_manifest(
     gaps.append(
         "Conformal coverage is unavailable: no conformal machinery exists in the repo (U5 is v1.1). Coverage-dependent tier rules are inactive."
     )
+    series = {item_id: dict(entry) for item_id, entry in (score_series or {}).items()}
+    version = (
+        PROBE_RUN_SCHEMA_V2
+        if any(entry.get("score") is None for entry in series.values())
+        else PROBE_RUN_SCHEMA
+    )
     manifest: dict[str, Any] = {
-        "schema": PROBE_RUN_SCHEMA,
+        "schema": version,
         "run_id": run_id or uuid.uuid4().hex,
         "run_at_utc": run_at_utc or _now_iso(),
         "scope": scope,
@@ -2280,7 +2351,7 @@ def build_run_manifest(
         "demotions_cleared": dict(demotions_cleared or {}),
         "watches": [dict(w) for w in (watches or [])],
         "gaps": gaps,
-        "score_series": {k: dict(v) for k, v in (score_series or {}).items()},
+        "score_series": series,
         # S01: the completeness accounting is the run's coverage proof.
         # A manifest without it is legacy and never support-eligible.
         "completeness": dict(completeness) if completeness is not None else None,
@@ -2425,8 +2496,9 @@ def validate_run_manifest(manifest: Mapping[str, Any]) -> None:
     """Check the structure and measurement accounting of a probe run.
 
     Args:
-        manifest: A decoded probe-run v1 manifest. When present, the recorded
-            item ID lists must agree with the completeness counts.
+        manifest: A decoded probe-run v1 or v2 manifest. A v2 record permits
+            unavailable native scores. Recorded item ID lists must agree with
+            the completeness counts.
 
     Raises:
         ProbeRunError: The manifest has invalid fields, measurements, or
@@ -2434,8 +2506,9 @@ def validate_run_manifest(manifest: Mapping[str, Any]) -> None:
     """
     if not isinstance(manifest, Mapping):
         raise ProbeRunError("run manifest must be an object.")
-    if manifest.get("schema") != PROBE_RUN_SCHEMA:
-        raise ProbeRunError(f"unsupported probe run schema: {manifest.get('schema')!r}.")
+    version = manifest.get("schema")
+    if version not in (PROBE_RUN_SCHEMA, PROBE_RUN_SCHEMA_V2):
+        raise ProbeRunError(f"unsupported probe run schema: {version!r}.")
     _require_finite_json(manifest, "manifest")
     unknown = sorted(set(manifest) - _PROBE_RUN_KNOWN_FIELDS)
     if unknown:
@@ -2587,7 +2660,8 @@ def validate_run_manifest(manifest: Mapping[str, Any]) -> None:
             for field in ("score", "verdict"):
                 if field not in entry:
                     raise ProbeRunError(f"score_series entry for {item_id!r} must carry {field}.")
-            _require_finite_number(entry.get("score"), f"score_series {item_id!r} score")
+            if version == PROBE_RUN_SCHEMA or entry["score"] is not None:
+                _require_finite_number(entry["score"], f"score_series {item_id!r} score")
             if entry.get("verdict") not in ("human_like", "ai_like", "abstain"):
                 raise ProbeRunError(f"score_series entry for {item_id!r} needs a valid verdict.")
             calibrated = entry.get("calibrated_ai_probability")
@@ -2842,7 +2916,7 @@ def perform_probe_run(
         allow_remote: Permit configured remote detector execution when true.
         primitives: Optional alternative implementation of the metric
             functions.
-        run_at: Run instant, defaulting to current UTC time.
+        run_at: Run instant, defaulting to current UTC time. Naive datetimes mean UTC.
         execution_policy: Optional execution limits for detector calls.
         cancellation: Optional caller-provided stop token.
 
@@ -2876,10 +2950,8 @@ def perform_probe_run(
     items = manifest.get("items")
     if not isinstance(items, list) or not items:
         raise ProbeRunError("probe corpus manifest has no items.")
-    run_at_dt = run_at or datetime.now(UTC)
+    run_at_dt = _probe_instant(run_at, "run_at")
     run_at_utc = run_at_dt.isoformat().replace("+00:00", "Z")
-    if not run_at_utc.endswith("Z"):
-        run_at_utc = run_at_dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
     # Scope-filter the corpus before scoring: a monthly run scores
     # only its slices, and unscored slices never enter the metrics.
