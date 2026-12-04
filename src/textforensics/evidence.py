@@ -198,15 +198,20 @@ def _require_int(value: Any, field_name: str, *, minimum: int = 0) -> int:
     return value
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Normalize an assessment instant, interpreting naive values in UTC."""
+    if value.utcoffset() is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
 def _parse_iso8601(value: Any, field_name: str) -> datetime:
     text = _require_nonempty_string(value, field_name)
     try:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError as exc:
         raise EvidenceError(f"{field_name} must be an ISO-8601 timestamp.") from exc
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
+    return _as_utc(parsed)
 
 
 def _now_utc() -> datetime:
@@ -216,11 +221,14 @@ def _now_utc() -> datetime:
 def _coerce_now(now: datetime | str | None) -> datetime:
     if now is None:
         return _now_utc()
-    if isinstance(now, str):
-        return _parse_iso8601(now, "now")
-    if now.tzinfo is None:
-        return now.replace(tzinfo=UTC)
-    return now.astimezone(UTC)
+    if not isinstance(now, (datetime, str)):
+        raise EvidenceError("now must be an ISO-8601 datetime string or a datetime.")
+    try:
+        if isinstance(now, str):
+            return _parse_iso8601(now, "now")
+        return _as_utc(now)
+    except OverflowError as exc:
+        raise EvidenceError("now must represent a UTC timestamp.") from exc
 
 
 def _safe_relative_path(value: Any, field_name: str) -> str:
@@ -1442,7 +1450,11 @@ def validate_assessment_policy(max_age_days: int, fpr_ceiling: float) -> None:
         EvidenceError: The freshness window or false-positive ceiling is invalid.
     """
     _require_int(max_age_days, "max_age_days", minimum=1)
-    if not 0 < _require_number(fpr_ceiling, "fpr_ceiling") <= 1:
+    try:
+        ceiling = _require_number(fpr_ceiling, "fpr_ceiling")
+    except OverflowError as exc:
+        raise EvidenceError("fpr_ceiling must be finite.") from exc
+    if not 0 < ceiling <= 1:
         raise EvidenceError("fpr_ceiling must be in (0, 1].")
 
 
@@ -2337,7 +2349,8 @@ def assess_detector_coverage(
         max_words: Declared maximum word count, if available.
         conditions: Conditions of the analyzed input.
         registry: Optional registry containing validation for this detector.
-        now: Time at which to assess evidence ages and eligibility.
+        now: Assessment time as an ISO-8601 datetime or date string, or a
+            datetime. Naive values use UTC. Defaults to the current UTC time.
         max_age_days: Maximum age of qualifying evidence, in days.
         fpr_ceiling: Human false-positive upper bound required for support.
         identity: Complete observed inference identity, when available.
@@ -2353,14 +2366,10 @@ def assess_detector_coverage(
         evidence references and reasons behind the assessment.
 
     Raises:
-        ValueError: The evidence age limit or false-positive ceiling is
-            outside its supported range.
+        EvidenceError: The assessment time or policy limits are invalid.
     """
     current = _coerce_now(now)
-    if max_age_days < 1:
-        raise ValueError("max_age_days must be positive.")
-    if not 0.0 < fpr_ceiling <= 1.0:
-        raise ValueError("fpr_ceiling must be in (0, 1].")
+    validate_assessment_policy(max_age_days, fpr_ceiling)
     effective_identity = identity or InferenceIdentity(
         detector_id=detector_id,
         detector_version=detector_version,
@@ -2936,7 +2945,9 @@ def coverage_for_predictions(
             exposing the detector identity and supported input metadata.
         conditions: Conditions shared by the analyzed input.
         registry: Optional registry containing validation records.
-        now: Time at which to assess evidence coverage.
+        now: Assessment time as an ISO-8601 datetime or date string, or a
+            datetime. Naive values use UTC. Defaults to one current UTC
+            instant for all predictions.
         max_age_days: Maximum age of qualifying evidence, in days.
         fpr_ceiling: Human false-positive upper bound required for support.
         disjointness: Split proof or proofs for the validation records.
@@ -2946,7 +2957,12 @@ def coverage_for_predictions(
 
     Returns:
         Coverage assessments in the same order as the supplied predictions.
+
+    Raises:
+        EvidenceError: The assessment time or policy limits are invalid.
     """
+    current = _coerce_now(now)
+    validate_assessment_policy(max_age_days, fpr_ceiling)
     rows: list[DetectorCoverage] = []
     for prediction in predictions:
         supported_length = getattr(prediction, "supported_length", None) or {}
@@ -2965,7 +2981,7 @@ def coverage_for_predictions(
                 max_words=max_words,
                 conditions=conditions,
                 registry=registry,
-                now=now,
+                now=current,
                 max_age_days=max_age_days,
                 fpr_ceiling=fpr_ceiling,
                 identity=InferenceIdentity(

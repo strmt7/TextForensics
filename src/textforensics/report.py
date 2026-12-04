@@ -564,13 +564,10 @@ def build_forensic_bundle(
     if validation_registry is None and (
         trust_max_age_days is not None or trust_fpr_ceiling is not None
     ):
-        try:
-            validate_assessment_policy(
-                DEFAULT_MAX_AGE_DAYS if trust_max_age_days is None else trust_max_age_days,
-                DEFAULT_FPR_CEILING if trust_fpr_ceiling is None else trust_fpr_ceiling,
-            )
-        except OverflowError as exc:
-            raise ValueError("fpr_ceiling must be finite.") from exc
+        validate_assessment_policy(
+            DEFAULT_MAX_AGE_DAYS if trust_max_age_days is None else trust_max_age_days,
+            DEFAULT_FPR_CEILING if trust_fpr_ceiling is None else trust_fpr_ceiling,
+        )
     elif validation_registry is not None and trust_fpr_ceiling is not None:
         from .validation import _validate_fpr_ceiling
 

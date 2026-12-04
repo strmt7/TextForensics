@@ -52,8 +52,10 @@ from .evidence import (
     DEFAULT_MAX_AGE_DAYS,
     DetectorCoverage,
     EvidenceRegistry,
+    _coerce_now,
     aggregate_coverage_states,
     coverage_for_predictions,
+    validate_assessment_policy,
 )
 from .execution_policy import CompletenessAccounting
 from .probe_metrics import require_finite_number
@@ -505,7 +507,9 @@ def assess_trust_map(
         robustness: Benign-variant stability observations.
         failure_count: Number of detector failures in the analysis.
         registry_verified: Optional status of the registry verification.
-        now: Date-time used to assess evidence ages.
+        now: Assessment time as an ISO-8601 datetime or date string, or a
+            datetime. Naive values use UTC. Defaults to one current UTC
+            instant for all predictions.
         max_age_days: Maximum age of qualifying evidence, in days.
         fpr_ceiling: Human false-positive upper bound required for support.
         max_native_drift: Finite, nonnegative maximum native score change,
@@ -529,8 +533,6 @@ def assess_trust_map(
         raise TypeError("conditions must be an InputConditions instance.")
     if generated_at_utc is not None:
         _validate_generation_timestamp(generated_at_utc, "generated_at_utc")
-    prediction_list = list(predictions)
-    robustness_list = list(robustness)
     if isinstance(failure_count, bool) or not isinstance(failure_count, int):
         raise TypeError("failure_count must be an integer.")
     if failure_count < 0:
@@ -542,12 +544,16 @@ def assess_trust_map(
             raise ValueError("max_native_drift must be a finite number or None.") from exc
         if bound < 0:
             raise ValueError("max_native_drift must be non-negative or None.")
+    validate_assessment_policy(max_age_days, fpr_ceiling)
+    assessment_time = _coerce_now(now)
+    prediction_list = list(predictions)
+    robustness_list = list(robustness)
 
     rows = coverage_for_predictions(
         prediction_list,
         conditions,
         registry=registry,
-        now=now,
+        now=assessment_time,
         max_age_days=max_age_days,
         fpr_ceiling=fpr_ceiling,
         disjointness=disjointness,
@@ -635,7 +641,9 @@ def build_trust_map(
         conditions: Full input conditions, when available.
         registry: Optional registry containing validation evidence.
         registry_verified: Optional status of registry verification.
-        now: Date-time used to assess evidence ages.
+        now: Assessment time as an ISO-8601 datetime or date string, or a
+            datetime. Naive values use UTC. Defaults to one current UTC
+            instant for all predictions.
         max_age_days: Maximum age of qualifying evidence, in days.
         fpr_ceiling: Human false-positive upper bound required for support.
         max_native_drift: Finite, nonnegative maximum native score change,

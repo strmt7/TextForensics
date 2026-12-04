@@ -1653,7 +1653,7 @@ EXPECTED_PROBE_EV_ASSESS_COVERAGE = [
             "Coverage states describe evidence applicability, not authorship probability.",
         ],
     ),
-    (("max-age-0",), ("raise", "ValueError", "max_age_days must be positive.")),
+    (("max-age-0",), ("raise", "EvidenceError", "max_age_days must be >= 1.")),
     (
         ("max-age-1",),
         ["ev-a-1-test"],
@@ -2084,7 +2084,7 @@ EXPECTED_PROBE_EV_ASSESS_COVERAGE = [
             "Coverage states describe evidence applicability, not authorship probability.",
         ],
     ),
-    (("fpr-ceiling-0",), ("raise", "ValueError", "fpr_ceiling must be in (0, 1].")),
+    (("fpr-ceiling-0",), ("raise", "EvidenceError", "fpr_ceiling must be in (0, 1].")),
     (
         ("fpr-ceiling-1",),
         ["ev-a-1-test"],
@@ -2300,8 +2300,8 @@ EXPECTED_PROBE_EV_ASSESS_COVERAGE = [
             "Coverage states describe evidence applicability, not authorship probability.",
         ],
     ),
-    (("fpr-ceiling-1.5",), ("raise", "ValueError", "fpr_ceiling must be in (0, 1].")),
-    (("fpr-ceiling-neg",), ("raise", "ValueError", "fpr_ceiling must be in (0, 1].")),
+    (("fpr-ceiling-1.5",), ("raise", "EvidenceError", "fpr_ceiling must be in (0, 1].")),
+    (("fpr-ceiling-neg",), ("raise", "EvidenceError", "fpr_ceiling must be in (0, 1].")),
     (
         ("unbound-identity",),
         ["ev-a-1-test"],

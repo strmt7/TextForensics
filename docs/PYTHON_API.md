@@ -960,6 +960,13 @@ supply no held-out evidence. See the operator guide for replaying a
 case with its original populated registry and evidence files.
 [Replay with a local evidence registry](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
+For v2, `textforensics.evidence.coverage_for_predictions` returns the coverage
+rows in prediction order. `textforensics.trust.assess_trust_map` aggregates those
+rows into a `TrustMap`. Both check `now`, `max_age_days`, and `fpr_ceiling`
+before reading the input iterables. `max_age_days` is a positive integer and
+`fpr_ceiling` is in (0, 1]. Each batch uses one assessment instant. A separate
+`generated_at_utc` controls the Trust Map's generation timestamp.
+
 Call `derive_trust_map(conditions, registry, detector_id=..., detector_version=...)`
 to assess one detector version against a validation registry and receive a
 `TrustMap`. Pass `now` to reproduce a known assessment time. It accepts a

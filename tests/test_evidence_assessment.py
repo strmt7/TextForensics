@@ -7,7 +7,7 @@ import json
 import subprocess
 import sys
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from unittest.mock import patch
 
 import pytest
@@ -29,12 +29,16 @@ from textforensics.evidence import (
     EvidenceError,
     EvidenceRegistry,
     InferenceIdentity,
+    assess_detector_coverage,
+    coverage_for_predictions,
+    empty_registry,
     split_proof_digest,
 )
 from textforensics.report import build_forensic_bundle
 from textforensics.schema import load_schema, validate, validate_forensic_bundle
 from textforensics.sealed_bundle import pack_sealed_bundle, verify_sealed_bundle
-from textforensics.validation import ValidationRegistry
+from textforensics.trust import assess_trust_map, build_trust_map
+from textforensics.validation import ValidationRegistry, derive_trust_map
 
 TEXT = "We counted the samples again before writing the measurements in the station notebook. " * 12
 WHEN = "2026-11-06T00:00:00+00:00"
@@ -499,6 +503,104 @@ def test_each_record_uses_its_own_split_and_verification_outcome(evidence, tmp_p
 def test_evidence_as_of_requires_a_registry():
     with pytest.raises(ValueError, match="requires an evidence registry"):
         build_forensic_bundle(TEXT, detectors=[], evidence_as_of=WHEN)
+
+
+@pytest.mark.parametrize("entry", ["trust_map", "compatibility", "coverage"])
+@pytest.mark.parametrize(
+    ("invalid", "diagnostic"),
+    [
+        ({"now": "not a date"}, "now"),
+        ({"now": 0}, "now"),
+        ({"now": "0001-01-01T00:00:00+00:01"}, "now"),
+        ({"max_age_days": 0}, "max_age_days"),
+        ({"fpr_ceiling": -0.5}, "fpr_ceiling"),
+        ({"fpr_ceiling": 10**400}, "fpr_ceiling"),
+    ],
+)
+def test_direct_v2_assessments_validate_before_reading_predictions(entry, invalid, diagnostic):
+    class Observations:
+        def __iter__(self):
+            raise AssertionError("Invalid assessment settings reached the observations.")
+
+    conditions = extract_conditions(TEXT)
+    options = dict(registry=empty_registry(), **invalid)
+    with pytest.raises(EvidenceError, match=diagnostic):
+        if entry == "trust_map":
+            assess_trust_map(conditions, Observations(), **options)
+        elif entry == "compatibility":
+            build_trust_map(Observations(), word_count=conditions.word_count, **options)
+        else:
+            coverage_for_predictions(Observations(), conditions, **options)
+
+
+@pytest.mark.parametrize(
+    ("invalid", "diagnostic"),
+    [
+        ({"max_age_days": True}, "max_age_days"),
+        ({"fpr_ceiling": True}, "fpr_ceiling"),
+        ({"fpr_ceiling": 10**400}, "fpr_ceiling"),
+        ({"now": False}, "now"),
+    ],
+)
+def test_direct_detector_coverage_uses_the_same_assessment_policy(invalid, diagnostic):
+    with pytest.raises(EvidenceError, match=diagnostic):
+        assess_detector_coverage(
+            detector_id="test",
+            detector_version="1",
+            detector_family="sample",
+            supported_languages=("en",),
+            min_words=None,
+            max_words=None,
+            conditions=extract_conditions(TEXT),
+            **invalid,
+        )
+
+
+def test_v2_batch_uses_one_assessment_time_at_record_availability():
+    detector = BuiltinHeuristicDetector()
+    prediction = detector.detect(TEXT)
+    record = _v2_record(
+        detector_id=detector.detector_id,
+        detector_version=detector.detector_version,
+        evaluated_at=WHEN,
+    )
+    registry = EvidenceRegistry((replace(record, detector_family=detector.detector_family),))
+    available = record.available_at
+    before = available - timedelta(microseconds=1)
+    conditions = extract_conditions(TEXT, declared=CONDITIONS)
+    with patch("textforensics.evidence._now_utc", side_effect=[before, available]) as clock:
+        first, second = coverage_for_predictions(
+            (prediction, prediction), conditions, registry=registry
+        )
+    clock.assert_called_once_with()
+    assert first == second
+    assert any("occurs after the assessment time" in note for note in first.limitations)
+
+
+def test_assessment_clock_uses_utc_when_timezone_metadata_has_no_offset():
+    class FloatingTime(tzinfo):
+        def utcoffset(self, instant):
+            return None
+
+    class FloatingDatetime(datetime):
+        def astimezone(self, tz):
+            if self.utcoffset() is None:
+                raise AssertionError("Naive assessment time reached local-time conversion.")
+            return super().astimezone(tz)
+
+    now = FloatingDatetime(2026, 11, 6, 12, 15, tzinfo=FloatingTime())
+    conditions = extract_conditions(TEXT)
+    detector = BuiltinHeuristicDetector()
+    rows = coverage_for_predictions((detector.detect(TEXT),), conditions, now=now)
+    trust_map = derive_trust_map(
+        conditions,
+        ValidationRegistry(),
+        detector_id=detector.detector_id,
+        detector_version=detector.detector_version,
+        now=now,
+    )
+    assert len(rows) == 1
+    assert trust_map.generated_at_utc == "2026-11-06T12:15:00+00:00"
 
 
 @pytest.mark.parametrize(

@@ -1057,7 +1057,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "3387962e4950b7764235e4fe3d084eb2acc91892084d06a2b997171b54642e63",
+            "bc9d5a922f76db39cbab1876931211ad1f3e2dc284206c52988f8a10487dddef",
         ),
         "textforensics.execution_policy": (
             24,
@@ -1101,7 +1101,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "a56cdbb664e720e4c6930d4faac9708672e2e1e4b80082b8f35d82724b883112",
+            "d9c8a2411e8d35ae4879e53f96c71a2fa8d850fb308ecea23d415cf99979ccc6",
         ),
         "textforensics.result_codec": (
             24,
@@ -1137,11 +1137,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.trust": (
             38,
-            "c3de6ec7d54bc682b2231c185089e353dfb12ba4b1e3431132b5ed5370ccd6dc",
+            "c8e155cf4b0f64734e9e2c27726b1e555e191d9dc7c4ae2fb416c249ca11b93a",
         ),
         "textforensics.validation": (
             27,
-            "722844e20d29bbee7452dca2dd9b8e5614b37c18824da3c3e6592bad6a0d4177",
+            "dae5588d337703d4b87fd558917e04c2bca96032908804bbe0dc501cb4ae9e37",
         ),
         "textforensics.verify": (
             32,
@@ -2745,23 +2745,23 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {tuple(e["start_pos"]) for e in trust_domain},
             {
-                (233, 4),
-                (414, 24),
-                (425, 20),
-                (425, 67),
-                (429, 17),
-                (429, 34),
+                (235, 4),
+                (416, 24),
+                (427, 20),
+                (427, 67),
                 (431, 17),
-                (480, 4),
-                (571, 25),
-                (589, 37),
-                (591, 37),
-                (610, 4),
-                (748, 32),
-                (751, 32),
-                (778, 39),
-                (779, 44),
-                (780, 39),
+                (431, 34),
+                (433, 17),
+                (482, 4),
+                (577, 25),
+                (595, 37),
+                (597, 37),
+                (616, 4),
+                (756, 32),
+                (759, 32),
+                (786, 39),
+                (787, 44),
+                (788, 39),
             },
         )
         self.assertEqual({e["source_text"] for e in trust_domain}, {"*", "==", "is"})

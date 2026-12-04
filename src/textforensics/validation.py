@@ -61,6 +61,7 @@ from .evidence import (
     MIN_HUMAN_SAMPLES,
     EvidenceError,
     MetricEstimate,
+    _as_utc,
 )
 from .schema import DECLARED_TRUST_MAP_DIMENSIONS
 from .trust import (
@@ -166,9 +167,7 @@ def _parse_iso8601(value: Any, field_name: str) -> datetime:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError as exc:
         raise ValidationError(f"{field_name} must be an ISO-8601 timestamp.") from exc
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
+    return _as_utc(parsed)
 
 
 def _now_utc() -> datetime:
@@ -180,9 +179,7 @@ def _coerce_now(now: datetime | str | None) -> datetime:
         return _now_utc()
     if isinstance(now, str):
         return _parse_iso8601(now, "now")
-    if now.tzinfo is None:
-        return now.replace(tzinfo=UTC)
-    return now.astimezone(UTC)
+    return _as_utc(now)
 
 
 def _safe_relative_path(value: Any, field_name: str) -> str:

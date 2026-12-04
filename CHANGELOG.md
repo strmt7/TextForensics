@@ -237,6 +237,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Direct Trust Map v2 and detector coverage calls validate evidence settings
+  before using observations. Predictions in one batch share an assessment
+  time. Both registries interpret naive Python datetimes as UTC even when
+  their timezone provider returns no offset.
 - Direct Trust Map v3 derivation validates its explicit assessment clock.
   Replay reports an unavailable assessment time for older case files
   whose Trust Map has only a generation display label.
