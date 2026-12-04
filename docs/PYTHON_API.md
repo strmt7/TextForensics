@@ -233,6 +233,14 @@ against the plan use `study_plan.*` field paths. An empty list means the
 assessment reproduced and matched any supplied plan.
 [Operating-point guide](CALIBRATION.md#checking-a-predeclared-operating-point)
 
+To compare a draft v2 record with those measurements, use
+`verify_native_evidence_record(record, assessment, measured, split, slice_id="articles", study_plan=plan)`
+from `textforensics.native_assessment`. It replays the assessment and
+returns a list of differences in the detector, holdout digest, counts,
+or native rates. Review the record's declared scope and confidence
+intervals with the comparison.
+[Draft record comparison](CALIBRATION.md#recording-native-verdict-evidence)
+
 Use `prepare_native_study_family` from `textforensics.native_study` with
 an iterable of `(slice_id, plan_path)` pairs to build a registration.
 Save the returned object as JSON alongside the exact plans and the dated

@@ -10,6 +10,7 @@ from decimal import Decimal, localcontext
 import pytest
 
 from tests.test_native_verdict_benchmark import CategoricalFixture
+from tests.test_validation import make_record_dict
 from textforensics import benchmark as benchmark_module
 from textforensics import native_assessment
 from textforensics.benchmark import DatasetFormatError, benchmark_native_jsonl
@@ -19,6 +20,7 @@ from textforensics.native_assessment import (
     _binomial_upper_tail,
     assess_native_operating_point,
     assess_native_operating_point_from_plan,
+    verify_native_evidence_record,
     verify_native_operating_point,
 )
 from textforensics.schema import validate
@@ -77,6 +79,193 @@ def _study_plan(benchmark, *, observations="not_checked"):
         "alpha": 0.05,
         "family_slices": 1,
     }
+
+
+def _draft_native_record(benchmark, assessment):
+    pair_count = assessment["pair_count"]
+    record = make_record_dict(status="partial")
+    record.update(
+        schema="textforensics.evidence-record/v2",
+        detector_id=assessment["detector_id"],
+        detector_version=assessment["detector_version"],
+        detector_family=benchmark["benchmark"]["detector_family"],
+    )
+    record["data"].update(
+        file_sha256=assessment["evaluation_sha256"], n_human=pair_count, n_ai=pair_count
+    )
+    item = record["metrics"][0]
+    item.update(
+        n_human=pair_count, n_ai=pair_count, auroc=None, tpr_at_fpr_0_01=None, tpr_at_fpr_0_05=None
+    )
+    for metric, check in (
+        ("fpr_native", "human_false_positive_rate"),
+        ("tpr_native", "ai_recall"),
+    ):
+        value = assessment["checks"][check]["value"]
+        item[metric].update(value=value, n=pair_count, ci_lower=0, ci_upper=1)
+    return record
+
+
+@pytest.fixture
+def native_record_inputs(tmp_path):
+    def outcomes(rows):
+        rows[0]["text"] = "ai_like human fixture"
+        rows[1]["text"] = "abstain AI fixture"
+
+    split = _holdout(tmp_path, change=outcomes)
+    benchmark = _measure(split, CategoricalFixture())
+    assessment = _assess(benchmark, split)
+    return _draft_native_record(benchmark, assessment), assessment, benchmark, split
+
+
+def test_native_record_matches_reproduced_counts_and_native_precision(native_record_inputs):
+    record, assessment, benchmark, split = native_record_inputs
+    plan = _study_plan(benchmark)
+    item = record["metrics"][0]
+    record["metrics"].insert(
+        0, {**item, "slice_id": "unrelated", "fpr_native": {**item["fpr_native"], "value": 0.0}}
+    )
+    assert assessment["outcome"] == "criteria_not_met"
+    assert item["fpr_native"]["value"] == 1 / 3
+    assert item["tpr_native"]["value"] == 2 / 3
+    options = dict(slice_id="synthetic-test", study_plan=plan)
+    assert verify_native_evidence_record(record, assessment, benchmark, split, **options) == []
+    item["fpr_native"]["value"] = round(1 / 3, 6)
+    item["tpr_native"]["value"] = round(2 / 3, 6)
+    assert verify_native_evidence_record(record, assessment, benchmark, split, **options) == []
+    assert item["auroc"] is None
+
+
+@pytest.mark.parametrize(
+    ("path", "changed", "different"),
+    [
+        (("detector_id",), "other-detector", "detector_id"),
+        (("detector_version",), "another-version", "detector_version"),
+        (("detector_family",), "different-family", "detector_family"),
+        (("data", "file_sha256"), "0" * 64, "data.file_sha256"),
+        (("data", "n_ai"), 4, "data.n_ai"),
+        (("data", "n_human"), 4, "data.n_human"),
+        (("metrics", 0, "n_ai"), 4, "metrics[0].n_ai"),
+        (("metrics", 0, "n_human"), 4, "metrics[0].n_human"),
+        (("metrics", 0, "fpr_native", "n"), 2, "metrics[0].fpr_native.n"),
+        (("metrics", 0, "fpr_native", "value"), 0.5, "metrics[0].fpr_native.value"),
+        (("metrics", 0, "tpr_native", "n"), 2, "metrics[0].tpr_native.n"),
+        (("metrics", 0, "tpr_native", "value"), 1, "metrics[0].tpr_native.value"),
+    ],
+)
+def test_native_record_differences_locate_exact_fields(
+    native_record_inputs, path, changed, different
+):
+    record, assessment, benchmark, split = native_record_inputs
+    parent = record
+    for step in path[:-1]:
+        parent = parent[step]
+    parent[path[-1]] = changed
+    assert verify_native_evidence_record(
+        record, assessment, benchmark, split, slice_id="synthetic-test"
+    ) == [f"evidence_record.{different}"]
+
+
+def test_native_record_comparison_replays_assessment_before_matching_rates(native_record_inputs):
+    record, assessment, benchmark, split = native_record_inputs
+    # A changed assessment and record agree with each other on a bad rate.
+    assessment["checks"]["ai_recall"]["value"] = 1.0
+    record["metrics"][0]["tpr_native"]["value"] = 1.0
+    assert verify_native_evidence_record(
+        record, assessment, benchmark, split, slice_id="synthetic-test"
+    ) == ["assessment.checks"]
+
+
+def test_native_record_comparison_rejects_bad_record_and_preserves_plan_diagnostics(
+    native_record_inputs,
+):
+    record, assessment, benchmark, split = native_record_inputs
+    plan = _study_plan(benchmark)
+    options = dict(slice_id="synthetic-test", study_plan=plan)
+    legacy = {**record, "schema": "textforensics.evidence-record/v1"}
+    with pytest.raises(ValueError, match="Expected a textforensics.evidence-record/v2"):
+        verify_native_evidence_record(legacy, assessment, benchmark, split, **options)
+    invalid = {**record, "metrics": []}
+    with pytest.raises(ValueError, match="Invalid evidence record"):
+        verify_native_evidence_record(invalid, assessment, benchmark, split, **options)
+
+    plan["minimum_ai_recall"] = 0.6
+    assert verify_native_evidence_record(record, assessment, benchmark, split, **options) == [
+        "study_plan.minimum_ai_recall"
+    ]
+
+
+def test_incomplete_native_assessment_cannot_match_fabricated_rates(tmp_path):
+    split = _holdout(tmp_path, human="failed")
+    benchmark = _measure(split, CategoricalFixture())
+    assessment = _assess(benchmark, split)
+    assert assessment["outcome"] == "incomplete"
+    draft = {
+        **assessment,
+        "checks": {name: {**check, "value": 0.0} for name, check in assessment["checks"].items()},
+    }
+    record = _draft_native_record(benchmark, draft)
+    assert verify_native_evidence_record(
+        record, assessment, benchmark, split, slice_id="synthetic-test"
+    ) == ["assessment.outcome"]
+
+
+def test_native_assessment_cli_can_check_one_record_slice_without_writing(
+    native_record_inputs, tmp_path
+):
+    record, assessment, benchmark, split = native_record_inputs
+    files = []
+    for label, payload in (
+        ("assessment", assessment),
+        ("benchmark", benchmark),
+        ("record", record),
+    ):
+        file = tmp_path / f"{label}.json"
+        file.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+        files.append(file)
+    assessment_path, benchmark_path, record_path = files
+    original = {file: file.read_bytes() for file in files}
+    args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "verify-native-assessment",
+        str(assessment_path),
+        str(benchmark_path),
+        "--native-split",
+        *map(str, split),
+    ]
+    base = subprocess.run(args, capture_output=True, check=True)
+    report = subprocess.run(
+        [*args, "--evidence-record", str(record_path), "synthetic-test"],
+        capture_output=True,
+        check=True,
+    )
+    assert json.loads(report.stdout) == {
+        **json.loads(base.stdout),
+        "evidence_record_sha256": hashlib.sha256(original[record_path]).hexdigest(),
+        "slice_id": "synthetic-test",
+    }
+    assert all(file.read_bytes() == original[file] for file in files)
+
+    absent = subprocess.run(
+        [*args, "--evidence-record", str(record_path), "missing"],
+        capture_output=True,
+        check=False,
+    )
+    assert absent.returncode == 3
+    assert b"has no metrics slice" in absent.stderr
+    assert absent.stdout == b""
+
+    record["data"]["file_sha256"] = "0" * 64
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+    mismatch = subprocess.run(
+        [*args, "--evidence-record", str(record_path), "synthetic-test"],
+        capture_output=True,
+        check=False,
+    )
+    assert mismatch.returncode == 2
+    assert json.loads(mismatch.stdout)["different_fields"] == ["evidence_record.data.file_sha256"]
 
 
 def test_study_plan_drives_native_benchmark_pairing_and_profile(tmp_path, monkeypatch):

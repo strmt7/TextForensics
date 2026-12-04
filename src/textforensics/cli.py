@@ -870,6 +870,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--native-split", nargs=2, required=True, metavar=("DEV", "EVAL")
     )
     verify_native_assessment.add_argument("--study-plan", help="Predeclared v1 study plan JSON.")
+    verify_native_assessment.add_argument(
+        "--evidence-record",
+        nargs=2,
+        metavar=("RECORD", "SLICE"),
+        help="Compare native measurements with this slice of a draft v2 evidence record.",
+    )
 
     prepare_native_plan = sub.add_parser(
         "prepare-native-study-plan",
@@ -2860,27 +2866,36 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         return EXIT_OK if result["verified"] else EXIT_INCOMPLETE
 
     elif args.command == "verify-native-assessment":
-        from .native_assessment import verify_native_operating_point
+        from .native_assessment import verify_native_evidence_record, verify_native_operating_point
 
         assessment, digest = _read_hashed_json(args.assessment)
         benchmark = bounded_json_loads(Path(args.benchmark).read_bytes())
         plan = None
-        plan_fields = {}
+        references: dict[str, Any] = {}
         if args.study_plan is not None:
             plan, plan_digest = _read_hashed_json(args.study_plan)
             if not isinstance(plan, dict):
                 raise ValueError("The study plan must be a JSON object.")
-            plan_fields["study_plan_sha256"] = plan_digest
-        differences = verify_native_operating_point(
-            assessment, benchmark, (args.native_split[0], args.native_split[1]), study_plan=plan
-        )
+            references["study_plan_sha256"] = plan_digest
+        split = (args.native_split[0], args.native_split[1])
+        if args.evidence_record is not None:
+            path, slice_id = args.evidence_record
+            record, record_digest = _read_hashed_json(path)
+            differences = verify_native_evidence_record(
+                record, assessment, benchmark, split, slice_id=slice_id, study_plan=plan
+            )
+            references.update(evidence_record_sha256=record_digest, slice_id=slice_id)
+        else:
+            differences = verify_native_operating_point(
+                assessment, benchmark, split, study_plan=plan
+            )
         _write_json(
             None,
             {
                 "verified": not differences,
                 "assessment_sha256": digest,
                 "different_fields": differences,
-                **plan_fields,
+                **references,
             },
         )
         return EXIT_INCOMPLETE if differences else EXIT_OK

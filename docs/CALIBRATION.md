@@ -680,6 +680,30 @@ for both native estimates. The assessment's criterion p-values describe
 the individual tests. Record the observed estimates and their intervals
 in the evidence record.
 
+When a draft record cites the exact paired holdout, compare its named
+slice with the original assessment before registry review.
+
+```bash
+textforensics verify-native-assessment assessment.json pairs.json \
+  --native-split development.jsonl edits.jsonl --study-plan study-plan.json \
+  --evidence-record record.json articles
+```
+
+The optional record comparison checks the original detector identity and
+evaluation file digest, the dataset and slice counts, and the native FPR
+and AI recall rates with their measured denominators. Give both rates
+their full precision or use the native benchmark's six-decimal rounding.
+Abstentions count in each denominator. An incomplete assessment has no
+rates eligible for this comparison. Supply the record's exact slice ID.
+
+The result includes the record's file digest and any differing field
+paths. Exit code 0 means the supplied measurements agree, including
+assessments with unmet criteria. A mismatch or incomplete observations
+exit with code 2. Invalid inputs or an unknown slice ID exit with code
+3. Review the confidence intervals, operating-point description,
+license, and scope alongside the statistical checks before recording a
+qualification claim.
+
 Run `textforensics schema validate --type evidence-record record.json`
 before adding a reviewed record to the registry supplied by
 `--validation-registry`. Records using `textforensics.evidence-record/v1`

@@ -2312,6 +2312,9 @@ records the current gaps in qualified sample counts and confidence intervals.
    From the archived inputs run
    `verify-native-assessment ASSESSMENT RESULT --native-split DEV EVAL --study-plan PLAN`.
    Save the verification result with the original dated study record.
+   When a draft v2 evidence record cites that exact evaluation split, add
+   `--evidence-record RECORD SLICE` to check its detector identity, split
+   digest, measured rates, and denominators before registry review.
    Run `verify-native-study-family FAMILY` with one `--slice` argument
    per registered slice and archive the complete family report. Compare its
    registration digest to the dated study record. Account for any missing
@@ -2319,7 +2322,7 @@ records the current gaps in qualified sample counts and confidence intervals.
    observations or unmet criteria. A reviewed record can claim support only after
    the result clears the decision, confidence, scope and provenance
    requirements.
-   [Assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point) · [Study plan format](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
+   [Assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point) · [Study plan format](CALIBRATION.md#replaying-against-a-predeclared-study-plan) · [Draft record comparison](CALIBRATION.md#recording-native-verdict-evidence)
 5. Run the resulting registry through `schema validate`, `report`, JSON
    case export, ZIP case export and replay. Use the same input conditions
    and evidence time across interfaces. The release claim should link the

@@ -23,7 +23,7 @@ from .benchmark import (
     _visit_labelled_text,
 )
 from .probe_metrics import reject_nonfinite_value
-from .validation import canonical_json_bytes
+from .validation import EVIDENCE_RECORD_SCHEMA_V2, canonical_json_bytes, validate_record
 from .verify import verify_benchmark
 
 NATIVE_ASSESSMENT_SCHEMA = "textforensics.native-operating-point-assessment/v1"
@@ -527,3 +527,90 @@ def verify_native_operating_point(
         or field not in replayed
         or canonical_json_bytes(assessment[field]) != canonical_json_bytes(replayed[field])
     ]
+
+
+def verify_native_evidence_record(
+    record: dict[str, Any],
+    assessment: dict[str, Any],
+    benchmark: dict[str, Any],
+    native_split: tuple[str | Path, str | Path],
+    *,
+    slice_id: str,
+    study_plan: dict[str, Any] | None = None,
+) -> list[str]:
+    """Compare a draft evidence slice with its reproduced native assessment.
+
+    Args:
+        record: Decoded v2 evidence record with the exact evaluation file
+            identified in its dataset provenance.
+        assessment: Saved native operating-point assessment for the slice.
+        benchmark: Original paired native verdict benchmark.
+        native_split: Original development and evaluation JSONL paths, in order.
+        slice_id: ID of the measured slice within the evidence record.
+        study_plan: Optional original plan for the assessment.
+
+    Returns:
+        Paths to mismatched values, or an empty list when the assessment
+        reproduces and its native rates and denominators match the record.
+        This comparison covers the measurement and its file and detector
+        identity. Confidence intervals and scope declarations need review.
+
+    Raises:
+        ValueError: A record, slice ID, benchmark, policy, or split is invalid.
+        OSError: An original input file could not be read.
+    """
+    if not isinstance(record, dict) or record.get("schema") != EVIDENCE_RECORD_SCHEMA_V2:
+        raise ValueError(f"Expected a {EVIDENCE_RECORD_SCHEMA_V2} evidence record.")
+    if issues := validate_record(record):
+        raise ValueError("Invalid evidence record: " + "; ".join(issues))
+    for index, item in enumerate(record["metrics"]):
+        if item["slice_id"] == slice_id:
+            ref = f"evidence_record.metrics[{index}]"
+            break
+    else:
+        raise ValueError(f"Evidence record has no metrics slice {slice_id!r}.")
+
+    differences = verify_native_operating_point(
+        assessment, benchmark, native_split, study_plan=study_plan
+    )
+    if differences:
+        return [
+            field if field.startswith("study_plan.") else f"assessment.{field}"
+            for field in differences
+        ]
+    if assessment["outcome"] == "incomplete":
+        return ["assessment.outcome"]
+
+    pair_count = assessment["pair_count"]
+    comparisons = {
+        "evidence_record.detector_id": (record["detector_id"], assessment["detector_id"]),
+        "evidence_record.detector_version": (
+            record["detector_version"],
+            assessment["detector_version"],
+        ),
+        "evidence_record.detector_family": (
+            record["detector_family"],
+            benchmark["benchmark"]["detector_family"],
+        ),
+        "evidence_record.data.file_sha256": (
+            record["data"]["file_sha256"],
+            assessment["evaluation_sha256"],
+        ),
+        "evidence_record.data.n_human": (record["data"]["n_human"], pair_count),
+        "evidence_record.data.n_ai": (record["data"]["n_ai"], pair_count),
+        f"{ref}.n_human": (item["n_human"], pair_count),
+        f"{ref}.n_ai": (item["n_ai"], pair_count),
+    }
+    differences = [field for field, (actual, expected) in comparisons.items() if actual != expected]
+    for metric, check in (
+        ("fpr_native", "human_false_positive_rate"),
+        ("tpr_native", "ai_recall"),
+    ):
+        recorded = item[metric]
+        measured = assessment["checks"][check]
+        if recorded["n"] != measured["denominator"]:
+            differences.append(f"{ref}.{metric}.n")
+        value = measured["value"]
+        if recorded["value"] not in (value, round(value, 6)):
+            differences.append(f"{ref}.{metric}.value")
+    return sorted(differences)
