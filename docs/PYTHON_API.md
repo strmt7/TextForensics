@@ -306,6 +306,11 @@ inspect the report's coverage and claim eligibility before interpreting a
 change as drift. The coverage counts identify observations present on
 only one side and samples absent from both snapshots.
 Check the human reference status when interpreting false-positive rates.
+
+The observatory accepts positive integer sample floors and finite,
+nonnegative cutoffs. The native score cutoff uses the detector's score
+units. A zero cutoff still requires an observed change. Each drift report
+records the applied cutoffs in `settings` at their original precision.
 [Drift observatory](OBSERVATORY.md)
 
 ## Prepare a dataset row for a local benchmark

@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- The drift observatory validates sample floors and numeric cutoffs before
+  reading the probe corpus. Reports retain the applied cutoffs, and a zero
+  cutoff requires an observed change.
 - Case validation references share an assessment time and retain the recorded
   slice identifier for native false-positive measurements. Case limitations
   identify the measured slice and its record's effective status.

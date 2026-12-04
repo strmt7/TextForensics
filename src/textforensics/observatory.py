@@ -43,7 +43,13 @@ from .execution_policy import (
     ExecutionPolicy,
     assert_execution_allowed,
 )
-from .probe_metrics import normalize_score_direction, strict_json_dumps, strict_json_loads
+from .probe_metrics import (
+    normalize_score_direction,
+    require_finite_number,
+    require_integer,
+    strict_json_dumps,
+    strict_json_loads,
+)
 
 __all__ = [
     # Longitudinal drift observatory (from drift.py)
@@ -405,7 +411,10 @@ def _compare_score_distribution(
     standardized = delta_mean / pooled_sd if pooled_sd > 1e-12 else None
     shift_magnitude = abs(delta_mean)
     significant = bool(
-        claim_allowed and len(deltas) >= min_samples and shift_magnitude >= shift_threshold
+        claim_allowed
+        and len(deltas) >= min_samples
+        and shift_magnitude > 0.0
+        and shift_magnitude >= shift_threshold
     )
     return {
         "n_paired": len(deltas),
@@ -460,6 +469,7 @@ def _compare_verdict_flips(
         claim_allowed
         and total >= min_samples
         and flip_rate is not None
+        and flip_count > 0
         and flip_rate >= flip_rate_threshold
     )
     return {
@@ -591,6 +601,7 @@ def _compare_calibration(
         claim_allowed
         and len(deltas) >= min_samples
         and max_abs_delta is not None
+        and max_abs_delta > 0.0
         and max_abs_delta >= shift_threshold
     )
     calibration_id_changed = bool(id_changes)
@@ -870,6 +881,17 @@ class ProbeSample:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
+def _validate_drift_cutoff(value: float, name: str) -> float:
+    """Return a finite, nonnegative cutoff in its native comparison units."""
+    try:
+        cutoff = require_finite_number(value, name)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be finite.") from exc
+    if cutoff < 0:
+        raise ValueError(f"{name} must be non-negative.")
+    return cutoff
+
+
 class DriftObservatory:
     """Longitudinal detector reliability tracking over a stable probe corpus."""
 
@@ -891,27 +913,41 @@ class DriftObservatory:
             corpus_path: Path to a UTF-8 JSON probe corpus.
             corpus: In-memory corpus object or sequence of probe samples.
                 Supply either this or ``corpus_path``.
-            min_samples_for_drift_claim: Minimum comparable observations
-                required for a detector drift claim.
-            min_slice_samples: Minimum observations required in a slice.
-            score_shift_threshold: Native score mean-shift cutoff.
-            verdict_flip_rate_threshold: Cutoff for the fraction of changed
-                categorical verdicts.
-            calibration_shift_threshold: Cutoff for a shift in the
-                detector's calibrated output.
-            human_fpr_increase_threshold: Minimum increase in human
-                false-positive rate flagged in a comparable slice.
+            min_samples_for_drift_claim: Positive integer number of comparable
+                observations required for a detector drift claim.
+            min_slice_samples: Positive integer number of observations required
+                in a slice.
+            score_shift_threshold: Finite, nonnegative cutoff for the magnitude
+                of the mean score change in native detector units.
+            verdict_flip_rate_threshold: Finite, nonnegative cutoff for the
+                fraction of changed categorical verdicts.
+            calibration_shift_threshold: Finite, nonnegative cutoff for the
+                largest absolute change in calibrated probability.
+            human_fpr_increase_threshold: Finite, nonnegative cutoff for an
+                increase in human false-positive rate in a comparable slice.
 
         Raises:
-            ValueError: The corpus or sample count settings are invalid.
+            ValueError: The corpus or comparison settings are invalid.
             OSError: The corpus file cannot be read.
         """
         if corpus_path is not None and corpus is not None:
             raise ValueError("Provide either corpus_path or corpus, not both.")
-        if min_samples_for_drift_claim < 1:
-            raise ValueError("min_samples_for_drift_claim must be at least 1.")
-        if min_slice_samples < 1:
-            raise ValueError("min_slice_samples must be at least 1.")
+        self.min_samples_for_drift_claim = require_integer(
+            min_samples_for_drift_claim, "min_samples_for_drift_claim", minimum=1
+        )
+        self.min_slice_samples = require_integer(min_slice_samples, "min_slice_samples", minimum=1)
+        self.score_shift_threshold = _validate_drift_cutoff(
+            score_shift_threshold, "score_shift_threshold"
+        )
+        self.verdict_flip_rate_threshold = _validate_drift_cutoff(
+            verdict_flip_rate_threshold, "verdict_flip_rate_threshold"
+        )
+        self.calibration_shift_threshold = _validate_drift_cutoff(
+            calibration_shift_threshold, "calibration_shift_threshold"
+        )
+        self.human_fpr_increase_threshold = _validate_drift_cutoff(
+            human_fpr_increase_threshold, "human_fpr_increase_threshold"
+        )
 
         self.samples: dict[str, ProbeSample] = {}
         if corpus is not None:
@@ -921,12 +957,6 @@ class DriftObservatory:
 
         self.corpus_sha256 = _compute_corpus_sha256(self.samples.values())
         self.snapshots: list[dict[str, Any]] = []
-        self.min_samples_for_drift_claim = int(min_samples_for_drift_claim)
-        self.min_slice_samples = int(min_slice_samples)
-        self.score_shift_threshold = float(score_shift_threshold)
-        self.verdict_flip_rate_threshold = float(verdict_flip_rate_threshold)
-        self.calibration_shift_threshold = float(calibration_shift_threshold)
-        self.human_fpr_increase_threshold = float(human_fpr_increase_threshold)
 
     def _load_corpus_path(self, corpus_path: str | Path) -> None:
         path = Path(corpus_path)
@@ -988,10 +1018,10 @@ class DriftObservatory:
         return {
             "min_samples_for_drift_claim": self.min_samples_for_drift_claim,
             "min_slice_samples": self.min_slice_samples,
-            "score_shift_threshold": _round(self.score_shift_threshold),
-            "verdict_flip_rate_threshold": _round(self.verdict_flip_rate_threshold),
-            "calibration_shift_threshold": _round(self.calibration_shift_threshold),
-            "human_fpr_increase_threshold": _round(self.human_fpr_increase_threshold),
+            "score_shift_threshold": self.score_shift_threshold,
+            "verdict_flip_rate_threshold": self.verdict_flip_rate_threshold,
+            "calibration_shift_threshold": self.calibration_shift_threshold,
+            "human_fpr_increase_threshold": self.human_fpr_increase_threshold,
         }
 
     def _normalize_observation(self, observation: Mapping[str, Any]) -> dict[str, Any]:
@@ -1593,9 +1623,9 @@ class DriftObservatory:
             current: Snapshot to compare with the baseline.
 
         Returns:
-            A report with detector comparisons, probe coverage, and an
-            overall status. Different corpus digests produce a corpus
-            mismatch report.
+        A report with detector comparisons, probe coverage, the applied
+        comparison settings, and an overall status. Different corpus
+        digests produce a corpus mismatch report.
 
         Raises:
             ValueError: A snapshot schema or record is invalid.

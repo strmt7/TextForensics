@@ -1026,6 +1026,69 @@ class SnapshotComparisonTests(unittest.TestCase):
 
 
 class SettingsValidationTests(unittest.TestCase):
+    def test_invalid_comparison_settings_fail_before_reading_the_corpus(self):
+        class UnreadableCorpus(dict):
+            def get(self, *args, **kwargs):
+                raise AssertionError("Invalid comparison settings reached the corpus.")
+
+        for name, value in (
+            ("min_slice_samples", False),
+            ("min_slice_samples", True),
+            ("min_samples_for_drift_claim", 1.5),
+            ("min_samples_for_drift_claim", 0),
+            ("score_shift_threshold", float("nan")),
+            ("score_shift_threshold", 10**400),
+            ("verdict_flip_rate_threshold", -0.5),
+            ("calibration_shift_threshold", float("inf")),
+            ("human_fpr_increase_threshold", True),
+            ("human_fpr_increase_threshold", "0.05"),
+        ):
+            with self.subTest(name=name, value=value), self.assertRaisesRegex(ValueError, name):
+                DriftObservatory(corpus=UnreadableCorpus(), **{name: value})
+
+    def test_comparison_records_the_configured_native_score_cutoff(self):
+        for cutoff, significant in (
+            (0.0, True),
+            (0.0000004, True),
+            (0.0000006, False),
+            (42.0, False),
+        ):
+            with self.subTest(cutoff=cutoff):
+                observatory = DriftObservatory(
+                    corpus_path=CORPUS_PATH, score_shift_threshold=cutoff
+                )
+                sample_ids = list(observatory.samples)
+                baseline = _make_snapshot(sample_ids, score=0.5, verdict="human_like")
+                current = _make_snapshot(sample_ids, score=0.5000005, verdict="human_like")
+                baseline["corpus_sha256"] = current["corpus_sha256"] = observatory.corpus_sha256
+                report = observatory.compare_snapshots(baseline, current)
+                decoded = json.loads(json.dumps(report, allow_nan=False))
+                self.assertEqual(decoded["settings"]["score_shift_threshold"], cutoff)
+                self.assertEqual(
+                    decoded["detectors"][0]["score_distribution"]["significant"], significant
+                )
+
+    def test_identical_snapshots_do_not_drift_at_zero_cutoffs(self):
+        observatory = DriftObservatory(
+            corpus_path=CORPUS_PATH,
+            score_shift_threshold=0.0,
+            verdict_flip_rate_threshold=0.0,
+            calibration_shift_threshold=0.0,
+            human_fpr_increase_threshold=0.0,
+        )
+        snapshot = _make_snapshot(
+            list(observatory.samples),
+            score=0.5,
+            verdict="human_like",
+            calibration_id="fixture-calibration",
+            calibrated_ai_probability=0.5,
+        )
+        snapshot["corpus_sha256"] = observatory.corpus_sha256
+        comparison = observatory.compare_snapshots(snapshot, snapshot)["detectors"][0]
+        for name in ("score_distribution", "verdict_flips", "calibration_drift"):
+            with self.subTest(field=name):
+                self.assertFalse(comparison[name]["significant"])
+
     def test_min_samples_too_low(self):
         with self.assertRaises(ValueError):
             DriftObservatory(
