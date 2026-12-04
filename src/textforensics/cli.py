@@ -633,6 +633,12 @@ def _keygen_cli(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the CLI parser and register its commands.
+
+    Returns:
+        A fresh parser with the options, help, and schema choices for the
+        installed package.
+    """
     parser = argparse.ArgumentParser(
         prog="textforensics",
         description="Audit AI-text detector evidence and reliability locally.",
@@ -3344,7 +3350,15 @@ def _run_emergency_command(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    """Main entry point for the CLI (single argparse implementation)."""
+    """Parse the process arguments and run the selected command.
+
+    Returns:
+        The command's exit code. Invalid settings, unreadable inputs, and
+        runtime errors return the general error code and write to stderr.
+
+    Raises:
+        SystemExit: Argument parsing exits after help, version, or an error.
+    """
     parser = build_parser()
     args = parser.parse_args()
     try:

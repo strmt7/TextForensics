@@ -274,6 +274,15 @@ def _server(*, text_only: bool = False):
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Run the MCP server over standard input and output.
+
+    Args:
+        argv: Command-line arguments without the program name. Omit to use
+            the process arguments. ``--text-only`` selects text-block responses.
+
+    Raises:
+        SystemExit: Argument parsing exits, or the MCP extra is unavailable.
+    """
     parser = ArgumentParser(prog="textforensics-mcp")
     parser.add_argument(
         "--text-only",

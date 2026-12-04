@@ -177,20 +177,19 @@ This guard reduces accidental exposure; it is not authentication.
 The browser UI requires the `api` extra. From the checkout, install it with
 `python -m pip install ".[api]"` in your virtual environment.
 
-`textforensics serve` is API-only: it serves no HTML at `/` (that
-route returns 404). The browser UI is a separate command,
-`textforensics web` (equivalently `textforensics web-fastapi` or the
-`textforensics-web` console script), which serves the FastAPI UI
-(including its `/api/*` endpoints) as its own process:
+`textforensics serve` runs the JSON API. Use `textforensics web` to run
+the browser workspace and its `/api/*` endpoints.
 
 ```bash
 textforensics web --host 127.0.0.1
 ```
 
-It binds `127.0.0.1:8765` by default and opens the browser
-automatically; pass `--no-browser` to skip that. The same
-non-loopback guard applies: `--host 0.0.0.0` without
-`--allow-remote` is refused (exit 3).
+The workspace uses `127.0.0.1:8765` by default. The `web` subcommand opens
+the browser automatically, with `--no-browser` available for manual
+navigation. Both `textforensics web-fastapi` and the `textforensics-web`
+console script leave navigation to the operator. The console script reads
+host and port from the environment. For a non-loopback host, enable remote
+binding through the launcher options or environment settings.
 
 ### Using the browser workspace
 

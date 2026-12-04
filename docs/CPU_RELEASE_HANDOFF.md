@@ -44,6 +44,24 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+`schema validate --type native-operating-point-assessment` now inspects a
+saved assessment without its benchmark or split files. It checks totals,
+rates, significance allowances, and whether each decision follows from
+its recorded p-value. Full replay recalculates the probabilities and
+checks the original inputs. Generation and validation share the event
+counts, allowance calculation, and outcome rules. The emitted v1 format
+has the same bytes for the archived synthetic case.
+[Assessment procedure](CALIBRATION.md#checking-a-predeclared-operating-point)
+
+The CLI parser, HTTP and MCP launchers, and browser workspace entry point
+now describe their inputs, return values, and startup behavior. The
+installation guide distinguishes the browser-opening `web` command from
+the two launchers that leave navigation to the operator. A launch check
+exercised all three browser entry points without starting a server.
+[Browser workspace installation](INSTALLATION.md#using-the-browser-workspace)
+
+### Native assessment replay
+
 `verify-native-assessment` replays an archived operating-point assessment
 using its original paired benchmark and development and evaluation files.
 It checks the canonical benchmark identity, then uses the recorded

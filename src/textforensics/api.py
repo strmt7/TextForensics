@@ -371,11 +371,15 @@ def serve_api(settings: Settings | None = None) -> None:
 
 
 def main() -> None:  # pragma: no cover - integration entry point
-    # The [api] extra is absent: serve_api() raises the install hint as
-    # a RuntimeError. Convert it to SystemExit (the MCP pattern) so the
-    # `textforensics-api` console script prints one clean line on stderr
-    # with exit 1 instead of a chained traceback. Any other RuntimeError
-    # is a real failure and still propagates.
+    """Run the HTTP console entry point using environment settings.
+
+    Raises:
+        SystemExit: The API extra is unavailable. The message gives the
+            installation command.
+        RuntimeError: Another startup error occurred.
+        OSError: A configured evidence file could not be read.
+        ValueError: The environment settings are invalid.
+    """
     try:
         serve_api()
     except RuntimeError as exc:

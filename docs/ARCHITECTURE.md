@@ -559,10 +559,11 @@ Output formats: JSON, JSONL, and rich terminal output (when `rich` is available)
 
 ### 5.2 CLI implementation
 
-The CLI uses Python's `argparse` and the package's analysis and evidence
-operations. `textforensics --help` lists the installed commands. Each
-subcommand has its own `--help` and the CLI chooses the default output
-presentation for the operation. [Operator commands](OPERATIONS.md)
+`build_parser` defines commands, options, and help with Python's
+`argparse`. The CLI entry point parses the process arguments, loads the
+environment settings, and runs the selected operation. Start with
+`textforensics --help`, then use the subcommand's `--help` for its
+arguments and output options. [Operator commands](OPERATIONS.md)
 
 ### 5.3 API / HTTP Server (`src/textforensics/api.py`)
 

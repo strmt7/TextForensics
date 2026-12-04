@@ -1769,11 +1769,16 @@ def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[st
 
 
 def main() -> None:
-    # The [api] extra is absent: serve_web() raises the install hint as
-    # a RuntimeError. Convert it to SystemExit (the MCP pattern) so the
-    # `textforensics-web` console script prints one clean line on stderr
-    # with exit 1 instead of a traceback. Any other RuntimeError is a
-    # real failure and still propagates.
+    """Serve the browser workspace using environment settings.
+
+    The operator opens the workspace URL after the server starts.
+
+    Raises:
+        SystemExit: The API extra is unavailable. The message gives the
+            installation command.
+        RuntimeError: Another startup error occurred.
+        ValueError: The environment settings are invalid.
+    """
     try:
         serve_web()
     except RuntimeError as exc:
