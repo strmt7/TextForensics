@@ -121,10 +121,11 @@ class FeatureExtractionTests(unittest.TestCase):
         f = extract_features("one two three four")
         self.assertEqual(f["word_count"], 4)
 
-    def test_feature_extraction_skips_recounting_unsplit_text(self):
+    def test_feature_extraction_counts_words_once_per_sentence(self):
         examples = (
             ("\u00a0Café’s couriers checked crate 2.\t", 5, 5, 0.0, 1),
-            ("Café’s couriers checked crate 2. They returned early.", 8, 4, 0.25, 3),
+            ("Café’s couriers checked crate 2. They returned early.", 8, 4, 0.25, 2),
+            ("İzmir’s team logged 2.\u00a0'That's complete.'", 6, 3, 1 / 3, 2),
         )
         for text, word_count, mean_length, sentence_cv, scans in examples:
             with self.subTest(text=text):

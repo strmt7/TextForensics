@@ -237,6 +237,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Built-in feature extraction reuses sentence tokens for document-level
+  word and vocabulary calculations.
 - Benchmark stamping checks the recorded measurement environment before
   assigning a revision. Stamping and baseline replacement keep the previous
   file intact when publication fails.

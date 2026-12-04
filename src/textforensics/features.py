@@ -166,14 +166,18 @@ def extract_features(text: str) -> dict[str, Any]:
         sentence. Empty denominators are handled by the feature-specific rules.
     """
     clean = text.strip()
-    lower_words = [word.lower() for word in WORD_RE.findall(clean)]
-    token_count = len(lower_words)
     sentences, paragraphs = _split_structure(clean)
+    # Sentence splits consume whitespace, which cannot occur inside a word
+    # match. Reuse each sentence's tokens for the document-wide features.
+    lower_words: list[str] = []
+    sentence_lengths: list[int] = []
+    for sentence in sentences:
+        words = WORD_RE.findall(sentence)
+        sentence_lengths.append(len(words))
+        lower_words.extend(map(str.lower, words))
+    token_count = len(lower_words)
 
-    # A single sentence accounts for all words. A single paragraph has zero length variation.
-    sentence_lengths = (
-        [token_count] if len(sentences) == 1 else [len(WORD_RE.findall(s)) for s in sentences]
-    )
+    # A single paragraph has zero length variation.
     paragraph_length_cv = 0.0
     if len(paragraphs) > 1:
         paragraph_length_cv = _cv([len(WORD_RE.findall(p)) for p in paragraphs])

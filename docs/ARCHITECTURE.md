@@ -153,7 +153,10 @@ The **TFDP/2 (TextForensics Detector Protocol v2)** defines a strict contract be
 ### 1.2 Analyzers & Feature Extraction (`src/textforensics/analyzers.py`, `features.py`)
 
 **Feature extraction** (`features.py`):
-- `extract_features(text) -> dict` — word count, sentence count, paragraph count, punctuation ratio, lexical diversity, and other structural metrics.
+- `extract_features(text) -> dict` measures counts, punctuation, lexical
+  diversity, and other structural metrics. Tokens collected per sentence
+  also supply the document-level word and vocabulary features. Paragraph
+  lengths and lowercase sentence prefixes follow their own feature rules.
 
 **Built-in analyzers** (`analyzers.py`):
 - Run against the feature vector from `extract_features`.
