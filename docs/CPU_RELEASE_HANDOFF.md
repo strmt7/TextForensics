@@ -44,6 +44,71 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Report and Trust Map generation timestamps
+
+New deterministic reports and case exports validate their supplied
+`fixed_timestamp` before using it. The v2 Trust Map producer applies
+the same check to `generated_at_utc`. The time must include a UTC
+offset, and each component of the offset must be in range. The
+artifact keeps the original spelling, including valid compact and
+extended forms. Archived v2 cases keep their display generation
+label while replay compares the re-derived evidence states.
+[Operator reference](OPERATIONS.md#assessment-time-and-replay) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/5f7560e43159486bd80f89db3bca792c496173c4)
+
+The focused run passed 471 tests and 1,095 subtests. Six deliberately
+introduced faults failed their regressions. A further 30 date-form and
+offset boundary checks passed. Valid deterministic v2 and
+v3 reports, cases, and replay results matched the preceding source
+revision byte for byte. All 1,128 affected mutation records
+revalidated. The source census compiled 414 tracked Python files
+and 288,865 lines.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+CLI report and case export checks for invalid and valid timestamps.
+Each also replayed synthetic v2 and v3 cases and the archived case
+fixture. The 24 packaged schema files match the preceding wheel.
+The wheel and source archive reproduced at epochs 1704067200 and
+zero. All 33 claims and the strict documentation build passed.
+
+The exact implementation passed 8,060 tests and 8,789 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,065 tests across 255 files,
+with 5 expected skips.
+
+The bounded diff mutation run selected the changed case and Trust Map
+modules and scheduled 200 case-module trials. The tests caught
+all 200 mutations. The focused introduced faults also exercised
+the report and Trust Map timestamp paths.
+
+The preceding hosted Container, Reproducibility, and Semver
+workflows passed. The hosted mutation workflow completed with its
+trial step skipped. Core CI reported failures at pre-commit and the
+coverage upload.
+[Hosted core workflow](https://github.com/strmt7/TextForensics/actions/runs/47351128876)
+
+#### Validate report assessment inputs before detector execution
+
+Assessment time and generation time are separate inputs. In a
+synthetic run, the legacy registry path rejected an invalid explicit
+`evidence_as_of` after four detector calls. The validation registry
+path instead returned a report with a generation time from the
+current clock. Invalid age and false-positive settings also raised only
+after the detector ran. A valid date-only assessment and a
+timestamp with an offset worked with both registries.
+
+1. Exercise invalid assessment dates in both report registry modes.
+   Check the error before detector discovery or calls. Cover the
+   accepted date-only and offset-aware forms.
+2. Validate explicit time, age, and false-positive settings before
+   analysis. Reuse the policy validation for each registry, including
+   their distinct handling of a zero false-positive ceiling.
+   Preserve the recorded assessment instant and the separate
+   generation timestamp for accepted inputs.
+3. Exercise conversion to UTC at the range limits, report generation
+   with an installed package, and replay with the original v2 or v3
+   registry. Confirm invalid options leave no report or case output.
+4. Update the operator reference and Python parameter contracts.
+   Refresh line-sensitive mutation proofs for the changed functions.
+
 ### Trust Map field validation
 
 The Python dimension, completeness, and bundle version-pair helpers
@@ -82,29 +147,8 @@ at pre-commit and the coverage upload.
 
 #### Validate generation timestamps on new reports and Trust Maps
 
-The v2 Trust Map producer accepts arbitrary nonempty timestamp
-strings. A synthetic map with an invalid string passed both
-structural and completeness checks. The deterministic report
-builder also accepts date-only and timezone-free strings as
-`fixed_timestamp` and copies them into the report's generation
-time. These values omit part of the timestamp contract for a
-specific instant.
-[Python datetime parsing](https://docs.python.org/3/library/datetime.html#datetime.datetime.fromisoformat) · [RFC 3339 date and time format](https://www.rfc-editor.org/rfc/rfc3339#section-5.6)
-
-1. Document accepted input forms for the generation timestamp and
-   the deterministic report timestamp. Keep assessment time
-   parameters such as `evidence_as_of` on their existing contract.
-2. Check explicit producer values before detector execution. Cover
-   malformed strings, date-only values, missing offsets, and valid
-   timestamps with `Z`, fixed offsets, and fractional seconds.
-3. Preserve valid persisted spellings and exercise deterministic
-   output and replay with archived v1, v2, and v3 Trust Maps.
-   The v2 state replay currently passes the archived generation
-   string to the producer. Keep the re-derived state comparison
-   independent of that display field.
-4. Align Python docstrings and the operator guide with the enforced
-   producer contract. Verify the installed wheel and update any
-   line-sensitive mutation proofs.
+The [generation timestamp checkpoint](#report-and-trust-map-generation-timestamps)
+records the implementation, compatibility fixtures, and installed CLI checks.
 
 ### Trust Map stability and finite score ranges
 
