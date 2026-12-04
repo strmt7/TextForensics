@@ -17,9 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint computes snapshot false-positive changes from
-matched counts, preserves native ROC cutoffs in drift manifests, and
-adds an installed corpus preflight. The
+The current checkpoint records configuration changes on matched probes,
+computes snapshot false-positive changes from matched counts, and
+preserves native ROC cutoffs in drift manifests. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 

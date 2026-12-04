@@ -44,6 +44,34 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Configuration changes on matched probes
+
+Implementation `9a1ccb0` records matched-probe changes in provider
+version, detector version, and execution mode. Swapping versions between
+two probes now yields a configuration finding even when the value sets
+agree. An unchanged mix of local observations and versioned remote
+observations stays stable. The lost-version finding describes a version
+that was present on the baseline side of a matched probe.
+[Snapshot comparison guide](OBSERVATORY.md#compare-two-snapshots) · [Implementation](https://github.com/strmt7/TextForensics/commit/9a1ccb0a815ee5cdf947d0152d12bfaa4478d221)
+
+The wheel passed on Python 3.11–3.15 and the source archive passed on
+3.15. The installed CLI replayed six pairs written by the preceding
+wheel. An independent sample-ID join reproduced the metadata counts and
+the fixtures covered swaps, a genuine missing version, a stable mixed
+snapshot, and a probe missing from comparison coverage. All input bytes
+matched their archived copies after replay. Both archives reproduced at
+epochs 1704067200 and zero. All 6,977 mutation proof IDs were retained,
+with 288 updated observatory records revalidated at their source sites.
+
+The exact hash-pinned Core run on CPython 3.12.14 passed 8,244 tests and
+8,873 subtests with seven expected skips. Combined coverage reached
+87.89% against the 75% gate. The golden case matched its fixture.
+
+Published checkpoint `5c1f5f4` passed 14 CI jobs, plus the container,
+reproducibility, and mutation workflows. The five hosted Core jobs
+stopped at pre-commit and skipped coverage upload.
+[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47434587950)
+
 ### Snapshot false-positive alert cutoff
 
 Implementation `7c05c73` uses the change in false-positive counts over
