@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -50,21 +52,21 @@ def _sha256_file(path: Path) -> str | None:
 def build_environment_identity(
     *, repo_root: Path | None = None, lockfile: Path | None = None
 ) -> dict[str, Any]:
-    """Identity a benchmark run must carry to be comparable later.
+    """Capture the environment for a benchmark measured in this checkout.
 
-    - ``code_sha``: the git HEAD the run measured (AGENTS.md benchmark
-      discipline: every run captures its git SHA).
-    - ``python_version``: the interpreter the run measured on.
-    - ``lockfile`` / ``lockfile_sha256``: the pinned dependency lock
-      the run measured against (``requirements-hashed.txt`` by
-      default). A run whose lockfile cannot be hashed records None
-      and is incomparable until the lockfile is present.
+    Args:
+        repo_root: Checkout containing the measured code. Defaults to this repository.
+        lockfile: Pinned dependency file. Defaults to ``requirements-hashed.txt``.
+
+    Returns:
+        Git revision, interpreter version, platform, lockfile name and
+        digest. Missing Git and lockfile identities are recorded as None.
     """
     root = repo_root or REPO_ROOT
     lock = lockfile or (root / "requirements-hashed.txt")
     return {
         "code_sha": _git_head_sha(repo_root=root),
-        "python_version": ".".join(str(v) for v in sys.version_info[:3]),
+        "python_version": platform.python_version(),
         "platform": sys.platform,
         "lockfile": lock.name,
         "lockfile_sha256": _sha256_file(lock),
@@ -98,14 +100,16 @@ def extract_identity(data: dict[str, Any]) -> dict[str, Any]:
 def stamp_identity(
     *, results: Path, repo_root: Path | None = None, lockfile: Path | None = None
 ) -> int:
-    """Stamp a pytest-benchmark JSON file with its environment identity.
+    """Record the environment of the checkout that measured these workloads.
 
-    The stamped file is what the workflow uploads as the baseline
-    artifact, so a later comparison can prove the baseline was
-    measured on identical pinned code/environment. Stamping is
-    idempotent (re-stamping reproduces the same block). Refuses an
-    empty benchmark list: a baseline with no workloads is not a
-    baseline.
+    Args:
+        results: Existing pytest-benchmark JSON output to stamp in place.
+        repo_root: Checkout containing the measured code.
+        lockfile: Dependency lock used for the measurement.
+
+    Returns:
+        Zero when the results are published, or one for an empty,
+        contradictory, unreadable, or unwritable benchmark result.
     """
     try:
         data = load_json(results)
@@ -119,9 +123,24 @@ def stamp_identity(
     if not benchmarks:
         print(f"error: no benchmarks in {results}; refusing to stamp an empty run", file=sys.stderr)
         return 1
-    data["environment"] = build_environment_identity(repo_root=repo_root, lockfile=lockfile)
-    save_json(results, data)
-    env = data["environment"]
+    env = build_environment_identity(repo_root=repo_root, lockfile=lockfile)
+    captured = extract_identity({key: data.get(key) for key in ("commit_info", "machine_info")})
+    prior_stamp = extract_identity({"environment": data.get("environment")})
+    for identity in (captured, prior_stamp):
+        for field in ("code_sha", "python_version", "lockfile_sha256"):
+            if field in identity and env[field] is not None and identity[field] != env[field]:
+                print(
+                    f"error: cannot stamp {results}: recorded {field} {identity[field]!r} "
+                    f"differs from the measurement environment {env[field]!r}",
+                    file=sys.stderr,
+                )
+                return 1
+    data["environment"] = env
+    try:
+        save_json(results, data)
+    except (OSError, ValueError) as exc:
+        print(f"error: could not stamp {results}: {exc}", file=sys.stderr)
+        return 1
     print(f"Stamped environment identity into {results}")
     print(f"  code_sha: {env['code_sha']}")
     print(f"  python_version: {env['python_version']}")
@@ -165,9 +184,26 @@ def _benchmark_means(data: dict[str, Any]) -> dict[str, float]:
 
 
 def save_json(path: Path, data: dict[str, Any]) -> None:
-    """Save JSON file with pretty formatting."""
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+    """Publish the complete benchmark JSON as one file replacement.
+
+    Args:
+        path: Destination in an existing output directory.
+        data: Benchmark object to serialize as UTF-8 JSON.
+
+    Raises:
+        OSError: The destination cannot be written or replaced.
+        ValueError: The result contains a nonfinite number.
+    """
+    payload = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)
+    with TemporaryDirectory(
+        dir=path.absolute().parent, prefix=".textforensics-benchmark-"
+    ) as stage:
+        pending = Path(stage) / "results.json"
+        with pending.open("w", encoding="utf-8") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        pending.replace(path)
 
 
 def create_baseline(*, output: Path) -> int:
@@ -266,6 +302,19 @@ def compare_baselines(
     runner. The archived environment may differ from the current one.
     Comparing timings requires matching Python and lockfile identities
     and matching platforms when both are recorded.
+
+    Args:
+        baseline: Saved results for the comparison revision.
+        current: Results for the revision being assessed.
+        threshold: Minimum slowdown ratio to flag a regression.
+        expected_benchmarks: Optional list of workloads required in both files.
+        expected_baseline_code_sha: Optional expected revision of the baseline.
+        validate_only: Check recorded workload coverage and the expected
+            baseline revision before comparing measured timings.
+
+    Returns:
+        Zero for a valid comparison without regressions or a successful
+        validation-only check, or one for errors and detected regressions.
     """
     if not 1 <= threshold <= sys.float_info.max:
         print("error: threshold must be a finite ratio of at least 1", file=sys.stderr)
@@ -477,11 +526,16 @@ def resolve_baseline_requirement(
 
 
 def update_baseline(*, baseline: Path, current: Path) -> int:
-    """Update baseline with current results.
+    """Replace a baseline with current results from an identified environment.
 
-    The current results must carry environment identity: a baseline
-    without identity is incomparable by construction (ENG-13), so
-    re-baselining from unidentified results is refused.
+    Args:
+        baseline: Destination JSON path for the updated baseline.
+        current: Results containing measured means, the Python version, and
+            the dependency lock digest.
+
+    Returns:
+        Zero after publishing the updated baseline, or one if the current
+        results are invalid or the destination cannot be written.
     """
     try:
         current_data = load_json(current)
@@ -506,7 +560,11 @@ def update_baseline(*, baseline: Path, current: Path) -> int:
             file=sys.stderr,
         )
         return 1
-    save_json(baseline, current_data)
+    try:
+        save_json(baseline, current_data)
+    except (OSError, ValueError) as exc:
+        print(f"error: could not update {baseline}: {exc}", file=sys.stderr)
+        return 1
     print(f"Updated baseline: {baseline}")
     print(f"  Benchmarks: {len(benchmarks)}")
     return 0

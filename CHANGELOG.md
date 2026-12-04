@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Benchmark stamping checks the recorded measurement environment before
+  assigning a revision. Stamping and baseline replacement keep the previous
+  file intact when publication fails.
 - Historical drift status reports demotions from a supplied registry
   snapshot and identifies that snapshot by registry ID.
 - Ollama model inventory refreshes replace stale entries and retain empty

@@ -498,11 +498,12 @@ def test_benchmark_slices_match_test_file():
 def test_stamp_records_identity(baseline_mod, tmp_path):
     """stamp adds an environment block with code SHA, Python and the
     pinned-lockfile digest, so the artifact is comparable later."""
+    measured = baseline_mod.build_environment_identity(repo_root=REPO_ROOT)
     results = _write_json(
         tmp_path / "pytest-performance.json",
         {
-            "machine_info": {"python_version": "3.12.3"},
-            "commit_info": {"id": "a" * 40},
+            "machine_info": {"python_version": measured["python_version"]},
+            "commit_info": {"id": measured["code_sha"]},
             "benchmarks": [_bench("test_alpha", 1.0)],
         },
     )
@@ -520,6 +521,48 @@ def test_stamp_records_identity(baseline_mod, tmp_path):
         == hashlib.sha256((REPO_ROOT / "requirements-hashed.txt").read_bytes()).hexdigest()
     )
     assert stamped["benchmarks"] == [_bench("test_alpha", 1.0)]
+
+
+def test_stamp_preserves_results_from_a_different_revision(
+    baseline_mod, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(baseline_mod, "_git_head_sha", lambda **kwargs: "b" * 40)
+    results = _write_json(
+        tmp_path / "pytest-performance.json",
+        {"commit_info": {"id": "a" * 40}, "benchmarks": [_bench("test_alpha", 1.0)]},
+    )
+    original = results.read_bytes()
+    assert baseline_mod.stamp_identity(results=results) == 1
+    assert results.read_bytes() == original
+    assert "code_sha" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("action", ["stamp", "update"])
+def test_failed_benchmark_replacement_preserves_the_original(
+    baseline_mod, tmp_path, monkeypatch, capsys, action
+):
+    old = _write_json(tmp_path / "baseline.json", _doc([_bench("test_existing", 2.0)]))
+    candidate = _write_json(tmp_path / "current.json", _doc([_bench("test_alpha", 1.0)]))
+    original = old.read_bytes()
+    real_replace = Path.replace
+
+    def reject_output(path, target):
+        if Path(target) == old:
+            raise OSError("simulated replacement failure")
+        return real_replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", reject_output)
+    monkeypatch.setattr(baseline_mod, "_git_head_sha", lambda **kwargs: "a" * 40)
+    monkeypatch.setattr(
+        baseline_mod, "build_environment_identity", lambda **opts: _identity()["environment"]
+    )
+    if action == "stamp":
+        assert baseline_mod.stamp_identity(results=old) == 1
+    else:
+        assert baseline_mod.update_baseline(baseline=old, current=candidate) == 1
+    assert old.read_bytes() == original
+    assert sorted(tmp_path.iterdir()) == [old, candidate]
+    assert "simulated replacement failure" in capsys.readouterr().err
 
 
 def test_stamp_is_idempotent(baseline_mod, tmp_path):
