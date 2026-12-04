@@ -44,6 +44,53 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Optional schema validator diagnostics
+
+Schema listing and export load the packaged definitions independently of
+the optional validation dependency. General artifact validation and
+enterprise-policy validation now report an installation diagnostic if
+Python cannot load a callable Draft 2020-12 validator from
+`jsonschema`. The two validation paths share the diagnostic. Policy
+validation retains its existing error list when the backend raises
+`SchemaError`.
+[Installation guidance](INSTALLATION.md#docker) · [Schema validation commands](CALIBRATION.md#44-schema-catalog) · [Validator implementation](https://github.com/strmt7/TextForensics/commit/2b70bf7eade516476e03f3a5de6d11091e6f9407)
+
+The baseline raised `AttributeError` on an incomplete namespace import.
+The regression tests cover an absent module, an incomplete module, and
+a noncallable validator. They also exercise catalog discovery without
+loading the optional module. Four introduced faults each failed a
+corresponding test.
+[Python import behavior](https://docs.python.org/3/reference/import.html#namespace-packages) · [Draft 2020-12 validator API](https://python-jsonschema.readthedocs.io/en/stable/validate/)
+
+The exact implementation passed 8,031 tests and 8,744 subtests in 24 CPU
+batches. It collected 8,036 tests across 255 files, with five expected skips.
+
+Clean Linux wheels on CPython 3.11–3.15 and a source install on 3.15
+passed CLI discovery and diagnostics in core environments with absent
+and incomplete optional packages. The same installs passed artifact
+validation with the complete dependency and replay of archived v1
+records. The wheel and source archives reproduced at the default epoch
+and at epoch zero. All 24 packaged schema files matched the preceding
+build byte for byte. All 33 claims passed.
+
+The source census compiled 414 Python files and 288,541 lines. The
+argument documentation test matched 601 sections to their signatures.
+The hosted Container workflow passed at the preceding checkpoint with
+the automated threshold smoke check.
+[Container workflow](https://github.com/strmt7/TextForensics/actions/runs/47338754335)
+
+#### Standardize the Python schema validation contracts
+
+1. Audit the exported schema readers and validators for consistent
+   argument, result, and exception descriptions. Include the sealed bundle
+   manifest, Trust Map helpers, and bundle and Trust Map version checks.
+2. Describe the data each function accepts, the error list it returns,
+   and any optional dependency it needs. Keep documented structure checks
+   and replay or consistency checks aligned with their actual entry points.
+3. Check each docstring against the Python signature. Build the published
+   API reference and run the documented examples from the candidate
+   installation.
+
 ### Automated threshold workflow check for candidate images
 
 The candidate workflow runs `scripts/check_installed_thresholds.py`
@@ -75,19 +122,6 @@ preceding build byte for byte. All 33 existing claims passed.
 
 The source census compiled 414 Python files and 288,459 lines. The
 argument documentation test matched 599 sections to their signatures.
-
-#### Clarify errors from incomplete schema validator installations
-
-1. Reproduce the optional dependency case where Python imports a
-   `jsonschema` module without its Draft 2020-12 validator. The installed
-   container check exposed this when the injected dependency files were
-   unreadable to the process.
-2. Route a missing validator through the existing optional dependency
-   error. Cover an absent module, a module missing the validator, and a
-   complete installation with targeted tests.
-3. Exercise `schema list`, `schema show`, and `schema validate` through
-   the CLI with the two installation profiles. Verify archived artifact
-   replay and document the expected diagnostic.
 
 ### Installed threshold workflow in the candidate container
 
