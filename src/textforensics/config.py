@@ -7,6 +7,22 @@ from dataclasses import dataclass
 _ENV_PREFIX = "TEXTFORENSICS_"
 
 
+def _local_http_telemetry_options() -> dict[str, bool]:
+    """Configure the HTTP applications' local-only telemetry policy.
+
+    Returns:
+        A fresh FastAPI option map with native instrumentation and
+        automatic exporter setup disabled.
+    """
+    return {
+        "tracing": False,
+        "metrics": False,
+        "logs": False,
+        "operation_spans": False,
+        "auto_configure": False,
+    }
+
+
 def _env_bool(name: str, default: bool) -> bool:
     raw = os.getenv(_ENV_PREFIX + name)
     if raw is None:

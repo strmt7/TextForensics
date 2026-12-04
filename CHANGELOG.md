@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- The API and web console explicitly disable FastAPI's native telemetry.
+  Clean installations serve requests with current FastAPI versions while
+  retaining TextForensics' local logging and diagnostics.
 - Score-shift alerts retain precision near the statistical cutoffs. Holm
   adjustment uses unrounded KS tails, and a significant unadjusted overall
   KS result is recorded as screening evidence.

@@ -54,6 +54,7 @@ from ..conditions import (
 )
 from ..config import (
     Settings,
+    _local_http_telemetry_options,
     ensure_bind_allowed,
     is_loopback_host,
     is_unspecified_host,
@@ -554,6 +555,7 @@ def create_web_app(settings: Settings | None = None) -> FastAPI:
         title="TextForensics Web UI",
         version=get_version(),
         description="Real-time AI-text detector analysis and visualization dashboard.",
+        telemetry=_local_http_telemetry_options(),
     )
     app.state.textforensics_settings = active_settings
 

@@ -204,6 +204,9 @@ The browser UI requires the `api` extra. From the checkout, install it with
 
 `textforensics serve` runs the JSON API. Use `textforensics web` to run
 the browser workspace and its `/api/*` endpoints.
+Both applications disable FastAPI's native instrumentation and exporter
+setup. Set `TEXTFORENSICS_ACCESS_LOG=1` to write local Uvicorn access logs.
+[FastAPI instrumentation configuration](https://fastapi.tiangolo.com/advanced/opentelemetry/)
 
 ```bash
 textforensics web --host 127.0.0.1

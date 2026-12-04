@@ -7,7 +7,12 @@ from ._build_info import get_version
 from .analysis_input import AnalysisProfile
 from .casefile import seal_case_file
 from .conditions import normalize_declared_conditions
-from .config import Settings, ensure_bind_allowed, validate_text_input
+from .config import (
+    Settings,
+    _local_http_telemetry_options,
+    ensure_bind_allowed,
+    validate_text_input,
+)
 from .detectors import list_detector_inventory
 from .execution_policy import (
     ExecutionPolicy,
@@ -86,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="TextForensics",
         version=get_version(),
         description=("Local-first AI-text detector evidence and reliability auditing API."),
+        telemetry=_local_http_telemetry_options(),
     )
     app.state.textforensics_settings = active_settings
     # Shared redacting error handlers (IF-07): request-validation failures

@@ -48,6 +48,27 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(response.headers["referrer-policy"], "no-referrer")
 
+    def test_http_factories_disable_framework_telemetry(self):
+        from fastapi import FastAPI
+
+        from textforensics import api
+        from textforensics.web_ui import main
+
+        expected = {
+            "tracing": False,
+            "metrics": False,
+            "logs": False,
+            "operation_spans": False,
+            "auto_configure": False,
+        }
+        for module, create in ((api, api.create_app), (main, main.create_web_app)):
+            with (
+                self.subTest(factory=create.__name__),
+                patch.object(module, "FastAPI", wraps=FastAPI) as framework,
+            ):
+                create(Settings())
+                self.assertEqual(framework.call_args.kwargs["telemetry"], expected)
+
     def test_readyz_endpoint(self):
         response = self.client.get("/readyz")
         self.assertEqual(response.status_code, 200)
