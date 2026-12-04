@@ -160,8 +160,9 @@ switch (testCase.fn) {
     break;
   case 'compare': {
     // The browser receives the paired rows from /api/compare.
+    const comparison = { detector_comparison: [], trust_map_comparison: extra.trust || [], summary: {} };
     driver =
-      `\n;renderCompareView({ detector_comparison: [], trust_map_comparison: [], summary: {} }, ${JSON.stringify(bundle)}, ${JSON.stringify(extra.second || {})});\n`;
+      `\n;renderCompareView(${JSON.stringify(comparison)}, ${JSON.stringify(bundle)}, ${JSON.stringify(extra.second || {})});\n`;
     break;
   }
   case 'history': {

@@ -164,6 +164,36 @@ def test_report_cli_summary_includes_analysis_context(
     assert "Declared Domain: academic" in output
 
 
+def test_rich_report_summary_preserves_dimension_context() -> None:
+    console_module = pytest.importorskip("rich.console")
+    from textforensics.rich_output import print_report_summary
+
+    console = console_module.Console(width=110, color_system=None)
+    with console.capture() as capture:
+        print_report_summary(
+            {
+                "trust_map": {
+                    "overall": "partial",
+                    "dimensions": [
+                        {
+                            "dimension": "language",
+                            "state": "supported",
+                            "reason": "The declared language is covered.",
+                            "evidence_refs": ["run-english-1", None, ""],
+                            "limitations": ["Articles only."],
+                        }
+                    ],
+                }
+            },
+            console=console,
+        )
+    output = capture.get()
+    assert "The declared language is covered." in output
+    assert "Evidence references" in output
+    assert "run-english-1" in output
+    assert "Articles only." in output
+
+
 def test_rich_output_case_summary() -> None:
     """Test print_case_summary with a case file dict."""
     from textforensics.rich_output import print_case_summary

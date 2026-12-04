@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._report_render import _input_description
+from ._report_render import _input_description, _text_items
 
 try:
     from rich.console import Console
@@ -350,7 +350,7 @@ def print_trust_map(
     trust_map: Any,
     console: Any = None,
 ) -> None:
-    """Print Trust Map dimensions as a Rich table.
+    """Print Trust Map states, reasons, and recorded notes as a Rich table.
 
     Args:
         trust_map: Trust Map object or its dictionary with dimensions.
@@ -387,13 +387,24 @@ def print_trust_map(
             d_state = getattr(dim, "state", "?")
             d_reason = getattr(dim, "reason", "")
 
+        explanation = Text(str(d_reason))
+        if isinstance(dim, dict):
+            for field, label in (
+                ("evidence_refs", "Evidence references"),
+                ("limitations", "Limitations"),
+            ):
+                if items := _text_items(dim, field):
+                    explanation.append(f"\n{label}", style="bold")
+                    for item in items:
+                        explanation.append(f"\n  {item}")
+
         style = _state_style(d_state)
         # IF-18: table cells render markup by default, so dimension
         # names/states/reasons (report data) are literal Text.
         table.add_row(
             Text(str(d_name)),
             Text(str(d_state), style=style),
-            Text(str(d_reason)),
+            explanation,
         )
 
     c.print(table)

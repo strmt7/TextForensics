@@ -54,6 +54,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   local detector identity, and prespecified targets without scoring text.
 - `check-native-study-feasibility` checks whether the planned pair count
   could meet all four study criteria before running a detector.
+- Browser comparisons show each run's Trust Map reasons, references,
+  and limitations, and flag context changes when coverage states match.
+  Rich terminal reports also show dimension references and limitations.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 

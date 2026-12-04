@@ -1113,7 +1113,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.rich_output": (
             8,
-            "1f7bea6e212c58cc184073900d272bc94bba44198ee35c0908ceb2c8246c55b9",
+            "181028caca179b61f600d284765f277e38b7052a0e37664d62001dc6aff30d0b",
         ),
         "textforensics.schema": (
             6,

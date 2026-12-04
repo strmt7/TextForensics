@@ -243,6 +243,42 @@ class TestIF04OtherSurfaces:
         assert "73.4%" in out["html"]["compareASummary"]
         assert "21.0%" in out["html"]["compareBSummary"]
 
+    def test_compare_view_shows_matching_states_with_different_context(self):
+        language = {
+            "dimension": "language",
+            "state_a": "supported",
+            "state_b": "supported",
+            "state_changed": False,
+            "reason_a": "Current language study.",
+            "reason_b": "Earlier language study.",
+            "evidence_refs_a": ["current-run"],
+            "evidence_refs_b": ["earlier-run"],
+            "limitations_a": ["Articles and reviews."],
+            "limitations_b": ["Articles only."],
+            "context_changed": True,
+        }
+        omitted = {"dimension": "editing_revision", "state_a": None, "state_b": "unknown"}
+        out = _run(
+            {
+                "fn": "compare",
+                "bundle": _bundle("abstain"),
+                "extra": {"trust": [language, omitted]},
+            }
+        )
+        html = out["html"]["compareTrustMap"]
+        assert html.count(">Supported</span>") == 2
+        assert html.count("Context changed") == 1
+        assert "Current language study." in html
+        assert "Earlier language study." in html
+        assert "<code>current-run</code>" in html
+        assert "<code>earlier-run</code>" in html
+        assert "Articles and reviews." in html
+        assert "Articles only." in html
+        assert "Evidence and limitations for Current Language" in html
+        assert "Evidence and limitations for Other Language" in html
+        assert "Current Not recorded" in html
+        assert ">Unknown</span>" in html
+
     def test_history_uncalibrated_shows_no_percentage(self):
         out = _run(
             {"fn": "history", "bundle": _bundle("ai_like"), "extra": {"text": "sample text"}}

@@ -671,6 +671,78 @@ class TestCompareEndpoint:
         assert isinstance(result["detector_comparison"], list)
 
     @pytest.mark.parametrize(
+        "changes",
+        [
+            {"evidence_refs": ["run-new", "run-shared"]},
+            {"limitations": ["Articles and reviews only."]},
+        ],
+    )
+    def test_compare_trust_context_with_matching_states(self, client, changes):
+        baseline = {
+            "dimension": "language",
+            "state": "supported",
+            "reason": "The declared language is covered.",
+            "evidence_refs": ["run-old", "run-shared"],
+            "limitations": ["Articles only."],
+        }
+        current = {**baseline, **changes}
+        only_earlier = {"dimension": "editing_revision", "state": "unknown", "reason": "No study."}
+        reordered = {
+            **baseline,
+            "dimension": "domain_genre",
+            "evidence_refs": ["run-shared", "run-old", "run-old"],
+        }
+        earlier = {"trust_map": {"dimensions": [baseline, only_earlier, reordered]}}
+        fresh = {"trust_map": {"dimensions": [current, {**baseline, "dimension": "domain_genre"}]}}
+
+        response = client.post("/api/compare", json={"a": fresh, "b": earlier})
+        assert response.status_code == 200
+        rows = response.json()["trust_map_comparison"]
+        assert [row["dimension"] for row in rows] == [
+            "domain_genre",
+            "editing_revision",
+            "language",
+        ]
+        assert rows[0]["context_changed"] is False
+        assert rows[1]["state_a"] is None
+        assert rows[1]["state_b"] == "unknown"
+        assert rows[1]["reason_a"] is None
+        assert rows[1]["evidence_refs_a"] == []
+        assert rows[1]["limitations_a"] == []
+        assert rows[2] == {
+            "dimension": "language",
+            "state_a": "supported",
+            "state_b": "supported",
+            "state_changed": False,
+            "reason_a": baseline["reason"],
+            "reason_b": baseline["reason"],
+            "evidence_refs_a": current["evidence_refs"],
+            "evidence_refs_b": baseline["evidence_refs"],
+            "limitations_a": current["limitations"],
+            "limitations_b": baseline["limitations"],
+            "context_changed": True,
+        }
+
+    def test_compare_trust_reason_change_and_legacy_note_shapes(self, client):
+        dimension = {"dimension": "language", "state": "unknown", "reason": "Undeclared."}
+        current = {**dimension, "evidence_refs": "old-ref", "limitations": [None, ""]}
+        earlier = {**dimension, "reason": "No applicable records."}
+        response = client.post(
+            "/api/compare",
+            json={
+                "a": {"trust_map": {"dimensions": [current]}},
+                "b": {"trust_map": {"dimensions": [earlier]}},
+            },
+        )
+        assert response.status_code == 200
+        (row,) = response.json()["trust_map_comparison"]
+        assert row["reason_a"] == "Undeclared."
+        assert row["reason_b"] == "No applicable records."
+        assert row["evidence_refs_a"] == row["limitations_a"] == []
+        assert row["state_changed"] is False
+        assert row["context_changed"] is True
+
+    @pytest.mark.parametrize(
         ("changes", "expected"),
         [
             ({}, 0.3),

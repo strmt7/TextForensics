@@ -617,6 +617,24 @@ function renderDetectorList(results, container = elements.detectorList) {
     }).join('');
 }
 
+function trustNotes(name, evidenceRefs, limitations) {
+    const notes = [
+        ['Evidence references', evidenceRefs, true],
+        ['Limitations', limitations, false],
+    ].map(([label, values, showAsCode]) => {
+        if (!Array.isArray(values)) return '';
+        const items = values.filter(value => typeof value === 'string' && value).map(value => {
+            const text = escapeHtml(value);
+            return `<li>${showAsCode ? `<code>${text}</code>` : text}</li>`;
+        }).join('');
+        return items ? `<dt>${label}</dt><dd><ul>${items}</ul></dd>` : '';
+    }).join('');
+    return notes ? `<details class="dimension-notes">
+        <summary aria-label="Evidence and limitations for ${escapeAttr(name)}">Evidence and limitations</summary>
+        <dl>${notes}</dl>
+    </details>` : '';
+}
+
 function renderTrustMap(trustMap) {
     const dimensions = trustMap?.dimensions || [];
     if (!dimensions.length) {
@@ -625,25 +643,11 @@ function renderTrustMap(trustMap) {
     }
     const row = dimension => {
         const name = dimensionLabel(dimension.dimension);
-        const notes = [
-            ['Evidence references', dimension.evidence_refs, true],
-            ['Limitations', dimension.limitations, false],
-        ].map(([label, values, showAsCode]) => {
-            if (!Array.isArray(values)) return '';
-            const items = values.filter(value => typeof value === 'string' && value).map(value => {
-                const text = escapeHtml(value);
-                return `<li>${showAsCode ? `<code>${text}</code>` : text}</li>`;
-            }).join('');
-            return items ? `<dt>${label}</dt><dd><ul>${items}</ul></dd>` : '';
-        }).join('');
         return `<div class="trust-dimension">
             <span class="dimension-name">${escapeHtml(name)}</span>
             ${trustBadge(dimension.state)}
             <div class="dimension-reason">${escapeHtml(dimension.reason)}
-                ${notes ? `<details class="dimension-notes">
-                    <summary aria-label="Evidence and limitations for ${escapeAttr(name)}">Evidence and limitations</summary>
-                    <dl>${notes}</dl>
-                </details>` : ''}
+                ${trustNotes(name, dimension.evidence_refs, dimension.limitations)}
             </div>
         </div>`;
     };
@@ -965,11 +969,23 @@ function renderCompareView(comparison, current, earlier, currentLabel = '', earl
             ${delta}
         </div>`;
     }).join('') || '<p class="detector-empty">No detector observations to compare.</p>';
-    elements.compareTrustMap.innerHTML = comparison.trust_map_comparison.map(row => `<div class="compare-trust-item ${row.state_changed ? 'changed' : ''}">
-        <div class="detector-name">${escapeHtml(dimensionLabel(row.dimension))}</div>
-        <p>Current ${trustBadge(row.state_a)}</p>
-        <p>Other ${trustBadge(row.state_b)}</p>
-    </div>`).join('') || '<p class="trust-empty">No coverage dimensions to compare.</p>';
+    elements.compareTrustMap.innerHTML = comparison.trust_map_comparison.map(row => {
+        const name = dimensionLabel(row.dimension);
+        const side = (label, key) => {
+            const state = row[`state_${key}`];
+            const reason = row[`reason_${key}`];
+            return `<p>${label} ${state == null ? 'Not recorded' : trustBadge(state)}</p>
+                ${reason ? `<p>${escapeHtml(reason)}</p>` : ''}
+                ${trustNotes(`${label} ${name}`, row[`evidence_refs_${key}`], row[`limitations_${key}`])}`;
+        };
+        const changed = row.state_changed || row.context_changed;
+        return `<div class="compare-trust-item ${changed ? 'changed' : ''}">
+            <div class="detector-name">${escapeHtml(name)}</div>
+            ${row.context_changed ? '<p class="detector-meta">Context changed</p>' : ''}
+            ${side('Current', 'a')}
+            ${side('Other', 'b')}
+        </div>`;
+    }).join('') || '<p class="trust-empty">No coverage dimensions to compare.</p>';
     const verdictChanged = comparison.summary.verdict_changed;
     const familiesChanged = comparison.summary.families_a !== comparison.summary.families_b;
     elements.compareVerdict.innerHTML = `<div class="compare-verdict-diff">

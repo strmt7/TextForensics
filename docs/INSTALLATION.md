@@ -220,8 +220,11 @@ binding through the launcher options or environment settings.
    older analyses** when more results are available.
 5. Choose **Compare** and pick a second result from the selected history
    source. The comparison shows changes in detector observations,
-   evidence coverage, and consensus. Detector deltas require compatible
-   calibrated observations for both runs.
+   evidence coverage, and consensus. Each Trust Map dimension shows
+   the reasons for both runs. Expand **Evidence and limitations** on
+   either side to inspect its references and caveats. **Context changed**
+   identifies differences in these details even when the states match.
+   Detector deltas require compatible calibrated observations for both runs.
 
 ### Browser workspace HTTP routes
 
@@ -236,6 +239,11 @@ The workspace server documents its HTTP routes at `/docs`. The separate
 | `GET /api/history/{analysis_id}` | Saved analysis ID | Entry ID, UTC save time, and full bundle in `data` |
 | `POST /api/compare` | Two bundles as `a` and `b` | Consensus summary, detector comparisons, and Trust Map comparisons |
 | `POST /api/export` | One bundle as `data` and optional `format` (`json`, `csv`, or `html`) | UTF-8 attachment, defaulting to JSON |
+
+Trust Map comparison rows report `context_changed` separately from
+`state_changed`. The context flag compares reasons, evidence references,
+and limitations. Reordering the notes preserves the context match.
+A missing side has a null state and reason and empty note lists.
 
 History keeps up to 100 entries in memory by default and resets when the
 workspace process restarts. Each saved entry is limited to 65,536 bytes of

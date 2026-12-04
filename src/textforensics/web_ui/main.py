@@ -1705,15 +1705,16 @@ def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[st
         return comparison
 
     def _compare_trust(trust_a: dict, trust_b: dict) -> list[dict[str, Any]]:
-        """Compare the state and reason for each Trust Map dimension.
+        """Compare Trust Map states and their recorded context.
 
         Args:
             trust_a: Trust Map from comparison side A.
             trust_b: Trust Map from comparison side B.
 
         Returns:
-            Rows for all dimensions in sorted order, with ``None`` for
-            the state and reason of a missing dimension.
+            Rows ordered by dimension, with each side's state, reason,
+            evidence references, and limitations. Missing dimensions have
+            null states and reasons and empty lists of notes.
         """
         dims_a = {d.get("dimension"): d for d in trust_a.get("dimensions", [])}
         dims_b = {d.get("dimension"): d for d in trust_b.get("dimensions", [])}
@@ -1721,17 +1722,32 @@ def _build_comparison(data_a: dict[str, Any], data_b: dict[str, Any]) -> dict[st
 
         comparison = []
         for dim in all_dims:
-            a = dims_a.get(dim)
-            b = dims_b.get(dim)
+            a = dims_a.get(dim, {})
+            b = dims_b.get(dim, {})
+            state_a, state_b = a.get("state"), b.get("state")
+            reason_a, reason_b = a.get("reason"), b.get("reason")
+            evidence_a, evidence_b = (
+                _text_items(a, "evidence_refs"),
+                _text_items(b, "evidence_refs"),
+            )
+            limits_a, limits_b = _text_items(a, "limitations"), _text_items(b, "limitations")
             comparison.append(
                 {
                     "dimension": dim,
-                    "state_a": a.get("state") if a else None,
-                    "state_b": b.get("state") if b else None,
-                    "state_changed": (a.get("state") if a else None)
-                    != (b.get("state") if b else None),
-                    "reason_a": a.get("reason") if a else None,
-                    "reason_b": b.get("reason") if b else None,
+                    "state_a": state_a,
+                    "state_b": state_b,
+                    "state_changed": state_a != state_b,
+                    "reason_a": reason_a,
+                    "reason_b": reason_b,
+                    "evidence_refs_a": evidence_a,
+                    "evidence_refs_b": evidence_b,
+                    "limitations_a": limits_a,
+                    "limitations_b": limits_b,
+                    "context_changed": (
+                        reason_a != reason_b
+                        or set(evidence_a) != set(evidence_b)
+                        or set(limits_a) != set(limits_b)
+                    ),
                 }
             )
         return comparison
