@@ -1,4 +1,4 @@
-"""Prepare registered study families and replay their paired native assessments."""
+"""Plan paired native studies, register families, and replay their assessments."""
 
 from __future__ import annotations
 
@@ -11,18 +11,21 @@ from typing import Any
 
 from ._native_study_plan import (
     _SHA256,
+    _STUDY_TARGETS,
     NATIVE_STUDY_PLAN_SCHEMA,
+    _per_check_alpha,
     _validate_family_policy,
     _validate_study_plan,
     _validate_study_plan_settings,
 )
 from .analysis_input import AnalysisProfile
-from .benchmark import _native_pair_layout, _prove_native_split
+from .benchmark import _native_pair_layout, _prove_native_split, _require_native_plan_identities
 from .detectors import BuiltinHeuristicDetector, Detector, is_remote_detector
-from .native_assessment import verify_native_operating_point
+from .native_assessment import _operating_point_checks, verify_native_operating_point
 from .probe_metrics import strict_json_loads
 
 NATIVE_STUDY_FAMILY_SCHEMA = "textforensics.native-study-family/v1"
+NATIVE_STUDY_FEASIBILITY_SCHEMA = "textforensics.native-study-feasibility/v1"
 NATIVE_STUDY_PLAN_CHECK_SCHEMA = "textforensics.native-study-family-plan-check/v1"
 NATIVE_STUDY_VERIFICATION_SCHEMA = "textforensics.native-study-family-verification/v1"
 
@@ -168,6 +171,73 @@ def prepare_native_study_plan(
         **settings,
         "development_sha256": proof.training_hash,
         "evaluation_sha256": proof.evaluation_hash,
+    }
+
+
+def check_native_study_feasibility(
+    study_plan: str | Path, native_split: tuple[str | Path, str | Path]
+) -> dict[str, Any]:
+    """Check whether perfect outcomes could meet all four study criteria.
+
+    Args:
+        study_plan: Saved v1 native study plan JSON file.
+        native_split: Original development and evaluation JSONL paths, in order.
+
+    Returns:
+        A diagnostic keyed to the exact plan and verified split digests.
+        Each criterion reports its best-case p-value and whether it meets
+        the plan's cutoff. The check makes no detector calls.
+
+    Raises:
+        ValueError: The plan, split, or source-pair layout is invalid, or the
+            supplied files disagree with the plan.
+        OSError: An input file could not be read.
+    """
+    data = Path(study_plan).read_bytes()
+    plan = strict_json_loads(data)
+    _validate_study_plan(plan)
+    development, evaluation = native_split
+    proof = _prove_native_split(development, evaluation)
+    _require_native_plan_identities(
+        plan,
+        development_sha256=proof.training_hash,
+        evaluation_sha256=proof.evaluation_hash,
+    )
+    positions, _, _ = _native_pair_layout(
+        evaluation, plan["pair_by"], distinct_sources=True, expected_digest=proof.evaluation_hash
+    )
+    pair_count = len(positions)
+    cutoff = _per_check_alpha(plan["alpha"], plan["family_slices"])
+    best_case = _operating_point_checks(
+        {
+            "human": {"ai_like": 0, "human_like": pair_count},
+            "ai": {"ai_like": pair_count, "human_like": 0},
+        },
+        pair_count,
+        {name: plan[name] for name in _STUDY_TARGETS},
+        cutoff,
+        complete=True,
+    )
+    return {
+        "schema": NATIVE_STUDY_FEASIBILITY_SCHEMA,
+        "study_plan_sha256": hashlib.sha256(data).hexdigest(),
+        "development_sha256": proof.training_hash,
+        "evaluation_sha256": proof.evaluation_hash,
+        "pair_by": plan["pair_by"],
+        "pair_count": pair_count,
+        "alpha": plan["alpha"],
+        "family_slices": plan["family_slices"],
+        "per_check_alpha": cutoff,
+        "feasible": all(check["passed"] for check in best_case.values()),
+        "checks": {
+            name: {
+                "target": check["target"],
+                "target_type": check["target_type"],
+                "best_case_p_value": check["p_value"],
+                "can_pass": check["passed"],
+            }
+            for name, check in best_case.items()
+        },
     }
 
 

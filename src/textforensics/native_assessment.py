@@ -175,6 +175,50 @@ def _check_events(counts: dict[str, dict[str, int]]) -> tuple[tuple[str, int, st
     )
 
 
+def _operating_point_checks(
+    counts: dict[str, dict[str, int]],
+    pair_count: int,
+    targets: dict[str, float],
+    per_check_alpha: float,
+    *,
+    complete: bool,
+) -> dict[str, Any]:
+    """Evaluate the exact tests for a set of paired outcomes.
+
+    Args:
+        counts: Categorical outcome counts keyed by reference class.
+        pair_count: Number of independent source pairs.
+        targets: Validated false-positive ceiling, recall floor, and coverage floor.
+        per_check_alpha: Significance level for each of the four tests.
+        complete: Whether there is an observation for each endpoint.
+
+    Returns:
+        Test details keyed by operating-point criterion.
+    """
+    thresholds = {check: targets[target] for target, check in _STUDY_TARGETS.items()}
+    thresholds["ai_decision_coverage"] = targets["minimum_decision_coverage"]
+    checks = {}
+    for name, events, target_type in _check_events(counts):
+        threshold = thresholds[name]
+        p_value = None
+        if complete:
+            p_value = (
+                _binomial_lower_tail(events, pair_count, threshold)
+                if target_type == "ceiling"
+                else _binomial_upper_tail(events, pair_count, threshold)
+            )
+        checks[name] = {
+            "numerator": events,
+            "denominator": pair_count,
+            "value": events / pair_count if complete else None,
+            "target": threshold,
+            "target_type": target_type,
+            "p_value": p_value,
+            "passed": None if p_value is None else p_value <= per_check_alpha,
+        }
+    return checks
+
+
 def _assessment_outcome(checks: dict[str, Any], complete: bool) -> str:
     """Summarize the four operating-point checks.
 
@@ -262,15 +306,12 @@ def assess_native_operating_point(
             could not be verified.
         OSError: An input file could not be read during verification.
     """
-    per_check_alpha = _validate_targets(
-        {
-            "human_fpr_ceiling": human_fpr_ceiling,
-            "minimum_ai_recall": minimum_ai_recall,
-            "minimum_decision_coverage": minimum_decision_coverage,
-        },
-        alpha,
-        family_slices,
-    )
+    targets = {
+        "human_fpr_ceiling": human_fpr_ceiling,
+        "minimum_ai_recall": minimum_ai_recall,
+        "minimum_decision_coverage": minimum_decision_coverage,
+    }
+    per_check_alpha = _validate_targets(targets, alpha, family_slices)
     identities = _paired_benchmark_identities(benchmark)
     verification = verify_benchmark(benchmark, native_split=native_split, rerun_native=rerun_native)
     if not verification["valid"]:
@@ -283,31 +324,9 @@ def assess_native_operating_point(
     _check_distinct_pairs(Path(native_split[1]), benchmark["pair_by"], base["dataset_sha256"])
     counts = {label: outcomes.copy() for label, outcomes in base["counts"].items()}
     complete = not any(row["failed"] for row in counts.values())
-    targets = {
-        "human_false_positive_rate": human_fpr_ceiling,
-        "ai_recall": minimum_ai_recall,
-        "human_decision_coverage": minimum_decision_coverage,
-        "ai_decision_coverage": minimum_decision_coverage,
-    }
-    checks = {}
-    for name, events, target_type in _check_events(counts):
-        threshold = targets[name]
-        p_value = None
-        if complete:
-            p_value = (
-                _binomial_lower_tail(events, pair_count, threshold)
-                if target_type == "ceiling"
-                else _binomial_upper_tail(events, pair_count, threshold)
-            )
-        checks[name] = {
-            "numerator": events,
-            "denominator": pair_count,
-            "value": events / pair_count if complete else None,
-            "target": threshold,
-            "target_type": target_type,
-            "p_value": p_value,
-            "passed": None if p_value is None else p_value <= per_check_alpha,
-        }
+    checks = _operating_point_checks(
+        counts, pair_count, targets, per_check_alpha, complete=complete
+    )
     return {
         "schema": NATIVE_ASSESSMENT_SCHEMA,
         "benchmark_sha256": _benchmark_digest(benchmark),

@@ -2231,11 +2231,16 @@ records the current gaps in qualified sample counts and confidence intervals.
    Run `prepare-native-study-plan` with the original split and planned
    targets for every slice. Archive the resulting JSON plans with the
    dated study record before inspecting holdout outcomes.
+   Run `check-native-study-feasibility PLAN --native-split DEV EVAL`
+   to check the eligible pair count against each target. Archive the
+   diagnostic with the planning record. A feasible count can meet the
+   targets with perfect outcomes. Use the planned power analysis to
+   size the actual study.
    Then run `prepare-native-study-family` with one `--plan ID PLAN` per
    slice and preserve the resulting registration in the dated study record.
    Reconcile the files with that copy using `check-native-study-family FAMILY`
    and one `--plan ID PLAN` per slice before measuring the holdout.
-   [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check) · [TOP 2025 update](https://doi.org/10.1186/s41073-026-00223-0)
+   [Feasibility and sample-size calculation](CALIBRATION.md#checking-sample-feasibility-before-measurement) · [TOP 2025 update](https://doi.org/10.1186/s41073-026-00223-0)
 4. Run `benchmark-native EVAL --development-dataset DEV --study-plan PLAN --registered-slice FAMILY ID -o RESULT`
    to check the plan's detector and split identities before measuring.
    Save the original split proof and paired outcomes. Verify the full

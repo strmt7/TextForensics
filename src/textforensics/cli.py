@@ -897,6 +897,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prepare_native_plan.add_argument("-o", "--output", help="Write the study plan to this path.")
 
+    check_native_feasibility = sub.add_parser(
+        "check-native-study-feasibility",
+        help="Check if the planned sample could meet its targets with perfect outcomes.",
+    )
+    check_native_feasibility.add_argument("study_plan", help="Predeclared v1 study plan JSON.")
+    check_native_feasibility.add_argument(
+        "--native-split", nargs=2, required=True, metavar=("DEV", "EVAL")
+    )
+    check_native_feasibility.add_argument("-o", "--output", help="Write the report to this path.")
+
     prepare_native_family = sub.add_parser(
         "prepare-native-study-family",
         help="Build a family registration from its prespecified study plan files.",
@@ -2816,6 +2826,14 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             native_observations="reproduced" if args.rerun_native else "not_checked",
         )
         _write_json(args.output, plan)
+
+    elif args.command == "check-native-study-feasibility":
+        from .native_study import check_native_study_feasibility
+
+        _check_output_path(args.output, args.study_plan, *args.native_split, label="feasibility")
+        result = check_native_study_feasibility(args.study_plan, tuple(args.native_split))
+        _write_json(args.output, result)
+        return EXIT_OK if result["feasible"] else EXIT_INCOMPLETE
 
     elif args.command == "prepare-native-study-family":
         from .native_study import prepare_native_study_family

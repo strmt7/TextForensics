@@ -16,10 +16,12 @@ from textforensics.benchmark import DatasetFormatError, benchmark_native_jsonl
 from textforensics.native_assessment import assess_native_operating_point_from_plan
 from textforensics.native_study import (
     NATIVE_STUDY_FAMILY_SCHEMA,
+    NATIVE_STUDY_FEASIBILITY_SCHEMA,
     NATIVE_STUDY_PLAN_CHECK_SCHEMA,
     NATIVE_STUDY_VERIFICATION_SCHEMA,
     NativeStudySliceInputs,
     check_native_study_family_plans,
+    check_native_study_feasibility,
     load_registered_native_study_plan,
     prepare_native_study_family,
     prepare_native_study_plan,
@@ -212,6 +214,134 @@ def test_prepare_slice_plan_cli_writes_a_replayable_plan_and_protects_inputs(tmp
     assert invalid.returncode == 3
     assert b"alpha must be a number" in invalid.stderr
     assert output.read_bytes() == saved
+
+
+@pytest.mark.parametrize(
+    ("count", "family_slices", "fpr", "recall", "coverage", "feasible"),
+    [
+        (436, 1, 0.01, 0, 0, False),
+        (437, 1, 0.01, 0, 0, True),
+        (437, 2, 0.01, 0, 0, False),
+        (4, 1, 0.5, 0.5, 0.5, True),
+        (4, 1, 0.99, 0.5, 0.95, False),
+        (4, 1, 0.99, 1, 0, False),
+        (4, 1, 0, 0, 0, False),
+    ],
+)
+def test_study_feasibility_matches_perfect_assessment(
+    tmp_path, monkeypatch, count, family_slices, fpr, recall, coverage, feasible
+):
+    split = _holdout(tmp_path, count=count)
+    detector = CategoricalFixture()
+    plan = _prepare_plan(
+        split,
+        detector=detector,
+        alpha=0.25 if count == 4 else 0.05,
+        family_slices=family_slices,
+        human_fpr_ceiling=fpr,
+        minimum_ai_recall=recall,
+        minimum_decision_coverage=coverage,
+    )
+    path = _write(tmp_path / "study-plan.json", plan)
+    path.write_bytes(path.read_bytes() + b"\n")
+
+    def forbid_detection(*_args, **_kwargs):
+        pytest.fail("A sample-size check must never run the detector.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(native_study.BuiltinHeuristicDetector, "detect", forbid_detection)
+        patch.setattr(CategoricalFixture, "detect", forbid_detection)
+        report = check_native_study_feasibility(path, split)
+
+    assert report["schema"] == NATIVE_STUDY_FEASIBILITY_SCHEMA
+    assert report["study_plan_sha256"] == _digest(path)
+    assert report["development_sha256"] == _digest(split[0])
+    assert report["evaluation_sha256"] == _digest(split[1])
+    assert report["pair_by"] == "source_document_id"
+    assert report["pair_count"] == count
+    assert report["family_slices"] == family_slices
+    assert report["feasible"] is feasible
+
+    benchmark = _measure(split, detector=detector)
+    assessment = assess_native_operating_point_from_plan(benchmark, split, plan)
+    assert report["per_check_alpha"] == assessment["per_check_alpha"]
+    assert report["checks"].keys() == assessment["checks"].keys()
+    assert (assessment["outcome"] == "passed") is feasible
+    for name, check in assessment["checks"].items():
+        assert report["checks"][name] == {
+            "target": check["target"],
+            "target_type": check["target_type"],
+            "best_case_p_value": check["p_value"],
+            "can_pass": check["passed"],
+        }
+
+
+@pytest.mark.parametrize("changed", [0, 1])
+def test_study_feasibility_rejects_changed_split(tmp_path, changed):
+    split = _holdout(tmp_path)
+    path = _write(tmp_path / "study-plan.json", _prepare_plan(split))
+    split[changed].write_bytes(split[changed].read_bytes() + b"\n")
+    field = ("development_sha256", "evaluation_sha256")[changed]
+
+    with pytest.raises(ValueError, match=rf"study_plan\.{field}"):
+        check_native_study_feasibility(path, split)
+
+
+def test_study_feasibility_rejects_linked_pairs_with_matching_plan_hashes(tmp_path):
+    split = _holdout(tmp_path)
+    plan = _prepare_plan(split)
+
+    def link(rows):
+        rows[0]["document_id"] = rows[2]["document_id"] = "shared source"
+
+    split = _holdout(tmp_path, change=link)
+    plan["evaluation_sha256"] = _digest(split[1])
+    path = _write(tmp_path / "study-plan.json", plan)
+
+    with pytest.raises(DatasetFormatError, match="shares a declared source or normalized text"):
+        check_native_study_feasibility(path, split)
+
+
+def test_study_feasibility_cli_reports_exit_status_and_protects_inputs(tmp_path):
+    development, evaluation = split = _holdout(tmp_path)
+    path = _write(tmp_path / "study-plan.json", _prepare_plan(split))
+    output = tmp_path / "feasibility.json"
+    args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "check-native-study-feasibility",
+        str(path),
+        "--native-split",
+        str(development),
+        str(evaluation),
+    ]
+
+    result = subprocess.run([*args, "-o", str(output)], capture_output=True, check=False)
+    assert result.returncode == 2, result.stderr.decode()
+    saved_report = output.read_bytes()
+    assert json.loads(saved_report) == check_native_study_feasibility(path, split)
+
+    _write(
+        path,
+        _prepare_plan(
+            split, human_fpr_ceiling=0.99, minimum_ai_recall=0, minimum_decision_coverage=0
+        ),
+    )
+    result = subprocess.run(args, capture_output=True, check=True)
+    assert json.loads(result.stdout)["feasible"] is True
+    saved_plan = path.read_bytes()
+
+    overwrite = subprocess.run([*args, "-o", str(path)], capture_output=True, check=False)
+    assert overwrite.returncode == 3
+    assert b"output path distinct" in overwrite.stderr
+    assert path.read_bytes() == saved_plan
+
+    evaluation.write_bytes(evaluation.read_bytes() + b"\n")
+    invalid = subprocess.run([*args, "-o", str(output)], capture_output=True, check=False)
+    assert invalid.returncode == 3
+    assert b"study_plan.evaluation_sha256" in invalid.stderr
+    assert output.read_bytes() == saved_report
 
 
 def test_family_plan_check_reads_only_the_registered_plan_files(tmp_path, monkeypatch):

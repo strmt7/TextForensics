@@ -142,9 +142,9 @@ verdicts, a separate development file, and replayable acceptance criteria.
 
 ## Replay a paired operating-point assessment
 
-For a fixed native decision rule, create a paired benchmark and pass the
-original development and evaluation files to the assessment. This
-synthetic example exercises the full CPU path with two source pairs.
+For a fixed native decision rule, prepare the paired study plan before
+measuring the detector. This synthetic example exercises the CPU path
+with two source pairs. The sample is deliberately too small to qualify.
 
 ```python
 import json
@@ -153,8 +153,12 @@ from tempfile import TemporaryDirectory
 
 from textforensics.benchmark import benchmark_native_jsonl
 from textforensics.native_assessment import (
-    assess_native_operating_point,
+    assess_native_operating_point_from_plan,
     verify_native_operating_point,
+)
+from textforensics.native_study import (
+    check_native_study_feasibility,
+    prepare_native_study_plan,
 )
 
 with TemporaryDirectory() as work:
@@ -177,22 +181,29 @@ with TemporaryDirectory() as work:
                 row = {"source_document_id": source, "label": label, "text": text}
                 handle.write(json.dumps(row) + "\n")
 
-    measured = benchmark_native_jsonl(
-        evaluation, development_path=development, pair_by="source_document_id"
-    )
-    assessment = assess_native_operating_point(
-        measured,
-        (development, evaluation),
+    plan = prepare_native_study_plan(
+        evaluation,
+        development_path=development,
+        pair_by="source_document_id",
         human_fpr_ceiling=0.01,
         minimum_ai_recall=0.5,
         minimum_decision_coverage=0.5,
         family_slices=4,
-        rerun_native=True,
+        native_observations="reproduced",
     )
+    plan_path = Path(work) / "study-plan.json"
+    plan_path.write_text(json.dumps(plan) + "\n", encoding="utf-8")
+    split = (development, evaluation)
+    feasibility = check_native_study_feasibility(plan_path, split)
+    assert feasibility["pair_count"] == 2
+    assert feasibility["feasible"] is False
+
+    measured = benchmark_native_jsonl(evaluation, development_path=development, study_plan=plan)
+    assessment = assess_native_operating_point_from_plan(measured, split, plan)
     assert assessment["native_observations"] == "reproduced"
     assert assessment["checks"]["human_false_positive_rate"]["denominator"] == 2
     assert assessment["outcome"] == "criteria_not_met"
-    assert verify_native_operating_point(assessment, measured, (development, evaluation)) == []
+    assert verify_native_operating_point(assessment, measured, split, study_plan=plan) == []
 ```
 
 Choose the family size and decision requirements before reviewing the
@@ -200,6 +211,9 @@ held-out outcomes. Build the v1 plan with `prepare_native_study_plan` from
 `textforensics.native_study`. Supply the evaluation path, development
 path, pair field, and operating-point settings. The function checks the
 split and pair layout and reads detector metadata without scoring text.
+Use `check_native_study_feasibility(plan_path, (development, evaluation))`
+to check the sample against the planned targets before measurement.
+The result gives a best-case p-value for each criterion.
 Use `benchmark_native_jsonl(evaluation, development_path=development, study_plan=plan)`
 to apply the decoded plan before measurement. Supply `detector` for a
 local adapter other than the built-in adapter. The supplied adapter and

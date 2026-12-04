@@ -52,6 +52,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   normalized text across different evaluation pairs before scoring.
 - `prepare-native-study-plan` writes a v1 plan from the verified split,
   local detector identity, and prespecified targets without scoring text.
+- `check-native-study-feasibility` checks whether the planned pair count
+  could meet all four study criteria before running a detector.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 

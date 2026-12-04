@@ -462,6 +462,10 @@ file. The later assessment checks that its detector and split identities
 match the verified benchmark.
 [Study plan schema](../src/textforensics/schemas/native-study-plan.schema.json)
 
+Check whether the planned pair count could meet its targets before
+running the detector.
+[Sample feasibility](#checking-sample-feasibility-before-measurement)
+
 Run the measurement with the plan and the original development and
 evaluation files. The command uses the plan's profile and pairing field.
 It checks the installed built-in detector's identity and compares the
@@ -607,6 +611,32 @@ checks. Count independent human sources and paired AI references, and keep
 all four criteria and the family size fixed before reviewing the holdout.
 The Trust Map's own [native false-positive evidence requirements](#36-qualifying-native-false-positive-evidence)
 also apply to registry records, including the 100-human-outcome minimum.
+
+#### Checking sample feasibility before measurement
+
+Use the plan and its original files to check the eligible pair count
+against all four planned tests.
+
+```bash
+textforensics check-native-study-feasibility study-plan.json \
+  --native-split development.jsonl edits.jsonl -o feasibility.json
+```
+
+The command verifies the two split digests and checks links between
+source pairs without running the detector. It evaluates the same exact tests as
+`assess-native` at zero human false flags, full AI recall, and full
+decision coverage in each class. The report records the digests of the
+verified inputs, `pair_count`, `per_check_alpha`, and the four
+`best_case_p_value` and `can_pass` results.
+
+Exit code 0 means every criterion could pass with perfect outcomes.
+Exit code 2 means at least one criterion cannot pass with that pair
+count. Both cases produce a report. An invalid plan or split exits with
+code 3 and leaves any existing report intact. A zero false-positive
+ceiling or a floor of one cannot pass these tests with any finite
+sample. A feasible design still needs power calculations at plausible
+rates and evidence that its sampling assumptions hold.
+[Exact one-sided binomial test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html)
 
 #### Planning for nonzero false positives
 
