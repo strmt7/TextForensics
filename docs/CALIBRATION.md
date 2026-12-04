@@ -475,7 +475,7 @@ A plan mismatch returns code 2 with paths such as
 returns code 3. The result includes the plan file's SHA-256 digest so it
 can be matched to the reviewed copy. Keep the study registration or
 dated record alongside the file to establish when the policy was fixed.
-[Center for Open Science registration guidance](https://www.cos.io/osfi-administrators)
+[OSF preregistration guidance](https://help.osf.io/article/330-registrations)
 
 #### Minimum sample sizes for the false-positive check
 

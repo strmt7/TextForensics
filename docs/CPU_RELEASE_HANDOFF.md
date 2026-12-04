@@ -44,6 +44,52 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+`verify-native-assessment --study-plan` checks the saved detector and split
+identities, pairing field, and qualification settings against an earlier
+policy document. Differences produce field paths before detector replay.
+The verification result records the exact plan file digest. Preserve the
+study's dated record with the plan to establish when those choices were
+fixed.
+[Plan format and verification](CALIBRATION.md#replaying-against-a-predeclared-study-plan) · [Implementation](https://github.com/strmt7/TextForensics/commit/25e0ee8b5bf49baf6a5f8da9b5fa146aecbba434)
+
+The wheel and source archive reproduced byte for byte and verified a
+predeclared plan on CPython 3.15. Fresh Linux wheels on CPython 3.11–3.15
+replayed a matching assessment and detected a recalculated result with a
+changed human false-positive target. All 12 plan fields detected a changed
+value before opening split files. The calibration guide template worked
+with its original split and replay rejected a later edit to that split.
+With the optional plan omitted, the previous and current wheels emitted
+identical assessment and replay JSON for an archived fixture.
+
+The exact implementation revision passed 7,877 CPU tests and 8,713
+subtests across 24 batches, with five Windows or optional-tool skips.
+The first build-identity batch ran out of scratch space while installing
+its pinned tools. It passed on retry after duplicate build copies were
+removed.
+
+The source census parsed and compiled 410 Python files with 284,329
+lines on the implementation revision. The documentation test checked 560
+structured argument sections.
+
+### Hosted follow-up
+
+The grouped split checkpoint passed hosted container and reproducibility
+checks. Hosted Core CI stopped at pre-commit, where the formatter and the
+secret-scanning hook failed. The pinned formatter reproduced edits in
+`CONTRIBUTING.md` and `PYTHON_API.md`. Both examples now pass that hook
+and the executable documentation tests.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47252405712) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47252405785) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47252405845)
+
+The grouped split checkpoint's diff mutation run reported ten unexplained
+benchmark survivors. The benchmark route now includes the legacy fingerprint
+tests, and the CLI route includes native assessment tests. Regression cases
+cover the fallback read errors in both fingerprint verifiers. Applying each
+of the ten reported mutations to a disposable package copy caused its
+selected test suite to fail.
+[Hosted mutation run](https://github.com/strmt7/TextForensics/actions/runs/47252405734)
+
+### Grouped split checks
+
 `check --source-groups` and the MCP tool `prove_disjointness` expose the
 same v2 split proof used in Python benchmark evaluation. The CLI returns
 distinct exit codes for verified separation, overlap, and an unknown
@@ -1955,6 +2001,9 @@ records the current gaps in qualified sample counts and confidence intervals.
    sources each even at zero flags. Plan additional sources for nonzero
    events, failures, exclusions, and power for recall and coverage. Record
    the analysis when repeated variants need a different uncertainty method.
+   Archive the dated study record and one JSON plan per prespecified slice
+   before inspecting the holdout outcomes. Record the original split
+   digests in each plan.
    [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 4. Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL

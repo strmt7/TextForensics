@@ -160,10 +160,16 @@ from textforensics.native_assessment import (
 with TemporaryDirectory() as work:
     development = Path(work) / "development.jsonl"
     evaluation = Path(work) / "evaluation.jsonl"
-    development.write_text('{"text":"The reserve team catalogued the old maps."}\n', encoding="utf-8")
+    development.write_text(
+        '{"text":"The reserve team catalogued the old maps."}\n', encoding="utf-8"
+    )
     pairs = [
         ("river", "We measured the river every morning.", "The river level was monitored daily."),
-        ("bells", "I heard two bells from the workshop.", "The workshop's two bells could be heard."),
+        (
+            "bells",
+            "I heard two bells from the workshop.",
+            "The workshop's two bells could be heard.",
+        ),
     ]
     with evaluation.open("w", encoding="utf-8") as handle:
         for source, human, edited in pairs:
@@ -752,12 +758,18 @@ claim = CapabilityClaim(
 )
 assert ledger.register(claim) == []
 assert ledger.get(claim.detector_id, claim.capability, today=last_valid_day) == claim
-assert ledger_to_trust_dimension(
-    ledger, claim.detector_id, "language_coverage", today=last_valid_day
-).state == "partial"
-assert ledger_to_trust_dimension(
-    ledger, claim.detector_id, "language_coverage", today=after_expiry
-).state == "unknown"
+assert (
+    ledger_to_trust_dimension(
+        ledger, claim.detector_id, "language_coverage", today=last_valid_day
+    ).state
+    == "partial"
+)
+assert (
+    ledger_to_trust_dimension(
+        ledger, claim.detector_id, "language_coverage", today=after_expiry
+    ).state
+    == "unknown"
+)
 assert ledger.claims()[claim.detector_id] == [claim]
 ```
 
@@ -923,9 +935,7 @@ manager.store(
 )
 
 reloaded = CalibrationManager("artifacts/calibration")
-result = reloaded.get_calibrated_result_for_identity(
-    identity, 0.4, allow_unvalidated=True
-)
+result = reloaded.get_calibrated_result_for_identity(identity, 0.4, allow_unvalidated=True)
 assert result is not None
 assert result.value == 0.4
 assert result.status == "unvalidated"

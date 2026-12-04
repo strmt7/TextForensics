@@ -717,10 +717,11 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
         "tests/test_audit_w2_worker_f_calibration.py",
         "tests/test_audit_w4_worker_f_calibration.py",
     ],
-    # W2 kill tests live in test_audit_w2_worker_f_benchmark.py
-    # alongside the dedicated file.
+    # Benchmark tests cover the legacy fingerprint reader separately
+    # from native verdict and split evaluation.
     "textforensics.benchmark": [
         "tests/test_benchmark.py",
+        "tests/test_benchmark_fingerprint.py",
         "tests/test_native_verdict_benchmark.py",
         "tests/test_audit_w2_worker_f_benchmark.py",
     ],
@@ -984,6 +985,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     # runtime survivors).
     "textforensics.cli": [
         "tests/test_cli.py",
+        "tests/test_native_assessment.py",
         "tests/test_native_verdict_benchmark.py",
         "tests/test_evidence_assessment.py",
         "tests/test_audit_w4_worker_f_cli.py",

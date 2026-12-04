@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
 from textforensics.benchmark import (
     DatasetFingerprint,
     _compute_content_hash,
@@ -895,6 +897,43 @@ def test_fingerprint_rejects_changed_bytes_during_legacy_mode_check(tmp_path, mo
     assert not checked["valid"] and any("changed" in error for error in checked["errors"])
 
 
+@pytest.mark.parametrize("error_type", [OSError, ValueError, TypeError])
+def test_legacy_sample_read_failures_are_reported_by_both_verifiers(
+    tmp_path, monkeypatch, error_type
+):
+    from textforensics import benchmark
+
+    left, right = tmp_path / "left.jsonl", tmp_path / "right.jsonl"
+    left.write_text('{"label":"human","text":"Fit example."}\n', encoding="utf-8")
+    right.write_text('{"label":"ai","text":"Evaluation example."}\n', encoding="utf-8")
+    left_fp = fingerprint_dataset(left, "left", include_text=True)
+    right_fp = fingerprint_dataset(right, "right")
+    compute = benchmark._compute_sample_hashes
+
+    def fail_legacy_mode(path, **options):
+        if path == left and options.get("include_text"):
+            raise error_type("legacy sample reading failed")
+        return compute(path, **options)
+
+    monkeypatch.setattr(benchmark, "_compute_sample_hashes", fail_legacy_mode)
+    checked = verify_fingerprint(left, left_fp)
+    assert checked["valid"] is False
+    assert checked["errors"] == [
+        "Failed to verify per-sample content hashes: legacy sample reading failed"
+    ]
+    for first, second, role in (
+        ((left, left_fp), (right, right_fp), "path1"),
+        ((right, right_fp), (left, left_fp), "path2"),
+    ):
+        comparison = check_disjointness(*first, *second)
+        assert comparison["disjoint"] is False
+        assert comparison["verified"] is False
+        assert comparison["proof"]["status"] == "unknown"
+        assert comparison["errors"] == [
+            f"Could not verify sample hashes for {role}: legacy sample reading failed"
+        ]
+
+
 def test_archived_raw_cr_fingerprints_compare_with_canonical_text_across_encodings(tmp_path):
     import hashlib
     from dataclasses import replace
@@ -917,8 +956,6 @@ def test_archived_raw_cr_fingerprints_compare_with_canonical_text_across_encodin
 
 def test_fingerprint_reader_preserves_schema_and_sample_types(tmp_path):
     from dataclasses import replace
-
-    import pytest
 
     f = tmp_path / "file.jsonl"
     f.write_text('{"label":"human","text":"One."}\n')

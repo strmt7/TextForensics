@@ -222,8 +222,8 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         benchmark = self.runner.test_command_for(["textforensics.benchmark"], self.project_root)
         self.assertEqual(
             benchmark,
-            "python -m pytest tests/test_benchmark.py tests/test_native_verdict_benchmark.py "
-            "tests/test_audit_w2_worker_f_benchmark.py -x -q",
+            "python -m pytest tests/test_benchmark.py tests/test_benchmark_fingerprint.py "
+            "tests/test_native_verdict_benchmark.py tests/test_audit_w2_worker_f_benchmark.py -x -q",
         )
         validation = self.runner.test_command_for(["textforensics.validation"], self.project_root)
         self.assertEqual(
@@ -312,7 +312,8 @@ class CosmicRayIntegrationTests(unittest.TestCase):
         cli = self.runner.test_command_for(["textforensics.cli"], self.project_root)
         self.assertEqual(
             cli,
-            "python -m pytest tests/test_cli.py tests/test_native_verdict_benchmark.py "
+            "python -m pytest tests/test_cli.py tests/test_native_assessment.py "
+            "tests/test_native_verdict_benchmark.py "
             "tests/test_evidence_assessment.py tests/test_audit_w4_worker_f_cli.py "
             "tests/test_audit_w5_worker_f_cli.py -x -q",
         )

@@ -98,7 +98,9 @@ proof = prove_disjointness(fit, evaluation)
 if proof.status != "verified":
     raise ValueError(f"Dataset separation is {proof.status}")
 
-save_fingerprint(fingerprint_dataset(fit, name="fit", split="fit"), "artifacts/fit-fingerprint.json")
+save_fingerprint(
+    fingerprint_dataset(fit, name="fit", split="fit"), "artifacts/fit-fingerprint.json"
+)
 save_fingerprint(
     fingerprint_dataset(evaluation, name="evaluation", split="test"),
     "artifacts/evaluation-fingerprint.json",
