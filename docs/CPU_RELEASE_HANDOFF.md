@@ -44,6 +44,72 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Compatible native scales in probe comparisons
+
+The operational and source-group comparisons now share a check for
+whether paired scores use the same recorded direction and bounds. Each
+score must also fit within its declared bounds. Operational metrics
+report `n_incompatible_score_pairs` when scored pairs are excluded.
+If the remaining pairs use several scales, the comparison withholds the
+pooled shift. Coverage and categorical observations remain available.
+The paired diagnostic retains its separate eligibility requirements.
+Oversized integer scores and bounds produce field-specific errors in
+the Python metrics and archive readers.
+[Measurement guide](OBSERVATORY.md#read-the-measurements-and-alerts) · [Paired diagnostic](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/044d7d3c0658149ce8cda090bcff79d1ace77fa9)
+
+The 0–1 to 0–100 comparison now reports 50 excluded pairs, no compatible
+pairs, and no alert. A separate case keeps a true shift on 50 compatible
+pairs even when two scores are excluded. Eight regression cases failed
+on the preceding revision. The focused run passed 401 tests and 8,116
+subtests. The 642 surviving probe-run mutation records retained their
+IDs, and one equivalent site was retired when the separate manifest
+range check was removed. A saved compatible paired diagnostic matched
+byte for byte, including the recorded numeric types of the bounds.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+scale exclusion, alert eligibility, and overflow checks. The installed
+history and report replay checks also passed. All 24 packaged schemas
+matched the preceding wheel. Both archives reproduced at epochs
+1704067200 and zero. Strict Sphinx and all 33 claims passed.
+
+The exact implementation passed 8,146 tests and 8,831 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,151 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 290,040 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Mutation Testing, Container,
+Reproducibility, Semver, wheel installation, the claims gate, the optional
+API and MCP jobs, and all six OS smoke cells passed. Core CI reported
+failures at pre-commit and the coverage upload across Python 3.11–3.15.
+Build Provenance passed and the separate release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47383110908) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47383110667) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47383110668)
+
+#### Preserve numerical decisions at the score-shift cutoffs
+
+A synthetic slice with 15,127 paired scores produced raw PSI
+`0.20000047773547416`. The report rounded it to the `0.2` cutoff before
+applying the strict `>` comparison. No alert was recorded. The KS effect
+for the same fixture was approximately `0.034177`, below its separate
+threshold. In other cases, rounding a raw KS p-value before Holm
+adjustment can move the adjusted tail to the cutoff and change the alert.
+[Score-shift interpretation](OBSERVATORY.md#interpret-score-shift-and-verdict-intervals)
+
+1. Carry raw KS tails into Holm adjustment. Preserve enough precision
+   at the PSI, KS effect, and adjusted-p thresholds for the report and
+   alert to agree. Keep the existing display precision away from the
+   cutoffs.
+2. Compute the KS distance from integer rank counts before dividing.
+   Verify the exact `0.1` boundary and tied-score handling. Separately
+   test a distance genuinely below the cutoff.
+3. Share breach conditions across the report and alert engine. Give an
+   unadjusted overall KS signal an explicit screening status. A reviewed
+   slice can still produce an eligible alert using its adjusted result.
+4. Check the real PSI boundary, a Holm boundary, and preserved ordinary
+   fixtures. Verify the exact archived report and installed Python behavior.
+   The same precision review can then extend to calibration changes and
+   confidence-bound comparisons.
+
 ### UTC probe clocks and scoreless run history
 
 The probe runner normalizes its assessment instant to UTC before detector
@@ -100,25 +166,8 @@ Build Provenance passed and the separate release-signature check failed.
 
 #### Compare probe scores on the same recorded scale
 
-Fifty identical synthetic verdicts scored first at `0.1` on a 0–1 scale
-and then at `10` on a 0–100 scale produced a KS distance of `1.0` and a
-Tier 3 shift alert. The measurements used different declared score units.
-A score-range definition and native direction accompany stored probe
-observations when the detector supplies them.
-
-1. Require both finite scores to have the same recorded direction and
-   bounds before including a pair. Check that the scores fit within those
-   bounds. Use the same comparison rule in the saved-run diagnostic,
-   alongside its existing requirements for known direction and source groups.
-2. Retain the compatible scored-pair count and disclose exclusions. If
-   several scales remain in one slice, withhold the pooled shift. Keep
-   verdict, calibration, and coverage measurements available independently.
-3. Exercise changed range, reversed direction, out-of-range score, and
-   mixed scale. Verify that 50 compatible pairs can still raise a genuine
-   alert even when some pairs are excluded. Compare an archived diagnostic
-   byte for byte to preserve integer and floating bound representations.
-4. Check score and score-range overflow at both Python and archive
-   boundaries. Require field-specific errors and preserve v1 and v2 replay.
+The [native score scale checkpoint](#compatible-native-scales-in-probe-comparisons)
+records the implementation and qualification.
 
 ### Matched probe cohorts and native score precision
 
