@@ -17,9 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint assesses mixed-origin segment coverage in one
-registry pass, records configuration changes on matched probes, and
-computes snapshot false-positive changes from matched counts. The
+The current checkpoint publishes explanation JSON atomically for
+regular files, assesses mixed-origin segment coverage in one registry
+pass, and records configuration changes on matched probes. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -49,12 +49,11 @@ records the exact commits, package and coverage checks, and hosted results.
    GPU qualification, and chooses the evidence and version for publication.
    The release checklist records the candidate and publication gates.
 
-Before selecting the candidate, update `save_explanation_report` to
-preserve an existing report when a write fails. A synthetic write error
-left the previous 505-byte JSON report as a 15-byte prefix. Reuse the
-shared output writer for regular files and preserve the current JSON
-format, requested-path behavior, and explicit raw-text option. Verify
-both successful output and a failed write against an existing report
+During candidate artifact checks, replay an explanation report with
+and without the raw-text option. Compare the existing report before
+and after a staged write failure. On the target platform, check the
+output's line endings and a regular-file symlink where supported.
+The CPU checkpoint records successful replay and fault injection
 through the installed Python API.
 [Explanation export](../src/textforensics/explain.py) · [Python example](PYTHON_API.md#review-a-detector-explanation)
 
@@ -270,7 +269,10 @@ The 6 skips are: 3 cosign tests (cosign binary not on PATH in the local run — 
 | 9 | No-publication rehearsal (W10) passes | **MET** — second clean verifier byte-identical, 16/16 bad candidates rejected, 9/9 planted-defect demos exit 1, 0 remote writes |
 | 10 | No release, tag, or publication has been created; Greg alone decides | **MET** — nothing released; the decision is Greg's |
 
-**Conclusion: the §11 definition of done is met. The repo is ready for a stable release, pending Greg's release authorization (§4.1).** The remaining work in §3 is follow-up hardening and maintenance — it does not block the release decision, and none of it is a §11 condition. Do not let §3 items silently become release blockers; if Greg wants any of them done before release, he must say so explicitly.
+The November 17 review recorded all §11 conditions as met at `3fff202`.
+Greg retained the release decision and §3 tracked follow-up maintenance.
+Use the current gates when selecting a release candidate.
+[December 4 CPU status and release gates](#december-4-cpu-status-and-release-gates)
 
 ### 1.5 The honest caveat (do not dress this up)
 

@@ -31,18 +31,52 @@ The separate Sigstore release-signature check failed. It remains part
 of deferred release verification.
 [Hosted Repository Integrity run](https://github.com/strmt7/TextForensics/actions/runs/47178418015)
 
-The Python-support claim now references the workflow revision that added
-registry publication and retry to OS smoke. The updated record verifies
-the Core Python 3.11–3.15 matrix, the six declared OS smoke cells, and the
-registry test step. The claims check passed all 33 claims. Hosted CI
-for the December 3 terminal-report revision was queued at the last check.
-[Current matrix evidence](evidence/runs/EV-20261203-doc-ci-registry-matrix.json) · [Hosted terminal revision CI](https://github.com/strmt7/TextForensics/actions/runs/47210248458)
+The Python-support claim references the workflow revision that adds
+explanation publication and recovery to OS smoke. Its evidence records
+the Core Python 3.11–3.15 matrix, six OS smoke cells, and the registry
+and explanation publication test steps.
+[Current matrix evidence](evidence/runs/EV-20261204-doc-ci-explanation-matrix.json)
 
 Hosted CI, mutation testing, and reproducibility were queued for the
 paired-inference and native-tail source revision when checked.
 [CI](https://github.com/strmt7/TextForensics/actions/runs/47214405077) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47214405082) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47214405023)
 
 ## Current CPU result and next implementation steps
+
+### Atomic publication of explanation reports
+
+Implementation `5e5d6ad` serializes the explanation before opening the
+destination. The shared writer stages regular files in the destination
+directory and replaces the previous file after a successful flush. An
+injected serialization failure used to leave a 15-byte prefix of a
+505-byte report. The regression checks that serialization and staged
+write failures preserve the previous bytes and leave no staging file.
+[Python guide](PYTHON_API.md#review-a-detector-explanation) · [Python replacement contract](https://docs.python.org/3.15/library/os.html#os.replace) · [POSIX rename semantics](https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html) · [Implementation](https://github.com/strmt7/TextForensics/commit/5e5d6ad8fdf8ceb8d54e18cc732a3b62f93d488a)
+
+The wheel passed on Python 3.11–3.15 and the source archive passed on
+3.15. Each installed API reproduced the previous redacted and
+raw-text reports byte for byte. It also exercised publication through
+a symlink, retention of existing access bits, a failed staged write,
+simulated CRLF, a missing parent directory, and a pipe. An open reader
+saw the complete previous report while new reads saw the replacement.
+Both distributions reproduced at epochs 1704067200 and zero. All 27
+packaged schemas matched the preceding wheel. All 6,977 mutation
+proof IDs were retained and 69 source sites were rechecked.
+
+The exact implementation passed 8,249 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined
+coverage was 87.91% against the 75% gate. The golden case matched its
+fixture.
+
+Workflow revision `551dfe0` runs the publication and recovery tests
+in each existing Linux, macOS, and Windows OS smoke cell. The pinned
+matrix evidence checks the workflow declarations.
+[Workflow revision](https://github.com/strmt7/TextForensics/commit/551dfe056afffb70c8e907c201c80856db868985)
+
+Published checkpoint `8237cda` passed 14 CI jobs plus the container,
+reproducibility, mutation, and semver workflows. The five hosted Core
+jobs stopped at pre-commit and skipped coverage upload.
+[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47443352438)
 
 ### Mixed-origin coverage across segment lengths
 

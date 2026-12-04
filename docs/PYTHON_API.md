@@ -621,7 +621,9 @@ with TemporaryDirectory() as work:
 endings. For a regular file, it stages the full report in the destination
 directory before replacing the previous file. The directory must allow
 staging and replacement. Existing access bits are preserved and symlinks
-to regular files are followed. Streams receive direct writes.
+to regular files are followed. On POSIX, new regular files have
+owner-only access, and readers with the earlier file open can finish
+reading it after replacement. Streams receive direct writes.
 
 The `analyze_semantic_consistency` API inspects variation in English text.
 Review its findings alongside `support_status`, `checks_failed`, and

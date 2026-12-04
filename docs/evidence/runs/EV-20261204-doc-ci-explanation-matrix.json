@@ -1,0 +1,45 @@
+{
+  "badge": "available",
+  "cited_content": "python-version: [\"3.11\", \"3.12\", \"3.13\", \"3.14\", \"3.15\"]",
+  "code_version": "551dfe056afffb70c8e907c201c80856db868985",
+  "command": "git show 551dfe056afffb70c8e907c201c80856db868985:.github/workflows/ci.yml (parsed Core and OS smoke matrices and publication test steps)",
+  "document": ".github/workflows/ci.yml",
+  "document_sha256": "d2ad4d8d94c3fded33063e526522c4ec078eac20fe4ddc0b79c1aacbfa54b20c",
+  "drops": [
+    {
+      "item": "execution of CI jobs",
+      "reason": "This record verifies workflow declarations."
+    }
+  ],
+  "environment": {
+    "platform": "linux",
+    "python": "3.12.14"
+  },
+  "evidence_record_id": "EV-20261204-doc-ci-explanation-matrix",
+  "kind": "doc",
+  "results": {
+    "cited_content_present": true,
+    "explanation_publication_test": "python -m pytest -q tests/test_explain.py::TestExplanationReport",
+    "os_smoke_matrix": {
+      "os": [
+        "ubuntu-latest",
+        "windows-latest",
+        "macos-latest"
+      ],
+      "python-version": [
+        "3.11",
+        "3.15"
+      ]
+    },
+    "python_versions": [
+      "3.11",
+      "3.12",
+      "3.13",
+      "3.14",
+      "3.15"
+    ],
+    "registry_publication_test": "python -m pytest -q tests/test_evidence_assessment.py::test_registry_publication_sync_and_retry"
+  },
+  "run_date": "2026-12-04",
+  "schema": "textforensics.run-artifact/v1"
+}
