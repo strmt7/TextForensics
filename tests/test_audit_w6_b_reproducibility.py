@@ -263,10 +263,10 @@ def test_build_profile_comes_from_archived_source(
     build_directories = []
 
     def fake_build_once(build_python, source_dir, outdir, epoch):
-        build_directories.append(source_dir.name)
         assert (source_dir / lockfile.name).read_bytes() == archived_lock
         if source_dir.name == "copy-b":
-            assert (workdir / "copy-a").is_dir() is keep_checkouts
+            assert build_directories[0].is_dir() is keep_checkouts
+        build_directories.append(source_dir)
         return {"wheel": wheel, "sdist": sdist}
 
     monkeypatch.setattr(check_module, "_make_build_venv", fake_build_venv)
@@ -276,9 +276,8 @@ def test_build_profile_comes_from_archived_source(
         build_source, 1704067200, workdir, keep_checkouts=keep_checkouts
     )
 
-    assert build_directories == ["copy-a", "copy-b"]
-    assert (workdir / "copy-a").is_dir() is keep_checkouts
-    assert (workdir / "copy-b").is_dir() is keep_checkouts
+    assert [source.name for source in build_directories] == ["copy-a", "copy-b"]
+    assert [source.exists() for source in build_directories] == [keep_checkouts] * 2
     assert used_locks == [archived_lock]
     assert report["source_sha"] == source_sha
     assert report["tools_lockfile_sha256"] == hashlib.sha256(archived_lock).hexdigest()

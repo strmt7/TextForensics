@@ -340,30 +340,32 @@ def check_reproducibility(
     if revision.returncode:
         raise RuntimeError(f"could not resolve HEAD in {source_root}: {revision.stderr.strip()}")
     source_sha = revision.stdout.strip()
-    copy_a = workdir / "copy-a"
-    copy_b = workdir / "copy-b"
-    _export_clean_copy(source_root, source_sha, copy_a)
-    lockfile = copy_a / TOOLS_LOCKFILE
-    pins = _tools_lockfile_pins(lockfile)
-    profile_tools = ("build", "setuptools", "wheel")
-    missing_pins = [name for name in profile_tools if name not in pins]
-    if missing_pins:
-        raise RuntimeError(
-            f"{TOOLS_LOCKFILE} at {source_sha} lacks pins for {', '.join(missing_pins)}"
-        )
-    lockfile_sha256 = _sha256_file(lockfile)
-    _normalize_mtimes(copy_a, epoch)
-    build_python = _make_build_venv(workdir, lockfile)
-    out_a = workdir / "dist-a"
-    out_b = workdir / "dist-b"
-    artifacts_a = _build_once(build_python, copy_a, out_a, epoch)
-    if not keep_checkouts:
-        shutil.rmtree(copy_a)
-    _export_clean_copy(source_root, source_sha, copy_b)
-    _normalize_mtimes(copy_b, epoch)
-    artifacts_b = _build_once(build_python, copy_b, out_b, epoch)
-    if not keep_checkouts:
-        shutil.rmtree(copy_b)
+    workdir.mkdir(parents=True, exist_ok=True)
+    with (
+        nullcontext(workdir) if keep_checkouts else tempfile.TemporaryDirectory(dir=workdir)
+    ) as checkout_parent:
+        copy_a = Path(checkout_parent) / "copy-a"
+        _export_clean_copy(source_root, source_sha, copy_a)
+        lockfile = copy_a / TOOLS_LOCKFILE
+        pins = _tools_lockfile_pins(lockfile)
+        profile_tools = ("build", "setuptools", "wheel")
+        missing_pins = [name for name in profile_tools if name not in pins]
+        if missing_pins:
+            raise RuntimeError(
+                f"{TOOLS_LOCKFILE} at {source_sha} lacks pins for {', '.join(missing_pins)}"
+            )
+        lockfile_sha256 = _sha256_file(lockfile)
+        _normalize_mtimes(copy_a, epoch)
+        build_python = _make_build_venv(workdir, lockfile)
+        artifacts_a = _build_once(build_python, copy_a, workdir / "dist-a", epoch)
+
+    with (
+        nullcontext(workdir) if keep_checkouts else tempfile.TemporaryDirectory(dir=workdir)
+    ) as checkout_parent:
+        copy_b = Path(checkout_parent) / "copy-b"
+        _export_clean_copy(source_root, source_sha, copy_b)
+        _normalize_mtimes(copy_b, epoch)
+        artifacts_b = _build_once(build_python, copy_b, workdir / "dist-b", epoch)
     diffs: list[str] = []
     artifact_hashes: dict[str, str] = {}
     for kind in ("wheel", "sdist"):
