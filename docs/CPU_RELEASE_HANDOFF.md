@@ -174,6 +174,24 @@ the study design. Preparation makes zero detector calls.
 [Plan preparation and measurement](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
 Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 prepared two plans from their original split files, registered and
+checked the plans, measured and assessed both slices, and verified the
+family. Linked evaluation pairs caused preparation and planned measurement
+to fail without replacing earlier artifacts. The preceding and current
+wheels produced identical replay reports for complete, missing, and
+changed inputs. All 22 packaged schema files matched byte for byte. The
+wheel and source archive reproduced at the default epoch and at epoch
+zero. The claims gate passed all 33 claims. Six individually introduced
+faults each failed a corresponding regression test. The source census
+compiled 413 Python files and 286,253 lines. The argument documentation
+test checked 581 structured sections.
+[Plan preparation implementation](https://github.com/strmt7/TextForensics/commit/3b41f83f8391802edec5b7840a125c2a6c4817c3)
+
+That revision passed 7,929 CPU tests and 8,721 subtests across 24 batches.
+It collected 7,934 items from 255 test files, with five expected Windows
+or optional-tool skips.
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
 3.15 exercised both commands with the registration. A reformatted plan
 was rejected and both archived outputs were preserved. All 22 packaged
 schemas matched the previous wheel byte for byte. The wheel and source
@@ -2216,8 +2234,8 @@ records the current gaps in qualified sample counts and confidence intervals.
    Then run `prepare-native-study-family` with one `--plan ID PLAN` per
    slice and preserve the resulting registration in the dated study record.
    Reconcile the files with that copy using `check-native-study-family FAMILY`
-   and one `--plan ID PLAN` per slice before opening the holdout files.
-   [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
+   and one `--plan ID PLAN` per slice before measuring the holdout.
+   [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check) · [TOP 2025 update](https://doi.org/10.1186/s41073-026-00223-0)
 4. Run `benchmark-native EVAL --development-dataset DEV --study-plan PLAN --registered-slice FAMILY ID -o RESULT`
    to check the plan's detector and split identities before measuring.
    Save the original split proof and paired outcomes. Verify the full
@@ -2284,6 +2302,15 @@ With this allocation, a 1% human FPR ceiling needs at least 574 independent
 human sources per domain even with zero flags. That number is the first
 sample size for which `0.99 ** n` is at most `0.05 / 16`. Choose the actual
 sample size by powering all four checks under plausible alternatives.
+For a prospective feasibility check, take `n` from the eligible pair count
+and compare `(1 - p) ** n`, `r ** n`, and `c ** n` with
+`alpha / (4 * K)`. Here `p` is the false-positive ceiling, `r` is the
+recall floor, and `c` is the per-class coverage floor. These are the
+best-case p-values for zero false flags, full AI recall, and full coverage
+in each class. If any exceeds its cutoff, the sample cannot clear all
+criteria even with perfect outcomes. Use the actual planned alternatives
+for power calculations.
+
 For example, at a true FPR of 0.2%, 574 sources provide a 31.7% chance
 of clearing the false-positive criterion. At 1,500 sources, at most five
 flags pass and the chance rises to 91.6%. These probabilities model the
