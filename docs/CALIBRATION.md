@@ -473,7 +473,9 @@ match the verified benchmark.
 Run the measurement with the plan and the original development and
 evaluation files. The command uses the plan's profile and pairing field.
 It checks the installed built-in detector's identity and compares the
-verified split to the planned digests before scoring. A mismatch exits
+verified split to the planned digests before scoring. While checking the
+pair layout it also checks all declared source fields and normalized text
+for links between pair IDs. A linked cohort or identity mismatch exits
 with code 3 before writing a benchmark. Leave `--analysis-profile` and
 `--pair-by` unset when supplying `--study-plan`.
 

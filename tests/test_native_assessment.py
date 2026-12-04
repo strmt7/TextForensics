@@ -83,6 +83,9 @@ def test_study_plan_drives_native_benchmark_pairing_and_profile(tmp_path, monkey
     def alternate_field(rows):
         for row in rows:
             row["document_id"] = row.pop("source_document_id")
+            pair = int(row["document_id"])
+            row["source_id"] = f"declared-{pair}"
+            row["group_id"] = f"declared-{(pair + 1) % 3}"
             row["text"] += "\r\nAnother line."
 
     development, evaluation = _holdout(tmp_path, change=alternate_field)
@@ -96,13 +99,20 @@ def test_study_plan_drives_native_benchmark_pairing_and_profile(tmp_path, monkey
     plan = _study_plan(manual)
     detector = CategoricalFixture()
     prove = benchmark_module.prove_disjointness
+    visit = benchmark_module._visit_labelled_text
     proofs = []
+    passes = []
 
     def record_proof(*args, **kwargs):
         proofs.append(prove(*args, **kwargs))
         return proofs[-1]
 
+    def record_visit(path, visitor, *, strict):
+        passes.append(path)
+        return visit(path, visitor, strict=strict)
+
     monkeypatch.setattr(benchmark_module, "prove_disjointness", record_proof)
+    monkeypatch.setattr(benchmark_module, "_visit_labelled_text", record_visit)
 
     measured = benchmark_native_jsonl(
         evaluation, detector=detector, development_path=development, study_plan=plan
@@ -110,6 +120,7 @@ def test_study_plan_drives_native_benchmark_pairing_and_profile(tmp_path, monkey
 
     assert measured == manual
     assert len(proofs) == 1
+    assert passes == [evaluation, evaluation]
     assert len(detector.inputs) == 6
     assert all("\r" not in text for text in detector.inputs)
 
@@ -547,6 +558,44 @@ def test_pair_ids_get_no_independent_credit_for_a_shared_source_link(tmp_path, l
     paired = _measure(paths, CategoricalFixture())
     with pytest.raises(ValueError, match="shares a declared source or normalized text"):
         _assess(paired, paths)
+
+    detector = CategoricalFixture()
+    with pytest.raises(DatasetFormatError, match="shares a declared source or normalized text"):
+        benchmark_native_jsonl(
+            paths[1], detector=detector, development_path=paths[0], study_plan=_study_plan(paired)
+        )
+    assert detector.inputs == []
+
+
+def test_planned_cli_leaves_archived_output_when_pairs_share_a_source(tmp_path):
+    def shared_source(rows):
+        rows[0]["document_id"] = rows[2]["document_id"] = 14
+
+    development, evaluation = paths = _holdout(tmp_path, change=shared_source)
+    manual = _measure(paths)
+    plan = _study_plan(manual)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    output = tmp_path / "pairs.json"
+    archive = json.dumps(manual).encode("utf-8")
+    output.write_bytes(archive)
+    command = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "benchmark-native",
+        str(evaluation),
+        "--development-dataset",
+        str(development),
+        "--study-plan",
+        str(plan_path),
+        "-o",
+        str(output),
+    ]
+    result = subprocess.run(command, capture_output=True, check=False)
+    assert result.returncode == 3
+    assert b"shares a declared source or normalized text" in result.stderr
+    assert output.read_bytes() == archive
 
 
 def test_cli_reproduces_the_builtin_observations_before_assessment(tmp_path):

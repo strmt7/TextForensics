@@ -143,11 +143,12 @@ semver checks. Core, mutation, and reproducibility were queued at the
 latest check.
 [Container](https://github.com/strmt7/TextForensics/actions/runs/47298649796) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47298649692) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47298649767)
 
-For planned dataset preflight, reuse the assessment's check for source
-links within the evaluation split. Run it during pair layout before scoring
-and retain assessment replay as an independent check. Test separate pair
-IDs that share a declared source or normalized text, and compare the
-outputs for equivalent planned and manual measurements on independent pairs.
+Planned benchmark preflight checks links between pair IDs during the
+existing layout scan, before scoring. It uses the assessment's rule for
+declared sources and normalized text. Equivalent planned and manual
+measurements on independent pairs produce the same benchmark. Tests
+exercise alternate field names, shared links, and exact normalized text.
+[Planned dataset checks](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
 Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
 3.15 exercised both commands with the registration. A reformatted plan

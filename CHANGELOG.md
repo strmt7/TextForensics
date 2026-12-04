@@ -48,6 +48,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   check the exact study plan against the family registration before use.
 - `check-native-study-family` checks the complete set of registered plan
   files before any benchmark or assessment inputs are needed.
+- Planned native benchmarks reject shared declared sources and identical
+  normalized text across different evaluation pairs before scoring.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 

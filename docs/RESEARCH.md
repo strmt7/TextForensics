@@ -57,6 +57,13 @@ plans agree with the registration. Family replay records the outcome of
 reproducing the assessments.
 [Provenance Run Crate 0.6](https://www.researchobject.org/workflow-run-crate/profiles/provenance_run_crate/index.html)
 
+A 2026 study of cross-validation illustrates how dependence between
+evaluation units can distort false-positive control in a statistical test.
+The paired holdout workflow checks known source links within the
+evaluation set before scoring. The study's sampling record supplies the
+evidence for treating the remaining pairs as independent test units.
+[Zeng et al., preprint v2](https://www.biorxiv.org/content/10.64898/2026.05.17.724301v2) · [Paired operating-point checks](CALIBRATION.md#checking-a-predeclared-operating-point)
+
 MLCommons' Croissant 1.1 uses W3C PROV-O to describe derivation at
 dataset, file and individual record level. The distinction matters for
 holdouts. A file digest identifies the bytes, while a common document ID

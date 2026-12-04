@@ -1403,11 +1403,53 @@ def benchmark_result_v2(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _native_pair_layout(path: str | Path, field: str) -> tuple[list[tuple[int, int]], str, str]:
-    """Return human/AI row positions per source, their assignment digest and the file digest."""
+def _claim_pair_source_links(
+    row: dict[str, Any], line_number: int, pair: str, owners: dict[str, str]
+) -> None:
+    """Associate every known source link in a row with one pair ID.
+
+    Args:
+        row: A validated evaluation row.
+        line_number: One-based line number for reporting an invalid link.
+        pair: Nonempty normalized pair identifier for the row.
+        owners: Source link to pair ID mapping for the evaluation cohort.
+
+    Raises:
+        DatasetFormatError: A source link belongs to a different pair.
+        ValueError: A declared source field has an invalid value.
+    """
+    text, groups = _split_text_and_groups(row, line_number)
+    normalized = hashlib.sha256(_normalize_text_for_group(text).encode()).hexdigest()
+    for key in (*groups, f"text:{normalized}"):
+        if owners.setdefault(key, pair) != pair:
+            raise DatasetFormatError(
+                f"Line {line_number} shares a declared source or normalized text with another pair."
+            )
+
+
+def _native_pair_layout(
+    path: str | Path, field: str, *, distinct_sources: bool = False
+) -> tuple[list[tuple[int, int]], str, str]:
+    """Read and validate the human and AI endpoint positions for each pair.
+
+    Args:
+        path: Labeled evaluation JSONL file.
+        field: Source identifier field used to form pairs.
+        distinct_sources: Require each known source link to belong to one pair.
+
+    Returns:
+        Sorted human and AI row positions, the assignment digest, and the
+        digest of the complete evaluation file.
+
+    Raises:
+        DatasetFormatError: A row, pair, or source link is invalid.
+        ValueError: A declared source field has an invalid value.
+        OSError: The evaluation file could not be read.
+    """
     if field not in SOURCE_GROUP_FIELDS:
         raise DatasetFormatError(f"Unknown pairing field {field!r}.")
     sources: dict[str, dict[str, int]] = {}
+    owners: dict[str, str] | None = {} if distinct_sources else None
     index = 0
 
     def collect(label: str, row: dict[str, Any], line_number: int) -> None:
@@ -1420,6 +1462,8 @@ def _native_pair_layout(path: str | Path, field: str) -> tuple[list[tuple[int, i
             raise DatasetFormatError(
                 f"Line {line_number} repeats the {label} endpoint for a source."
             )
+        if owners is not None:
+            _claim_pair_source_links(row, line_number, key, owners)
         endpoints[label] = index
         index += 1
 
@@ -1484,6 +1528,7 @@ def benchmark_native_jsonl(
             exactly one valid human and one valid AI endpoint per source.
         study_plan: Optional decoded v1 plan supplying the profile and pairing
             field and requiring matching detector and verified split identities.
+            Planned pairs must have distinct declared sources and normalized text.
             Supply ``development_path`` and leave ``analysis_profile`` and
             ``pair_by`` unset when using a plan.
 
@@ -1532,7 +1577,11 @@ def benchmark_native_jsonl(
                 development_sha256=proof.training_hash,
                 evaluation_sha256=proof.evaluation_hash,
             )
-    layout = _native_pair_layout(path, pair_by) if pair_by is not None else None
+    layout = (
+        _native_pair_layout(path, pair_by, distinct_sources=study_plan is not None)
+        if pair_by is not None
+        else None
+    )
     if proof is not None and layout is not None and layout[2] != proof.evaluation_hash:
         raise DatasetFormatError("The paired evaluation bytes differ from the verified split.")
     outcomes_by_row: list[str] = []

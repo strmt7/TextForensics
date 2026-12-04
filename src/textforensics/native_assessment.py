@@ -18,9 +18,8 @@ from ._native_study_plan import NATIVE_STUDY_PLAN_SCHEMA as NATIVE_STUDY_PLAN_SC
 from .benchmark import (
     SOURCE_GROUP_FIELDS,
     DatasetFormatError,
-    _normalize_text_for_group,
+    _claim_pair_source_links,
     _source_identifier,
-    _split_text_and_groups,
     _visit_labelled_text,
 )
 from .probe_metrics import reject_nonfinite_value
@@ -146,16 +145,10 @@ def _check_distinct_pairs(evaluation: Path, field: str, digest: str) -> None:
     owners: dict[str, str] = {}
 
     def claim(_label: str, row: dict[str, Any], line: int) -> None:
-        text, groups = _split_text_and_groups(row, line)
         pair = _source_identifier(row.get(field))
         if not pair:
             raise DatasetFormatError(f"Line {line} requires a paired source identifier.")
-        normalized = hashlib.sha256(_normalize_text_for_group(text).encode()).hexdigest()
-        for key in (*groups, f"text:{normalized}"):
-            if owners.setdefault(key, pair) != pair:
-                raise DatasetFormatError(
-                    f"Line {line} shares a declared source or normalized text with another pair."
-                )
+        _claim_pair_source_links(row, line, pair, owners)
 
     _, checked_digest = _visit_labelled_text(evaluation, claim, strict=True)
     if checked_digest != digest:

@@ -382,8 +382,8 @@ def test_pair_measurement_refuses_file_changed_between_layout_and_scoring(tmp_pa
     path.write_text("\n".join(map(json.dumps, rows)))
     layout = benchmark._native_pair_layout
 
-    def change_file(*args):
-        original = layout(*args)
+    def change_file(*args, **kwargs):
+        original = layout(*args, **kwargs)
         path.write_text("\n".join(map(json.dumps, reversed(rows))))
         return original
 

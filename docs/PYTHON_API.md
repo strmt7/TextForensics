@@ -199,7 +199,8 @@ Choose the family size and decision requirements before reviewing the
 held-out outcomes. Use `benchmark_native_jsonl(evaluation, development_path=development, study_plan=plan)`
 to apply the decoded plan before measurement. Supply `detector` for a
 local adapter other than the built-in adapter. The supplied adapter and
-verified split must match the plan. Then pass the same decoded plan to
+verified split must match the plan. The pair layout checks known source
+links within that split before scoring. Then pass the same decoded plan to
 `assess_native_operating_point_from_plan(measured, (development, evaluation), plan)`
 from `textforensics.native_assessment` to apply the assessment settings. The function checks the
 plan's identities against the benchmark before reading either split file.
