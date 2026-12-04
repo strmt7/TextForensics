@@ -40,6 +40,7 @@ on:
       - "requirements-container-hashed.txt"
       - "requirements-tools-hashed.txt"
       - "scripts/check_reproducibility.py"
+      - "scripts/check_installed_thresholds.py"
       - "src/**"
       - ".github/workflows/container.yml"
   schedule:
@@ -294,6 +295,17 @@ jobs:
             -c "from textforensics.web_ui.main import create_web_app; create_web_app(); print('installed web app constructs OK')"
           docker exec tf-acceptance textforensics drift snapshot --snapshot-id container-acceptance >/dev/null
           echo "installed drift corpus snapshot OK"
+
+      - name: Replay thresholds through the installed CLI
+        run: |
+          set -euo pipefail
+          docker run --rm -i --read-only --network none \
+            --tmpfs /tmp:rw,nosuid,nodev,size=16m --entrypoint python \
+            textforensics:candidate - "$(git rev-parse HEAD)" \
+            < scripts/check_installed_thresholds.py \
+            | tee "$RUNNER_TEMP/installed-threshold-workflow.json"
+          jq -er '"- **Threshold workflow:** fit and held-out observations reproduced. \(.schema_count) installed schemas discovered."' \
+            "$RUNNER_TEMP/installed-threshold-workflow.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

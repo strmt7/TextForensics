@@ -126,6 +126,16 @@ catalog through `schema list` and `schema show`.
 docker run --rm --read-only --network none textforensics:candidate schema show evaluation-result
 ```
 
+The candidate check verifies the installed revision and replays a
+synthetic fit and held-out evaluation. Run the same check locally after
+building the candidate above.
+
+```bash
+docker run --rm -i --read-only --network none \
+  --tmpfs /tmp:rw,nosuid,nodev,size=16m --entrypoint python \
+  textforensics:candidate - "$commit" < scripts/check_installed_thresholds.py
+```
+
 The base image installs the pinned API dependencies. Run `schema validate`
 in an installation with the optional `jsonschema` dependency, such as a
 local validation environment. [Threshold workflow](OPERATIONS.md#32-calibration-replay) · [Threshold artifact schemas](CALIBRATION.md#44-schema-catalog)

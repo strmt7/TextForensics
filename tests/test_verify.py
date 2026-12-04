@@ -233,6 +233,21 @@ def threshold_evaluation_command(threshold_study, tmp_path):
     )
 
 
+def test_installed_threshold_check_replays_ai_only_evaluation():
+    from scripts.check_installed_thresholds import check_threshold_artifacts
+
+    report = check_threshold_artifacts()
+    assert report["schema_versions"] == {
+        "threshold-selection": "textforensics.threshold-selection/v2",
+        "evaluation-result": "textforensics.evaluation-result/v2",
+    }
+    assert report["fit_observations"] == "reproduced"
+    assert report["threshold_selection"] == "matched"
+    assert report["threshold_observations"] == "reproduced"
+    assert report["human_denominator"] == 0
+    assert report["human_false_positive_rate"] is None
+
+
 def test_evaluate_threshold_cli_writes_linked_ai_only_evaluation(threshold_evaluation_command):
     args = threshold_evaluation_command
     fit, held_out, selection, output = map(
