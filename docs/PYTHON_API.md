@@ -512,6 +512,68 @@ Review its findings alongside `support_status`, `checks_failed`, and
 segments, the language is unsupported, or a check fails. Its aggregate
 score, when available, expresses heuristic consistency.
 
+## Inspect and validate installed artifact schemas
+
+`textforensics.schema` exposes the same installed catalog as
+`textforensics schema list`. Pass a catalog name such as `trust-map` to
+`load_schema`. Pass the artifact's full `schema` string as `version`
+when you need to check support for a particular version. Each catalog
+entry uses one packaged definition for its supported versions. An
+unknown name or an unsupported requested version raises `ValueError`.
+Copy the returned dictionary before editing it because the loader
+caches the document. These operations work in a core install.
+
+```python
+from copy import deepcopy
+
+from textforensics.schema import list_schemas, load_schema, supported_versions
+
+name = "trust-map"
+version = "textforensics.trust-map/v3"
+assert name in list_schemas()
+assert version in supported_versions(name)
+local_schema = deepcopy(load_schema(name, version=version))
+assert local_schema["properties"]["schema"] == load_schema(name)["properties"]["schema"]
+```
+
+Install the optional `jsonschema` dependency to check serialized
+artifacts with `validate`. It returns an empty list on success or a
+list of error messages with field paths where available. Unknown
+catalog names raise `ValueError`. An unavailable validator raises
+`RuntimeError` with installation guidance.
+
+```python
+from textforensics import build_forensic_bundle
+from textforensics.schema import validate
+
+bundle = build_forensic_bundle(
+    "The crew recorded the daily measurements.", deterministic=True
+).to_dict()
+assert validate(bundle, "forensic-bundle") == []
+
+unsupported = {**bundle, "schema": "textforensics.forensic-bundle/v99"}
+errors = validate(unsupported, "forensic-bundle")
+assert any("unsupported schema version" in error for error in errors)
+```
+
+Named validation checks the structure and version and performs extra
+consistency checks for specific artifacts. For example, a validation
+registry checks each nested evidence record and a sentence-boundary
+map checks the order and bounds of source ranges. JSON Schema
+`format` annotations require a separate check when an application
+needs to enforce them. Use the artifact's replay command to reproduce
+results from the source inputs.
+[JSON Schema format annotations](https://json-schema.org/draft/2020-12/json-schema-validation.html#section-7.2.1) · [Python validator configuration](https://python-jsonschema.readthedocs.io/en/stable/validate/#jsonschema.protocols.Validator)
+
+For Trust Maps, `validate_trust_map` checks the packaged schema.
+`validate_trust_map_dimensions` checks the declared names and states in
+v2 and v3. `validate_trust_map_completeness` adds dimension reasons,
+metadata and coverage counts. Run structural validation first when
+reading a map from storage. Use `validate_bundle_trust_map_pair` when
+checking two version strings separately. Bundles v1 accept maps v1
+and v2. Bundles v2 accept maps v2 and v3.
+[CLI schema catalog](CALIBRATION.md#44-schema-catalog) · [Calibration and replay](OPERATIONS.md#32-calibration-replay)
+
 ## Encode and inspect an interchange artifact
 
 Use `ResultCodec` when you need UTF-8 JSON bytes, an iterator of chunks,

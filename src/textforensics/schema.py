@@ -1,41 +1,34 @@
-"""One explicit, complete, version-aware schema registry (W2, CORE-10/C23).
+"""Read and validate the installed artifact schemas.
 
-Every JSON schema shipped under ``src/textforensics/schemas/`` is listed
-here by name, and the generic :func:`validate` dispatches to the same
-published contract as the per-schema helpers — discovery, loading and
-validation can no longer disagree about which schemas exist.
+Use :func:`list_schemas` for discovery, :func:`load_schema` for the
+packaged definitions, and :func:`validate` for validation. Reading the
+catalog works with the core installation. Structural validation uses
+the optional ``jsonschema`` dependency.
 
 Versioning contract
 -------------------
-Each schema file is the authority for the versions it supports: the
-supported versions of a name are read from that file's top-level
-``schema`` property (``enum`` or ``const``).  A payload whose ``schema``
-value is not in that set is refused deliberately by :func:`validate`
-(and by :func:`load_schema` when a version is requested explicitly),
-never silently validated against a different version.  Schemas without
-a top-level version (``enterprise-policy``) are unversioned.
+Supported versions come from the schema's top-level ``schema`` property
+definition, using ``enum`` or ``const``. :func:`validate` reports an
+unsupported version in its error list. :func:`load_schema` raises
+``ValueError`` when an explicitly requested version is unsupported.
+The enterprise-policy schema is unversioned.
 
-Trust Map dimensions (C10/C23)
+Trust Map dimensions
 -------------------------------
-:const:`DECLARED_TRUST_MAP_DIMENSIONS` is the single declared v3 Trust
-Map dimension set.  It is an alias of ``trust.TRUST_DIMENSIONS``, not a
-second list: every eligibility, completeness and bundle check imports
-it from here.
+:const:`DECLARED_TRUST_MAP_DIMENSIONS` derives the shared set of v2 and v3
+dimension names from ``trust.TRUST_DIMENSIONS``.
 
-Bundle / Trust Map version compatibility (C23)
+Bundle and Trust Map version compatibility
 ----------------------------------------------
-A forensic bundle accepts the Trust Map version it was designed for
-and the next one — bundle and map versions are deliberately decoupled,
-because the map version tracks the derivation engine (v1 legacy
-capability view, v2 evidence-conditioned, v3 U1-derived with ``stale``)
-while the bundle version tracks the container contract:
+The bundle version describes the artifact format. The Trust Map
+version describes the derivation and coverage vocabulary. The
+supported pairs are
 
 * ``forensic-bundle/v1`` accepts ``trust-map/v1`` or ``trust-map/v2``;
 * ``forensic-bundle/v2`` accepts ``trust-map/v2`` or ``trust-map/v3``.
 
-A v3 map is never accepted inside a v1 bundle, and a v1 map is never
-accepted inside a v2 bundle.  See :const:`ACCEPTED_BUNDLE_TRUST_MAP_PAIRS`,
-:func:`validate_bundle_trust_map_pair`, and ``docs/REVAMP_SPEC.md`` §13.
+See :const:`ACCEPTED_BUNDLE_TRUST_MAP_PAIRS` and
+:func:`validate_bundle_trust_map_pair`.
 """
 
 from __future__ import annotations
@@ -99,19 +92,23 @@ ACCEPTED_BUNDLE_TRUST_MAP_PAIRS: frozenset[tuple[str, str]] = frozenset(
 
 @lru_cache(maxsize=16)
 def load_schema(name: str, *, version: str | None = None) -> dict[str, Any]:
-    """Load a JSON schema by name from packaged schemas.
+    """Load a packaged JSON Schema document.
+
+    Treat the returned dictionary and its nested values as read-only.
+    Copy the document before modifying it.
 
     Args:
-        name: Schema name (e.g., "forensic-bundle", "detector-result", "case-file", "trust-map")
-        version: Optional version string (e.g., ``"textforensics.trust-map/v3"``).
-            When given, the version must be one of :func:`supported_versions`
-            for that name; an unknown version is refused deliberately.
+        name: A catalog name returned by :func:`list_schemas`.
+        version: Optional payload version, such as
+            ``textforensics.trust-map/v3``. The version must be supported
+            by the packaged document when supplied.
 
     Returns:
-        The parsed JSON schema as a dictionary.
+        The cached schema document. A version check returns the same
+        document contents used for all versions of that catalog entry.
 
     Raises:
-        ValueError: If the schema name or the requested version is unknown.
+        ValueError: The schema name is unknown or the version is unsupported.
     """
     try:
         filename = _SCHEMA_NAMES[name]
@@ -180,17 +177,30 @@ def _get_validator(schema: dict[str, Any]):
 
 
 def _schema_errors(validator, payload: Any, *path: str | int) -> list[str]:
+    """Format structural validation errors in path order.
+
+    Args:
+        validator: Draft 2020-12 validator configured for the payload.
+        payload: JSON-compatible value to check.
+        *path: Parent field names and array indices for nested validation.
+
+    Returns:
+        Error messages prefixed by their dot-separated paths.
+    """
     errors = sorted(validator.iter_errors(payload), key=lambda error: error.path)
     return [f"{'.'.join(map(str, (*path, *error.path)))}: {error.message}" for error in errors]
 
 
 def _version_error(payload: Any, name: str) -> list[str]:
-    """Refuse a payload whose ``schema`` value is an unsupported version.
+    """Report an unsupported string payload version.
 
-    Returns a one-element error list when the payload is a mapping with
-    a string ``schema`` value outside :func:`supported_versions`, and an
-    empty list otherwise (missing/non-string versions are left to the
-    JSON Schema validation itself).
+    Args:
+        payload: JSON-compatible value that may have a ``schema`` field.
+        name: Packaged schema name.
+
+    Returns:
+        A one-element error list for an unsupported string version of a
+        versioned schema. Structural validation handles other violations.
     """
     if not isinstance(payload, dict):
         return []
@@ -207,10 +217,18 @@ def _version_error(payload: Any, name: str) -> list[str]:
 
 
 def _validate_named(payload: dict[str, Any], name: str) -> list[str]:
-    """Validate a payload against a named schema (generic dispatch path).
+    """Check a payload's version and structure against a named schema.
 
-    An unsupported payload version is refused deliberately before the
-    JSON Schema run; anything else is reported by the schema itself.
+    Args:
+        payload: JSON object to check.
+        name: Packaged schema name.
+
+    Returns:
+        Validation errors, with the version diagnostic first when present.
+
+    Raises:
+        ValueError: The schema name is unknown.
+        RuntimeError: JSON Schema validation is unavailable.
     """
     errors = _version_error(payload, name)
     schema = load_schema(name)
@@ -223,10 +241,13 @@ def validate_forensic_bundle(bundle: dict[str, Any]) -> list[str]:
     """Validate a forensic bundle against its schema.
 
     Args:
-        bundle: The forensic bundle dictionary to validate.
+        bundle: Serialized forensic bundle.
 
     Returns:
-        List of validation error messages (empty if valid).
+        Validation errors, or an empty list when the bundle passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
     """
     return _validate_named(bundle, "forensic-bundle")
 
@@ -235,10 +256,13 @@ def validate_detector_result(result: dict[str, Any]) -> list[str]:
     """Validate a detector result against its schema.
 
     Args:
-        result: The detector result dictionary to validate.
+        result: Serialized detector observation.
 
     Returns:
-        List of validation error messages (empty if valid).
+        Validation errors, or an empty list when the result passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
     """
     return _validate_named(result, "detector-result")
 
@@ -247,10 +271,13 @@ def validate_case_file(case: dict[str, Any]) -> list[str]:
     """Validate a case file against its schema.
 
     Args:
-        case: The case file dictionary to validate.
+        case: Serialized case file.
 
     Returns:
-        List of validation error messages (empty if valid).
+        Validation errors, or an empty list when the case file passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
     """
     return _validate_named(case, "case-file")
 
@@ -259,10 +286,10 @@ def validate_candidate_manifest(manifest: dict[str, Any]) -> list[str]:
     """Validate a candidate release manifest.
 
     Args:
-        manifest: Serialized object to check against its packaged schema.
+        manifest: Serialized candidate release manifest.
 
     Returns:
-        Validation errors, or an empty list when the object passes.
+        Validation errors, or an empty list when the manifest passes.
 
     Raises:
         RuntimeError: JSON Schema validation is unavailable.
@@ -271,25 +298,33 @@ def validate_candidate_manifest(manifest: dict[str, Any]) -> list[str]:
 
 
 def validate_trust_map(trust_map: dict[str, Any]) -> list[str]:
-    """Validate a trust map against its schema.
+    """Validate a Trust Map against its schema.
 
     Args:
-        trust_map: The trust map dictionary to validate.
+        trust_map: Serialized Trust Map. Use
+            :func:`validate_trust_map_completeness` for dimension and
+            coverage consistency checks.
 
     Returns:
-        List of validation error messages (empty if valid).
+        Validation errors, or an empty list when the map passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
     """
     return _validate_named(trust_map, "trust-map")
 
 
 def validate_evidence_record(record: dict[str, Any]) -> list[str]:
-    """Validate a U1 validation-evidence record against its schema.
+    """Validate a detector validation-evidence record.
 
     Args:
-        record: The evidence record dictionary to validate.
+        record: Serialized validation-evidence record.
 
     Returns:
-        List of validation error messages (empty if valid).
+        Validation errors, or an empty list when the record passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
     """
     return _validate_named(record, "evidence-record")
 
@@ -298,10 +333,13 @@ def validate_enterprise_policy(policy: dict[str, Any]) -> list[str]:
     """Validate an enterprise policy against its schema.
 
     Args:
-        policy: The enterprise policy dictionary to validate.
+        policy: Serialized enterprise policy.
 
     Returns:
-        List of validation error messages (empty if valid).
+        Validation errors, or an empty list when the policy passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
     """
     return _validate_named(policy, "enterprise-policy")
 
@@ -310,10 +348,10 @@ def validate_evidence_registry(registry: dict[str, Any]) -> list[str]:
     """Validate a published evidence registry.
 
     Args:
-        registry: Serialized object to check against its packaged schema.
+        registry: Serialized published evidence registry.
 
     Returns:
-        Validation errors, or an empty list when the object passes.
+        Validation errors, or an empty list when the registry passes.
 
     Raises:
         RuntimeError: JSON Schema validation is unavailable.
@@ -341,10 +379,10 @@ def validate_run_artifact(artifact: dict[str, Any]) -> list[str]:
     """Validate a recorded run artifact.
 
     Args:
-        artifact: Serialized object to check against its packaged schema.
+        artifact: Serialized artifact metadata for a recorded run.
 
     Returns:
-        Validation errors, or an empty list when the object passes.
+        Validation errors, or an empty list when the artifact passes.
 
     Raises:
         RuntimeError: JSON Schema validation is unavailable.
@@ -353,7 +391,17 @@ def validate_run_artifact(artifact: dict[str, Any]) -> list[str]:
 
 
 def validate_sealed_bundle_manifest(manifest: dict[str, Any]) -> list[str]:
-    """Validate a sealed-bundle manifest against its schema."""
+    """Validate a sealed bundle manifest against its schema.
+
+    Args:
+        manifest: Serialized manifest describing a sealed bundle.
+
+    Returns:
+        Validation errors, or an empty list when the manifest passes.
+
+    Raises:
+        RuntimeError: JSON Schema validation is unavailable.
+    """
     return _validate_named(manifest, "sealed-bundle-manifest")
 
 
@@ -361,10 +409,10 @@ def validate_evidence_manifest(manifest: dict[str, Any]) -> list[str]:
     """Validate a candidate evidence manifest.
 
     Args:
-        manifest: Serialized object to check against its packaged schema.
+        manifest: Serialized candidate evidence manifest.
 
     Returns:
-        Validation errors, or an empty list when the object passes.
+        Validation errors, or an empty list when the manifest passes.
 
     Raises:
         RuntimeError: JSON Schema validation is unavailable.
@@ -376,10 +424,10 @@ def validate_probe_run(run: dict[str, Any]) -> list[str]:
     """Validate a longitudinal probe run record.
 
     Args:
-        run: Serialized object to check against its packaged schema.
+        run: Serialized longitudinal probe run record.
 
     Returns:
-        Validation errors, or an empty list when the object passes.
+        Validation errors, or an empty list when the run passes.
 
     Raises:
         RuntimeError: JSON Schema validation is unavailable.
@@ -391,10 +439,10 @@ def validate_mixed_origin_report(report: dict[str, Any]) -> list[str]:
     """Validate a mixed-origin report.
 
     Args:
-        report: Serialized object to check against its packaged schema.
+        report: Serialized mixed-origin report.
 
     Returns:
-        Validation errors, or an empty list when the object passes.
+        Validation errors, or an empty list when the report passes.
 
     Raises:
         RuntimeError: JSON Schema validation is unavailable.
@@ -403,22 +451,25 @@ def validate_mixed_origin_report(report: dict[str, Any]) -> list[str]:
 
 
 def list_schemas() -> list[str]:
-    """List all available schema names.
+    """List the installed schema catalog entries.
 
     Returns:
-        Sorted list of available schema names.
+        Catalog names in alphabetical order.
     """
     return sorted(_SCHEMA_NAMES.keys())
 
 
 def get_schema_by_name(name: str) -> dict[str, Any]:
-    """Get a schema by name (alias for load_schema).
+    """Load a packaged schema through :func:`load_schema`.
 
     Args:
-        name: Schema name.
+        name: A catalog name returned by :func:`list_schemas`.
 
     Returns:
-        The parsed JSON schema.
+        The cached schema document. Copy it before making changes.
+
+    Raises:
+        ValueError: The schema name is unknown.
     """
     return load_schema(name)
 
@@ -435,11 +486,12 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
     Threshold selections and evaluations require finite JSON values.
 
     Args:
-        bundle: The dictionary to validate.
-        schema_name: Name of the schema to validate against.
+        bundle: Serialized object to validate.
+        schema_name: A catalog name returned by :func:`list_schemas`.
 
     Returns:
-        List of validation error messages (empty if valid).
+        Version, structural and applicable consistency errors, or an
+        empty list when the supplied object passes.
 
     Raises:
         ValueError: The schema name is unknown.
@@ -509,23 +561,32 @@ _TRUST_MAP_SCHEMAS = {
 
 
 def _trust_map_version(trust_map: Mapping[str, Any]) -> str | None:
+    """Resolve the short revision name for a Trust Map version.
+
+    Args:
+        trust_map: Serialized Trust Map with a string version field.
+
+    Returns:
+        The short revision name for a known version, or ``None``.
+    """
     return _TRUST_MAP_SCHEMAS.get(trust_map.get("schema"))
 
 
 def validate_trust_map_dimensions(trust_map: Mapping[str, Any]) -> list[str]:
-    """Check a Trust Map's dimension set (C10, dimension part only).
+    """Check the dimension names and states in a v2 or v3 Trust Map.
 
-    A v2/v3 map must carry exactly :const:`DECLARED_TRUST_MAP_DIMENSIONS`:
-    unique names, no unknown names, no missing names, and every state
-    in the version's vocabulary.  A v1 map is a legacy capability view
-    with no declared set, so it is exempt here; an unknown map version
-    is left to the schema/version checks.  Metadata and coverage are
-    checked by :func:`validate_trust_map_completeness`, not here — the
-    casefile replay path re-derives states from a registry and must
-    not fail a map over metadata it does not consume.
+    Each declared dimension must appear once with a state allowed by
+    the map version. Legacy v1 maps and unknown version strings skip
+    this check. Use :func:`validate_trust_map` for structural and
+    version checks and :func:`validate_trust_map_completeness` to check
+    dimension reasons, metadata and coverage.
+
+    Args:
+        trust_map: Serialized Trust Map with a string version and string
+            dimension states.
 
     Returns:
-        List of error strings (empty when the dimension set is complete).
+        Dimension errors, or an empty list when this check passes or skips.
     """
     errors: list[str] = []
     if not isinstance(trust_map, Mapping):
@@ -567,24 +628,22 @@ def validate_trust_map_dimensions(trust_map: Mapping[str, Any]) -> list[str]:
 
 
 def validate_trust_map_completeness(trust_map: Mapping[str, Any]) -> list[str]:
-    """Check a Trust Map v2/v3 for full completeness (C10).
+    """Check the dimensions, metadata and coverage of a v2 or v3 Trust Map.
 
-    This is :func:`validate_trust_map_dimensions` plus the per-dimension
-    and metadata consistency a v2/v3 map must carry: every dimension has
-    a non-empty reason, the v2/v3 required metadata (``input_conditions``,
-    ``evidence_registry``, ``coverage``, ``generated_at_utc``) is present
-    and well-typed, and the coverage counts match the dimension states
-    exactly (including ``stale`` for v3; a v2 map must not carry a
-    ``stale`` coverage key).  A v1 legacy map is exempt, as in
-    :func:`validate_trust_map_dimensions`.
+    This extends :func:`validate_trust_map_dimensions` with checks for
+    nonempty dimension reasons, metadata presence and types, and
+    coverage counts that agree with the states. The ``stale`` count
+    applies to v3. Legacy v1 maps and unknown version strings skip
+    the completeness checks. Use :func:`validate_trust_map` first for
+    structure and version checks.
 
-    ``strong`` may only be derived from a map that passes this check:
-    a subset, a duplicated dimension, an arbitrary name, or a coverage
-    count that disagrees with the dimensions can never stand in for
-    the complete declared set.
+    Args:
+        trust_map: Serialized Trust Map with a string version and string
+            dimension states.
 
     Returns:
-        List of error strings (empty when the map is complete).
+        Completeness errors, or an empty list when this check passes
+        or skips.
     """
     errors = validate_trust_map_dimensions(trust_map)
     if not isinstance(trust_map, Mapping):
@@ -648,14 +707,18 @@ def validate_trust_map_completeness(trust_map: Mapping[str, Any]) -> list[str]:
 
 
 def validate_bundle_trust_map_pair(bundle_schema: Any, trust_map_schema: Any) -> list[str]:
-    """Check a (forensic-bundle version, trust-map version) pair (C23).
+    """Check whether a forensic bundle version can contain a Trust Map version.
 
-    The pair must be in :const:`ACCEPTED_BUNDLE_TRUST_MAP_PAIRS`.
-    Unknown versions are refused deliberately, never treated as
-    "close enough" to a supported pair.
+    Args:
+        bundle_schema: Version identifier from the bundle's ``schema`` field.
+        trust_map_schema: Version identifier from the map's ``schema`` field.
 
     Returns:
-        List of error strings (empty when the pair is accepted).
+        An empty list for a supported pair, or one error listing the
+        supported pairs.
+
+    Raises:
+        TypeError: A supplied identifier is unhashable.
     """
     if (bundle_schema, trust_map_schema) in ACCEPTED_BUNDLE_TRUST_MAP_PAIRS:
         return []
