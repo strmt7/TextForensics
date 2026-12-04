@@ -49,9 +49,20 @@ saved assessment without its benchmark or split files. It checks totals,
 rates, significance allowances, and whether each decision follows from
 its recorded p-value. Full replay recalculates the probabilities and
 checks the original inputs. Generation and validation share the event
-counts, allowance calculation, and outcome rules. The emitted v1 format
-has the same bytes for the archived synthetic case.
-[Assessment procedure](CALIBRATION.md#checking-a-predeclared-operating-point)
+counts, allowance calculation, and outcome rules. Across 180 synthetic
+assessments covering all three outcomes, the v1 JSON matched the previous
+implementation and passed the new validator. The schema inventory and
+the unknown-schema diagnostic test now derive their names from the registry
+or packaged files. Both checks cover the complete installed schema set.
+[Assessment procedure](CALIBRATION.md#checking-a-predeclared-operating-point) · [Implementation](https://github.com/strmt7/TextForensics/commit/e41e4b8fedffd619016af9bb06c08a1ae671abe4)
+
+The exact combined revision passed 7,865 CPU tests and 8,708 subtests
+across 24 batches. It collected 7,870 items from 254 files and recorded
+five Windows or optional-tool skips. All 20 packaged schemas passed their
+meta-schema checks. Fresh Linux wheels on CPython 3.11–3.15 reproduced
+and validated an earlier v1 assessment. The wheel and source archive
+also passed fresh-install replay on CPython 3.15.
+[Verified revision](https://github.com/strmt7/TextForensics/commit/2a0b148687efbe614faa2d9c98fb0014d86ac1e6)
 
 The CLI parser, HTTP and MCP launchers, and browser workspace entry point
 now describe their inputs, return values, and startup behavior. The
@@ -59,6 +70,18 @@ installation guide distinguishes the browser-opening `web` command from
 the two launchers that leave navigation to the operator. A launch check
 exercised all three browser entry points without starting a server.
 [Browser workspace installation](INSTALLATION.md#using-the-browser-workspace)
+
+The source census parsed and compiled 410 Python files with 283,981 lines.
+The documentation test checked 551 structured argument descriptions. The
+module- and class-scope import graph had 69 modules and 199 internal
+edges, with no cycles.
+
+With `canonical-lf/v1`, a synthetic run on 32 paired sources produced
+matching verdict transitions and assessment results across LF, CRLF, and
+CR text. Each evaluation file retained a distinct digest. This verifies
+representation handling for the fixture. The qualification procedure
+records how to test format sensitivity on independently sampled sources.
+[Prospective qualification](#prospective-cpu-qualification-procedure)
 
 ### Native assessment replay
 
@@ -1883,6 +1906,12 @@ records the current gaps in qualified sample counts and confidence intervals.
    the file and source-group checks. Reserve genuinely unused sources
    from another corpus for transfer. The two OpAI-Bench samples are
    available for development decisions about the next rule.
+   Record the input representation and any formatting differences between
+   reference classes. For a format sensitivity check, keep the detector rule
+   fixed and reuse the original source IDs for each representation. Count
+   each source once per class in the qualification sample. Report verdict
+   changes, abstentions, and failures for the paired representations.
+   [Evaluation research](RESEARCH.md#findings-from-the-december-2026-review)
 3. Set the confidence policy for the scope of the intended claim. With
    zero flags, a single one-sided 95% false-positive limit of 1% needs 299
    independent human sources. The full `assess-native` procedure uses four
