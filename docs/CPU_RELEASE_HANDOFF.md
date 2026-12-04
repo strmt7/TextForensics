@@ -44,6 +44,101 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Portable provenance architecture and Core workflow checkpoint
+
+At implementation commit `b7478f01270e3e071998944fe25bc7d9513219a2`, portable report
+composition uses the schema catalog for importer validation and shares
+the evidence digest encoder with the verifier. On a real Git file
+history and a public Open XML SDK document, the preceding and revised
+commands produced byte-identical portable JSON. A fresh installed
+process validated the embedded schema and digest through the catalog.
+
+The package's module and class scope import graph is acyclic across
+74 modules. The static audit at `dda6788` counted 215 module and class
+edges and 274 total edges. The revised path has 213 and 272 edges
+respectively. The largest mutually reachable group has 19 modules
+compared with 20 at the preceding checkpoint.
+[Architecture inventory](ARCHITECTURE.md#december-2026-architecture-review) · [Portable provenance commands](OPERATIONS.md#assembling-a-portable-process-provenance-report)
+
+Core coverage upload now follows successful XML generation. GitHub
+Actions applies its default success condition to the upload. The
+workflow test checks ordering, the expected XML path and failure
+reporting for an unsuccessful upload.
+[GitHub Actions status checks](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions)
+
+The matrix and upload declarations were recorded against the
+workflow commit. The resulting evidence record and regenerated report
+card ship at qualified source revision `4bf8e96c333fa986e06ef6b5f87a66120545de29`.
+[CI matrix evidence](evidence/runs/EV-20261204-doc-ci-coverage-matrix.json)
+
+The wheel passed the installed checks on Python 3.11–3.15 and the source
+distribution passed on 3.15. Both archives reproduced at epochs
+1704067200 and zero. All 27 packaged schemas matched the preceding
+wheel. Strict Sphinx and all 33 claims passed.
+
+The exact implementation passed 8,238 tests and 8,868 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,243 tests across 258 files,
+with 5 expected skips. The source census compiled 420 tracked
+Python files and 293,220 lines and found no signature mismatches
+in existing `Args` sections.
+
+The hash-pinned Core suite at runtime revision `b7478f0`
+passed 8,236 tests and 8,868 subtests on CPython 3.12.14 with
+7 expected skips. Combined coverage reached 87.88%, above the
+75% gate. Statement coverage reached 89.41% and branch coverage
+reached 84.11%. The golden case matched its fixture.
+
+The evidence revision `4bf8e96` passed 170 evidence and workflow
+tests in the same pinned environment. The regenerated report card
+matched the checked-in bytes. Ruff, packaged schema validation, and
+the source import audit passed.
+
+At the preceding hosted revision `b7f6e13`, Mutation Testing, Container,
+Reproducibility, Semver, wheel installation and all four macOS and
+Windows smoke cells passed. Core Python 3.11–3.13 reported pre-commit
+and coverage-upload failures. The 3.14 and 3.15 Core jobs and the
+Linux smoke cells were queued. Build Provenance passed and the
+separate release-signature check failed. Fuzz Testing was in progress.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47413916387) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47413916377) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47413916344)
+
+The local Core recipe uses an activated clean virtual environment.
+Keep the package index available for tests that create their own
+installed-package environments.
+
+```bash
+python -m pip install --require-hashes -r requirements-hashed.txt
+python -m pip install --no-build-isolation --no-deps -e '.[dev]'
+python -m pip check
+python -m coverage run --source=textforensics -m pytest tests -q --tb=short
+python -m coverage report --fail-under=75
+python scripts/verify_golden.py
+python scripts/validate_schemas.py
+```
+
+[Core workflow](../.github/workflows/ci.yml)
+
+#### Qualify the selected candidate on the approved inputs
+
+1. Select the candidate revision and compare its hosted results with
+   the local package, Core, and case replay evidence recorded here.
+   Use the matrix in the release checklist to track remaining results.
+2. On the approved corpus host, verify the frozen observatory inputs and
+   reproduce a saved held-out run. Retain the operating-point definition,
+   source-group split proof, class and slice counts, and confidence
+   intervals. The report card currently leaves the qualified worst-slice
+   human false-positive value unknown.
+3. Record the owner's hardware qualification and distribution decisions
+   with the selected release scope. Use the existing release procedure
+   for the candidate version and publication metadata.
+The 2026 AACL study compared 284 English linguistic features
+across 30 language models and 10 domains. Lexical richness transferred
+more consistently in its tests, and several other features varied
+across contexts. Use matched evaluation sources for each intended
+domain and generator when making claims about the deployed detector.
+[El Attar et al., AACL Findings 2026](https://aclanthology.org/2026.findings-aacl.10/)
+
+[Current remaining work](REMAINING_WORK_PLAN.md#december-4-cpu-status-and-release-gates) · [Release checklist](RELEASE.md) · [Report card](evidence/report-card.md)
+
 ### Decision ledger and MCP contract checkpoint
 
 The decision ledger class and standalone loader now share a JSONL
@@ -94,17 +189,8 @@ recorded.
 
 #### Keep portable provenance composition separate from schema validation
 
-1. Keep nested revision-export checks in the schema catalog. Use the
-   installed Git and DOCX schema versions to decide which sources the
-   portable report accepts.
-2. Share the existing evidence digest implementation between portable
-   report composition and verification. Reproduce earlier report
-   payloads, digest ordering and diagnostics.
-3. Compare module, class and function import relationships at the exact
-   revised source. Verify the supported schema path, CLI and installed
-   package. Record the current dependency count and the next release
-   checks in the handoff.
-[Architecture review](ARCHITECTURE.md#december-2026-architecture-review) · [Portable process provenance](OPERATIONS.md#assembling-a-portable-process-provenance-report)
+The [Portable provenance architecture and Core workflow checkpoint](#portable-provenance-architecture-and-core-workflow-checkpoint)
+records the implementation and qualification.
 
 ### Case verification and Python contract checkpoint
 
