@@ -44,6 +44,30 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Trust Map context in reports and comparisons
+
+Browser comparison rows preserve both reports' states, reasons, evidence
+references, and limitations. The context flag identifies a change in
+those details independently of a state change. The comparison labels
+missing dimensions and exposes each side's notes through a disclosure.
+Rich terminal reports show the same notes alongside the dimension reason.
+[Browser comparison](INSTALLATION.md#using-the-browser-workspace) · [W3C guidance on using text alongside color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color)
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 exercised the live local HTTP API, the shipped JavaScript with the
+browser test harness, Rich output, and HTML, CSV, and JSON exports. On
+3.15, every pre-existing comparison field matched the preceding wheel.
+All 22 packaged schemas matched byte for byte. The wheel and source
+archive reproduced at the default epoch and at epoch zero. All 33 claims
+passed. Six individually introduced faults each failed a corresponding
+regression test. The source census compiled 413 Python files and
+286,655 lines.
+[Report context implementation](https://github.com/strmt7/TextForensics/commit/c48e0f01c0a48f4f207f48f832bbfeca49810d67)
+
+The exact implementation passed 7,945 CPU tests and 8,721 subtests
+across 24 batches. It collected 7,950 items from 255 test files, with
+five expected Windows or optional-tool skips.
+
 ### Native study feasibility
 
 `check-native-study-feasibility` and `check_native_study_feasibility` verify
@@ -71,6 +95,8 @@ documentation check matched 583 structured sections to their signatures.
 The exact implementation passed 7,940 CPU tests and 8,721 subtests
 across 24 batches. It collected 7,945 items from 255 test files, with
 five expected Windows or optional-tool skips.
+The hosted container and semver checks passed on its handoff revision.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47308950801) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47308950778)
 
 ### Study preparation, measurement, and replay checkpoints
 
