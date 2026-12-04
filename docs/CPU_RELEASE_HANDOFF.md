@@ -124,6 +124,32 @@ the dated study registration and retain the scientific outcomes from the
 later assessment replay.
 
 Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 exercised the plan check before measurement. The previous and
+current wheels produced byte-identical full replay reports for complete,
+missing, and changed inputs. All 22 packaged schema files matched. The
+wheel and source archive reproduced at the default epoch and at epoch
+zero. All 33 claims passed. Five individually introduced faults in a
+disposable package copy each failed a corresponding regression test. The
+source census compiled 413 Python files and 285,858 lines. The argument
+documentation test checked 576 structured sections.
+[Family preflight implementation](https://github.com/strmt7/TextForensics/commit/46d5e3383938bbbff7dba50ce78d240d2fedc7d5)
+
+The exact family preflight implementation passed 7,921 CPU tests and
+8,721 subtests across 24 batches, with five expected Windows or
+optional-tool skips. It collected 7,926 items from 255 test files.
+
+The preceding registered-slice checkpoint passed hosted container and
+semver checks. Core, mutation, and reproducibility were queued at the
+latest check.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47298649796) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47298649692) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47298649767)
+
+For planned dataset preflight, reuse the assessment's check for source
+links within the evaluation split. Run it during pair layout before scoring
+and retain assessment replay as an independent check. Test separate pair
+IDs that share a declared source or normalized text, and compare the
+outputs for equivalent planned and manual measurements on independent pairs.
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
 3.15 exercised both commands with the registration. A reformatted plan
 was rejected and both archived outputs were preserved. All 22 packaged
 schemas matched the previous wheel byte for byte. The wheel and source
