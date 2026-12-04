@@ -188,9 +188,16 @@ def _extract_schema_version(data: dict[str, Any]) -> str | None:
         data: Decoded result dictionary.
 
     Returns:
-        The recorded version, or None for an unversioned object.
+        The recorded nonblank version, or None for a missing or null field.
+
+    Raises:
+        VersionMigrationError: The version field has an invalid type or
+            contains only whitespace.
     """
-    return data.get("schema")
+    version = data.get("schema")
+    if version is not None and (not isinstance(version, str) or not version.strip()):
+        raise VersionMigrationError("The schema version must be a nonblank string.")
+    return version
 
 
 def _migrate_result(
@@ -307,6 +314,8 @@ class ResultCodec:
             reject_nonfinite_value(data, "result")
         except ValueError as exc:
             raise CodecError(f"Non-finite numeric value: {exc}") from exc
+
+        _extract_schema_version(data)
 
         # Add schema version if not present (before validation).
         # Unversioned formats (enterprise-policy: None) get no stamp:
@@ -443,8 +452,8 @@ class ResultCodec:
         Raises:
             CodecError: The input has invalid UTF-8, invalid JSON, or fails
                 the selected schema and numeric checks.
-            VersionMigrationError: The version is outside the accepted set
-                and migration is disabled or cannot produce a current result.
+            VersionMigrationError: The declared version is malformed, or it
+                requires a migration that cannot produce a current result.
         """
         self._require_known_schema(schema_name)
         if validate is None:

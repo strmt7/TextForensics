@@ -101,6 +101,38 @@ class TestResultCodec:
             codec.decode(encoded, "forensic-bundle")
 
     @pytest.mark.parametrize("validate", [True, False])
+    @pytest.mark.parametrize("version", [["v2"], {"version": "v2"}, 1, False, "", " \t"])
+    def test_encode_and_decode_reject_malformed_version(self, version, validate):
+        codec = ResultCodec()
+        artifact = {"schema": version}
+        with pytest.raises(VersionMigrationError, match="schema version must be a nonblank string"):
+            codec.encode(artifact, "forensic-bundle", validate=validate)
+        with pytest.raises(VersionMigrationError, match="schema version must be a nonblank string"):
+            codec.decode(json.dumps(artifact), "forensic-bundle", validate=validate)
+
+    @pytest.mark.parametrize("artifact", [{}, {"schema": None}])
+    def test_decode_keeps_missing_and_null_versions_without_schema_validation(self, artifact):
+        assert (
+            ResultCodec().decode(json.dumps(artifact), "forensic-bundle", validate=False)
+            == artifact
+        )
+
+    @pytest.mark.parametrize("validate", [True, False])
+    def test_decode_migrates_a_declared_legacy_version(self, validate):
+        legacy_version = "textforensics.forensic-bundle/v1"
+        current_version = MINIMAL_BUNDLE["schema"]
+        codec = ResultCodec(
+            CodecConfig(
+                migrations={legacy_version: {current_version: lambda _: dict(MINIMAL_BUNDLE)}}
+            )
+        )
+        artifact = {"schema": legacy_version}
+        assert (
+            codec.decode(json.dumps(artifact), "forensic-bundle", validate=validate)
+            == MINIMAL_BUNDLE
+        )
+
+    @pytest.mark.parametrize("validate", [True, False])
     def test_decode_rejects_nonfinite_migration_output(self, validate):
         legacy_version = "textforensics.forensic-bundle/v1"
         current_version = MINIMAL_BUNDLE["schema"]

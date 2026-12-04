@@ -1103,7 +1103,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.result_codec": (
             24,
-            "f205485fce69bf4d6c9641a8e8a9b60f6dfddcd53b0bde71f96762443e5463ce",
+            "33ae4461c8987ca965dfbdffc662f5596d9dc16732776d7aa4eabc7da8e0f926",
         ),
         "textforensics.retry": (
             18,

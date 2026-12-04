@@ -448,7 +448,10 @@ assert codec.decode(encoded, "forensic-bundle", validate=False) == report
 
 Malformed JSON and invalid UTF-8 raise `CodecError` at decode time.
 Nonfinite values in decoded JSON or migration callback results raise
-the same error in either schema-validation mode. For a validation
+the same error in either schema-validation mode. A supplied version
+must be a nonblank string or null. Other values raise
+`VersionMigrationError` during encoding and decoding, even when
+structural validation is disabled. For a validation
 registry, the named Python validator and CLI both check nested records
 against their declared evidence-record versions.
 

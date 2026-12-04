@@ -179,7 +179,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 ### Fixed
 
 - `ResultCodec` rejects nonfinite values introduced by migration
-  callbacks in both schema-validation modes.
+  callbacks in both schema-validation modes. Malformed declared
+  versions raise `VersionMigrationError` during encoding and decoding.
 
 - Editing a dictionary returned by `ForensicBundle.to_dict()` leaves the
   original report and other exports intact.

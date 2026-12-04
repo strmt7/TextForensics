@@ -115,11 +115,12 @@ across 24 batches. It collected 7,822 items from 254 files and recorded
 five Windows or optional-tool skips. Strict Sphinx and the check of
 428 local Markdown links and anchors also passed.
 
-The next codec contract check is version-field type handling. A list
-or object in `schema` currently raises a Python `TypeError` during
-version lookup. Check the declared type before lookup and exercise
-malformed values, missing versions, and valid legacy versions through
-both validation modes.
+The codec now checks the type of a declared version before lookup.
+Lists, objects, numbers, booleans, and blank strings raise
+`VersionMigrationError` in both schema-validation modes. With
+structural validation disabled, decode still accepts absent and null
+versions. Valid legacy identifiers still select their configured
+migration callbacks.
 
 ### Earlier paired probe checks
 
