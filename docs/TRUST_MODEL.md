@@ -83,7 +83,8 @@ nonnegative `max_native_drift` or `None` to omit the limit.
   longitudinal probe summary.
 - **Trust Map v2** uses the evidence registry, exact detector identity,
   split proofs, and artifact verification. Use it when evaluating an
-  existing v2 workflow or replaying a v2 report.
+  existing v2 workflow or replaying a v2 report. A newly supplied
+  `generated_at_utc` must be an ISO-8601 timestamp with a UTC offset.
 - **Trust Map v1** is the historic capability-ledger view. Its states map
   effective capability claims to coverage for compatibility with earlier
   reports.

@@ -42,7 +42,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from typing import Any
 
 from .conditions import InputConditions, length_band
@@ -448,6 +448,32 @@ def _coverage_counts(
 # ---------------------------------------------------------------------------
 
 
+def _validate_generation_timestamp(value: str, field_name: str) -> None:
+    """Validate an explicit generation time while preserving its spelling.
+
+    Args:
+        value: ISO-8601 datetime string with a UTC offset.
+        field_name: Argument name to use in the diagnostic.
+
+    Raises:
+        ValueError: The timestamp has an invalid type, syntax, or offset.
+    """
+    message = f"{field_name} must be an ISO-8601 timestamp with a UTC offset."
+    if not isinstance(value, str):
+        raise ValueError(message)
+    try:
+        text = value.replace("Z", "+00:00")
+        timestamp = datetime.fromisoformat(text)
+        if timestamp.utcoffset() is not None:
+            offset_start = max(text.rfind("+"), text.rfind("-"))
+            # Datetime can normalize out-of-range offset components.
+            time.fromisoformat(text[offset_start + 1 :])
+            return
+    except ValueError as exc:
+        raise ValueError(message) from exc
+    raise ValueError(message)
+
+
 def assess_trust_map(
     conditions: InputConditions,
     predictions: Iterable[DetectorPrediction],
@@ -484,7 +510,8 @@ def assess_trust_map(
         fpr_ceiling: Human false-positive upper bound required for support.
         max_native_drift: Finite, nonnegative maximum native score change,
             or ``None`` to omit the bound.
-        generated_at_utc: Optional timestamp recorded in the Trust Map.
+        generated_at_utc: Optional ISO-8601 timestamp with a UTC offset.
+            When omitted, record the current UTC time.
         disjointness: Dataset split proof or proofs for the evidence records.
         artifact_verification: Artifact check results for the same records.
         native_verdict_fpr: Include the observed native rule in the
@@ -496,10 +523,12 @@ def assess_trust_map(
 
     Raises:
         TypeError: The conditions or failure count has an unsupported type.
-        ValueError: A count, drift bound, or evidence limit is invalid.
+        ValueError: A count, drift bound, timestamp, or evidence limit is invalid.
     """
     if not isinstance(conditions, InputConditions):
         raise TypeError("conditions must be an InputConditions instance.")
+    if generated_at_utc is not None:
+        _validate_generation_timestamp(generated_at_utc, "generated_at_utc")
     prediction_list = list(predictions)
     robustness_list = list(robustness)
     if isinstance(failure_count, bool) or not isinstance(failure_count, int):
@@ -611,7 +640,7 @@ def build_trust_map(
         fpr_ceiling: Human false-positive upper bound required for support.
         max_native_drift: Finite, nonnegative maximum native score change,
             or ``None`` to omit the bound.
-        generated_at_utc: Optional timestamp recorded in the Trust Map.
+        generated_at_utc: Optional ISO-8601 timestamp with a UTC offset.
         disjointness: Dataset split proof or proofs for the evidence records.
         artifact_verification: Artifact check results for the same records.
 
@@ -621,7 +650,7 @@ def build_trust_map(
     Raises:
         TypeError: The word count or another input has an unsupported type.
         ValueError: The word count is invalid, disagrees with the conditions,
-            or another assessment limit is invalid.
+            or another assessment input is invalid.
     """
     if conditions is None:
         if isinstance(word_count, bool) or not isinstance(word_count, int):

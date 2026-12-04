@@ -53,7 +53,7 @@ from .execution_policy import (
 )
 from .features import benign_variants, text_counts
 from .ledger import text_sha256, verify_ledger
-from .trust import TrustMap, assess_trust_map
+from .trust import TrustMap, _validate_generation_timestamp, assess_trust_map
 
 if TYPE_CHECKING:
     from .validation import ValidationRegistry
@@ -491,8 +491,8 @@ def build_forensic_bundle(
         evidence_root: Directory used to resolve those artifact references.
         deterministic: Use a fixed report timestamp and deterministic output
             conventions.
-        fixed_timestamp: Optional ISO-8601 report timestamp in deterministic
-            mode.
+        fixed_timestamp: Optional ISO-8601 report timestamp with a UTC
+            offset, used in deterministic mode. Its spelling is preserved.
         include_legacy: Include legacy heuristic compatibility fields.
         trust_max_age_days: Age limit for evidence from the original registry.
         trust_fpr_ceiling: Human false-positive ceiling used in the applicable
@@ -531,10 +531,7 @@ def build_forensic_bundle(
     if registry is not None and registry_path is not None:
         raise ValueError("Pass registry or registry_path, not both.")
     if deterministic and fixed_timestamp is not None:
-        try:
-            datetime.fromisoformat(fixed_timestamp)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("fixed_timestamp must be an ISO-8601 timestamp.") from exc
+        _validate_generation_timestamp(fixed_timestamp, "fixed_timestamp")
     if registry_path is not None:
         registry = load_registry(registry_path)
     if validation_registry is not None and (

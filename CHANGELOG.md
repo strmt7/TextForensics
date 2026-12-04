@@ -237,6 +237,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Explicit report, Trust Map and deterministic case generation
+  timestamps require an ISO-8601 datetime with a UTC offset.
 - Trust Map completeness and bundle version-pair checks return
   diagnostics for malformed version, state, and coverage fields.
 - Trust Map stability excludes invalid numeric verdict ratios and

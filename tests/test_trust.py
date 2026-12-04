@@ -209,6 +209,27 @@ def _declared_conditions(word_count: int = 200) -> InputConditions:
 
 
 class TrustMapContractTests(unittest.TestCase):
+    def test_explicit_generation_time_requires_an_offset_and_preserves_spelling(self):
+        conditions = _declared_conditions()
+        for timestamp in (
+            "yesterday",
+            "2026-01-03",
+            "2026-01-03T12:15:00",
+            "2026-01-03T12:15:00-03:45:99",
+            "",
+            0,
+        ):
+            with (
+                self.subTest(timestamp=timestamp),
+                self.assertRaisesRegex(ValueError, "generated_at_utc must be an ISO-8601"),
+            ):
+                assess_trust_map(conditions, [], generated_at_utc=timestamp)
+
+        for timestamp in ("2026-01-03T12:15:00.123Z", "2026-01-03T12:15:00-03:30"):
+            with self.subTest(timestamp=timestamp):
+                trust_map = assess_trust_map(conditions, [], generated_at_utc=timestamp)
+                self.assertEqual(trust_map.generated_at_utc, timestamp)
+
     def test_states_are_the_declared_qualitative_set(self):
         self.assertEqual(
             set(TRUST_STATES),

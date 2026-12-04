@@ -142,6 +142,11 @@ A deterministic report with modern evidence needs a matching explicit
 `--fixed-timestamp` or `--evidence-as-of`. Resealing a report with a
 different display timestamp preserves the original assessment.
 
+For deterministic reports and case exports, supply
+`--fixed-timestamp` as an ISO-8601 date and time with a UTC offset,
+such as `2026-01-03T12:15:00Z` or `2026-01-03T12:15:00+02:00`.
+The generated artifact retains the supplied spelling.
+
 Python callers may supply a single `DisjointnessProof` or a mapping from
 evidence record ID to its proof. Replay checks the same proof digest and
 re-reads the referenced files when the assessment used verification.

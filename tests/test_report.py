@@ -93,19 +93,34 @@ class BundleContractTests(unittest.TestCase):
     def test_bundle_validates_fixed_timestamp_before_running_detectors(self):
         detector = BuiltinHeuristicDetector()
         with patch.object(detector, "detect", wraps=detector.detect) as detect:
-            with self.assertRaisesRegex(
-                ValueError, "fixed_timestamp must be an ISO-8601 timestamp"
+            for timestamp in (
+                "yesterday",
+                "2026-01-03",
+                "2026-01-03T12:15:00",
+                "2026-01-03T12:15:00+02:99",
+                "",
+                0,
             ):
-                build_forensic_bundle(
-                    TEXT, detectors=[detector], deterministic=True, fixed_timestamp="yesterday"
-                )
+                with (
+                    self.subTest(timestamp=timestamp),
+                    self.assertRaisesRegex(ValueError, "fixed_timestamp must be an ISO-8601"),
+                ):
+                    build_forensic_bundle(
+                        TEXT, detectors=[detector], deterministic=True, fixed_timestamp=timestamp
+                    )
             detect.assert_not_called()
 
-        timestamp = "2026-01-03T12:15:00+02:00"
-        result = build_forensic_bundle(
-            TEXT, detectors=[detector], deterministic=True, fixed_timestamp=timestamp
-        )
-        self.assertEqual(result.generated_at_utc, timestamp)
+        for timestamp in (
+            "2026-01-03T12:15:00.123Z",
+            "2026-01-03T12:15:00+02:00",
+            "20260103T121500+0200",
+        ):
+            with self.subTest(timestamp=timestamp):
+                result = build_forensic_bundle(
+                    TEXT, detectors=[detector], deterministic=True, fixed_timestamp=timestamp
+                )
+                self.assertEqual(result.generated_at_utc, timestamp)
+                self.assertEqual(result.trust_map["generated_at_utc"], timestamp)
 
     def test_bundle_rejects_no_detectors(self):
         with self.assertRaises(ValueError):

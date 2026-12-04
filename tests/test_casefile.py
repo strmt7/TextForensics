@@ -417,6 +417,22 @@ class DeterministicSealTests(unittest.TestCase):
         )
         self.assertEqual(case["forensic_bundle"]["generated_at_utc"], "2025-01-01T00:00:00+00:00")
 
+    def test_seal_validates_deterministic_timestamp(self):
+        bundle = build_forensic_bundle(TEXT).to_dict()
+        for timestamp in (
+            "invalid",
+            "2026-01-03",
+            "2026-01-03T12:15:00",
+            "2026-01-03T12:15:00-03:99",
+            "",
+            0,
+        ):
+            with (
+                self.subTest(timestamp=timestamp),
+                self.assertRaisesRegex(ValueError, "fixed_timestamp must be an ISO-8601"),
+            ):
+                seal_case_file(bundle, deterministic=True, fixed_timestamp=timestamp)
+
     def test_seal_deterministic_without_fixed_timestamp_keeps_generated(self):
         bundle = build_forensic_bundle(TEXT).to_dict()
         case = seal_case_file(bundle, deterministic=True)
@@ -502,6 +518,20 @@ class HashWithoutSealTests(unittest.TestCase):
 
 
 class CaseFileReplayTests(unittest.TestCase):
+    def test_replay_rederives_states_with_an_archived_generation_label(self):
+        registry = EvidenceRegistry()
+        bundle = build_forensic_bundle(TEXT, registry=registry, deterministic=True).to_dict()
+        for archived_label in ("2026-01-03", "legacy generation label"):
+            with self.subTest(archived_label=archived_label):
+                bundle["trust_map"]["generated_at_utc"] = archived_label
+                case = seal_case_file(bundle)
+                result = replay_case_file(case, text=TEXT, registry=registry, replay_local=True)
+                self.assertEqual(result["replay_outcome"], "reproduced")
+                self.assertEqual(result["scope"]["trust_map_states"], "rederived")
+                self.assertEqual(
+                    case["forensic_bundle"]["trust_map"]["generated_at_utc"], archived_label
+                )
+
     def test_replay_valid_seal_with_matching_text(self):
         bundle = build_forensic_bundle(TEXT).to_dict()
         case = seal_case_file(bundle)
@@ -3796,7 +3826,6 @@ class CasefileMutationKillTests(unittest.TestCase):
             registry=None,
             robustness=robustness_rows,
             failure_count=0,
-            generated_at_utc="",
         ).to_dict()
         self.assertEqual(rederived["overall"], "mixed")
         bundle2 = copy.deepcopy(bundle)

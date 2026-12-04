@@ -1013,7 +1013,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             96,
-            "5c7aa4759b2a39eda21cf57bc0476bee6b1d3a625a377a914855dc8cc3aed272",
+            "331bdea07698ef2e4cd9162bb1f172cf4f4b7d7d7f52499a529bffc5fc7d2ab5",
         ),
         "textforensics.cli": (
             10,
@@ -1101,7 +1101,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "5b0ad87f483b6081ce6cdf37ffbbe6cedf2cb193a8e59d17a15c960c75477c1c",
+            "e867585281f31adfe353bd9638e563929194ae6c2c026b8aac2d83066b871606",
         ),
         "textforensics.result_codec": (
             24,
@@ -1137,7 +1137,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.trust": (
             38,
-            "2a41b3d20db339794cc4e3393a4db68d9a7942e33b051c47454301f46c7a8be1",
+            "c3de6ec7d54bc682b2231c185089e353dfb12ba4b1e3431132b5ed5370ccd6dc",
         ),
         "textforensics.validation": (
             27,
@@ -1660,7 +1660,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         by_id = {e["id"]: e for e in runtime}
         self.assertEqual(
             {e["occurrence"] for e in unreachable},
-            {0, 1, 2, 3, 4, 6, 7, 13, 14, 15, 16, 55},
+            {0, 1, 2, 3, 4, 6, 7, 13, 14, 15, 16, 57},
             "occurrences must match the W2 refresh plus the W3 sealing "
             "platform-gated entries (the W1 set was {12, 45, 48, 50, 51, "
             "95}; the trust entries 48/50/51 were DROPPED in the W2 "
@@ -2040,7 +2040,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in casefile_unobs},
-            {(1863, 73), (1938, 24), (2703, 16), (2705, 63)},
+            {(1870, 73), (1945, 24), (2709, 16), (2711, 63)},
         )
         self.assertEqual(
             {e["source_text"] for e in casefile_unobs},
@@ -2752,16 +2752,16 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (429, 17),
                 (429, 34),
                 (431, 17),
-                (454, 4),
-                (542, 25),
-                (560, 37),
-                (562, 37),
-                (581, 4),
-                (719, 32),
-                (722, 32),
-                (749, 39),
-                (750, 44),
-                (751, 39),
+                (480, 4),
+                (571, 25),
+                (589, 37),
+                (591, 37),
+                (610, 4),
+                (748, 32),
+                (751, 32),
+                (778, 39),
+                (779, 44),
+                (780, 39),
             },
         )
         self.assertEqual({e["source_text"] for e in trust_domain}, {"*", "==", "is"})

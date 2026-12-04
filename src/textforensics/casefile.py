@@ -77,7 +77,7 @@ from .sealing import (
     assert_case_portable,
     find_forbidden_raw_text_keys,
 )
-from .trust import assess_trust_map
+from .trust import _validate_generation_timestamp, assess_trust_map
 
 CASE_SCHEMA_V4 = "textforensics.case-file/v4"
 CASE_SCHEMA_V3 = "textforensics.case-file/v3"
@@ -1376,9 +1376,15 @@ def seal_case_file(
     portable evidence: portable verification refuses it
     (``raw_text_policy_violation``).  The forensic bundle itself stays
     raw-text-free in both modes.
+
+    In deterministic mode, a supplied ``fixed_timestamp`` is an
+    ISO-8601 timestamp with a UTC offset. The stored value retains
+    its spelling.
     """
     if version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError(f"Unsupported case-file version: {version!r}.")
+    if deterministic and fixed_timestamp is not None:
+        _validate_generation_timestamp(fixed_timestamp, "fixed_timestamp")
     bundle = deepcopy(dict(forensic_bundle))
     _validate_portable_bundle(bundle)
     if validation_registry is not None and not _v3_registry_matches(
@@ -1835,7 +1841,8 @@ def write_case_file(
         path: Destination path. Missing parent directories are created.
         forensic_bundle: Report mapping to seal into the case.
         deterministic: Use deterministic sealing behavior.
-        fixed_timestamp: Optional fixed case timestamp in deterministic mode.
+        fixed_timestamp: Optional ISO-8601 timestamp with a UTC offset,
+            used in deterministic mode.
         **kwargs: Options forwarded to ``seal_case_file``.
 
     Returns:
@@ -2416,7 +2423,6 @@ def _replay_trust_map_inner(
         registry=registry,
         robustness=robustness_rows,
         failure_count=len(failures) if isinstance(failures, list) else 0,
-        generated_at_utc=str(sealed_trust.get("generated_at_utc", "")),
         **assessment_inputs,
     ).to_dict()
     sealed_states = {
