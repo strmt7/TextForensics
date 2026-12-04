@@ -228,6 +228,13 @@ for groups in 8 16 32; do
 done
 ```
 
+A budget check used 128 sampled assignments for eight groups and
+3,999 sampled assignments for the larger designs. The shifted slice
+cleared the adjusted threshold in 3, 69, and 142 of 200 trials.
+Stationary family rejections were 0, 4, and 13 of 200. Retain the
+assignment budget and seed with the group counts when reporting
+measured frequencies.
+
 #### Source grouping in the frozen v1.0.0 manifest
 
 The December 3 metadata audit found 400 item hashes and 400 distinct

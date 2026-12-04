@@ -13,16 +13,13 @@ Features:
 
 Version-map contract (W5 item 5)
 ---------------------------------
-:data:`_SCHEMA_VERSIONS` names exactly the formats the generic
-validator (:mod:`textforensics.schema`) can validate: every key is a
-packaged schema name and every non-``None`` version is one the shipped
-schema accepts. Formats with no packaged JSON Schema — drift-report,
-calibration, threshold-selection, bundle-manifest — are NOT listed:
-encoding or decoding them raises :class:`CodecError` (unknown schema
-name) instead of stamping a version nobody can validate. The
-enterprise-policy schema is unversioned (no ``schema`` property), so
-the codec transports it without stamping a version the schema forbids.
-The trust map's current version is v3, matching the shipped schema.
+:data:`_SCHEMA_VERSIONS` lists the formats transported by the codec.
+Each entry has a packaged schema, and versioned entries use versions
+accepted by that schema. Encoding or decoding a format outside this map
+raises :class:`CodecError`. The generic validator in
+:mod:`textforensics.schema` also checks other packaged formats such as
+saved paired diagnostics. The codec transports enterprise policy
+without a version stamp and uses v3 as the current Trust Map version.
 
 Migration contract (W5 item 5)
 -------------------------------
@@ -60,7 +57,7 @@ from pathlib import Path
 from typing import Any
 
 from .atomic_io import atomic_write_bytes
-from .probe_metrics import reject_nonfinite_value, strict_json_dumps, strict_json_loads
+from .probe_metrics import reject_nonfinite_value, strict_json_loads
 from .schema import validate
 
 __all__ = [
@@ -161,7 +158,16 @@ _MULTI_VERSION_NAMES = frozenset({"trust-map"})
 
 
 def _accepted_versions(schema_name: str) -> frozenset[str]:
-    """Versions the codec accepts for *schema_name* without relabelling."""
+    """Read the versions the codec accepts without migration.
+
+    Args:
+        schema_name: Codec format name.
+
+    Returns:
+        Versions from the schema registry for multi-version formats,
+        or the codec's current version. An unversioned format gives
+        an empty set.
+    """
     current = _SCHEMA_VERSIONS.get(schema_name)
     if schema_name in _MULTI_VERSION_NAMES:
         try:
@@ -176,7 +182,14 @@ def _accepted_versions(schema_name: str) -> frozenset[str]:
 
 
 def _extract_schema_version(data: dict[str, Any]) -> str | None:
-    """Extract schema version from data."""
+    """Read the recorded schema version.
+
+    Args:
+        data: Decoded result dictionary.
+
+    Returns:
+        The recorded version, or None for an unversioned object.
+    """
     return data.get("schema")
 
 
@@ -186,15 +199,21 @@ def _migrate_result(
     to_version: str,
     migrations: dict[str, dict[str, callable]] | None = None,
 ) -> dict[str, Any]:
-    """Migrate result data from one schema version to another.
+    """Run a configured migration for a decoded result.
 
-    Dispatches to the callback registered as
-    ``migrations[from_version][to_version]``. A migration that cannot
-    run fails loudly with :class:`VersionMigrationError` — no callback
-    registered, a callback that raises, a non-object result, or a
-    result that does not declare the target version. It never warns
-    and returns the data unchanged: that would silently relabel an
-    artifact the codec cannot migrate.
+    Args:
+        data: Decoded result dictionary. The callback receives a shallow copy.
+        from_version: Version recorded in the input.
+        to_version: Required version of the migrated result.
+        migrations: Optional callbacks indexed by source and target version.
+
+    Returns:
+        The original object when both versions match, or the object
+        produced by the registered callback.
+
+    Raises:
+        VersionMigrationError: A callback is missing or failed, or the
+            returned object does not declare the required version.
     """
     if from_version == to_version:
         return data
@@ -240,11 +259,13 @@ class ResultCodec:
 
     @staticmethod
     def _require_known_schema(schema_name: str) -> None:
-        """Fail loudly for a schema name the codec does not transport.
+        """Check the codec's transport format name.
 
-        The version map is the authority: a name with no packaged JSON
-        Schema cannot be validated, so the codec refuses it outright
-        instead of stamping an uncheckable version.
+        Args:
+            schema_name: Name to look up in the codec version map.
+
+        Raises:
+            CodecError: The codec cannot transport the requested format.
         """
         if schema_name not in _SCHEMA_VERSIONS:
             raise CodecError(
@@ -260,10 +281,19 @@ class ResultCodec:
         *,
         validate: bool | None = None,
     ) -> dict[str, Any]:
-        """Reject nonfinite values, stamp the version, validate.
+        """Check and prepare the result before producing encoded bytes.
 
-        Shared by :meth:`encode` and :meth:`iter_encode` so both fail
-        identically — and eagerly, before any byte is produced.
+        Args:
+            data: Result dictionary to encode.
+            schema_name: Codec format name.
+            validate: Override the encoder's structural check.
+
+        Returns:
+            The data, with a missing version stamped on a shallow copy.
+
+        Raises:
+            CodecError: The format, numeric values, or structure failed
+                the selected checks.
         """
         self._require_known_schema(schema_name)
         if validate is None:
@@ -287,7 +317,7 @@ class ResultCodec:
             data["schema"] = current_version
 
         if validate:
-            errors = self._validate(data, schema_name)
+            errors = self._validate(data, schema_name, check_finite=False)
             if errors:
                 raise CodecError(f"Validation failed: {'; '.join(errors)}")
         return data
@@ -315,14 +345,15 @@ class ResultCodec:
         prepared = self._prepare_for_encode(data, schema_name, validate=validate)
         try:
             if self.config.canonical_json:
-                return strict_json_dumps(
+                return json.dumps(
                     prepared,
+                    allow_nan=False,
                     ensure_ascii=False,
                     sort_keys=True,
                     separators=(",", ":"),
                 ).encode("utf-8")
             else:
-                return strict_json_dumps(prepared, ensure_ascii=False).encode("utf-8")
+                return json.dumps(prepared, allow_nan=False, ensure_ascii=False).encode("utf-8")
         except ValueError as exc:
             raise CodecError(f"Non-finite numeric value: {exc}") from exc
 
@@ -435,11 +466,6 @@ class ResultCodec:
         if not isinstance(result, dict):
             raise CodecError("Decoded JSON must be an object")
 
-        try:
-            reject_nonfinite_value(result, "result")
-        except ValueError as exc:
-            raise CodecError(f"Non-finite numeric value: {exc}") from exc
-
         # Extract and check schema version.  A found version in the
         # accepted set for this format is kept as-is (no migration, no
         # relabelling): for trust-map that is v1/v2/v3 (W3: C23 — all
@@ -461,20 +487,38 @@ class ResultCodec:
             result = _migrate_result(
                 result, found_version, expected_version, self.config.migrations
             )
+            try:
+                reject_nonfinite_value(result, "result")
+            except ValueError as exc:
+                prefix = "Validation failed: " if validate else ""
+                raise CodecError(f"{prefix}Non-finite numeric value: {exc}") from exc
 
         if validate:
-            errors = self._validate(result, schema_name)
+            errors = self._validate(result, schema_name, check_finite=False)
             if errors:
                 raise CodecError(f"Validation failed: {'; '.join(errors)}")
 
         return result
 
-    def _validate(self, data: dict[str, Any], schema_name: str) -> list[str]:
-        """Validate data against schema."""
-        try:
-            reject_nonfinite_value(data, "result")
-        except ValueError as exc:
-            return [f"Non-finite numeric value: {exc}"]
+    def _validate(
+        self, data: dict[str, Any], schema_name: str, *, check_finite: bool = True
+    ) -> list[str]:
+        """Check a result against a named schema.
+
+        Args:
+            data: Decoded result object.
+            schema_name: Published schema name.
+            check_finite: Inspect numeric values when the caller has yet to
+                check the object with the strict JSON codec.
+
+        Returns:
+            Validation errors, or an empty list when the result passes.
+        """
+        if check_finite:
+            try:
+                reject_nonfinite_value(data, "result")
+            except ValueError as exc:
+                return [f"Non-finite numeric value: {exc}"]
         try:
             return validate(data, schema_name)
         except ValueError as exc:

@@ -446,9 +446,11 @@ assert encoded == codec.encode(report, "forensic-bundle", validate=False)
 assert codec.decode(encoded, "forensic-bundle", validate=False) == report
 ```
 
-Malformed JSON and invalid UTF-8 raise `CodecError` at decode time. For a
-validation registry, the named Python validator and the CLI both check
-nested records against their declared evidence-record versions.
+Malformed JSON and invalid UTF-8 raise `CodecError` at decode time.
+Nonfinite values in decoded JSON or migration callback results raise
+the same error in either schema-validation mode. For a validation
+registry, the named Python validator and CLI both check nested records
+against their declared evidence-record versions.
 
 ## Record local diagnostics and export metrics
 

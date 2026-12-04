@@ -44,6 +44,22 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+The routine reproducibility build now holds one clean source checkout
+at a time. On the same December 4 revision, peak additional filesystem
+use fell from 299.3 MiB to 240.0 MiB. Both checkout strategies produced
+the same wheel and source archive. Two clean builds also agreed at epoch
+zero, and the staged container context included the verified wheel.
+`--keep` and container-context staging retain the source trees needed
+for inspection and archiving.
+[Reproducibility checkpoint](https://github.com/strmt7/TextForensics/commit/5c3c4f85977ca8c46b8186bd431c7931370d950b)
+
+That revision passed 7,815 CPU tests and 8,706 subtests across 24 batches.
+It collected 7,820 items from 254 files and recorded five Windows or
+optional-tool skips. Both installed package formats validated stored
+paired results and rejected incomplete digests and nonfinite values.
+All 19 packaged schemas passed their meta-schema checks.
+[Verified CPU revision](https://github.com/strmt7/TextForensics/commit/5c3c4f85977ca8c46b8186bd431c7931370d950b)
+
 The packaged `paired-probe-diagnostic` v1 schema accepts exact, sampled,
 and unavailable results from the Python and CLI paths. It checks that
 both run-file digests appear together when present and that unavailable
@@ -66,6 +82,22 @@ designs reproduced byte for byte on CPython 3.12 and 3.15. Use the
 licensed cohort audit to choose source-group sizes and sensitivity
 targets for qualification.
 [Source-count sensitivity study](RESEARCH.md#varying-the-number-of-independent-sources)
+
+### Artifact codec
+
+`ResultCodec.decode` now checks version migration callback output for
+nonfinite values in both schema-validation modes. The ordinary encode
+and decode paths reuse the earlier numeric checks, including eager
+checks for chunked writes. A deterministic comparison preserved bytes,
+decoded values, and chunked reads across 120 synthetic UTF-8 artifacts.
+The removed duplicate decode check retired one mutation proof. The
+CPython 3.12.14 comparison used seven alternating rounds of 100 bundle encode and
+decode pairs. Median CPU time with schema validation fell from 0.19401
+to 0.12690 seconds. Without schema validation, it fell from 0.11129 to
+0.07711 seconds with the same bundle.
+[Codec source](../src/textforensics/result_codec.py) · [Python JSON encoder options](https://docs.python.org/3.15/library/json.html#json.dumps)
+
+### Earlier paired probe checks
 
 The saved-run paired comparison checks the frozen corpus and run
 identities, joins native scores by item ID, and reports eligibility

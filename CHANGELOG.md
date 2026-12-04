@@ -22,7 +22,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - `drift corpus-audit` summarizes source-group coverage, group sizes,
   and slice overlap from a frozen manifest.
 - `drift paired-compare` joins saved probe scores by item ID and reports
-  source-group paired diagnostics for selected slices.
+  source-group paired diagnostics for selected slices. The packaged
+  `paired-probe-diagnostic` schema validates saved reports.
 
 - Local reports and cases accept an evidence registry, declared conditions,
   an assessment time and files for split and artifact checks. Replaying a
@@ -69,15 +70,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   under a file lock, and a failed probe-run manifest save rolls the
   registry back, so a failed save never leaves a demotion/clearing
   whose cited run does not exist.
-- result-codec migration dispatch and bounded streaming: configured
-  `CodecConfig.migrations` callbacks are actually invoked, a
-  migration that cannot run fails loudly, `iter_encode` /
-  `stream_encode` stream in bounded chunks without materializing the
-  serialized byte string, and the schema-version map matches the
-  generic validator (unversioned enterprise-policy is transported
-  without a stamped version; drift-report, calibration,
-  threshold-selection, and bundle-manifest have no packaged schema
-  and are refused, not advertised).
+- `ResultCodec` applies configured migration callbacks and raises an
+  error when a migration fails. `iter_encode` and `stream_encode` emit
+  bounded chunks. The codec's transport formats each have a packaged
+  schema and share the generic validator.
 - repository-wide audit of `5ea804c3bcfeaa333ae7d346ee6400ea434e5fdb`,
   privacy-minimized evidence and review inventory, an ordered
   [unpublished release-readiness plan](docs/RELEASE_READINESS_PLAN.md), and a
@@ -117,6 +113,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   reports 0 findings.
 
 ### Changed
+
+- The routine reproducibility check releases each temporary source
+  checkout after its build, reducing peak scratch space use.
 
 - Dataset split proofs use compact digests and store links only for declared
   source identifiers.
@@ -178,6 +177,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   pip-audit run; the pinned audit now reports 0 findings.
 
 ### Fixed
+
+- `ResultCodec` rejects nonfinite values introduced by migration
+  callbacks in both schema-validation modes.
 
 - Editing a dictionary returned by `ForensicBundle.to_dict()` leaves the
   original report and other exports intact.

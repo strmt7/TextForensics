@@ -100,6 +100,23 @@ class TestResultCodec:
         with pytest.raises(VersionMigrationError):
             codec.decode(encoded, "forensic-bundle")
 
+    @pytest.mark.parametrize("validate", [True, False])
+    def test_decode_rejects_nonfinite_migration_output(self, validate):
+        legacy_version = "textforensics.forensic-bundle/v1"
+        current_version = MINIMAL_BUNDLE["schema"]
+
+        def migrate(data):
+            return {
+                **data,
+                "schema": current_version,
+                "consensus": {"ai_probability": float("nan")},
+            }
+
+        codec = ResultCodec(CodecConfig(migrations={legacy_version: {current_version: migrate}}))
+        encoded = json.dumps({"schema": legacy_version})
+        with pytest.raises(CodecError, match=r"Non-finite numeric value.*ai_probability"):
+            codec.decode(encoded, "forensic-bundle", validate=validate)
+
     def test_canonical_json_deterministic(self):
         """Canonical JSON should be deterministic."""
         data = dict(MINIMAL_BUNDLE)
