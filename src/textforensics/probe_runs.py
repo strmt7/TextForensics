@@ -529,11 +529,30 @@ def _slice_metrics(
     now: datetime,
     score_direction: str = "unknown",
 ) -> dict[str, Any]:
-    """The §7.6 metrics for one slice (or the overall population)."""
+    """Compute the official per-slice or overall probe measurements.
+
+    Args:
+        item_ids: Probe IDs in the selected slice or overall population.
+        current: Observations indexed by probe ID in this run.
+        baseline: Observations indexed by probe ID in the reference run.
+        previous: Observations indexed by probe ID in the preceding run.
+        labels: Human, AI, or unknown holdback labels by probe ID.
+        primitives: Implementations of the shared statistical functions.
+        is_human_slice: Whether to measure the human false-positive rate.
+        is_attacked_slice: Whether to report detection at a target false-positive rate.
+        human_scores_all: Human reference scores shared across slices.
+        human_labels_all: Labels in the same order as the human reference scores.
+        calibration_created_at: Optional creation timestamp by calibration ID.
+        now: Instant used to assess calibration age.
+        score_direction: Native score orientation for threshold-based metrics.
+
+    Returns:
+        Coverage, score shift, verdict flips, calibration, error rates, and
+        abstention measurements. Score shift uses the same probe IDs on both sides.
+    """
     present = [item for item in item_ids if item in current]
     n = len(present)
     scores = [_score(current[item]) for item in present]
-    scores = [s for s in scores if s is not None]
     verdicts = [_verdict(current[item]) for item in present]
     # Items with label None (mixed-origin: no binary label exists) are
     # scored and counted, but excluded from every label-dependent
@@ -555,35 +574,27 @@ def _slice_metrics(
         "reason": "no baseline run to compare against",
     }
     if baseline is not None:
-        baseline_scores = [
-            s for item in present if item in baseline and (s := _score(baseline[item])) is not None
-        ]
-        # The comparison denominator is the matched (paired) score
-        # count — items present in both runs with a score — not the
-        # total current n (S07). The tier engine gates on it.
-        score_shift["n_paired"] = len(baseline_scores)
-        if scores and baseline_scores:
-            ks = primitives.ks_statistic(baseline_scores, scores)
-            ks_p = primitives.ks_pvalue(ks, len(baseline_scores), len(scores))
-            psi_value = primitives.psi(baseline_scores, scores)
-            # Status is preliminary here (no Holm-adjusted p yet); the
-            # caller recomputes it after the Holm fill.
-            status, reason = _score_shift_status(
-                {
-                    "psi": _round(psi_value),
-                    "ks_statistic": _round(ks),
-                    "ks_pvalue_holm_adjusted": None,
-                }
+        baseline_scores: list[float] = []
+        paired_current_scores: list[float] = []
+        for item, score in zip(present, scores, strict=True):
+            if item not in baseline:
+                continue
+            baseline_score = _score(baseline[item])
+            if score is not None and baseline_score is not None:
+                baseline_scores.append(baseline_score)
+                paired_current_scores.append(score)
+
+        n_paired = len(baseline_scores)
+        score_shift["n_paired"] = n_paired
+        if n_paired:
+            ks = primitives.ks_statistic(baseline_scores, paired_current_scores)
+            score_shift.update(
+                ks_statistic=_round(ks),
+                ks_pvalue=_round(primitives.ks_pvalue(ks, n_paired, n_paired)),
+                psi=_round(primitives.psi(baseline_scores, paired_current_scores)),
             )
-            score_shift = {
-                "ks_statistic": _round(ks),
-                "ks_pvalue": _round(ks_p),
-                "ks_pvalue_holm_adjusted": None,  # Filled in by the caller (family = slices).
-                "psi": _round(psi_value),
-                "n_paired": len(baseline_scores),
-                "status": status,
-                "reason": reason,
-            }
+            # The caller recomputes this status after the Holm family adjustment.
+            score_shift["status"], score_shift["reason"] = _score_shift_status(score_shift)
         else:
             score_shift["reason"] = "no paired scores against the baseline run"
 
@@ -972,7 +983,8 @@ def compute_run_metrics(
 
     Returns:
         JSON-compatible per-slice and overall measurements with coverage.
-        Probability metrics use the detector's calibrated values.
+        Score shift uses items with native scores in both runs. Probability
+        metrics use the detector's calibrated values.
 
     Raises:
         ProbeRunError: Required identities or score contracts are invalid.

@@ -237,6 +237,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Saved probe run score-shift metrics compare the same scored probe IDs.
+  The reported pair count and the alert floor now use the measured cohort.
 - Drift reports retain finite means, medians, and pooled spread on wide
   native score scales. Unrepresentable paired changes produce an explicit
   finding while independently measured drift remains visible.

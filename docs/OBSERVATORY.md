@@ -267,9 +267,15 @@ its manifest to a separate file.
 
 ## Read the measurements and alerts
 
+A probe contributes to score shift only when both the reference and the
+current observation have a native score for its ID. `score_shift.n_paired`
+counts those IDs. With a baseline and zero scored pairs, score shift is
+unavailable. The run's coverage and abstention counts still describe all
+recorded observations.
+
 | Measurement | What qualifies it |
 | --- | --- |
-| Score shift | Kolmogorov–Smirnov (KS) and population stability index (PSI) compare matched scores. A shift alert needs at least 50 paired scores. |
+| Score shift | Kolmogorov–Smirnov (KS) and population stability index (PSI) use the same probe IDs with scores in both runs. A shift alert needs at least 50 scored pairs. |
 | Verdict flips | Wilson intervals and transitions report paired verdicts. The human-to-AI escalation uses paired human-labeled items on human slices. |
 | Calibration drift | Expected calibration error (ECE), Brier score, and calibration changes use the detector's calibrated probabilities when present. |
 | Human false-positive rate | AI-like verdicts on human-labeled observations count as false positives. The demotion rule requires at least 100 human observations in the slice. |

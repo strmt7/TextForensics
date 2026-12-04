@@ -458,6 +458,52 @@ def test_compute_run_metrics_no_drift_vs_baseline(stub_primitives):
     assert metrics["holm"]["adjusted_pvalues"]["human-native"] == 1.0
 
 
+@pytest.mark.parametrize("paired_count", [0, 1, 49])
+def test_score_shift_measures_only_items_scored_in_both_runs(paired_count):
+    records, labels, slices = _make_records(
+        seed=15, human_native=paired_count + 4, human_short=0, ai_current=0, ai_paraphrased=0
+    )
+    paired = [dict(record, score=0.5) for record in records[:paired_count]]
+    baseline_only, current_only, baseline_score_only, current_score_only = records[paired_count:]
+    baseline = [
+        *paired,
+        dict(baseline_only, score=0.95),
+        dict(baseline_score_only, score=1.0),
+        dict(current_score_only, score=None),
+    ]
+    current = [
+        *paired,
+        dict(current_only, score=0.1),
+        dict(baseline_score_only, score=None),
+        dict(current_score_only, score=0.0),
+    ]
+    result = compute_run_metrics(**_metrics_kwargs(current, labels, slices, baseline=baseline))
+    for result_part in (result["slices"]["human-native"], result["overall"]):
+        shift = result_part["score_shift"]
+        assert shift["n_paired"] == paired_count
+        assert shift["status"] == ("stable" if paired_count else "unavailable")
+        assert shift["ks_statistic"] == shift["psi"] == (0.0 if paired_count else None)
+    assert result["overall"]["n"] == paired_count + 3
+
+
+@pytest.mark.parametrize("paired_count", [49, 50])
+def test_score_shift_alert_floor_uses_the_measured_cohort(paired_count):
+    records, labels, slices = _make_records(
+        seed=16, human_native=paired_count + 2, human_short=0, ai_current=0, ai_paraphrased=0
+    )
+    paired, last_two = records[:paired_count], records[paired_count:]
+    baseline = [dict(record, score=1.0) for record in (*paired, *last_two)]
+    current = [dict(record, score=0.0) for record in paired]
+    current.extend(dict(record, score=None) for record in last_two)
+    metrics = compute_run_metrics(**_metrics_kwargs(current, labels, slices, baseline=baseline))
+    shift = metrics["slices"]["human-native"]["score_shift"]
+    assert shift["ks_statistic"] == 1.0
+    assert shift["status"] == "breach"
+    alerts = evaluate_tiers(metrics=metrics, detector_version="0.1.0")["alerts"]
+    assert any(alert["rule"] == "drift_statistic" for alert in alerts) == (paired_count == 50)
+    assert shift["n_paired"] == paired_count
+
+
 def test_compute_run_metrics_drift_injection_shows_psi_breach(stub_primitives):
     baseline, labels, slices = _make_records(seed=3)
     current, _, _ = _make_records(seed=3, shift_paraphrased=0.25)
