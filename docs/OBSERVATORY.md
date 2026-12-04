@@ -108,8 +108,10 @@ textforensics drift corpus-check \
 ```
 
 Use the fingerprint to confirm that the next command uses the intended
-cohort. Dataset permissions and source lineage still need the corpus
-record. `corpus-audit` reports lineage coverage from manifest metadata.
+cohort. Exit status `0` confirms the three inputs agree. Status `3`
+reports an unreadable or inconsistent input on standard error. Dataset
+permissions and source lineage still need the corpus record.
+`corpus-audit` reports lineage coverage from manifest metadata.
 
 `drift run` verifies the three files together. It checks the digest again
 on the exact text-file bytes it loads for scoring and on the holdback bytes

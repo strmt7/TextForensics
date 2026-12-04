@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `drift corpus-check` verifies a frozen probe manifest, text file, and
+  holdback labels before scoring. It reports the verified corpus
+  fingerprint without opening a detector or writing a run.
 - `provenance report` combines saved Git and DOCX revision exports in a
   portable document. Named `process-provenance` validation checks the
   embedded exports and their deterministic JSON digests.

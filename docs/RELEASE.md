@@ -36,6 +36,8 @@ and [remaining work plan](REMAINING_WORK_PLAN.md).
 - [ ] No benchmark number was copied from external work and presented as TextForensics performance.
 - [ ] Any performance claim points to a reproducible run artifact.
 - [ ] Threshold/calibration data are separate from final evaluation data.
+- [ ] For an observatory claim, the installed corpus preflight passed and
+  its fingerprint matches the archived run. [Corpus preflight](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
 - [ ] Human false-positive rate is visible at the claimed operating point. (Currently blocked: worst-slice human FPR is unknown — see `docs/evidence/report-card.md`; see AGENTS.md rule 10.)
 - [ ] Relevant domain/language/length/revision limitations are adjacent to the claim.
 - [ ] Any top-level probability has an explicit calibration artifact for the exact detector/ensemble version.

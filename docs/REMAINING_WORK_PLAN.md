@@ -1,7 +1,7 @@
 # Remaining Work Plan — TextForensics
 
-**Status:** `DRAFT-FOR-GREG` — written 2026-11-17, main `3fff202`, after the CI-FIX-3 wave.
-**Purpose:** the exhaustively detailed plan for everything that is still unfinished, still open, or still a decision for Greg — and the exact steps to implement each item. Nothing in this plan authorizes a release, a tag, or a publication. **Greg alone decides the release.**
+Updated December 4, 2026. This plan tracks remaining implementation,
+qualification, and decisions. Greg owns the release decision.
 
 **How to read this plan.** Start with the cloud continuation and the current CPU handoff. §1 records the November verification snapshot. §2 describes development and verification. §3 preserves the original work items and their evidence, with completion updates in the cloud continuation. §4 lists decisions reserved for Greg. §5 describes the owner-authorized release path. §6 lists verification gates. §7 records lessons from earlier work. §8 contains the historical evidence.
 
@@ -17,9 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint records local Git and DOCX revision evidence,
-portable process reports, case verification diagnostics, decision
-ledger persistence, and MCP capability results. The [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
+The current checkpoint adds an installed corpus preflight and unifies
+the built-in detector identity used for output and calibration. The
+[CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
 1. Select the candidate source revision on `main`. On that exact revision,

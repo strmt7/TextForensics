@@ -88,7 +88,7 @@ verifier executes in subprocesses outside this measurement.
 | Input conditions | Extraction version 2 guards lexical cues with Unicode word boundaries. Replay loads the archived condition fields and extraction version. The next fixtures cover Unicode sentence segmentation and jointly applicable language, length, genre and editing conditions. [Condition extraction](../src/textforensics/conditions.py) |
 | Cases and replay | `canonical-lf/v1` aligns analysis input across transports. JSON and ZIP share detector resolution and evidence replay. V3 Trust Maps bind their registry, assessed detector, false-positive ceiling and optional normalized probe summary. The replay result identifies which observations and states were compared. [Case replay](OPERATIONS.md#case-replay) |
 | Browser and transports | The browser app owns local session and history memory. A multi-instance deployment needs explicit state ownership. Keep report assembly and observation reuse in the core. Exercise the same fixture through CLI, HTTP, MCP and streaming, then measure compatibility and latency. [Browser workspace](INSTALLATION.md#using-the-browser-workspace) |
-| Drift and availability | Keep per-detector paired coverage visible. Use a short scheduled probe path for routine checks and retain full longitudinal data for qualification. Measure runtime and comparability under the installed wheel and container. [Observatory](OBSERVATORY.md) |
+| Drift and availability | Verify the three frozen inputs before scoring. The preflight, preview, and saved run identify the cohort by its fingerprint. Keep paired coverage visible, use scheduled subsets for routine checks, and retain full longitudinal data for qualification. [Observatory preflight](OBSERVATORY.md#prepare-a-frozen-probe-corpus) |
 | Release engineering | Keep installed artifact checks, proof revalidation and independent builds together. Evaluate the current handoff on the exact candidate before the owner makes a publication decision. [Quality gates](QUALITY_GATES.md) · [Release procedure](RELEASE.md) |
 
 During further refactoring, extract pieces of the large CLI dispatch and
@@ -154,8 +154,12 @@ The **TFDP/2 (TextForensics Detector Protocol v2)** defines a strict contract be
 - `Detector` (Protocol) — requires `detector_id`, `detector_version`, `detector_family`, and `detect(text) -> DetectorPrediction`.
 - `DetectorRegistry` — discovered builtins + plugins via `textforensics.detectors` entry point group.
 
-**Built-in detector:**
-- `BuiltinHeuristicDetector` (`textforensics/builtin-heuristic`, family: `stylometric-heuristic`) — zero-dependency stylometric/structural baseline. Uses the internal `analyze_text` engine. Minimum 80 words, English only. Reliability is an uncalibrated diagnostic.
+`BuiltinHeuristicDetector` is a local stylometric baseline. The adapter,
+drift command, and calibration binding share the engine's detector
+identity. The adapter declares English and an 80-word minimum for
+applicability. The engine can still produce native diagnostics for
+shorter inputs and the report assesses evidence coverage in the Trust
+Map. Diagnostic reliability is uncalibrated.
 
 **Validation chain on every prediction:**
 1. Schema version check

@@ -93,7 +93,7 @@ A top-level probability requires a separately validated ensemble calibration for
 ### Forensic reports
 
 `textforensics report` records:
-- SHA-256 of the analyzed text;
+- canonical input SHA-256;
 - detector observations and failures;
 - plugin health;
 - method-family-aware consensus;
@@ -105,8 +105,10 @@ A top-level probability requires a separately validated ensemble calibration for
 Raw submitted text is not included in the report.
 
 New reports compute the content SHA-256 from UTF-8 text after converting
-CRLF and CR line endings to LF. An HTML export from a saved bundle
-preserves the bundle's recorded digest.
+CRLF and CR line endings to LF. Select `--analysis-profile canonical-lf/v1`
+when you also want the detector to score that canonical representation.
+An HTML export from a saved bundle preserves the bundle's recorded digest.
+[Analysis profiles](docs/OPERATIONS.md#portable-analysis-input)
 
 ### Sealed case files
 
@@ -174,6 +176,10 @@ textforensics verify-ledger
 The ledger is tamper-evident and refuses to append to an already-invalid chain.
 
 A local hash ledger is **not** an independent trusted timestamp.
+
+For saved drafts, the provenance commands can export committed Git file
+history and tracked revisions retained inside a DOCX. Combine the two
+exports into one portable process report. [Provenance commands](docs/OPERATIONS.md#assembling-a-portable-process-provenance-report)
 
 ### Split-aware calibration diagnostics
 

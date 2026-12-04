@@ -44,6 +44,47 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Frozen corpus preflight and built-in detector identity
+
+Implementation `e5fc7b6` adds `drift corpus-check` to the installed CLI.
+It uses the same three-file verifier as `drift run`, prints the corpus
+fingerprint, and opens no detector or history. The detector adapter and
+the default drift command use the same built-in identity as engine
+calibration. The comparison preserves native verdicts, score semantics,
+and the detector version.
+[Corpus verification](OBSERVATORY.md#prepare-a-frozen-probe-corpus) · [Implementation](https://github.com/strmt7/TextForensics/commit/e5fc7b6d7830074076c95ef81b9ca2b8dd3d76dd)
+
+Clean wheel installs passed on Python 3.11–3.15 and the source archive
+passed on 3.15. Each install verified a 400-record synthetic corpus,
+rejected text and label changes, and left the three checked files intact.
+The Python 3.15 wheel also verified a grouped v2 manifest and rejected
+a changed source assignment under the original fingerprint.
+On each interpreter, 30 built-in observations matched the preceding
+wheel after excluding elapsed runtime. The wheel and source archive
+reproduced at epochs 1704067200 and zero. All 27 packaged schemas
+matched the preceding wheel. The 213 moved detector and CLI mutation
+proofs were checked at their corresponding source sites.
+The source census compiled 420 tracked Python files with syntax warnings
+treated as errors. Argument descriptions match the signatures of the 70
+parameterized public functions and their export aliases.
+
+The exact hash-pinned Core run on CPython 3.12.14 passed 8,236 tests
+and 8,868 subtests with seven expected skips. Combined coverage reached
+87.89%, above the 75% gate. The golden case matched its fixture.
+
+A scored dry preview and a saved full run on the installed 3.12 wheel
+matched the synthetic preflight fingerprint. They produced the same 400
+score records and coverage metrics. All 400 short synthetic inputs
+abstained, so the full run remained ineligible as a baseline.
+
+The software preflight needs the three frozen files on the approved
+corpus host for operational qualification. Record its fingerprint,
+compare the dry preview with the planned cohort, and retain the same
+fingerprint in the saved full run. Human false-positive targets still
+need a separately registered holdout with evidence for the intended
+human populations and operating point.
+[Remaining release gates](REMAINING_WORK_PLAN.md#december-4-cpu-status-and-release-gates) · [Population evidence](RESEARCH.md#fairness--false-positive-references)
+
 ### Portable provenance architecture and Core workflow checkpoint
 
 At implementation commit `b7478f01270e3e071998944fe25bc7d9513219a2`, portable report
@@ -93,13 +134,11 @@ tests in the same pinned environment. The regenerated report card
 matched the checked-in bytes. Ruff, packaged schema validation, and
 the source import audit passed.
 
-At the preceding hosted revision `b7f6e13`, Mutation Testing, Container,
-Reproducibility, Semver, wheel installation and all four macOS and
-Windows smoke cells passed. Core Python 3.11–3.13 reported pre-commit
-and coverage-upload failures. The 3.14 and 3.15 Core jobs and the
-Linux smoke cells were queued. Build Provenance passed and the
-separate release-signature check failed. Fuzz Testing was in progress.
-[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47413916387) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47413916377) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47413916344)
+At published revision `477b0f4`, the wheel, claims, pinned install,
+API, MCP, six OS smoke checks, Mutation Testing, Container, and
+Reproducibility passed. Hosted Core Python 3.11–3.15 stopped at the
+configured pre-commit gate. All five coverage uploads were skipped.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47417196330) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47417196361) · [Hosted reproducibility workflow](https://github.com/strmt7/TextForensics/actions/runs/47417196430)
 
 The local Core recipe uses an activated clean virtual environment.
 Keep the package index available for tests that create their own
