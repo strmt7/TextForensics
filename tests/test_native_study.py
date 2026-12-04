@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +16,7 @@ from textforensics.native_study import (
     NATIVE_STUDY_FAMILY_SCHEMA,
     NATIVE_STUDY_VERIFICATION_SCHEMA,
     NativeStudySliceInputs,
+    load_registered_native_study_plan,
     prepare_native_study_family,
     verify_native_study_family,
 )
@@ -62,6 +64,97 @@ def _family(*slices):
             for entry in slices
         ],
     }
+
+
+def test_load_registered_plan_checks_original_bytes_and_slice_before_using_plan(
+    tmp_path, monkeypatch
+):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", fpr=0.95)
+    family = _family(first, second)
+    registration = _write(tmp_path / "family.json", family)
+    expected = json.loads(first.study_plan.read_bytes())
+    read_bytes = Path.read_bytes
+    reads = []
+
+    def track_read(path):
+        reads.append(path)
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", track_read)
+    assert load_registered_native_study_plan(registration, "first", first.study_plan) == expected
+    assert reads == [registration, first.study_plan]
+
+    with pytest.raises(ValueError, match="Slice 'unknown' is absent"):
+        load_registered_native_study_plan(registration, "unknown", tmp_path / "missing.json")
+    with pytest.raises(ValueError, match="the plan file could not be read"):
+        load_registered_native_study_plan(registration, "first", tmp_path / "missing.json")
+    with pytest.raises(ValueError, match="plan file digest differs"):
+        load_registered_native_study_plan(registration, "second", first.study_plan)
+
+    first.study_plan.write_text("null\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="plan file digest differs"):
+        load_registered_native_study_plan(registration, "first", first.study_plan)
+    family["slices"][0]["study_plan_sha256"] = _digest(first.study_plan)
+    _write(registration, family)
+    with pytest.raises(ValueError, match="valid v1 study plan"):
+        load_registered_native_study_plan(registration, "first", first.study_plan)
+
+
+def test_load_registered_plan_compares_family_size_and_alpha(tmp_path):
+    entry = _slice(tmp_path, "reference", alpha=0.04, family_slices=2)
+    registration = _write(tmp_path / "family.json", _family(entry))
+
+    with pytest.raises(ValueError, match=r"study_plan\.alpha, study_plan\.family_slices"):
+        load_registered_native_study_plan(registration, entry.slice_id, entry.study_plan)
+
+
+@pytest.mark.parametrize("command", ["benchmark-native", "assess-native"])
+def test_native_cli_reuses_registration_for_measurement_and_assessment(tmp_path, command):
+    development, evaluation = paths = _holdout(tmp_path)
+    benchmark = _measure(paths)
+    measured = _write(tmp_path / "pairs.json", benchmark)
+    plan = _write(tmp_path / "plan.json", _study_plan(benchmark, observations="reproduced"))
+    entry = NativeStudySliceInputs("reference", plan, tmp_path / "assessment.json", measured, paths)
+    registration = _write(tmp_path / "family.json", _family(entry))
+    family_bytes = registration.read_bytes()
+    cli = [sys.executable, "-m", "textforensics.cli", command]
+    if command == "benchmark-native":
+        cli.extend((str(evaluation), "--development-dataset", str(development)))
+        expected = 0
+    else:
+        cli.extend((str(measured), "--native-split", str(development), str(evaluation)))
+        expected = 2
+    select = ["--registered-slice", str(registration), "reference"]
+    planned_args = [*cli, "--study-plan", str(plan)]
+
+    missing_plan = subprocess.run([*cli, *select], capture_output=True, check=False)
+    assert missing_plan.returncode == 2
+    assert b"--registered-slice requires --study-plan" in missing_plan.stderr
+
+    baseline = subprocess.run(planned_args, capture_output=True, check=False)
+    checked = subprocess.run([*planned_args, *select], capture_output=True, check=False)
+    assert checked.returncode == baseline.returncode == expected, checked.stderr.decode()
+    assert checked.stdout == baseline.stdout
+
+    unsafe_destination = subprocess.run(
+        [*planned_args, *select, "-o", str(registration)], capture_output=True, check=False
+    )
+    assert unsafe_destination.returncode == 3
+    assert b"output path distinct" in unsafe_destination.stderr
+    assert registration.read_bytes() == family_bytes
+
+    output = tmp_path / "existing-output.json"
+    output.write_bytes(baseline.stdout)
+    plan.write_bytes(plan.read_bytes() + b"\n")
+    for path in (development, evaluation, measured):
+        path.unlink()
+    altered_plan = subprocess.run(
+        [*planned_args, *select, "-o", str(output)], capture_output=True, check=False
+    )
+    assert altered_plan.returncode == 3
+    assert b"plan file digest differs" in altered_plan.stderr
+    assert output.read_bytes() == baseline.stdout
 
 
 def test_prepare_family_reads_only_plans_and_records_their_exact_bytes(tmp_path):

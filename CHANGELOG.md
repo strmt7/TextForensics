@@ -44,6 +44,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   and records exact file digests in a registration ready to archive.
 - `benchmark-native --study-plan` applies the planned input profile and
   pairing field and checks detector and split identities before scoring.
+- `benchmark-native` and `assess-native` accept `--registered-slice` to
+  check the exact study plan against the family registration before use.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 

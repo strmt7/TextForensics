@@ -632,6 +632,21 @@ def _keygen_cli(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _add_native_study_options(parser: argparse.ArgumentParser) -> None:
+    """Add the plan and optional family registration selectors.
+
+    Args:
+        parser: Native benchmark or assessment command parser.
+    """
+    parser.add_argument("--study-plan", help="Predeclared v1 study plan JSON.")
+    parser.add_argument(
+        "--registered-slice",
+        nargs=2,
+        metavar=("FAMILY", "ID"),
+        help="Check the plan file against this family registration and slice ID.",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser and register its commands.
 
@@ -811,10 +826,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Compare one human and one AI endpoint for each value of this source field.",
     )
     native.add_argument("--analysis-profile", choices=(CANONICAL_LF,))
-    native.add_argument(
-        "--study-plan",
-        help="Use a v1 study plan with the original development and evaluation files.",
-    )
+    _add_native_study_options(native)
     native.add_argument("--output", "-o")
 
     native_assessment = sub.add_parser(
@@ -825,9 +837,7 @@ def build_parser() -> argparse.ArgumentParser:
     native_assessment.add_argument(
         "--native-split", nargs=2, required=True, metavar=("DEV", "EVAL")
     )
-    native_assessment.add_argument(
-        "--study-plan", help="Predeclared v1 study plan JSON. Use without manual policy options."
-    )
+    _add_native_study_options(native_assessment)
     manual = native_assessment.add_argument_group("manual policy (without --study-plan)")
     manual.add_argument("--human-fpr-ceiling", type=float, help="Required human FPR ceiling.")
     manual.add_argument("--minimum-ai-recall", type=float, help="Required AI recall floor.")
@@ -2558,6 +2568,38 @@ def _policy_for_cli(args: argparse.Namespace, settings: Settings) -> ExecutionPo
     return policy.resolve_against(available)
 
 
+def _load_native_study_plan(
+    path: str | None, registered_slice: list[str] | None
+) -> dict[str, Any] | None:
+    """Load a CLI study plan and check its optional family registration.
+
+    Args:
+        path: Plan file path supplied to the command.
+        registered_slice: Optional registration path and exact slice ID.
+
+    Returns:
+        Decoded plan or ``None`` for manual settings.
+
+    Raises:
+        argparse.ArgumentError: A registration selector requires a plan file.
+        ValueError: The plan or registered slice cannot be used.
+        OSError: An input path could not be read.
+    """
+    if registered_slice is not None:
+        if path is None:
+            raise argparse.ArgumentError(None, "--registered-slice requires --study-plan.")
+        from .native_study import load_registered_native_study_plan
+
+        family, slice_id = registered_slice
+        return load_registered_native_study_plan(family, slice_id, path)
+    if path is None:
+        return None
+    plan = bounded_json_loads(Path(path).read_bytes())
+    if not isinstance(plan, dict):
+        raise ValueError("The study plan must be a JSON object.")
+    return plan
+
+
 def _run_assess_native(args: argparse.Namespace) -> int:
     """Produce a native assessment from a study plan or manual settings.
 
@@ -2592,7 +2634,7 @@ def _run_assess_native(args: argparse.Namespace) -> int:
         }.items()
         if value is not None
     }
-    if args.study_plan is not None:
+    if args.study_plan is not None or args.registered_slice is not None:
         if provided:
             raise argparse.ArgumentError(
                 None, "--study-plan cannot be combined with manual policy options."
@@ -2602,18 +2644,19 @@ def _run_assess_native(args: argparse.Namespace) -> int:
         if missing:
             raise argparse.ArgumentError(None, "assess-native requires " + ", ".join(missing))
 
+    registration = args.registered_slice[0] if args.registered_slice else None
     if args.output is not None and Path(args.output).resolve() in {
         Path(path).resolve()
-        for path in (args.benchmark, *args.native_split, args.study_plan)
+        for path in (args.benchmark, *args.native_split, args.study_plan, registration)
         if path is not None
     }:
         raise ValueError("Choose an assessment output path distinct from its input files.")
+    plan = _load_native_study_plan(args.study_plan, args.registered_slice)
     benchmark = bounded_json_loads(Path(args.benchmark).read_bytes())
     split = (args.native_split[0], args.native_split[1])
-    if args.study_plan is None:
+    if plan is None:
         result = assess_native_operating_point(benchmark, split, **provided)
     else:
-        plan = bounded_json_loads(Path(args.study_plan).read_bytes())
         result = assess_native_operating_point_from_plan(benchmark, split, plan)
     _write_json(args.output, result)
     return EXIT_OK if result["outcome"] == "passed" else EXIT_INCOMPLETE
@@ -2693,14 +2736,16 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(args.output, artifact)
 
     elif args.command == "benchmark-native":
+        registration = args.registered_slice[0] if args.registered_slice else None
         _check_output_path(
-            args.output, args.dataset, args.development_dataset, args.study_plan, label="benchmark"
+            args.output,
+            args.dataset,
+            args.development_dataset,
+            args.study_plan,
+            registration,
+            label="benchmark",
         )
-        plan = None
-        if args.study_plan is not None:
-            plan = bounded_json_loads(Path(args.study_plan).read_bytes())
-            if not isinstance(plan, dict):
-                raise ValueError("The study plan must be a JSON object.")
+        plan = _load_native_study_plan(args.study_plan, args.registered_slice)
         result = benchmark_native_jsonl(
             args.dataset,
             analysis_profile=args.analysis_profile,

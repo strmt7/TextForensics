@@ -217,7 +217,11 @@ assessment reproduced and matched any supplied plan.
 Use `prepare_native_study_family` from `textforensics.native_study` with
 an iterable of `(slice_id, plan_path)` pairs to build a registration.
 Save the returned object as JSON alongside the exact plans and the dated
-study record. For replay, create a `NativeStudySliceInputs` from the same
+study record. Call `load_registered_native_study_plan(registration, slice_id, plan_path)`
+from the same module to check the plan file against that registration
+before measurement or assessment. Pass the decoded result to
+`benchmark_native_jsonl` or `assess_native_operating_point_from_plan`.
+For replay, create a `NativeStudySliceInputs` from the same
 module with `slice_id`, `study_plan`, `assessment`, `benchmark`, and the
 original `(development, evaluation)` paths as `native_split`. Pass the
 registration file and an iterable of these inputs to

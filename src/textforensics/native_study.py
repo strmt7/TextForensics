@@ -189,6 +189,46 @@ def _match_study_plan(
     return plan
 
 
+def load_registered_native_study_plan(
+    registration: str | Path, slice_id: str, study_plan: str | Path
+) -> dict[str, Any]:
+    """Load the plan file registered for one slice before measurement or assessment.
+
+    Args:
+        registration: Frozen native study family registration JSON path.
+        slice_id: Exact slice ID from the registration.
+        study_plan: Original v1 study plan JSON path for that slice.
+
+    Returns:
+        The plan decoded from the same bytes whose digest matched the registration.
+
+    Raises:
+        ValueError: The registration, slice ID, plan file, or family policy
+            cannot be verified.
+        OSError: The registration file could not be read.
+    """
+    family = strict_json_loads(Path(registration).read_bytes())
+    registered = _registered_slices(family)
+    if slice_id not in registered:
+        raise ValueError(f"Slice {slice_id!r} is absent from the study family registration.")
+    record: dict[str, Any] = {"expected_study_plan_sha256": registered[slice_id]}
+    plan = _match_study_plan(
+        study_plan, record, alpha=family["alpha"], family_slices=len(registered)
+    )
+    if plan is not None:
+        return plan
+
+    messages = {
+        "unreadable_study_plan": "the plan file could not be read",
+        "study_plan_digest_mismatch": "the plan file digest differs from the registration",
+        "invalid_study_plan": "the plan file must contain a valid v1 study plan",
+        "study_plan_policy_mismatch": "the plan policy differs from the registration in "
+        + ", ".join(record.get("different_fields", ())),
+    }
+    reason = messages[record["status"]]
+    raise ValueError(f"Registered slice {slice_id!r} could not be verified because {reason}.")
+
+
 def _replay_slice(
     inputs: NativeStudySliceInputs, plan: dict[str, Any], record: dict[str, Any]
 ) -> None:

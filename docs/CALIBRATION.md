@@ -533,6 +533,23 @@ for each plan. An invalid or unreadable plan exits with code 3 before
 the output is written. Archive `family.json` and the referenced plans with
 the dated study record.
 
+When measuring or assessing one registered slice, add
+`--registered-slice family.json articles` alongside its `--study-plan`.
+The command checks the slice ID, exact plan digest, family size, and
+shared error allowance before opening the benchmark or split files.
+For example, measure and assess the articles slice with the registration.
+
+```bash
+textforensics benchmark-native articles-eval.jsonl --development-dataset articles-dev.jsonl \
+  --study-plan articles-plan.json --registered-slice family.json articles -o articles-pairs.json
+textforensics assess-native articles-pairs.json --native-split articles-dev.jsonl articles-eval.jsonl \
+  --study-plan articles-plan.json --registered-slice family.json articles -o articles-assessment.json
+```
+
+If the plan differs from the registered file, the command exits with code
+3 before writing a report. Retain the dated registration and the exact
+plans for later replay.
+
 With `jsonschema` installed, `textforensics schema validate --type native-study-family family.json`
 checks the registration alone. To replay the family, pass the original
 files for every slice. Keep the report with the registration.

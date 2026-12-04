@@ -109,6 +109,13 @@ scoring and reuse the split proof for the measurement. Equivalent manual
 and planned commands produce the same paired benchmark artifact.
 [Planned measurement](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
+`--registered-slice FAMILY ID` checks the exact study plan file against
+the archived registration before measurement and assessment. The same
+check is available through `load_registered_native_study_plan`. Both CLI
+commands retain their existing artifact formats when the registered plan
+matches.
+[Registered measurement and assessment](CALIBRATION.md#verifying-a-registered-study-family)
+
 Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
 3.15 prepared, measured, assessed, and replayed the same two-slice family.
 Measurements made with manual settings matched planned measurements byte
@@ -2130,12 +2137,12 @@ records the current gaps in qualified sample counts and confidence intervals.
    Then run `prepare-native-study-family` with one `--plan ID PLAN` per
    slice and preserve the resulting registration in the dated study record.
    [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
-4. Run `benchmark-native EVAL --development-dataset DEV --study-plan PLAN -o RESULT`
+4. Run `benchmark-native EVAL --development-dataset DEV --study-plan PLAN --registered-slice FAMILY ID -o RESULT`
    to check the plan's detector and split identities before measuring.
    Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL
    --rerun-native` for the installed built-in adapter. Run
-   `assess-native RESULT --native-split DEV EVAL --study-plan PLAN -o ASSESSMENT`
+   `assess-native RESULT --native-split DEV EVAL --study-plan PLAN --registered-slice FAMILY ID -o ASSESSMENT`
    to apply the registered settings and verify the split. Archive the
    assessment, benchmark, and split files together with the package
    revision and runtime environment. Check each report with
