@@ -51,7 +51,7 @@ The following Wilson-upper-bound / FPR evidence exists in registry run artifacts
 | mcp.tools_exposed | verified | EV-20261106-suite | pass |
 | test_suite_measured | verified | EV-20261107-suite | pass |
 | test_suite_measured_core | verified | EV-20261107-suite-core | pass |
-| python_version_support | verified | EV-20261203-doc-ci-registry-matrix | pass |
+| python_version_support | verified | EV-20261204-doc-ci-coverage-matrix | pass |
 | ruff_lint_clean | verified | EV-20261106-ruff | pass |
 | security.bandit_no_medium_high | verified | EV-20261108-bandit | pass |
 | security.pip_audit_tracked | verified | EV-20261108-pip-audit | pass |
@@ -120,3 +120,4 @@ The following Wilson-upper-bound / FPR evidence exists in registry run artifacts
 | EV-20261202-reproducibility | determinism | 2026-12-02 | — | functional | `ad27dcbd8a67...` |
 | EV-20261203-doc-ci-matrix | doc | 2026-12-03 | — | available | `db6d5a484eac...` |
 | EV-20261203-doc-ci-registry-matrix | doc | 2026-12-03 | — | available | `f9d4a231427f...` |
+| EV-20261204-doc-ci-coverage-matrix | doc | 2026-12-04 | — | available | `a68d39811f89...` |

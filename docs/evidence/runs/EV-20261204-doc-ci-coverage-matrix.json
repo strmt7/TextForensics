@@ -1,0 +1,47 @@
+{
+  "badge": "available",
+  "cited_content": "python-version: [\"3.11\", \"3.12\", \"3.13\", \"3.14\", \"3.15\"]",
+  "code_version": "b7478f01270e3e071998944fe25bc7d9513219a2",
+  "command": "git show b7478f01270e3e071998944fe25bc7d9513219a2:.github/workflows/ci.yml (parsed Core and OS smoke matrices and coverage publication steps)",
+  "document": ".github/workflows/ci.yml",
+  "document_sha256": "ad375fdff55c3c2ceb46388d53eb09eb27ea1b8e41f651f5fa9f85f530973bfd",
+  "drops": [
+    {
+      "item": "execution of the CI jobs",
+      "reason": "This record verifies workflow declarations."
+    }
+  ],
+  "environment": {
+    "platform": "linux",
+    "python": "3.12.14"
+  },
+  "evidence_record_id": "EV-20261204-doc-ci-coverage-matrix",
+  "kind": "doc",
+  "results": {
+    "cited_content_present": true,
+    "coverage_upload_condition": "success()",
+    "coverage_upload_failure_fails_job": true,
+    "coverage_xml": "coverage xml -o coverage.xml",
+    "os_smoke_matrix": {
+      "os": [
+        "ubuntu-latest",
+        "windows-latest",
+        "macos-latest"
+      ],
+      "python-version": [
+        "3.11",
+        "3.15"
+      ]
+    },
+    "python_versions": [
+      "3.11",
+      "3.12",
+      "3.13",
+      "3.14",
+      "3.15"
+    ],
+    "registry_publication_test": "python -m pytest -q tests/test_evidence_assessment.py::test_registry_publication_sync_and_retry"
+  },
+  "run_date": "2026-12-04",
+  "schema": "textforensics.run-artifact/v1"
+}
