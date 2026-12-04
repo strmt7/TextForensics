@@ -149,10 +149,10 @@ The generated artifact retains the supplied spelling.
 
 With either registry, `--evidence-as-of` accepts an ISO-8601 date or
 datetime. A date or a datetime without an offset uses UTC. Reports
-check assessment inputs before running a detector. The original
-registry requires a positive `--evidence-max-age-days` and an
-`--evidence-fpr-ceiling` above zero and at most one. A validation
-registry also accepts a zero ceiling.
+check assessment inputs before running a detector. When supplied for
+the original registry, `--evidence-max-age-days` must be positive and
+`--evidence-fpr-ceiling` must be greater than zero and at most one.
+A validation registry also accepts a zero ceiling.
 
 Python callers may supply a single `DisjointnessProof` or a mapping from
 evidence record ID to its proof. Replay checks the same proof digest and

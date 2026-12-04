@@ -44,6 +44,66 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Evidence assessment preflight
+
+The report builder normalizes an explicit assessment time to UTC and
+checks the configured limits before detector discovery or execution.
+The original registry accepts a positive integer freshness window and
+a false-positive ceiling in (0, 1]. The validation registry accepts
+a ceiling in [0, 1]. Date-only and naive datetime inputs retain their
+UTC interpretation. The assessment time remains separate from the
+report generation timestamp.
+[Operator reference](OPERATIONS.md#assessment-time-and-replay) · [Python timezone semantics](https://docs.python.org/3/library/datetime.html#aware-and-naive-objects) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/f2fe9f3f8e646a75875b8d2de488e1ff122ee98d)
+
+The focused run passed 471 tests and 1,084 subtests. Six deliberately
+introduced faults failed their regressions. Valid deterministic v2 and
+v3 reports, cases, and replay results matched the preceding revision
+byte for byte. All 300 report and validation mutation records
+revalidated. The default diff mutation run had no changed targets in
+its configured module set. The source census compiled 414 tracked
+Python files and 288,965 lines.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+CLI checks for both registry profiles. Invalid CLI settings left the
+requested case path absent. Valid settings and an archived case
+passed the installed checks. The 24 packaged schema files match the
+preceding wheel. Both archives reproduced at epochs 1704067200 and
+zero. All 33 claims and the strict documentation build passed.
+
+The exact implementation passed 8,074 tests and 8,789 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,079 tests across 255 files,
+with 5 expected skips.
+
+On the preceding hosted revision, Container, Reproducibility, and
+Semver passed. Core CI reported failures at pre-commit and the
+coverage upload across Python 3.11–3.15. Mutation Testing was
+still running when checked.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47355058876) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47355058681)
+
+#### Validate the direct v3 derivation clock
+
+A direct `derive_trust_map` call currently accepts an invalid time
+string and can emit a generation time from the current clock. An
+integer passed as `now` can instead raise `AttributeError` when the
+function reads its timezone. The report builder now checks its
+explicit assessment option before calling the derivation function.
+
+1. Validate an explicit `now` before consuming detector or probe
+   observations. Cover malformed strings, invalid types, and dates
+   that overflow when converted to UTC.
+2. Keep the existing date-only and offset-aware inputs. Capture the
+   current UTC clock when the caller omits `now`. Apply the single
+   parsed instant to dated probes, future-record filtering, and the
+   recorded generation time.
+3. Exercise replay with valid archived derivation metadata. Report
+   unavailable re-derivation when the case lacks a usable assessment
+   time. A synthetic archive with a non-date display label passed
+   verification but reported a successful re-derivation using a new
+   clock. Retain the archived timestamp and verification result
+   while reporting the missing assessment instant.
+4. Align the public Python contract, add targeted regressions, and
+   verify the installed report and replay paths.
+
 ### Report and Trust Map generation timestamps
 
 New deterministic reports and case exports validate their supplied
@@ -87,27 +147,8 @@ coverage upload.
 
 #### Validate report assessment inputs before detector execution
 
-Assessment time and generation time are separate inputs. In a
-synthetic run, the legacy registry path rejected an invalid explicit
-`evidence_as_of` after four detector calls. The validation registry
-path instead returned a report with a generation time from the
-current clock. Invalid age and false-positive settings also raised only
-after the detector ran. A valid date-only assessment and a
-timestamp with an offset worked with both registries.
-
-1. Exercise invalid assessment dates in both report registry modes.
-   Check the error before detector discovery or calls. Cover the
-   accepted date-only and offset-aware forms.
-2. Validate explicit time, age, and false-positive settings before
-   analysis. Reuse the policy validation for each registry, including
-   their distinct handling of a zero false-positive ceiling.
-   Preserve the recorded assessment instant and the separate
-   generation timestamp for accepted inputs.
-3. Exercise conversion to UTC at the range limits, report generation
-   with an installed package, and replay with the original v2 or v3
-   registry. Confirm invalid options leave no report or case output.
-4. Update the operator reference and Python parameter contracts.
-   Refresh line-sensitive mutation proofs for the changed functions.
+The [evidence assessment preflight checkpoint](#evidence-assessment-preflight)
+records the implementation and qualification.
 
 ### Trust Map field validation
 
