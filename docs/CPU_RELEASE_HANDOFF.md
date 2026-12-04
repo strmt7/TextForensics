@@ -44,6 +44,75 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Case reference timing and measured slice provenance
+
+Case validation references now share one UTC assessment time. The
+reference builder derives its detector list from the observation lookup,
+with sorted detector IDs and the latest observation for each detector.
+The native false-positive measurement carries its recorded slice ID
+when the registry supplies it. Case limitations describe a recorded
+measurement with the record's effective status and any stored confidence
+bounds and sample count.
+[Operator reference](OPERATIONS.md#assessment-time-and-replay) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/d44759d1a5ad08ef1eda4d5dcc7da0eced6dfd98)
+
+The focused run passed 447 tests and 14 subtests. The two regression
+cases failed on the preceding revision. A separate control preserved the
+reference order and the latest version for duplicate observations. Five
+deliberately introduced faults failed their regressions. All 746 affected
+case-module mutation records revalidated with their original IDs.
+
+Valid deterministic reports, case exports, and replay results in the
+common registry samples matched the preceding revision byte for byte.
+A synthetic case with a measured slice includes the new slice metadata
+and stale status. The preceding revision's sealed case still verifies
+and replays with its saved disclosure.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+the new and archived case checks and the earlier assessment and replay
+controls. The 24 packaged schema files match the preceding wheel. Both
+archives reproduced at epochs 1704067200 and zero. The strict
+documentation build and all 33 claims passed.
+
+The exact implementation passed 8,115 tests and 8,810 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,120 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 289,295 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Container, Reproducibility, Semver,
+the wheel install, the optional API and MCP jobs, and all six OS smoke
+cells passed. Core CI reported failures at pre-commit and the coverage
+upload across Python 3.11–3.15. Mutation Testing was in progress when
+checked.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47369336107) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47369336083)
+
+#### Validate drift settings and preserve the applied cutoffs
+
+The drift observatory accepts Boolean and fractional sample counts and
+casts them to integers. It accepts nonfinite and negative cutoffs. The
+report can then record an invalid value as null or round a small valid
+cutoff to zero. A synthetic comparison confirmed that a native score
+cutoff of `0.0000004` was recorded as zero. A separate comparison
+flagged score, verdict, and calibration drift on identical snapshots
+when their cutoffs were zero.
+[JSON number syntax](https://www.rfc-editor.org/rfc/rfc8259#section-6)
+
+1. Validate minimum comparable sample and slice sizes as positive
+   integers before opening the corpus. Exercise Boolean, fractional,
+   zero, and valid integer values.
+2. Validate the four drift cutoffs as finite, nonnegative numbers.
+   Cover overflow, negative values, infinities, and NaN. Retain zero
+   and finite cutoffs larger than one because some native scores use
+   units outside the probability range. Require an actual change
+   for a zero cutoff to flag drift.
+3. Keep the applied cutoff in the serialized comparison settings.
+   Exercise exact JSON round trips for small positive values and
+   the existing default comparison settings.
+4. Update the public constructor and Python guide. Compare valid
+   detector, calibration, verdict, and human false-positive reports.
+   Exercise the CLI defaults and revalidate the affected mutation
+   records and installed CPU paths.
+
 ### UTC range errors in saved case assessments and record freshness
 
 The evidence and validation parsers now report conversion overflow
@@ -86,28 +155,8 @@ failures at pre-commit and the coverage upload across Python 3.11–3.15.
 
 #### Capture one case-reference clock and identify measured slices accurately
 
-A case-reference call with no supplied assessment time can cross
-midnight while examining records. A synthetic case produced both
-supported and stale statuses for records with the same due date.
-The limitations text also describes the first recorded slice as
-the nearest one. An older slice from a stale record can appear
-without its effective status.
-[NIST text evaluation results](https://www.nist.gov/publications/2024-nist-genai-pilot-study-text-text-evaluation-overview-and-results) · [RAID evaluation](https://aclanthology.org/2024.acl-long.674/)
-
-1. Replay the midnight boundary with two records of the same age.
-   Use one default UTC time per reference build. Keep the externally
-   supplied assessment instant and the ordering of detector references.
-2. Build the detector list from the existing observation lookup. Check
-   duplicate detector entries and the resulting recorded version.
-3. Identify the disclosed false-positive rate as a measurement from
-   a recorded slice and include its ID and effective record status when
-   available. Display stored confidence bounds using the information
-   in the record. Keep the Trust Map's worst-slice interpretation in
-   the Trust Map. Exercise old references with no status, stale records,
-   and records with and without confidence bounds.
-4. Verify valid archived cases without rewriting their disclosures.
-   Exercise new deterministic case exports, replay, and the installed
-   CLI. Revalidate the affected mutation records.
+The [case reference checkpoint](#case-reference-timing-and-measured-slice-provenance)
+records the implementation and qualification.
 
 ### Direct v2 assessment policy and shared UTC normalization
 
