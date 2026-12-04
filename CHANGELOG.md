@@ -250,6 +250,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- `drift run --dry-run` prints the requested preview path when it writes
+  a JSON preview. The history path appears after a saved run.
 - MCP capability handlers report malformed requests as input errors
   and distinguish missing claims from ineffective registrations.
 - Decision ledger loaders report malformed records by line number.

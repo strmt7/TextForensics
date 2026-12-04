@@ -409,16 +409,16 @@ def test_manifest_from_dict_rejects_unknown_format():
         pc.ProbeCorpusManifest.from_dict(data)
 
 
-@pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str, capsys, monkeypatch):
-    import sys
+def _write_frozen_probe_inputs(directory: Path, newline: str) -> pc.ProbeCorpusManifest:
+    """Write matching synthetic corpus files and their manifest.
 
-    from textforensics import detectors
-    from textforensics.cli import main
-    from textforensics.constants import EXIT_ERROR, EXIT_OK
+    Args:
+        directory: Existing directory for the three required files.
+        newline: Line delimiter for the text and holdback JSONL files.
 
-    # Build items from real texts, then write matching files: the
-    # freeze check must pass end to end.
+    Returns:
+        The manifest whose digests bind the written files.
+    """
     items: list[pc.ProbeCorpusItem] = []
     corpus_lines: list[str] = []
     for name in pc.SLICES:
@@ -448,10 +448,26 @@ def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str, capsys, m
         current_generators={"as_of": pc.CURRENT_GENERATORS_AS_OF},
         notes=[],
     )
+    (directory / pc.CORPUS_FILE_NAME).write_bytes(corpus_bytes)
+    (directory / pc.HOLDBACK_FILE_NAME).write_bytes(holdback_bytes)
+    pc.write_manifest(directory / pc.MANIFEST_FILE_NAME, manifest)
+    return manifest
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str, capsys, monkeypatch):
+    import sys
+
+    from textforensics import detectors
+    from textforensics.cli import main
+    from textforensics.constants import EXIT_ERROR, EXIT_OK
+
+    manifest = _write_frozen_probe_inputs(tmp_path, newline)
     corpus_path = tmp_path / pc.CORPUS_FILE_NAME
     holdback_path = tmp_path / pc.HOLDBACK_FILE_NAME
-    corpus_path.write_bytes(corpus_bytes)
-    holdback_path.write_bytes(holdback_bytes)
+    corpus_bytes = corpus_path.read_bytes()
+    holdback_bytes = holdback_path.read_bytes()
+    items = manifest.items
     assert pc.verify_corpus_files(corpus_path, holdback_path, manifest) == []
     labels = pc.load_holdback(holdback_path)
     assert labels.keys() == {item.item_id for item in items}
@@ -459,7 +475,6 @@ def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str, capsys, m
     assert set(pc.load_corpus_texts(corpus_path)) == {item.item_id for item in items}
 
     manifest_path = tmp_path / pc.MANIFEST_FILE_NAME
-    pc.write_manifest(manifest_path, manifest)
     monkeypatch.setattr(detectors, "discover_detector_registry", lambda: pytest.fail("scored"))
     monkeypatch.setattr(
         sys,
@@ -495,6 +510,52 @@ def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str, capsys, m
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "holdback file SHA-256 does not match the manifest" in captured.err
+
+
+def test_drift_run_reports_only_files_it_wrote(tmp_path: Path, capsys, monkeypatch):
+    import sys
+
+    from textforensics.cli import main
+    from textforensics.constants import EXIT_OK
+
+    manifest = _write_frozen_probe_inputs(tmp_path, "\n")
+    history = tmp_path / "history"
+    preview = tmp_path / "preview.json"
+    command = [
+        "textforensics",
+        "drift",
+        "run",
+        "--manifest",
+        str(tmp_path / pc.MANIFEST_FILE_NAME),
+        "--texts",
+        str(tmp_path / pc.CORPUS_FILE_NAME),
+        "--holdback",
+        str(tmp_path / pc.HOLDBACK_FILE_NAME),
+        "--runs-dir",
+        str(history),
+        "--scope",
+        "event-driven",
+    ]
+    monkeypatch.setattr(sys, "argv", [*command, "--dry-run"])
+    assert main() == EXIT_OK
+    output = capsys.readouterr().out
+    assert output.splitlines()[-1] == "  dry run: preview only."
+    assert "  manifest:" not in output
+    assert not history.exists()
+
+    monkeypatch.setattr(sys, "argv", [*command, "--dry-run", "--output", str(preview)])
+    assert main() == EXIT_OK
+    output = capsys.readouterr().out
+    assert output.splitlines()[-1] == f"  dry run preview: {preview}"
+    assert "  manifest:" not in output
+    assert json.loads(preview.read_bytes())["corpus_fingerprint"] == manifest.items_sha256
+    assert not history.exists()
+
+    monkeypatch.setattr(sys, "argv", command)
+    assert main() == EXIT_OK
+    (saved,) = history.glob("run-*.json")
+    assert capsys.readouterr().out.splitlines()[-1] == f"  manifest: {saved}"
+    assert json.loads(saved.read_bytes())["corpus_fingerprint"] == manifest.items_sha256
 
 
 @pytest.mark.parametrize(

@@ -76,6 +76,10 @@ A scored dry preview and a saved full run on the installed 3.12 wheel
 matched the synthetic preflight fingerprint. They produced the same 400
 score records and coverage metrics. All 400 short synthetic inputs
 abstained, so the full run remained ineligible as a baseline.
+The drift CLI now reports the actual output location in each case.
+A dry run prints the requested preview path when it writes a preview.
+A run saved to history prints its manifest path. The regression checks
+both writes and a terminal-only preview against frozen inputs.
 
 The software preflight needs the three frozen files on the approved
 corpus host for operational qualification. Record its fingerprint,

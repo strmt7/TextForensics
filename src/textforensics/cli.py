@@ -2432,9 +2432,12 @@ def _drift_run(args: argparse.Namespace) -> int:
     )
     if summary["watch"]:
         print(f"  active watch: {summary['watch']['run_id']}")
-    print(f"  manifest: {runs_dir}/run-{run['run_id']}.json")
-    if args.dry_run:
-        print("  dry run: nothing was saved and no demotion was applied.")
+    if not args.dry_run:
+        print(f"  manifest: {runs_dir}/run-{run['run_id']}.json")
+    elif args.output:
+        print(f"  dry run preview: {args.output}")
+    else:
+        print("  dry run: preview only.")
     if tier1 and args.fail_on_tier1:
         return EXIT_DOWNGRADED
     return EXIT_OK

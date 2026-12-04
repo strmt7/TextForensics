@@ -273,6 +273,9 @@ to require a specific version. `--scope` accepts `full`,
 The two monthly scopes select subsets. A fully scored `full` or
 `event-driven` run can establish a baseline for its current identity.
 
+With `--dry-run --output`, the terminal prints the preview file path.
+With `--dry-run` alone, it displays the summary in the terminal.
+
 `drift status` writes JSON to standard output and its summary to standard
 error. The default searches cached corpus histories and selects the
 latest corpus by parsed UTC instant. `--as-of` sets an inclusive cutoff.
