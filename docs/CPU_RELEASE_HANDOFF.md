@@ -44,6 +44,51 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Automated threshold workflow check for candidate images
+
+The candidate workflow runs `scripts/check_installed_thresholds.py`
+inside the installed image. It checks the source revision, discovers both
+v2 schemas, writes a synthetic threshold selection and held-out result,
+and replays both files. The check confirms that an AI-only evaluation
+records a zero human denominator and an undefined human false-positive
+rate. The job summary records the installation's schema count and
+successful replay.
+[Local reproduction command](INSTALLATION.md#docker) · [Candidate smoke implementation](https://github.com/strmt7/TextForensics/commit/b937dbcbecf1b4b9fdc26edcffedc181fc64371d)
+
+The hosted step's shell command passed locally against the previously
+qualified image of `929bd14`, using that image's tag and source revision.
+An incorrect expected revision stopped the check before replay. Three
+additional controls rejected a missing schema, a numeric rate for the
+zero denominator, and an incomplete replay. Actionlint checked the
+workflow syntax. The exact new wheel passed the check from a temporary
+installation in the same container runtime.
+[Container fixture execution](https://docs.docker.com/reference/cli/docker/container/run/)
+
+The exact implementation passed 8,023 tests and 8,744 subtests in 24 CPU
+batches. It collected 8,028 tests across 255 files, with five expected skips.
+
+Clean Linux wheels on CPython 3.11–3.15 and a source install on 3.15
+ran the same installed threshold check on the exact implementation
+revision. The wheel and source archives reproduced at the default
+epoch and at epoch zero. All 24 packaged schema files matched the
+preceding build byte for byte. All 33 existing claims passed.
+
+The source census compiled 414 Python files and 288,459 lines. The
+argument documentation test matched 599 sections to their signatures.
+
+#### Clarify errors from incomplete schema validator installations
+
+1. Reproduce the optional dependency case where Python imports a
+   `jsonschema` module without its Draft 2020-12 validator. The installed
+   container check exposed this when the injected dependency files were
+   unreadable to the process.
+2. Route a missing validator through the existing optional dependency
+   error. Cover an absent module, a module missing the validator, and a
+   complete installation with targeted tests.
+3. Exercise `schema list`, `schema show`, and `schema validate` through
+   the CLI with the two installation profiles. Verify archived artifact
+   replay and document the expected diagnostic.
+
 ### Installed threshold workflow in the candidate container
 
 The Linux amd64 candidate used the reproduced wheel from source
@@ -75,19 +120,6 @@ guard stopped the first offline build before the disk filled. After
 reclaiming disposable test checkouts and caches, the cached build
 completed. Both attempt logs and the runtime results were retained.
 [Docker VFS storage](https://docs.docker.com/engine/storage/drivers/vfs-driver/)
-
-#### Repeat the threshold checks in candidate builds
-
-1. Use a standard-library fixture runner to invoke the installed CLI on
-   synthetic fit and held-out inputs. Check both schema entries, both
-   replay statuses, and the undefined rate when the held-out input has
-   zero human rows.
-2. Invoke the runner from the existing container candidate check using
-   the verified image. Give the fixture a temporary writable directory
-   and confirm the installed revision matches the candidate source.
-3. Keep the optional schema validation check with the installed profile
-   that includes `jsonschema`. Preserve the source revision, wheel
-   digest, and result summary with the candidate verification.
 
 ### V2 threshold artifact schemas
 
