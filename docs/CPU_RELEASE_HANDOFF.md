@@ -44,6 +44,59 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Git file history checkpoint
+
+At implementation commit `598cab46fbc0eaeace0be7036ef3f01c2a2523de`,
+`textforensics provenance git-history` and
+`textforensics.git_history.read_git_file_history` record committed changes
+to a single file path on the first-parent branch. The report retains the
+resolved commit, requested limit, path and object format. Each regular
+file entry records its blob ID, byte count and SHA-256 digest. The
+report also records absent and non-regular paths, shallow history,
+truncation, and Git's declared dates.
+[Operational guide](OPERATIONS.md#collecting-local-git-file-history) · [Python contract](PYTHON_API.md#read-local-git-file-history) · [Git implementation](https://github.com/strmt7/TextForensics/commit/598cab46fbc0eaeace0be7036ef3f01c2a2523de)
+
+The installed smoke test reproduced the raw blob digests and deletion
+history from a synthetic checkout and validated the packaged schema.
+An additional local check compared 20 visible file revisions across
+three project files to the bytes from `git show`. All 20 digests
+matched. The source tests also cover bounded histories, shallow
+repositories, literal paths, binary content and both Git object formats.
+The wheel passed on Python 3.11–3.15 and the source distribution passed
+on 3.15. Both archives reproduced at epochs 1704067200 and zero. The
+earlier 24 schemas matched the preceding wheel. Strict Sphinx and all
+33 claims passed.
+
+The exact implementation passed 8,197 tests and 8,838 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,202 tests across 256 files,
+with 5 expected skips. The source census compiled 416 tracked
+Python files and 292,100 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `d63dd6d`, Container, Reproducibility,
+Semver, Drift Observatory, the wheel install, the claims gate, the
+optional API and MCP jobs, and all six OS smoke cells passed. Core CI
+reported pre-commit and coverage-upload failures on Python 3.11–3.15.
+Build Provenance passed and the separate release-signature check
+failed. Mutation Testing and Fuzz Testing were still pending when this
+checkpoint was recorded.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47402402766) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47402402832) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47402402922)
+
+#### Inventory retained tracked revisions from a local DOCX package
+
+1. Resolve the main Word document through the package's internal
+   relationship and declared content type. Record SHA-256 for the
+   package and the exact main-part bytes.
+2. Collect retained tracked change elements in XML order. Preserve
+   markup type, revision ID and declared date when present. Record
+   whether an author value is present without collecting the name
+   or document wording.
+3. Exercise Strict and Transitional WordprocessingML, non-default part
+   paths, clean documents, malformed packages and installed schema
+   validation. Explain the scope of the main-part inventory and the
+   limits of the date and author metadata.
+[Process evidence roadmap](IMPLEMENTATION_PLAN.md#p9--provenance-importers) · [Office Open XML](https://ecma-international.org/publications-and-standards/standards/ecma-376/) · [WordprocessingML structure](https://learn.microsoft.com/en-us/office/open-xml/general/structure-of-a-wordprocessingml-document)
+
 ### Shared tokenization and diagnostic Python contracts
 
 The built-in feature extractor now reuses sentence tokens for document
@@ -106,26 +159,8 @@ release-signature check failed.
 
 #### Record committed Git file revisions as process evidence
 
-A local Git checkout can provide an inspectable history of the bytes
-stored at one path. The current case and report pipeline measures
-textual outcomes and accepts other provenance artifacts. Add a read-only
-Git history command and Python entry point for the P9 process-evidence
-workflow.
-
-1. Resolve the requested revision to its full commit ID. Walk commits
-   that change the requested path on the first-parent branch. Record
-   shallow history and entry limits, and preserve the declared Git dates
-   and visible parent IDs.
-2. Record regular-file blob IDs, byte counts and SHA-256 digests. Retain
-   absent paths and other entry states. Read stored bytes locally while
-   keeping source text out of the report.
-3. Add a versioned schema and exercise the CLI and installed package.
-   Compare binary bytes, rename and deletion behavior, literal filenames,
-   shallow repositories and both supported Git object ID formats.
-4. Document how to repeat the query using its recorded revision, path,
-   limit and local Git objects. Keep the report's provenance role distinct
-   from detector evidence and from the owner's release decision.
-[Process evidence roadmap](IMPLEMENTATION_PLAN.md#p9--provenance-importers) · [Git history traversal](https://git-scm.com/docs/git-log)
+The [Git file history checkpoint](#git-file-history-checkpoint)
+records the implementation and qualification.
 
 ### Local model client, historical summaries, and benchmark publication
 
