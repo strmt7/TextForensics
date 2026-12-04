@@ -44,6 +44,51 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Installed threshold workflow in the candidate container
+
+The Linux amd64 candidate used the reproduced wheel from source
+`929bd147768c70803816ed121c931d319b18f85d`. The installed
+`build-info --verify --expected-commit` check passed.
+
+| Artifact | Verified identity |
+| --- | --- |
+| Wheel SHA-256 | `f1bf1a463640b0bc3ce23add457234e1f0a0abbfa2b702375d5b4288a597ec54` |
+| Local image ID | `sha256:d38fecab1ee3dfd28c263ea3412e8e52f5d6e77dedca5936cd2365843ab9af6a` |
+
+The installed CLI listed all 24 schemas and returned both v2 threshold
+schemas with matching source digests. It selected a cutoff, wrote the
+held-out evaluation, and reproduced both artifacts on separate
+synthetic datasets. The evaluation matched the Python pipeline after
+excluding its creation timestamp. The zero human denominator yielded a
+`null` false-positive rate. The API returned an OK health response and
+a `textforensics.forensic-bundle/v2` report from the same image.
+
+The base image used the pinned API dependency set. A qualification run
+mounted the optional validation dependencies read-only, accepted both v2
+artifacts, and rejected a held-out result with a skipped row.
+[Docker installation](INSTALLATION.md#docker) · [Threshold workflow](OPERATIONS.md#32-calibration-replay)
+
+The online build stopped when the environment proxy certificate blocked
+the dependency fetch. The scratch build recipe then supplied the
+committed hash-pinned dependencies from local wheels. A VFS storage
+guard stopped the first offline build before the disk filled. After
+reclaiming disposable test checkouts and caches, the cached build
+completed. Both attempt logs and the runtime results were retained.
+[Docker VFS storage](https://docs.docker.com/engine/storage/drivers/vfs-driver/)
+
+#### Repeat the threshold checks in candidate builds
+
+1. Use a standard-library fixture runner to invoke the installed CLI on
+   synthetic fit and held-out inputs. Check both schema entries, both
+   replay statuses, and the undefined rate when the held-out input has
+   zero human rows.
+2. Invoke the runner from the existing container candidate check using
+   the verified image. Give the fixture a temporary writable directory
+   and confirm the installed revision matches the candidate source.
+3. Keep the optional schema validation check with the installed profile
+   that includes `jsonschema`. Preserve the source revision, wheel
+   digest, and result summary with the candidate verification.
+
 ### V2 threshold artifact schemas
 
 The schema catalog exposes `threshold-selection` and `evaluation-result`
@@ -83,22 +128,6 @@ first CPU run. After reclaiming the disposable download cache and
 byte-identical scratch build copies, the interrupted batch was rerun on
 the same revision. The successful first batch and both attempt logs were
 retained.
-
-#### Verify threshold artifacts in the installed container
-
-1. Allow space for both the image build and the local runtime's filesystem
-   copy. Use the existing reproducibility command's container context to
-   stage the verified wheel and committed build inputs.
-   [Docker VFS storage](https://docs.docker.com/engine/storage/drivers/vfs-driver/)
-2. Run `schema list`, `schema show`, threshold selection, held-out
-   evaluation, and linked replay in the installed image with the same
-   synthetic fixtures used for wheel qualification. Record the image
-   revision and the reported artifact identities.
-3. Check how the image supplies optional validation dependencies.
-   Exercise `schema validate` in the installed profile that includes
-   `jsonschema`. Document the supported container commands and keep
-   the fixture, archive, and results linked to the exact build.
-   [Container installation](INSTALLATION.md#docker) · [Threshold workflow](OPERATIONS.md#32-calibration-replay)
 
 ### CLI threshold evaluation from a saved selection
 

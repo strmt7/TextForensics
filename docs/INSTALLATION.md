@@ -118,6 +118,18 @@ image build checks the wheel bytes before installation and its source
 revision after installation. CPU architecture can change the runtime
 dependency wheels and the resulting image digest.
 
+The candidate image includes the threshold selection, held-out
+evaluation, and replay commands. It also exposes the packaged schema
+catalog through `schema list` and `schema show`.
+
+```bash
+docker run --rm --read-only --network none textforensics:candidate schema show evaluation-result
+```
+
+The base image installs the pinned API dependencies. Run `schema validate`
+in an installation with the optional `jsonschema` dependency, such as a
+local validation environment. [Threshold workflow](OPERATIONS.md#32-calibration-replay) · [Threshold artifact schemas](CALIBRATION.md#44-schema-catalog)
+
 The image:
 - runs as an unprivileged numeric UID/GID;
 - contains only the API runtime, not build tools;
