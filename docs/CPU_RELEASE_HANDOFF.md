@@ -44,6 +44,79 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Baseline epochs, provider observations, and Python contracts
+
+A probe baseline now belongs to the uninterrupted detector and provider
+history on the same frozen corpus. A partial observation can record a
+rollback. The next complete full or event-driven run establishes its own
+baseline even when the version returns to an earlier value. A conflicting
+provider or detector observation at the same UTC instant breaks the
+sequence at that instant. The immediately preceding observation remains
+available for categorical comparison and version-age evidence.
+[Baseline and registry behavior](OBSERVATORY.md#trust-map-threading) · [Baseline implementation](https://github.com/strmt7/TextForensics/commit/e7271e7b168472f6129faff8e542ea7f29605246)
+
+Snapshots keep the provider version reported in each validated response,
+using the adapter's configured declaration when the response omits a
+version. The runner stops before opening holdback labels if observations
+disagree about that version. This prevents a mixed deployment from being
+recorded as one measuring instrument. The rollback, shared-instant, and
+provider regressions failed on the preceding implementation. Controls
+cover a provider version that has no response-side declaration and
+original archived baseline reads.
+
+The Python reference adds structured argument, return, and exception
+information to 36 public callables across 11 modules. It covers detector
+calibration, segment assessments, consensus, corpus statistics, cache
+persistence, reporting, retry state, and evidence and validation records.
+The executable Python syntax trees matched before and after the
+reference update. The 1,858 mutation entries in the nine affected
+modules with equivalent-mutation records retained their IDs. The
+combined focused run passed 880 tests and 8,185 subtests.
+[Python API guide](PYTHON_API.md) · [Combined qualification revision](https://github.com/strmt7/TextForensics/commit/648d9ced0d0d4d3d29f633955f714f2618950797)
+
+Installed wheels on CPython 3.11–3.15 and the source archive on 3.15
+verified baseline rollback, provider provenance, and earlier case and
+probe evidence. All 24 packaged schemas matched the preceding wheel.
+Both archives reproduced at epochs 1704067200 and zero. Strict Sphinx
+and all 33 claims passed.
+
+The exact implementation passed 8,181 tests and 8,833 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,186 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 291,041 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `6d7dab3`, Mutation Testing, Container,
+Reproducibility, Semver, Drift Observatory, wheel installation, the
+claims gate, the optional API and MCP jobs, and all six OS smoke cells
+passed. Core CI reported failures at pre-commit and the coverage upload
+across Python 3.11–3.15. Build Provenance passed and the separate
+release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47395344382) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47395344677) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47395344009)
+
+#### Verify local model inventory and streaming contracts
+
+A forced local Ollama inventory read can retain removed entries, and
+an empty inventory can trigger a request on every lookup. Wall-clock
+changes affect cache expiry. A generation request with explicit
+`temperature` can modify the caller's shared options. The pull method
+buffers a streamed response before attempting to iterate it, and a
+successful bodyless deletion can fail during JSON parsing.
+[Ollama inventory](https://docs.ollama.com/api/tags) · [Pull progress](https://docs.ollama.com/api/pull) · [Deletion response](https://docs.ollama.com/api/delete)
+
+1. Replace the cached inventory with each successful refresh and retain
+   an empty inventory for the same elapsed-time window. Confirm that a
+   completed model change invalidates both cached and in-flight refreshes.
+2. Copy request options and context before serialization. Verify the
+   explicit temperature in the wire payload and isolate subsequent
+   edits to nested option values.
+3. Request streaming for a streamed pull and yield progress incrementally.
+   Reuse the line reader and close the response when iteration ends.
+   Treat an accepted deletion with no response body as a success.
+4. Check the installed optional client against a loopback test service
+   that represents inventory, pull progress and deletion. Use mock
+   model entries, with the CPU verification independent of model execution.
+
 ### Distinct probe observation times and registry order
 
 Temporal support counts one clean full run per parsed UTC instant. The
@@ -98,30 +171,8 @@ release-signature check failed.
 
 #### Reestablish baselines after detector and provider changes
 
-A complete run on version A, a full run on B, and a partial rollback
-to A currently leave the first A baseline active. Even the next full run
-on A retains the previous deployment's baseline. The same issue occurs
-when the provider changes while the adapter version stays fixed. The
-probe also overlooks the provider version in a validated response when
-it reads only the adapter declaration.
-
-1. Select the baseline from the contiguous observations for the active
-   detector and provider on the frozen corpus. A conflicting identity at
-   the same instant ends that observation group. Keep the latest earlier
-   record available for descriptive comparison and version-age evidence.
-2. Let a partial or incomplete run record the transition without carrying
-   an older baseline across the boundary. Set a new baseline on the next
-   eligible full or event-driven assessment. Preserve the reference to
-   the preceding deployment where available.
-3. Prefer the provider version in the validated response. Retain the
-   configured provider declaration as the fallback. Refuse mixed or
-   partially identified versions in one measurement before opening labels
-   or publishing an archive. Test rollback, shared instants, and provider
-   reporting through the installed package.
-4. Review the Python reference for public argument, return, and exception
-   descriptions in detector calibration, evidence, corpus analysis,
-   consensus, reporting, cache, and retry APIs. Compare executable Python
-   before and after the documentation edits and run strict Sphinx.
+The [baseline and Python contracts checkpoint](#baseline-epochs-provider-observations-and-python-contracts)
+records the implementation and qualification.
 
 ### Confidence limits and earlier probe history
 
