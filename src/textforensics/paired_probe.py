@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict
 from typing import Any
 
@@ -128,6 +128,21 @@ def _slice_diagnostic(
     return result
 
 
+def _family_adjusted_tails(slices: Iterable[Mapping[str, Any]]) -> list[float]:
+    """Adjust raw tails across the prespecified slice family.
+
+    Args:
+        slices: Slice results in output order. An unavailable slice retains
+            its place in the family.
+
+    Returns:
+        Holm-adjusted p-values in the supplied slice order.
+    """
+    return holm_adjusted(
+        [float(entry["paired_ks"]["p_value"]) if entry["paired_ks"] else 1.0 for entry in slices]
+    )
+
+
 def compare_saved_probe_runs(
     manifest: ProbeCorpusManifest,
     reference: Mapping[str, Any],
@@ -221,10 +236,9 @@ def compare_saved_probe_runs(
         for name in SLICES
         if name in ids_by_slice
     }
-    raw = [
-        entry["paired_ks"]["p_value"] if entry["paired_ks"] else 1.0 for entry in by_slice.values()
-    ]
-    for entry, adjusted in zip(by_slice.values(), holm_adjusted(raw), strict=True):
+    for entry, adjusted in zip(
+        by_slice.values(), _family_adjusted_tails(by_slice.values()), strict=True
+    ):
         if entry["paired_ks"] is not None:
             entry["p_value_holm_adjusted"] = adjusted
     return {
@@ -249,3 +263,56 @@ def compare_saved_probe_runs(
         "seed": seed,
         "slices": by_slice,
     }
+
+
+def _diagnostic_consistency_errors(diagnostic: Mapping[str, Any]) -> list[str]:
+    """Check the recorded counts and calculated tails of a paired diagnostic.
+
+    Args:
+        diagnostic: A structurally valid paired diagnostic with finite values.
+
+    Returns:
+        Field paths and messages for inconsistencies in the saved result.
+    """
+    errors = []
+    budget = int(diagnostic["assignment_budget"])
+    slices = diagnostic["slices"]
+    adjusted_tails = _family_adjusted_tails(slices.values())
+    partition = (
+        "missing_score_pairs",
+        "unknown_source_pairs",
+        "incompatible_score_pairs",
+        "comparable_pairs",
+    )
+    for (name, entry), adjusted in zip(slices.items(), adjusted_tails, strict=True):
+        prefix = f"slices.{name}"
+        if int(entry["items"]) != sum(int(entry[field]) for field in partition):
+            errors.append(f"{prefix}.items: expected the sum of the four pair counts.")
+        ks = entry["paired_ks"]
+        if ks is None:
+            continue
+        if ks["pairs"] != entry["comparable_pairs"]:
+            errors.append(f"{prefix}.paired_ks.pairs: expected the comparable pair count.")
+        active = int(ks["active_groups"])
+        if not active <= ks["groups"] <= ks["pairs"]:
+            errors.append(f"{prefix}.paired_ks.groups: expected active_groups <= groups <= pairs.")
+
+        # Determine whether 2**active fits before constructing the power.
+        exact = active < budget.bit_length()
+        assignments = (1 << active) if exact else budget
+        if ks["exact"] != exact or ks["assignments"] != assignments:
+            errors.append(
+                f"{prefix}.paired_ks.assignments: expected the method and count set by the budget."
+            )
+        if not ks["exact"] and ks["seed"] != diagnostic["seed"]:
+            errors.append(f"{prefix}.paired_ks.seed: sampled seed must match the report seed.")
+        adjustment = 0 if ks["exact"] else 1
+        exceedances = int(ks["exceedances"])
+        recorded_assignments = int(ks["assignments"])
+        if not int(ks["exact"]) <= exceedances <= recorded_assignments:
+            errors.append(f"{prefix}.paired_ks.exceedances: count does not fit the assignments.")
+        elif ks["p_value"] != (exceedances + adjustment) / (recorded_assignments + adjustment):
+            errors.append(f"{prefix}.paired_ks.p_value: tail does not match the recorded counts.")
+        if entry["p_value_holm_adjusted"] != adjusted:
+            errors.append(f"{prefix}.p_value_holm_adjusted: tail does not match the slice family.")
+    return errors

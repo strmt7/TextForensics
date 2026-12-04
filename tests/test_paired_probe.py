@@ -175,6 +175,14 @@ def test_saved_comparison_rejects_foreign_scores_and_duplicate_slices(saved_pair
         (("slices", "human-native", "paired_scores_sha256"), "d" * 64 + "\n"),
         (("slices", "human-native", "paired_ks", "p_value"), float("nan")),
         (("slices", "human-native", "score_range"), [0, float("inf")]),
+        (("assignment_budget",), 4),
+        (("slices", "human-short", "items"), 51),
+        (("slices", "human-native", "paired_ks", "pairs"), 5),
+        (("slices", "human-native", "paired_ks", "active_groups"), 10**50),
+        (("slices", "human-native", "paired_ks", "assignments"), 7),
+        (("slices", "human-native", "paired_ks", "exceedances"), 9),
+        (("slices", "human-native", "paired_ks", "p_value"), 0.3),
+        (("slices", "human-native", "p_value_holm_adjusted"), 0.25),
     ],
 )
 def test_saved_comparison_schema_rejects_inconsistent_report(saved_pair, path, value):
@@ -187,6 +195,35 @@ def test_saved_comparison_schema_rejects_inconsistent_report(saved_pair, path, v
         parent = parent[key]
     parent[path[-1]] = value
     assert validate(result, "paired-probe-diagnostic")
+
+
+def test_saved_comparison_schema_checks_sampled_seed(saved_pair):
+    _, manifest, digest, reference, current, _ = saved_pair
+    result = compare_saved_probe_runs(
+        manifest,
+        reference,
+        current,
+        manifest_sha256=digest,
+        slices=["human-native"],
+        assignment_budget=4,
+        seed=17,
+    )
+    result["slices"]["human-native"]["paired_ks"]["seed"] = 18
+    assert validate(result, "paired-probe-diagnostic") == [
+        "slices.human-native.paired_ks.seed: sampled seed must match the report seed."
+    ]
+
+
+def test_saved_comparison_schema_accepts_whole_number_json_counts(saved_pair):
+    _, manifest, digest, reference, current, _ = saved_pair
+    result = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
+    )
+    result["assignment_budget"] = float(result["assignment_budget"])
+    ks = result["slices"]["human-native"]["paired_ks"]
+    ks["active_groups"] = float(ks["active_groups"])
+    ks["assignments"] = float(ks["assignments"])
+    assert validate(result, "paired-probe-diagnostic") == []
 
 
 def test_saved_comparison_schema_cli_rejects_numeric_overflow(saved_pair, tmp_path, capsys):
@@ -202,6 +239,21 @@ def test_saved_comparison_schema_cli_rejects_numeric_overflow(saved_pair, tmp_pa
     report = json.loads(capsys.readouterr().out)
     assert report["valid"] is False
     assert "['slices']['human-native']['score_range'][1]" in report["errors"][0]
+
+
+def test_saved_comparison_schema_cli_checks_family_adjustment(saved_pair, tmp_path, capsys):
+    _, manifest, digest, reference, current, _ = saved_pair
+    result = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native", "human-short"]
+    )
+    result["slices"]["human-native"]["p_value_holm_adjusted"] = 0.25
+    path = tmp_path / "wrong-adjustment.json"
+    path.write_text(json.dumps(result), encoding="utf-8")
+    command = ["schema", "validate", "--type", "paired-probe-diagnostic", str(path)]
+    assert _run(build_parser().parse_args(command), Settings()) == EXIT_INCOMPLETE
+    report = json.loads(capsys.readouterr().out)
+    assert not report["valid"]
+    assert "slices.human-native.p_value_holm_adjusted:" in report["errors"][0]
 
 
 def test_paired_compare_cli_uses_saved_files_and_retains_previous_output(saved_pair, tmp_path):

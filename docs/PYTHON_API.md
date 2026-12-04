@@ -531,8 +531,9 @@ Check each slice's `status` before reading its result. Invalid run or
 corpus linkage raises `ValueError`. The command-line entry point reads
 and hashes all three files. Use
 `textforensics.schema.validate(result, "paired-probe-diagnostic")` to
-check a stored result's structure. Validation returns a list of errors
-and returns an empty list when the schema check passes.
+check a stored result's structure and consistency. The validator checks
+the recorded pair counts, assignment settings, raw tails, and family
+adjustment. It returns an empty error list when the result passes.
 [Compare saved runs](OBSERVATORY.md#compare-paired-scores-from-saved-runs)
 
 ## Profile a local text corpus

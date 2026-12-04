@@ -73,6 +73,11 @@ interface also rejects nonfinite measurements, including score bounds
 that overflow during JSON parsing.
 [Paired diagnostic format](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Packaged schema](../src/textforensics/schemas/paired-probe-diagnostic.schema.json)
 
+The named validator checks the pair-count partition, group counts,
+assignment budget and seed, raw tails, and the Holm adjustment.
+The exact and sampled reproductions validated 800 generated reports
+and reproduced both earlier aggregate outputs byte for byte.
+
 The schema checkpoint passed 7,809 CPU tests and 8,706 subtests.
 Its 24 batches covered 7,814 collected items from 254 files, with
 five Windows or optional-tool skips. The generated unknown-schema
@@ -121,6 +126,7 @@ Lists, objects, numbers, booleans, and blank strings raise
 structural validation disabled, decode still accepts absent and null
 versions. Valid legacy identifiers still select their configured
 migration callbacks.
+[Version-field revision](https://github.com/strmt7/TextForensics/commit/fcc964a)
 
 ### Earlier paired probe checks
 

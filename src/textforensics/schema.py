@@ -411,7 +411,7 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
 
     The same operation checks nested evidence records in a validation
     registry and ordered source ranges in a sentence-boundary map.
-    Paired probe diagnostics also require finite measurements.
+    Paired probe diagnostics also require finite and consistent measurements.
 
     Args:
         bundle: The dictionary to validate.
@@ -442,10 +442,14 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
             else:
                 previous_end = end
     elif schema_name == "paired-probe-diagnostic" and not errors:
+        from .paired_probe import _diagnostic_consistency_errors
+
         try:
             reject_nonfinite_value(bundle)
         except ValueError as exc:
             errors.append(str(exc))
+        else:
+            errors.extend(_diagnostic_consistency_errors(bundle))
     return errors
 
 
