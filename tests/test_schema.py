@@ -1121,5 +1121,61 @@ class SchemaRegistryCompletenessTests(unittest.TestCase):
                 self.assertGreater(len(check_pair(bundle_version, map_version)), 0)
 
 
+@pytest.fixture
+def complete_trust_map():
+    return build_forensic_bundle(TEXT, deterministic=True).to_dict()["trust_map"]
+
+
+@pytest.mark.parametrize("identifier", [None, False, 1, [], {}])
+def test_trust_map_semantic_checks_report_invalid_schema_type(complete_trust_map, identifier):
+    complete_trust_map["schema"] = identifier
+    expected = ["trust_map schema must be a string"]
+    assert schema_module.validate_trust_map_dimensions(complete_trust_map) == expected
+    assert schema_module.validate_trust_map_completeness(complete_trust_map) == expected
+
+
+@pytest.mark.parametrize("identifier", [None, "textforensics.trust-map/v1", "unknown-version"])
+def test_trust_map_semantic_checks_skip_missing_or_other_schema_versions(identifier):
+    payload = {"dimensions": []}
+    if identifier is not None:
+        payload["schema"] = identifier
+    assert schema_module.validate_trust_map_dimensions(payload) == []
+    assert schema_module.validate_trust_map_completeness(payload) == []
+
+
+@pytest.mark.parametrize("state", [None, True, 2, [], {}, "invalid"])
+def test_trust_map_semantic_checks_report_malformed_dimension_states(complete_trust_map, state):
+    dim = complete_trust_map["dimensions"][0]
+    dim["state"] = state
+    expected = (
+        f"trust_map dimension {dim['dimension']!r} has invalid state {state!r} for trust-map/v2"
+    )
+    assert schema_module.validate_trust_map_dimensions(complete_trust_map) == [expected]
+    errors = schema_module.validate_trust_map_completeness(complete_trust_map)
+    assert errors[0] == expected
+    assert all("dimensions carry that state" in error for error in errors[1:])
+
+
+def test_trust_map_completeness_reports_malformed_coverage_in_order(complete_trust_map):
+    coverage = complete_trust_map["coverage"]
+    coverage.update({3: 0, "zeta": 0, "alpha": 0, "supported": [], "unknown": True})
+    assert schema_module.validate_trust_map_completeness(complete_trust_map) == [
+        "trust_map coverage keys must be strings",
+        "trust_map coverage has unexpected keys for trust-map/v2: alpha, zeta",
+        "trust_map coverage['supported'] is not a non-negative integer",
+        "trust_map coverage['unknown'] is not a non-negative integer",
+    ]
+
+
+@pytest.mark.parametrize("identifier", [None, True, 2, [], {}])
+def test_bundle_trust_map_pair_reports_malformed_identifiers(identifier):
+    bundle = "textforensics.forensic-bundle/v2"
+    trust_map = "textforensics.trust-map/v3"
+    for pair in ((bundle, identifier), (identifier, trust_map)):
+        (error,) = schema_module.validate_bundle_trust_map_pair(*pair)
+        assert error.startswith("unsupported forensic-bundle/trust-map version pair:")
+        assert "accepted pairs are:" in error
+
+
 if __name__ == "__main__":
     unittest.main()

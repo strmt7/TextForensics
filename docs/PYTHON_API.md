@@ -568,10 +568,12 @@ results from the source inputs.
 For Trust Maps, `validate_trust_map` checks the packaged schema.
 `validate_trust_map_dimensions` checks the declared names and states in
 v2 and v3. `validate_trust_map_completeness` adds dimension reasons,
-metadata and coverage counts. Run structural validation first when
-reading a map from storage. Use `validate_bundle_trust_map_pair` when
-checking two version strings separately. Bundles v1 accept maps v1
-and v2. Bundles v2 accept maps v2 and v3.
+metadata and coverage counts. These checks report malformed version
+and state types in their error lists. Run structural validation first
+when reading a map from storage to check the full artifact contract.
+Use `validate_bundle_trust_map_pair` when checking two version fields
+separately. Bundles v1 accept maps v1 and v2. Bundles v2 accept maps
+v2 and v3.
 [CLI schema catalog](CALIBRATION.md#44-schema-catalog) · [Calibration and replay](OPERATIONS.md#32-calibration-replay)
 
 ## Encode and inspect an interchange artifact

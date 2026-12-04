@@ -564,33 +564,37 @@ def _trust_map_version(trust_map: Mapping[str, Any]) -> str | None:
     """Resolve the short revision name for a Trust Map version.
 
     Args:
-        trust_map: Serialized Trust Map with a string version field.
+        trust_map: Serialized Trust Map with an optional version field.
 
     Returns:
         The short revision name for a known version, or ``None``.
     """
-    return _TRUST_MAP_SCHEMAS.get(trust_map.get("schema"))
+    identifier = trust_map.get("schema")
+    return _TRUST_MAP_SCHEMAS.get(identifier) if isinstance(identifier, str) else None
 
 
 def validate_trust_map_dimensions(trust_map: Mapping[str, Any]) -> list[str]:
     """Check the dimension names and states in a v2 or v3 Trust Map.
 
     Each declared dimension must appear once with a state allowed by
-    the map version. Legacy v1 maps and unknown version strings skip
-    this check. Use :func:`validate_trust_map` for structural and
-    version checks and :func:`validate_trust_map_completeness` to check
-    dimension reasons, metadata and coverage.
+    the map version. This check skips legacy v1 maps, missing versions,
+    and unknown version strings. A supplied version of another type
+    appears in the error list. Use :func:`validate_trust_map` for
+    structural and version checks and :func:`validate_trust_map_completeness`
+    to check dimension reasons, metadata and coverage.
 
     Args:
-        trust_map: Serialized Trust Map with a string version and string
-            dimension states.
+        trust_map: Serialized Trust Map to check.
 
     Returns:
-        Dimension errors, or an empty list when this check passes or skips.
+        Version type and dimension errors, or an empty list when this
+        check passes or skips.
     """
     errors: list[str] = []
     if not isinstance(trust_map, Mapping):
         return ["trust_map must be an object"]
+    if "schema" in trust_map and not isinstance(trust_map["schema"], str):
+        return ["trust_map schema must be a string"]
     version = _trust_map_version(trust_map)
     if version not in ("v2", "v3"):
         return []
@@ -611,7 +615,7 @@ def validate_trust_map_dimensions(trust_map: Mapping[str, Any]) -> list[str]:
             continue
         names.append(name)
         state = dim.get("state")
-        if state not in allowed_states:
+        if not isinstance(state, str) or state not in allowed_states:
             errors.append(
                 f"trust_map dimension {name!r} has invalid state {state!r} for trust-map/{version}"
             )
@@ -633,13 +637,12 @@ def validate_trust_map_completeness(trust_map: Mapping[str, Any]) -> list[str]:
     This extends :func:`validate_trust_map_dimensions` with checks for
     nonempty dimension reasons, metadata presence and types, and
     coverage counts that agree with the states. The ``stale`` count
-    applies to v3. Legacy v1 maps and unknown version strings skip
-    the completeness checks. Use :func:`validate_trust_map` first for
-    structure and version checks.
+    applies to v3. Legacy v1 maps, missing versions, and unknown
+    version strings skip the completeness checks. Use
+    :func:`validate_trust_map` first for structure and version checks.
 
     Args:
-        trust_map: Serialized Trust Map with a string version and string
-            dimension states.
+        trust_map: Serialized Trust Map to check.
 
     Returns:
         Completeness errors, or an empty list when this check passes
@@ -677,13 +680,16 @@ def validate_trust_map_completeness(trust_map: Mapping[str, Any]) -> list[str]:
     if not isinstance(coverage, Mapping):
         errors.append("trust_map coverage is missing or not an object")
     else:
-        extra = sorted(set(coverage) - expected_keys)
+        coverage_keys = {key for key in coverage if isinstance(key, str)}
+        if len(coverage_keys) != len(coverage):
+            errors.append("trust_map coverage keys must be strings")
+        extra = sorted(coverage_keys - expected_keys)
         if extra:
             errors.append(
                 f"trust_map coverage has unexpected keys for trust-map/{version}: "
                 f"{', '.join(extra)}"
             )
-        missing_keys = sorted(expected_keys - set(coverage))
+        missing_keys = sorted(expected_keys - coverage_keys)
         if missing_keys:
             errors.append(
                 f"trust_map coverage is missing keys for trust-map/{version}: "
@@ -692,8 +698,11 @@ def validate_trust_map_completeness(trust_map: Mapping[str, Any]) -> list[str]:
         if isinstance(dims, list):
             counts: dict[str, int] = {key: 0 for key in expected_keys}
             for dim in dims:
-                if isinstance(dim, Mapping) and dim.get("state") in counts:
-                    counts[dim["state"]] += 1
+                if not isinstance(dim, Mapping):
+                    continue
+                state = dim.get("state")
+                if isinstance(state, str) and state in counts:
+                    counts[state] += 1
             for key in sorted(expected_keys):
                 value = coverage.get(key)
                 if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -710,17 +719,18 @@ def validate_bundle_trust_map_pair(bundle_schema: Any, trust_map_schema: Any) ->
     """Check whether a forensic bundle version can contain a Trust Map version.
 
     Args:
-        bundle_schema: Version identifier from the bundle's ``schema`` field.
-        trust_map_schema: Version identifier from the map's ``schema`` field.
+        bundle_schema: Value of the bundle's ``schema`` field.
+        trust_map_schema: Value of the map's ``schema`` field.
 
     Returns:
-        An empty list for a supported pair, or one error listing the
-        supported pairs.
-
-    Raises:
-        TypeError: A supplied identifier is unhashable.
+        An empty list for a supported pair of version strings, or one
+        error listing the supported pairs.
     """
-    if (bundle_schema, trust_map_schema) in ACCEPTED_BUNDLE_TRUST_MAP_PAIRS:
+    if (
+        isinstance(bundle_schema, str)
+        and isinstance(trust_map_schema, str)
+        and (bundle_schema, trust_map_schema) in ACCEPTED_BUNDLE_TRUST_MAP_PAIRS
+    ):
         return []
     accepted = ", ".join(
         f"{bundle} + {map_schema}" for bundle, map_schema in sorted(ACCEPTED_BUNDLE_TRUST_MAP_PAIRS)

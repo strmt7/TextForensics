@@ -237,6 +237,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Trust Map completeness and bundle version-pair checks return
+  diagnostics for malformed version, state, and coverage fields.
 - Trust Map stability excludes invalid numeric verdict ratios and
   represents invalid native-score ranges as unknown. Report probes
   preserve their finite scores when the computed range overflows.

@@ -51827,12 +51827,12 @@ id = "textforensics.schema:core/ReplaceComparisonOperator_Eq_GtE:0"
 module = "textforensics.schema"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 6
-start_pos = [598, 48]
-end_pos = [598, 50]
+start_pos = [602, 48]
+end_pos = [602, 50]
 function = "validate_trust_map_dimensions"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "a6c6d93389d82e1163aa4be75fb695f9679d23841c23079fca63cac39156f388"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "6f3ddec8b73b0217f6e5c78c33c9251595fbbf213dbbd38a006269e01488bffc"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (validate_trust_map_dimensions): version == v3 -> >=: reachable versions are exactly {v2, v3} - the function returns early otherwise - so >= == ==. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_schema_completeness / probe_schema_dimensions."
 
 [[equivalent]]
@@ -51840,12 +51840,12 @@ id = "textforensics.schema:core/ReplaceComparisonOperator_Eq_GtE:1"
 module = "textforensics.schema"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 7
-start_pos = [674, 19]
-end_pos = [674, 21]
+start_pos = [677, 19]
+end_pos = [677, 21]
 function = "validate_trust_map_completeness"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "0ba787b98a4087b38f9913929bd5e88c022c194cd585b97c44634e6250eceff1"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "358b6f9ccb8935b7dd14f0378cdca05c7fb4ed607d4fdd6747a3f5d9b37ede6f"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (validate_trust_map_completeness): version == v3 -> >=: reachable versions are exactly {v2, v3} - the function returns early otherwise - so >= == ==. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_schema_completeness / probe_schema_dimensions."
 
 [[equivalent]]
@@ -51853,12 +51853,12 @@ id = "textforensics.schema:core/ReplaceComparisonOperator_Gt_NotEq:0"
 module = "textforensics.schema"
 operator = "core/ReplaceComparisonOperator_Gt_NotEq"
 occurrence = 0
-start_pos = [618, 69]
-end_pos = [618, 70]
+start_pos = [622, 69]
+end_pos = [622, 70]
 function = "validate_trust_map_dimensions"
 kind = "domain-equivalent"
 source_text = ">"
-source_fingerprint = "a6c6d93389d82e1163aa4be75fb695f9679d23841c23079fca63cac39156f388"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "6f3ddec8b73b0217f6e5c78c33c9251595fbbf213dbbd38a006269e01488bffc"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (validate_trust_map_dimensions): names.count(name) > 1 -> != 1: count >= 1 always for a name in the list, so != 1 == > 1. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_schema_dimensions."
 
 [[equivalent]]
