@@ -44,6 +44,32 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Human reference scope in drift snapshots
+
+New snapshots record a digest of the human-labeled probe IDs. A comparison
+checks the recorded sets against the labels in the loaded corpus. When
+they disagree, the report leaves the human false-positive counts and rates
+unavailable and preserves the paired score and verdict results. Legacy
+snapshots retain the calculation from the loaded labels with an explicit
+unverified reference status. Keep the original corpus with the snapshots.
+[Snapshot reference scope](OBSERVATORY.md#compare-two-snapshots) · [Croissant annotation and provenance specification](https://docs.mlcommons.org/croissant/docs/croissant-spec-1.1.html)
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 verified matched, changed, and legacy label scope through the
+Python API, CLI, and Rich summary. Legacy detector metrics matched the
+preceding wheel on 3.15. An independent membership check agreed on
+all 4,096 comparisons of the six-probe reference sets. Six individually
+introduced faults each failed a corresponding regression test. All 22
+packaged schemas matched byte for byte. The wheel and source archive
+reproduced at the default epoch and at epoch zero. All 33 claims passed.
+The source census compiled 413 Python files and 287,184 lines. The
+argument documentation check matched 591 sections to signatures.
+[Human reference implementation](https://github.com/strmt7/TextForensics/commit/4bbb61bfa1c0b8f3489bbfc26533bbff4ce3016a)
+
+The exact implementation passed 7,967 CPU tests and 8,728 subtests
+across 24 batches. It collected 7,972 items from 255 test files, with
+five expected Windows or optional-tool skips.
+
 ### Snapshot comparison coverage
 
 Snapshot reports count probes observed in both snapshots, only in the
@@ -69,13 +95,8 @@ argument documentation check matched 587 sections to their signatures.
 The exact implementation passed 7,964 CPU tests and 8,721 subtests
 across 24 batches. It collected 7,969 items from 255 test files, with
 five expected Windows or optional-tool skips.
-
-For the next snapshot evidence change, retain a digest of the human
-reference membership with each snapshot. Exercise an unchanged set of
-sample IDs and texts with one changed label. Report whether the human
-reference set matched and keep the paired score and verdict comparisons
-available. Preserve the reader for older snapshots and document the
-scope their stored digests verify.
+The hosted container and semver checks passed on its handoff revision.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47317706473) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47317706453)
 
 ### Draft native evidence record comparison
 
