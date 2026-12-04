@@ -44,6 +44,55 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### CLI threshold evaluation from a saved selection
+
+Use `select-threshold --result-version 2` to save the fitted cutoff.
+Create the held-out v2 evaluation with the original fit and evaluation
+JSONL files.
+
+```bash
+textforensics evaluate-threshold held-out.jsonl --selection selection.json \
+  --fit-dataset fit.jsonl -o evaluation.json
+```
+
+The command reproduces the cutoff on the fit bytes, checks sample and
+source-group separation, and binds the scored evaluation bytes to the
+split proof. The result uses the existing v2 evaluation format and can be
+replayed by the linked verifier. With `-o`, use a destination distinct
+from the saved selection and either dataset.
+[Selection, measurement, and replay commands](OPERATIONS.md#32-calibration-replay) · [Evaluation writer implementation](https://github.com/strmt7/TextForensics/commit/d37a253505805197290ed9d281812fbbb8014327)
+
+The exact implementation passed 8,005 tests and 8,736 subtests in 24 CPU
+batches. It collected 8,010 tests across 255 files, with five expected skips.
+
+Clean Linux wheels on CPython 3.11–3.15 and a source install on 3.15
+passed selection, evaluation, and linked replay. The wheel and source
+archives were reproducible at the default epoch and at epoch zero.
+All 22 packaged schemas matched the preceding build byte for byte.
+All 33 existing claims passed.
+
+The operational example generated both artifacts and reproduced the
+measurement. Twelve CLI evaluations matched the Python pipeline for four
+target FPRs on mixed and single-class inputs. Each of seven deliberately
+introduced faults failed a corresponding test.
+The source census compiled 413 Python files and 288,175 lines. The
+argument documentation test matched 597 sections to their signatures.
+
+#### Publish schemas for v2 threshold artifacts
+
+1. Inventory required fields from both v2 serializers and compare them
+   with the independent verifier. Cover selection policy and counts,
+   evaluation modes, explicit denominators, and undefined rates.
+2. Register versioned schemas with the existing schema catalog and expose
+   them through `schema show` and `schema validate`. Keep digest,
+   arithmetic, score replay, and cross-artifact checks in the existing
+   verifier.
+3. Check both document shapes from the CLI, including an evaluation with
+   zero human rows and a diagnostic result. Exercise malformed counts and
+   incompatible operating points. Confirm the packaged schemas agree with
+   source and prior readers still verify archived v1 results.
+   [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/) · [Evaluation artifact](CALIBRATION.md#42-evaluation-result)
+
 ### Fit selection and held-out replay
 
 Reproduce the v2 selection and evaluation records with the installed
@@ -78,22 +127,6 @@ fits across five false-positive targets, including tied scores. Nine introduced
 faults covering fit and linked replay each failed a corresponding test.
 The source census compiled 413 Python files and 287,927 lines. The
 argument documentation test matched 596 sections to their signatures.
-
-#### Add a CLI entry point for held-out threshold measurements
-
-1. Use a saved v2 selection, the original fit JSONL, and a distinct
-   evaluation JSONL. Reuse the fit verifier and grouped split proof to
-   bind the checked cutoff to the file identity and reject shared samples
-   or source groups before evaluation.
-2. Return the v2 evaluation from `evaluate_threshold` with its existing
-   scorer and proof checks. Write the result through the existing atomic
-   JSON output path. Check output aliases against both datasets and the
-   saved selection file.
-3. Exercise the workflow from selection and evaluation through linked
-   replay. Include a fit file change, an overlapping source, an
-   output alias, and an evaluation file with zero human rows. Keep exact
-   dataset bytes and the two result artifacts with the study record.
-   [Existing Python workflow](PYTHON_API.md#check-a-dataset-before-measuring-an-operating-point) · [Operational replay](OPERATIONS.md#32-calibration-replay)
 
 ### Held-out threshold evaluation replay
 
