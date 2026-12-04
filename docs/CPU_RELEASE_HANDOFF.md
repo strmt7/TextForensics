@@ -43,6 +43,35 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Explanation report input diagnostics
+
+Implementation `4e52542` checks the JSON document and its three
+attribution arrays before decoding their fields. A document with a
+valid JSON scalar or array now raises a report-type `ValueError`.
+If an attribution entry has the wrong shape, the error identifies its
+field and zero-based index. JSON permits top-level values of any kind,
+so the report-specific check belongs in the reader.
+[Python guide](PYTHON_API.md#review-a-detector-explanation) · [JSON grammar](https://www.rfc-editor.org/rfc/rfc8259#section-2) · [Implementation](https://github.com/strmt7/TextForensics/commit/4e52542eb9954ecc3d7b532d78281d43c22693ec)
+
+On wheel installs for Python 3.11–3.15 and a source install on 3.15,
+two archived reports reproduced byte for byte. The installed API
+replayed a legacy report with omitted arrays and completeness
+accounting, reported 35 invalid shapes, and distinguished invalid JSON
+syntax and missing required keys. Both packages reproduced at epochs
+1704067200 and zero. All 27 packaged schemas matched the preceding
+wheel, and all 33 explanation mutation sites validated.
+
+The exact implementation passed 8,259 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined
+coverage reached 87.91% against the 75% gate. The golden case matched
+its fixture.
+
+Published checkpoint `c64e31a` passed 14 CI jobs, including explanation
+publication and recovery in all six Linux, macOS, and Windows smoke
+cells. Container, reproducibility, mutation, and semver passed. The
+five hosted Core jobs stopped at pre-commit and skipped coverage upload.
+[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47446080036)
+
 ### Atomic publication of explanation reports
 
 Implementation `5e5d6ad` serializes the explanation before opening the

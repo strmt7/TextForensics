@@ -17,9 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint publishes explanation JSON atomically for
-regular files, assesses mixed-origin segment coverage in one registry
-pass, and records configuration changes on matched probes. The
+The current checkpoint reports invalid explanation document and
+attribution shapes, publishes explanation JSON atomically for regular
+files, and assesses mixed-origin segment coverage in one registry pass. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -56,6 +56,14 @@ output's line endings and a regular-file symlink where supported.
 The CPU checkpoint records successful replay and fault injection
 through the installed Python API.
 [Explanation export](../src/textforensics/explain.py) · [Python example](PYTHON_API.md#review-a-detector-explanation)
+
+Check corpus statistics collections before using them for release
+evidence. The current loader turns a string of document lengths into
+individual characters and a two-character string into a term and
+frequency pair. Validate the collection and entry types at import,
+retain the defaults for omitted fields, and replay normal saved
+statistics through the installed API.
+[Corpus statistics source](../src/textforensics/corpus_analyzer.py) · [Python example](PYTHON_API.md#profile-a-local-text-corpus)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 
