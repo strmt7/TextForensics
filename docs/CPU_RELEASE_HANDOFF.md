@@ -44,6 +44,71 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### UTC range errors in saved case assessments and record freshness
+
+The evidence and validation parsers now report conversion overflow
+using their existing field-specific errors. A v2 case with an unusable
+recorded assessment time can pass artifact verification and return
+`invalid_evidence_assessment` during replay. The CLI reports a failed
+replay with the detector comparison and verification scope available.
+Direct validation freshness reports stale for an unusable clock.
+The validation registry constructor rejects non-string creation times.
+Its documented default applies to an empty creation-time string.
+[Operator reference](OPERATIONS.md#assessment-time-and-replay) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/c1ed5c890d55bfabd2b45e9bb86a1d8f71a11f84)
+
+The focused run passed 534 tests and 51 subtests. The new checks cover
+both ends of the UTC range, valid boundary instants, invalid registry
+creation times, and record freshness. Ten regression outcomes failed
+on the preceding revision. Five deliberately introduced faults failed
+their regressions. All 1,399 affected mutation records revalidated
+with their original IDs. The case observation, evidence-reference,
+and limitations helpers now describe their arguments and return values.
+
+Valid deterministic reports, cases, and replay results matched the
+preceding revision byte for byte. Clean wheels on CPython 3.11–3.15
+and a source install on 3.15 passed the registry-loader, freshness,
+and CLI replay checks, including both UTC range errors. The 24
+packaged schema files match the preceding wheel. Both archives
+reproduced at epochs 1704067200 and zero. The strict documentation
+build and all 33 claims passed.
+
+The exact implementation passed 8,112 tests and 8,810 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,117 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 289,228 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Container, Reproducibility, Semver,
+the wheel install, the optional API and MCP jobs, and all six OS smoke
+cells passed. The hosted diff mutation job passed. Core CI reported
+failures at pre-commit and the coverage upload across Python 3.11–3.15.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47365996576) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47365996488)
+
+#### Capture one case-reference clock and identify measured slices accurately
+
+A case-reference call with no supplied assessment time can cross
+midnight while examining records. A synthetic case produced both
+supported and stale statuses for records with the same due date.
+The limitations text also describes the first recorded slice as
+the nearest one. An older slice from a stale record can appear
+without its effective status.
+[NIST text evaluation results](https://www.nist.gov/publications/2024-nist-genai-pilot-study-text-text-evaluation-overview-and-results) · [RAID evaluation](https://aclanthology.org/2024.acl-long.674/)
+
+1. Replay the midnight boundary with two records of the same age.
+   Use one default UTC time per reference build. Keep the externally
+   supplied assessment instant and the ordering of detector references.
+2. Build the detector list from the existing observation lookup. Check
+   duplicate detector entries and the resulting recorded version.
+3. Identify the disclosed false-positive rate as a measurement from
+   a recorded slice and include its ID and effective record status when
+   available. Display stored confidence bounds using the information
+   in the record. Keep the Trust Map's worst-slice interpretation in
+   the Trust Map. Exercise old references with no status, stale records,
+   and records with and without confidence bounds.
+4. Verify valid archived cases without rewriting their disclosures.
+   Exercise new deterministic case exports, replay, and the installed
+   CLI. Revalidate the affected mutation records.
+
 ### Direct v2 assessment policy and shared UTC normalization
 
 The direct Trust Map and per-detector coverage calls now use the same
@@ -89,26 +154,8 @@ upload across Python 3.11–3.15. The hosted diff mutation job passed.
 
 #### Handle UTC range failures in saved assessments and record freshness
 
-A sealed v2 archive with an assessment timestamp whose offset pushes it
-outside the representable UTC range passes artifact verification. Replay
-currently raises `OverflowError` in the assessment parser. Direct
-`effective_status` calls also raise for an unsupported clock type or
-out-of-range timestamp, although a malformed string already yields stale.
-
-1. Exercise replay with an archived v2 assessment before year 1 in UTC
-   and with an offset that moves the instant past year 9999. Keep artifact
-   verification available and return `invalid_evidence_assessment` from
-   replay. Check the existing valid boundary instants.
-2. Normalize conversion overflow to the registry's field-specific error
-   at its timestamp parser. Exercise the report and registry loaders
-   because they read the same field format. Retain the distinct archive
-   outcome for a missing legacy generation time.
-3. Exercise `effective_status` with malformed strings, invalid types, and
-   out-of-range values. Use the existing stale behavior for an unusable
-   assessment clock. Preserve direct v3 derivation's documented
-   `TypeError` for unsupported argument types.
-4. Compare valid report, registry, and case serialization. Revalidate
-   affected mutation records and run the installed CLI and CPU suite.
+The [UTC range checkpoint](#utc-range-errors-in-saved-case-assessments-and-record-freshness)
+records the implementation and qualification.
 
 ### Trust Map v3 assessment clock and archive replay
 
