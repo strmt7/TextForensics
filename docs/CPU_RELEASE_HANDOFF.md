@@ -60,6 +60,11 @@ paired results and rejected incomplete digests and nonfinite values.
 All 19 packaged schemas passed their meta-schema checks.
 [Verified CPU revision](https://github.com/strmt7/TextForensics/commit/5c3c4f85977ca8c46b8186bd431c7931370d950b)
 
+Hosted mutation testing and reproducibility completed successfully
+for the prior documentation checkpoint. Its Core CI was still
+queued at the December 4 check.
+[Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47233717919) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47233717965) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47233717920)
+
 The packaged `paired-probe-diagnostic` v1 schema accepts exact, sampled,
 and unavailable results from the Python and CLI paths. It checks that
 both run-file digests appear together when present and that unavailable
@@ -96,6 +101,25 @@ decode pairs. Median CPU time with schema validation fell from 0.19401
 to 0.12690 seconds. Without schema validation, it fell from 0.11129 to
 0.07711 seconds with the same bundle.
 [Codec source](../src/textforensics/result_codec.py) · [Python JSON encoder options](https://docs.python.org/3.15/library/json.html#json.dumps)
+
+Wheel installs on CPython 3.11–3.15 and source installs on 3.12 and
+3.15 exercised round-trip bytes, bounded streaming, and migration
+output. Both archives reproduced byte for byte. The source census
+tokenized, parsed, and compiled 410 Python files with 283,158 lines.
+The documentation regression checked 527 structured argument sections
+in the runtime and developer scripts.
+[Codec verification revision](https://github.com/strmt7/TextForensics/commit/bf416cd8d4747e671fd87ca0b77327ad69140d6a)
+
+The exact codec revision passed 7,817 CPU tests and 8,704 subtests
+across 24 batches. It collected 7,822 items from 254 files and recorded
+five Windows or optional-tool skips. Strict Sphinx and the check of
+428 local Markdown links and anchors also passed.
+
+The next codec contract check is version-field type handling. A list
+or object in `schema` currently raises a Python `TypeError` during
+version lookup. Check the declared type before lookup and exercise
+malformed values, missing versions, and valid legacy versions through
+both validation modes.
 
 ### Earlier paired probe checks
 
