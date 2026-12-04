@@ -44,6 +44,68 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Decision ledger and MCP contract checkpoint
+
+The decision ledger class and standalone loader now share a JSONL
+decoder. Both report invalid JSON, non-object records and invalid text
+digests with the input line number. An append preserves the earlier file
+bytes, adds a separator when the last record lacks one, and writes the
+new row in UTF-8 with LF. Writers coordinate on the existing local
+file-lock mechanism. The file write and in-memory update share the lock.
+The focused tests exercised a failed flush, restoration of the earlier
+bytes, and a successful retry.
+[Decision ledger Python guide](PYTHON_API.md#record-and-reload-detector-decisions) · [Ledger implementation](https://github.com/strmt7/TextForensics/commit/c109109deb7fb575a1170aa284be5af9d26397e0)
+
+At implementation commit `dda6788ec93f588feb786b25c54a79c01ab22919`,
+MCP capability handlers return structured errors for malformed ledger
+and request fields. A capability check distinguishes registrations that
+are ineffective from a missing registration. The affected handlers
+now document their input and result objects.
+[MCP operations](OPERATIONS.md#inspect-artifacts-through-mcp) · [MCP implementation](https://github.com/strmt7/TextForensics/commit/dda6788ec93f588feb786b25c54a79c01ab22919)
+
+The installed checks covered the ledger append and rollback and the
+MCP handlers' validation and downgrade results. The wheel passed
+on Python 3.11–3.15 and the source distribution passed on 3.15.
+Both archives reproduced at epochs 1704067200 and zero. All 27 packaged
+schemas matched the preceding wheel. Strict Sphinx and all 33 claims
+passed.
+
+The exact implementation passed 8,237 tests and 8,868 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,242 tests across 258 files,
+with 5 expected skips. The source census compiled 420 tracked
+Python files and 293,224 lines and found no signature mismatches
+in existing `Args` sections.
+
+The hash-pinned Core suite passed 8,235 tests and 8,868 subtests on
+CPython 3.12.14 with 7 expected skips. Combined coverage reached
+87.88%, above the 75% gate. Statement coverage reached
+89.41% and branch coverage reached 84.10%.
+The golden case and regenerated report card matched their checked-in
+bytes. Ruff and validation of all packaged schema files passed.
+
+At the preceding hosted revision `d8bc229`, Container, Reproducibility,
+Semver, the wheel install, the claims gate, the optional API and MCP
+jobs, and all six OS smoke cells passed. Core CI reported pre-commit
+and coverage-upload failures on Python 3.11–3.15. Build Provenance
+passed and the separate release-signature check failed. Mutation
+Testing and Fuzz Testing were in progress when these results were
+recorded.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47411097496) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47411097486) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47411097431)
+
+#### Keep portable provenance composition separate from schema validation
+
+1. Keep nested revision-export checks in the schema catalog. Use the
+   installed Git and DOCX schema versions to decide which sources the
+   portable report accepts.
+2. Share the existing evidence digest implementation between portable
+   report composition and verification. Reproduce earlier report
+   payloads, digest ordering and diagnostics.
+3. Compare module, class and function import relationships at the exact
+   revised source. Verify the supported schema path, CLI and installed
+   package. Record the current dependency count and the next release
+   checks in the handoff.
+[Architecture review](ARCHITECTURE.md#december-2026-architecture-review) · [Portable process provenance](OPERATIONS.md#assembling-a-portable-process-provenance-report)
+
 ### Case verification and Python contract checkpoint
 
 At implementation commit `3c1f92a142cb8ac1711a47bffd838be0dcefdf5a`,
@@ -84,16 +146,8 @@ environment for a full coverage measurement.
 
 #### Unify decision ledger reads and preserve complete appends
 
-1. Share the JSONL decoder between the decision ledger class and the
-   standalone loader. Report the physical line for an invalid JSON
-   record, including non-object rows and invalid digest values.
-2. Keep the existing persisted bytes when appending to a readable old
-   ledger. Write the new decision as UTF-8 with LF and preserve the
-   previous in-memory and file records when a write or flush fails.
-3. Exercise regular appends, a legacy final line without a separator,
-   failed writes and retry. Document the API and confirm the same
-   behavior from installed artifacts.
-[Python API guide](PYTHON_API.md) · [Case replay](OPERATIONS.md#case-replay)
+The [Decision ledger and MCP contract checkpoint](#decision-ledger-and-mcp-contract-checkpoint)
+records the implementation and qualification.
 
 ### Portable process provenance checkpoint
 
