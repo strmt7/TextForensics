@@ -723,6 +723,24 @@ class SnapshotComparisonTests(unittest.TestCase):
         scores = obs.compare_snapshots(baseline, current)["detectors"][0]["score_distribution"]
         self.assertAlmostEqual(scores["standardized_mean_difference"], 0.1)
 
+    def test_standardized_change_is_independent_of_native_score_scale(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        for spread in (0.25, 4e-7, 1e-10, 4e-14):
+            with self.subTest(spread=spread):
+                baseline = _make_snapshot(sample_ids, score=0.0, verdict="human_like")
+                current = _make_snapshot(sample_ids, score=0.0, verdict="human_like")
+                baseline["corpus_sha256"] = current["corpus_sha256"] = obs.corpus_sha256
+                for index, (previous, next_row) in enumerate(
+                    zip(baseline["records"], current["records"], strict=True)
+                ):
+                    previous["score"] = spread if index % 2 else -spread
+                    next_row["score"] = previous["score"] + spread / 4.0
+                comparison = obs.compare_snapshots(baseline, current)["detectors"][0]
+                scores = comparison["score_distribution"]
+                self.assertEqual(scores["baseline"]["stdev"], round(spread, 6))
+                self.assertEqual(scores["standardized_mean_difference"], 0.25)
+
     def test_native_score_outside_the_float_range_yields_a_field_error(self):
         obs = self._make_obs()
         sample_ids = list(obs.samples)

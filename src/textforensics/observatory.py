@@ -213,7 +213,16 @@ def _percentile(sorted_values: Sequence[float], q: float) -> float | None:
     return sorted_values[lower] * (upper - position) + sorted_values[upper] * (position - lower)
 
 
-def _distribution_summary(values: Iterable[float]) -> dict[str, Any]:
+def _distribution_summary(values: Iterable[float]) -> dict[str, int | float | None]:
+    """Compute distribution statistics before applying display precision.
+
+    Args:
+        values: Native scores or probabilities. Missing and nonfinite values
+            are ignored.
+
+    Returns:
+        The usable count and statistics at their calculated precision.
+    """
     clean: list[float] = []
     for value in values:
         if value is None:
@@ -243,14 +252,28 @@ def _distribution_summary(values: Iterable[float]) -> dict[str, Any]:
         stdev = 0.0
     return {
         "n": count,
-        "mean": _round(statistics.mean(clean)),
-        "median": _round(_percentile(clean, 0.5)),
-        "stdev": _round(stdev),
-        "min": _round(clean[0]),
-        "max": _round(clean[-1]),
-        "p10": _round(_percentile(clean, 0.10)),
-        "p90": _round(_percentile(clean, 0.90)),
+        "mean": statistics.mean(clean),
+        "median": _percentile(clean, 0.5),
+        "stdev": stdev,
+        "min": clean[0],
+        "max": clean[-1],
+        "p10": _percentile(clean, 0.10),
+        "p90": _percentile(clean, 0.90),
     }
+
+
+def _display_distribution(
+    summary: Mapping[str, int | float | None],
+) -> dict[str, int | float | None]:
+    """Apply report precision to a calculated distribution.
+
+    Args:
+        summary: Distribution statistics and observation count.
+
+    Returns:
+        Rounded statistics with the exact integer count.
+    """
+    return {name: value if name == "n" else _round(value) for name, value in summary.items()}
 
 
 def _sort_key(value: Any) -> tuple[int, float, str]:
@@ -421,10 +444,10 @@ def _compare_score_distribution(
     delta_mean = statistics.mean(deltas) if deltas_representable else None
     mean_abs_delta = statistics.mean(map(abs, deltas)) if deltas_representable else None
     max_abs_delta = max(map(abs, deltas)) if deltas_representable else None
-    sd_baseline = float(baseline_summary.get("stdev") or 0.0)
-    sd_current = float(current_summary.get("stdev") or 0.0)
+    sd_baseline = baseline_summary["stdev"] or 0.0
+    sd_current = current_summary["stdev"] or 0.0
     pooled_sd = math.hypot(sd_baseline / math.sqrt(2.0), sd_current / math.sqrt(2.0))
-    standardized = delta_mean / pooled_sd if delta_mean is not None and pooled_sd > 1e-12 else None
+    standardized = delta_mean / pooled_sd if delta_mean is not None and pooled_sd > 0.0 else None
     shift_magnitude = abs(delta_mean) if delta_mean is not None else None
     significant = bool(
         claim_allowed
@@ -435,8 +458,8 @@ def _compare_score_distribution(
     )
     return {
         "n_paired": len(deltas),
-        "baseline": baseline_summary,
-        "current": current_summary,
+        "baseline": _display_distribution(baseline_summary),
+        "current": _display_distribution(current_summary),
         "delta_mean": _round(delta_mean),
         "mean_abs_delta": _round(mean_abs_delta),
         "max_abs_delta": _round(max_abs_delta),
@@ -632,8 +655,8 @@ def _compare_calibration(
     return {
         "n_paired_probabilities": len(deltas),
         "n_incompatible_probability_pairs": incompatible_pairs,
-        "baseline": baseline_summary,
-        "current": current_summary,
+        "baseline": _display_distribution(baseline_summary),
+        "current": _display_distribution(current_summary),
         "mean_abs_delta": _round(mean_abs_delta),
         "max_abs_delta": _round(max_abs_delta),
         "baseline_calibration_ids": _unique_scalars(baseline_ids),

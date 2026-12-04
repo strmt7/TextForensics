@@ -241,7 +241,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   The reported pair count and the alert floor now use the measured cohort.
 - Drift reports retain finite means, medians, and pooled spread on wide
   native score scales. Unrepresentable paired changes produce an explicit
-  finding while independently measured drift remains visible.
+  finding while independently measured drift remains visible. The
+  standardized mean difference now uses the calculated score spread
+  before rounding the distribution fields.
 - The drift observatory validates sample floors and numeric cutoffs before
   reading the probe corpus. Reports retain the applied cutoffs, and a zero
   cutoff requires an observed change.

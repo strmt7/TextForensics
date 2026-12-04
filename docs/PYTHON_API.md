@@ -315,6 +315,9 @@ If a paired native score change exceeds the float range,
 `score_distribution.status` is `unrepresentable_score_change`. The
 comparison retains the paired count and both score summaries. Paired
 change statistics are `None`, and independent metrics can still show drift.
+`standardized_mean_difference` divides the paired mean change by the
+pooled spread, even when `stdev` rounds to zero for display. A pair of constant distributions has
+no standardized comparison.
 [Drift observatory](OBSERVATORY.md)
 
 ## Prepare a dataset row for a local benchmark
