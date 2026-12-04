@@ -237,6 +237,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Simultaneous clean probe runs count as one observation time for temporal
+  stability. The history still includes each saved run.
+- Out-of-order probe runs respect later registry decisions. A Tier-1
+  alert takes precedence over a clean run at the same UTC instant.
 - Probe history comparisons use strictly earlier runs from the same frozen
   corpus. Backdated runs load the history available at the assessment time.
   Detector and provider age checks use the full elapsed UTC interval.

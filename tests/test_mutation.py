@@ -1097,7 +1097,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.probe_runs": (
             91,
-            "419dd11000f87ccdcb24d8b8aae10c44f7086a11e9793c256f3fd28d767609cc",
+            "3a7d154e1d9e592c84530af6e4a92135712aef8afed7f7612ccc1fe84aeac232",
         ),
         "textforensics.report": (
             18,
@@ -1738,7 +1738,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 36,
                 37,
                 38,
-                40,
+                42,
                 51,
                 52,
                 54,
@@ -1823,7 +1823,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "KS ranks moved the probe-metric sites from 192/193 to 190/191. "
             "Keeping the measured confidence bounds moved the abstention sites to 96/97. "
             "Sharing the elapsed time calculation moved them to 100/101 and the "
-            "timestamp parsing diagnostic to 40.)",
+            "timestamp parsing diagnostic to 40. Counting distinct clean "
+            "observations and ordering registry updates moved the diagnostic to 42.)",
         )
         self.assertEqual(
             {e["function"] for e in unobservable},

@@ -1425,6 +1425,47 @@ def test_stability_requires_distinct_identified_and_dated_runs():
             )
 
 
+def test_stability_counts_clean_observations_once_per_utc_instant():
+    from tests.test_validation_trustmap import (
+        derive,
+        make_conditions,
+        make_record_dict,
+        registry_of,
+    )
+
+    registry = registry_of(make_record_dict())
+    conditions = make_conditions()
+    first = _history_run("a", "2026-12-01T22:00:00Z")
+    simultaneous = _history_run("b", "2026-12-01T22:00:00.000+00:00")
+    later = _history_run("c", "2026-12-01T22:00:00.000001Z")
+    breach = _history_run("watch", "2026-12-01T21:59:59Z", alerts=[{"tier": 2}])
+    for first_two in ((first, simultaneous), (simultaneous, first)):
+        summary = _temporal_summary(*first_two, breach)
+        assert summary["clean_full_run_ids"] == ["b"]
+        assert summary["consecutive_clean_full_runs"] == 1
+        assert summary["total_runs"] == 3
+        assert summary["watch"]["run_id"] == "watch"
+        assert not summary["temporal_support"]
+        watch_map = derive(conditions, registry, longitudinal=summary, now="2026-12-02T00:00:00Z")
+        temporal = next(
+            row for row in watch_map.dimensions if row.dimension == "temporal_version_stability"
+        )
+        assert temporal.state == "partial"
+        assert temporal.observed["u3_clean_full_run_ids"] == ["b"]
+        summary = _temporal_summary(*first_two, breach, later)
+        assert summary["clean_full_run_ids"] == ["c", "b"]
+        assert summary["consecutive_clean_full_runs"] == 2
+        assert summary["total_runs"] == 4
+        assert summary["watch"] is None
+        assert summary["temporal_support"]
+        latest_map = derive(conditions, registry, longitudinal=summary, now="2026-12-02T00:00:00Z")
+        temporal = next(
+            row for row in latest_map.dimensions if row.dimension == "temporal_version_stability"
+        )
+        assert temporal.state == "supported"
+        assert temporal.observed["u3_clean_full_run_ids"] == ["c", "b"]
+
+
 def test_simultaneous_breach_and_epoch_boundary_cannot_extend_a_streak():
     at = "2026-11-07T08:30:00Z"
     same_time = "2026-11-07T08:30:00.000+00:00"

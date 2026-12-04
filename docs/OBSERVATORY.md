@@ -477,15 +477,28 @@ when unavailable. An optional alert callback can read the complete
 result and its retained alerts. If the callback raises, its exception
 reaches the caller after the monitoring history has been updated.
 
+The registry update checks the saved history while holding the registry's
+writer lock. A complete full run without a Tier-1 alert can clear earlier
+demotions. A Tier-1 alert at the same or a later instant takes precedence.
+When an older run reports a Tier-1 alert after a later complete full run
+without a Tier-1 alert has been saved, the older alert stays in its archived
+run. In both cases the demotion result records why the registry retained
+its existing state. These checks use the same detector's records in the
+selected run history directory.
+
 ## Trust Map threading
 
 Pass the result of `probe_runs.summarize_longitudinal` as `longitudinal`
 to `derive_trust_map`, or pass it to the report builder with its validation
 registry and selected detector. The detector ID and version, corpus
 fingerprint, and assessment instant must agree. Two consecutive clean,
-fully scored `full` runs in the same detector, provider and corpus
-history can support `temporal_version_stability`. A watch and stale
-validation records carry their own evidence and limitations.
+fully scored `full` runs at distinct UTC instants in the same detector,
+provider and corpus history can support `temporal_version_stability`.
+The summary retains one clean run ID per instant and counts all archived
+runs in the current history. A watch and stale validation records carry
+their own evidence and limitations. Use the observation span and the
+recorded operating conditions to interpret that history.
+[NIST measurement process guidance](https://www.itl.nist.gov/div898/handbook/mpc/section2/mpc222.htm)
 
 Histories use parsed UTC instants and distinct run IDs. A Tier-1 or Tier-2
 alert or incomplete full run at the same instant prevents that group from counting

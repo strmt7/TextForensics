@@ -21,6 +21,7 @@ from textforensics.detectors import DetectorPrediction
 from textforensics.probe_runs import (
     ProbeRunError,
     git_code_sha,
+    load_run,
     load_run_history,
     perform_probe_run,
     summarize_longitudinal,
@@ -505,6 +506,145 @@ def test_tier1_fpr_demotes_and_clean_run_clears(tmp_path, primitives):
     assert clean["demotions_cleared"], "clean full run must clear U3 demotions"
     reloaded = ValidationRegistry.load(registry_path)
     assert all(r.limits.demoted_by is None for r in reloaded.records)
+
+
+@pytest.mark.parametrize("day", [4, 5])
+def test_older_or_simultaneous_clean_run_keeps_current_demotion(tmp_path, primitives, day):
+    corpus = _build_corpus()
+    registry_path = tmp_path / "registry.json"
+    registry_of(make_record_dict(detector_id=DETECTOR_ID, detector_version=DETECTOR_VERSION)).save(
+        registry_path
+    )
+    alerted = _run(
+        *corpus,
+        StubDetector(flip_human=True),
+        tmp_path,
+        registry_path=registry_path,
+        run_at=datetime(2026, 12, 5, tzinfo=UTC),
+        primitives=primitives,
+    )
+    marked_registry = registry_path.read_bytes()
+    older = _run(
+        *corpus,
+        StubDetector(),
+        tmp_path,
+        registry_path=registry_path,
+        run_at=datetime(2026, 12, day, tzinfo=UTC),
+        primitives=primitives,
+    )
+    assert registry_path.read_bytes() == marked_registry
+    assert older["demotions_cleared"]["cleared_record_ids"] == []
+    assert alerted["run_id"] in older["demotions_cleared"]["gap"]
+    assert load_run(tmp_path / f"run-{older['run_id']}.json") == older
+    recovered = _run(
+        *corpus,
+        StubDetector(),
+        tmp_path,
+        registry_path=registry_path,
+        run_at=datetime(2026, 12, 6, tzinfo=UTC),
+        primitives=primitives,
+    )
+    assert recovered["demotions_cleared"]["cleared_record_ids"]
+
+
+@pytest.mark.parametrize("later_scope", ["full", "event-driven"])
+def test_older_alert_can_demote_until_a_newer_full_run_decides_it(
+    tmp_path, primitives, later_scope
+):
+    corpus = _build_corpus()
+    registry_path = tmp_path / "registry.json"
+    registry_of(make_record_dict(detector_id=DETECTOR_ID, detector_version=DETECTOR_VERSION)).save(
+        registry_path
+    )
+    later = _run(
+        *corpus,
+        StubDetector(),
+        tmp_path,
+        registry_path=registry_path,
+        run_at=datetime(2026, 12, 5, tzinfo=UTC),
+        primitives=primitives,
+        scope=later_scope,
+    )
+    before = registry_path.read_bytes()
+    older = _run(
+        *corpus,
+        StubDetector(flip_human=True),
+        tmp_path,
+        registry_path=registry_path,
+        run_at=datetime(2026, 12, 4, tzinfo=UTC),
+        primitives=primitives,
+    )
+    assert any(alert["tier"] == 1 for alert in older["alerts"])
+    if later_scope == "full":
+        assert registry_path.read_bytes() == before
+        assert older["demotions_applied"]["demoted_record_ids"] == []
+        assert later["run_id"] in older["demotions_applied"]["gap"]
+        assert load_run(tmp_path / f"run-{older['run_id']}.json") == older
+    else:
+        assert older["demotions_applied"]["demoted_record_ids"]
+
+
+def test_registry_update_rechecks_runs_published_during_scoring(tmp_path, primitives, monkeypatch):
+    from contextlib import contextmanager
+
+    from textforensics import probe_runs
+
+    corpus = _build_corpus()
+    registry_path = tmp_path / "registry.json"
+    registry_of(make_record_dict(detector_id=DETECTOR_ID, detector_version=DETECTOR_VERSION)).save(
+        registry_path
+    )
+    transaction = probe_runs._registry_transaction
+    publication = []
+
+    @contextmanager
+    def publish_then_lock(path):
+        monkeypatch.setattr(probe_runs, "_registry_transaction", transaction)
+        publication.append(
+            _run(
+                *corpus,
+                StubDetector(flip_human=True),
+                tmp_path,
+                registry_path=registry_path,
+                run_at=datetime(2026, 12, 5, tzinfo=UTC),
+                primitives=primitives,
+            )
+        )
+        with transaction(path):
+            yield
+
+    monkeypatch.setattr(probe_runs, "_registry_transaction", publish_then_lock)
+    clean = _run(
+        *corpus,
+        StubDetector(),
+        tmp_path,
+        registry_path=registry_path,
+        run_at=datetime(2026, 12, 4, tzinfo=UTC),
+        primitives=primitives,
+    )
+    [alerted] = publication
+    demotion = ValidationRegistry.load(registry_path).records[0].limits.demoted_by
+    assert alerted["run_id"] in demotion
+    assert alerted["run_id"] in clean["demotions_cleared"]["gap"]
+
+
+def test_same_instant_alert_can_demote_after_a_clean_run(tmp_path, primitives):
+    corpus = _build_corpus()
+    registry_path = tmp_path / "registry.json"
+    registry_of(make_record_dict(detector_id=DETECTOR_ID, detector_version=DETECTOR_VERSION)).save(
+        registry_path
+    )
+    instant = datetime(2026, 12, 5, tzinfo=UTC)
+    for flip in (False, True):
+        run = _run(
+            *corpus,
+            StubDetector(flip_human=flip),
+            tmp_path,
+            registry_path=registry_path,
+            run_at=instant,
+            primitives=primitives,
+        )
+    assert run["demotions_applied"]["demoted_record_ids"]
 
 
 def test_holdback_loader_runs_only_after_scoring(tmp_path, primitives):

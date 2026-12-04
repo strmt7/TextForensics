@@ -740,6 +740,39 @@ def test_drift_status_shows_demotions(tmp_path, fake_modules, monkeypatch, capsy
     assert "Active U3 demotions: 1 record(s) stale." in captured.err
 
 
+def test_drift_status_requires_two_clean_observation_times(tmp_path, capsys):
+    from tests.test_probe_runs import _history_run, _manifest
+    from textforensics.probe_runs import save_run
+
+    instant = "2026-11-07T00:00:00Z"
+    same_instant = "2026-11-07T00:00:00.000+00:00"
+    later = "2026-11-07T00:00:00.000001Z"
+    completeness = _history_run("sample", instant)["completeness"]
+    for run_id, at in (("a" * 32, instant), ("b" * 32, same_instant), ("c" * 32, later)):
+        save_run(_manifest(run_id=run_id, run_at_utc=at, completeness=completeness), tmp_path)
+
+    command = [
+        "drift",
+        "status",
+        "--detector-id",
+        BUILTIN_ID,
+        "--runs-dir",
+        str(tmp_path),
+        "--registry",
+        str(tmp_path / "absent.json"),
+    ]
+    assert _cli([*command, "--as-of", instant]) == 0
+    archived = json.loads(capsys.readouterr().out)
+    assert archived["clean_full_run_ids"] == ["b" * 32]
+    assert archived["total_runs"] == 2
+    assert not archived["temporal_support"]
+    assert _cli([*command, "--as-of", later]) == 0
+    active = json.loads(capsys.readouterr().out)
+    assert active["clean_full_run_ids"] == ["c" * 32, "b" * 32]
+    assert active["total_runs"] == 3
+    assert active["temporal_support"]
+
+
 def test_drift_status_uses_instants_across_corpora_and_can_reproduce_a_prior_snapshot(
     tmp_path, monkeypatch, capsys
 ):

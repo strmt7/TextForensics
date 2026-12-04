@@ -2231,7 +2231,8 @@ def summarize_longitudinal(
 
     Provider, detector-version, and corpus changes reset the comparable
     history. Complete ``full`` runs without Tier-1 or Tier-2 alerts count
-    toward support. An incomplete full run or either alert tier breaks the
+    toward support, with at most one clean run at each UTC instant.
+    An incomplete full run or either alert tier breaks the
     streak. A partial run with such an alert also breaks the streak.
 
     Args:
@@ -2314,7 +2315,8 @@ def summarize_longitudinal(
         if not _completeness_is_support_eligible(run):
             streak_break = {"run_id": run_id, "reason": "incomplete_run"}
             break
-        clean_run_ids.append(run_id)
+        if not clean_run_ids or times[clean_run_ids[-1]] != times[run_id]:
+            clean_run_ids.append(run_id)
     return {
         "detector_id": detector_id,
         "detector_version": detector_version,
@@ -3035,6 +3037,54 @@ def _scoped_slices(scope: str) -> frozenset[str] | None:
     return None
 
 
+def _registry_chronology_gap(
+    directory: Path, detector_id: str, run_at: datetime, *, demoting: bool
+) -> str | None:
+    """Find a recorded assessment that takes precedence for registry updates.
+
+    Call under the registry writer lock so a concurrent assessment published
+    during scoring can participate in the decision.
+
+    Args:
+        directory: The current run's history directory.
+        detector_id: Detector whose saved assessments can affect the decision.
+        run_at: Current assessment's normalized UTC instant.
+        demoting: Whether the new run has a Tier-1 alert to publish.
+
+    Returns:
+        A reason to retain the registry when a recorded assessment takes
+        precedence, or None when the incoming decision can be published.
+
+    Raises:
+        OSError: The run history cannot be read.
+        ProbeRunError: The run history is invalid.
+    """
+    for saved in reversed(load_run_history(directory)):
+        saved_at = _run_at_sort_key(saved)
+        if saved_at < run_at:
+            break
+        if saved["detector_id"] != detector_id:
+            continue
+        has_tier1 = any(alert["tier"] == 1 for alert in saved["alerts"])
+        if demoting:
+            if (
+                saved_at > run_at
+                and saved["scope"] == "full"
+                and not has_tier1
+                and _completeness_is_support_eligible(saved)
+            ):
+                return (
+                    f"Registry retained because later complete full run {saved['run_id']} "
+                    "had no Tier-1 alert."
+                )
+        elif has_tier1:
+            return (
+                f"Registry retained because run {saved['run_id']} at the same or a later "
+                "instant recorded a Tier-1 alert."
+            )
+    return None
+
+
 def perform_probe_run(
     *,
     manifest: Mapping[str, Any],
@@ -3059,8 +3109,11 @@ def perform_probe_run(
 
     A live run can update the registry and save a manifest. Those writes
     share a transaction that restores the previous registry when the run
-    cannot be saved. A supported clean full run can clear demotions from
-    this observatory. A cancelled run cannot write a manifest or demotion.
+    cannot be saved. A complete full run without a Tier-1 alert can clear
+    earlier demotions. A Tier-1 alert takes precedence over a clean run
+    at the same instant, and a later complete full run can supersede an
+    earlier alert. The demotion result records when the registry retains
+    its existing state. A cancelled run cannot write a manifest or demotion.
 
     Args:
         manifest: Frozen corpus identity and item metadata.
@@ -3366,7 +3419,25 @@ def perform_probe_run(
         # the registry to its entry bytes, so the run and the registry
         # either both commit or neither does.
         with _registry_transaction(registry_path):
-            if tier1:
+            registry_gap = (
+                _registry_chronology_gap(directory, detector_id, run_at_dt, demoting=bool(tier1))
+                if tier1 or support_eligible
+                else None
+            )
+            if registry_gap is not None:
+                if tier1:
+                    demotions_applied = {
+                        "demoted_record_ids": [],
+                        "reason": None,
+                        "gap": registry_gap,
+                    }
+                else:
+                    demotions_cleared = {
+                        "cleared_record_ids": [],
+                        "reason": None,
+                        "gap": registry_gap,
+                    }
+            elif tier1:
                 demotions_applied = _apply_demotions_inner(
                     registry_path=registry_path,
                     detector_id=detector_id,
