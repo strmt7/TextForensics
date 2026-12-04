@@ -36,6 +36,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   identities against a predeclared plan before replay.
 - `assess-native --study-plan` and the Python API apply the plan's policy
   directly after checking that its identities match the paired benchmark.
+- `schema validate --type native-study-plan` checks a plan's fields and
+  settings before the benchmark or assessment is available.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 

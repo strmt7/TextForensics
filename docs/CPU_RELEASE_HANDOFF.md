@@ -53,6 +53,13 @@ inputs. The assessment remains v1 and can be verified without a plan
 when reproducing an older workflow.
 [Operating-point workflow](CALIBRATION.md#replaying-against-a-predeclared-study-plan) · [Python API](PYTHON_API.md#replay-a-paired-operating-point-assessment)
 
+Run `schema validate --type native-study-plan PLAN` before benchmark
+execution to check the plan's schema and the same numeric constraints
+used by the assessment. It requires only the plan file. The benchmark
+and split checks take place when assessing and replaying the results.
+The focused CLI, schema, and mutation-baseline checks passed 238 tests
+and 8,216 subtests. The packaged schema registry contains 21 definitions.
+
 `verify-native-assessment --study-plan` checks the saved detector and split
 identities, pairing field, and qualification settings against an earlier
 policy document. Differences produce field paths before detector replay.
@@ -82,10 +89,11 @@ structured argument sections.
 
 ### Hosted follow-up
 
-The study-plan replay revision passed the hosted diff-based mutation
-job. Core CI and reproducibility on that revision were queued at the
-latest check.
-[Mutation](https://github.com/strmt7/TextForensics/actions/runs/47284983572) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47284983643) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47284983545)
+The study-plan replay revision passed hosted container, reproducibility,
+and semver checks. Its mutation workflow skipped execution because its
+diff included no modules selected by the hosted trigger. Hosted Core
+passed the formatter and stopped at the deferred secret-scanning check.
+[Mutation](https://github.com/strmt7/TextForensics/actions/runs/47284983572) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47284983680) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47284983545) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47284983643)
 
 The grouped split checkpoint passed hosted container and reproducibility
 checks. Hosted Core CI stopped at pre-commit, where the formatter and the
@@ -2017,7 +2025,7 @@ records the current gaps in qualified sample counts and confidence intervals.
    the analysis when repeated variants need a different uncertainty method.
    Archive the dated study record and one JSON plan per prespecified slice
    before inspecting the holdout outcomes. Record the original split
-   digests in each plan.
+   digests in each plan and run `schema validate --type native-study-plan PLAN`.
    [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 4. Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL

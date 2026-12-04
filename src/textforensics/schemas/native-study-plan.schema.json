@@ -1,0 +1,33 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/native-study-plan.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics native study plan",
+  "description": "Prespecified detector, paired holdout identities, and operating-point settings for one slice.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "textforensics.native-study-plan/v1"},
+    "detector_id": {"$ref": "#/$defs/nonblankString"},
+    "detector_version": {"$ref": "#/$defs/nonblankString"},
+    "analysis_profile": {"enum": [null, "canonical-lf/v1"]},
+    "pair_by": {"enum": ["source_document_id", "document_id", "source_id", "group_id"]},
+    "development_sha256": {"$ref": "#/$defs/sha256"},
+    "evaluation_sha256": {"$ref": "#/$defs/sha256"},
+    "native_observations": {"enum": ["not_checked", "reproduced"]},
+    "human_fpr_ceiling": {"$ref": "#/$defs/rate"},
+    "minimum_ai_recall": {"$ref": "#/$defs/rate"},
+    "minimum_decision_coverage": {"$ref": "#/$defs/rate"},
+    "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+    "family_slices": {"type": "integer", "minimum": 1}
+  },
+  "required": [
+    "schema", "detector_id", "detector_version", "analysis_profile", "pair_by",
+    "development_sha256", "evaluation_sha256", "native_observations", "human_fpr_ceiling",
+    "minimum_ai_recall", "minimum_decision_coverage", "alpha", "family_slices"
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+    "nonblankString": {"type": "string", "pattern": "\\S"},
+    "rate": {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}

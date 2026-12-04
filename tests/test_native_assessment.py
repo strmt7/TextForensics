@@ -161,6 +161,8 @@ def test_plan_checks_split_and_observation_mode_before_replay(tmp_path):
         ("pair_by", "unknown", "pair_by field is unsupported"),
         ("native_observations", "unknown", "native_observations value is unsupported"),
         ("minimum_decision_coverage", True, "minimum_decision_coverage must be a number"),
+        ("family_slices", 1.0, "family_slices must be a positive integer"),
+        ("alpha", math.ulp(0.0), "significance level per check is too small"),
     ],
 )
 def test_invalid_plan_does_not_read_split_files(tmp_path, field, value, message):
@@ -174,6 +176,38 @@ def test_invalid_plan_does_not_read_split_files(tmp_path, field, value, message)
         verify_native_operating_point(assessment, benchmark, missing, study_plan=plan)
     with pytest.raises(ValueError, match=message):
         assess_native_operating_point_from_plan(benchmark, missing, plan)
+    assert validate(plan, "native-study-plan")
+
+
+def test_cli_validates_study_plan_without_assessment_inputs(tmp_path):
+    paths = _holdout(tmp_path)
+    plan = _study_plan(_measure(paths, CategoricalFixture()))
+    for path in paths:
+        path.unlink()
+    saved = tmp_path / "study-plan.json"
+    saved.write_text(json.dumps(plan), encoding="utf-8")
+    args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "schema",
+        "validate",
+        "--type",
+        "native-study-plan",
+        str(saved),
+    ]
+    verified = subprocess.run(args, capture_output=True, check=False)
+    assert verified.returncode == 0, verified.stderr.decode()
+    assert json.loads(verified.stdout) == {"valid": True, "errors": []}
+
+    plan["family_slices"] = 1.0
+    saved.write_text(json.dumps(plan), encoding="utf-8")
+    invalid = subprocess.run(args, capture_output=True, check=False)
+    assert invalid.returncode == 2, invalid.stderr.decode()
+    assert json.loads(invalid.stdout) == {
+        "valid": False,
+        "errors": ["family_slices must be a positive integer."],
+    }
 
 
 def test_binomial_tail_matches_direct_sums_on_both_sides_of_the_mode():

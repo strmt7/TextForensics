@@ -459,6 +459,13 @@ requires reproduced observations.
 }
 ```
 
+With `jsonschema` installed, run
+`textforensics schema validate --type native-study-plan study-plan.json`
+to check the plan's format and settings. This check requires only the plan
+file. The later assessment checks that its detector and split identities
+match the verified benchmark.
+[Study plan schema](../src/textforensics/schemas/native-study-plan.schema.json)
+
 Use the planned detector, profile, and pairing field when running
 `benchmark-native`. Pass the plan to `assess-native` to apply its targets,
 family settings, and observation mode directly.

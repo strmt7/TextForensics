@@ -72,6 +72,7 @@ _SCHEMA_NAMES = {
     "input-conditions": "input-conditions.schema.json",
     "mixed-origin-report": "mixed-origin-report.schema.json",
     "native-operating-point-assessment": "native-operating-point-assessment.schema.json",
+    "native-study-plan": "native-study-plan.schema.json",
     "paired-probe-diagnostic": "paired-probe-diagnostic.schema.json",
     "probe-run": "probe-run.schema.json",
     "run-artifact": "run-artifact.schema.json",
@@ -413,7 +414,8 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
     The same operation checks nested evidence records in a validation
     registry and ordered source ranges in a sentence-boundary map.
     Paired probe diagnostics and native operating-point assessments also
-    require finite and consistent measurements.
+    require finite and consistent measurements. Native study plans must
+    produce a representable per-check significance level.
 
     Args:
         bundle: The dictionary to validate.
@@ -456,6 +458,13 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
         from .native_assessment import _assessment_consistency_errors
 
         errors.extend(_assessment_consistency_errors(bundle))
+    elif schema_name == "native-study-plan" and not errors:
+        from .native_assessment import _validate_study_plan
+
+        try:
+            _validate_study_plan(bundle)
+        except ValueError as exc:
+            errors.append(str(exc))
     return errors
 
 

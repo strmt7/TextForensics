@@ -499,7 +499,7 @@ SCHEMAS_DIR = REPO_ROOT / "src" / "textforensics" / "schemas"
 
 def _valid_payloads() -> dict[str, dict]:
     """One minimal valid synthetic payload per shipped schema."""
-    from tests.test_native_assessment import _assess, _holdout, _measure
+    from tests.test_native_assessment import _assess, _holdout, _measure, _study_plan
     from tests.test_probe_corpus import _full_manifest
     from tests.test_probe_runs import _manifest as _run_manifest
     from textforensics.conditions import extract_conditions
@@ -510,7 +510,9 @@ def _valid_payloads() -> dict[str, dict]:
     manifest = _full_manifest()
     with tempfile.TemporaryDirectory() as work:
         paths = _holdout(Path(work))
-        assessment = _assess(_measure(paths), paths)
+        benchmark = _measure(paths)
+        assessment = _assess(benchmark, paths)
+        study_plan = _study_plan(benchmark)
     digest = "c" * 64
     run_fields = {
         "corpus_fingerprint": manifest.items_sha256,
@@ -587,6 +589,7 @@ def _valid_payloads() -> dict[str, dict]:
             "recorded_at_utc": "2026-11-06T00:00:00+00:00",
         },
         "native-operating-point-assessment": assessment,
+        "native-study-plan": study_plan,
         "paired-probe-diagnostic": compare_saved_probe_runs(
             manifest,
             _run_manifest(run_id="run-reference", **run_fields),
