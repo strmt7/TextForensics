@@ -44,6 +44,83 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Matched probe cohorts and native score precision
+
+Saved-run score shift now uses the same item IDs for both distributions.
+A score must be present in both runs to count toward KS, PSI, and the
+50-pair alert threshold. Observation and abstention counts still cover
+all recorded outcomes. An available baseline with zero scored pairs
+leaves score-shift statistics unavailable. The operational KS tail remains
+an independent-sample screening diagnostic. Source-group randomization
+is available for separately designed paired inference.
+[Measurement guide](OBSERVATORY.md#read-the-measurements-and-alerts) · [Paired diagnostic](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Matched-cohort revision](https://github.com/strmt7/TextForensics/commit/d71dd2395d6399915bb734c30e17001676750581)
+
+The synthetic case with 49 unchanged pairs and one-sided scores now
+reports 49 pairs, zero KS distance, zero PSI, and no alert. A real shift
+at 49 pairs appears in the metrics and reaches the alert floor at 50.
+The paired-run suite passed 313 tests and 1,042 subtests. Five new cases
+failed before the fix, and four isolated code reversals failed the
+corresponding regressions. Three audit expectations change only their
+paired counts. A complete-cohort comparison matched byte for byte.
+
+The snapshot comparison also keeps native distribution statistics at
+their calculated precision until it builds the report. At a spread
+of `4e-7`, an average change of `1e-7` now has a standardized magnitude
+of `0.25` even though the displayed spread rounds to `0.0`. The same
+ratio holds at spreads below `1e-12`. A constant comparison still has
+no standardized value. The focused drift and mutation run passed
+454 tests and 8,163 subtests, including three regressions that failed
+before the fix. All 299 observatory and 643 probe-run mutation records
+retained their IDs and revalidated. The default snapshot fixture matched
+byte for byte.
+[Snapshot comparison](PYTHON_API.md#compare-two-drift-snapshots) · [Precision revision](https://github.com/strmt7/TextForensics/commit/4828975d62a96b1fc00533badd266d0bfcd1ed8a)
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+matched-score, exact alert-floor, portable history, and native-precision
+checks. The preceding installed report and replay checks passed. The
+24 packaged schemas matched the preceding revision. Both archives
+reproduced at epochs 1704067200 and zero. Strict Sphinx and all 33 claims
+passed.
+
+The exact implementation passed 8,128 tests and 8,833 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,133 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 289,589 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Mutation Testing, Container,
+Reproducibility, Semver, wheel installation, the claims gate, the optional
+API and MCP jobs, and all six OS smoke cells passed. Core CI reported
+failures at pre-commit and the coverage upload across Python 3.11–3.15.
+Build Provenance passed and the separate release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47378182961) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47378183260) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47378183003)
+
+#### Use a stable UTC clock for probe runs and calibration age
+
+A naive run time of `2026-12-04T00:00:00` saved as
+`2026-12-04T08:00:00Z` with the host set to Pacific time. The same time
+with UTC attached saved as midnight. Calibration age raised a type
+error when exactly one timestamp lacked a UTC offset. A clock outside
+the representable UTC range raised a raw overflow in the runner.
+[Python datetime documentation](https://docs.python.org/3/library/datetime.html#datetime.datetime.astimezone)
+
+1. Reuse the evidence layer's UTC normalization before scoring, consuming
+   observations, or assessing age. Interpret a naive caller-supplied
+   datetime as UTC and preserve the actual instant of an offset-aware one.
+2. Normalize referenced calibration creation timestamps on the same UTC
+   clock. Use the same assessment instant for all slices and the
+   overall comparison. Report malformed and out-of-range timestamp fields
+   with the probe-run error type.
+3. Test aware UTC, nonzero offsets, omitted offsets, and UTC overflow.
+   Verify the invalid run time fails before any detector call or history
+   write. Recheck the existing aware-timestamp fixtures and archived
+   display in `drift status`.
+4. Review the saved-run contract for scoreless outcomes. The detector
+   protocol permits an absent native score, but a two-item scoreless
+   abstention currently fails when the runner builds the history record.
+   Resolve this with a versioned archive contract and preserve existing
+   numeric-score archives.
+
 ### Wide native score comparison
 
 Drift comparisons now preserve finite means and medians when the sum of
@@ -85,29 +162,8 @@ Build Provenance passed and the separate release-signature check failed.
 
 #### Measure the same scored probes in both saved runs
 
-A synthetic slice with 49 unchanged pairs and 51 scores available on
-only one side in each run reported 100 pairs, a KS distance of 0.51, and
-a Tier 3 alert. The current score list and the reference score list
-came from different probe subsets. Two observations with no common
-score also produced a distribution comparison. Using the same scored
-IDs on both sides makes these comparisons consistent with the recorded
-pair count.
-[NIST paired observations](https://www.itl.nist.gov/div898/handbook/prc/section3/prc311.htm) · [SciPy two-sample KS](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html)
-
-1. Select both score arrays in the same pass over observed probe IDs.
-   Include a probe when a valid native score is present in both runs.
-   Derive KS, PSI, and the sample floor from these pairs.
-2. Test an entirely unmatched slice, a partially matched slice, and a
-   stable complete control. Compare per-slice and overall measurements.
-   Keep coverage counts for observations with no score and retain the
-   unavailable status when there are zero pairs.
-3. Exercise a real change at 49 and 50 scored pairs. Check that the alert
-   floor uses 50 measured pairs and that a measured shift below the
-   floor still appears in the metrics.
-4. Check the installed Python and CLI surfaces, unchanged artifacts for
-   complete cohorts, and the validity of saved reports. Describe the
-   legacy KS probability as an independent-sample screening diagnostic
-   and link to the source-group diagnostic for paired inference.
+The [matched probe cohort checkpoint](#matched-probe-cohorts-and-native-score-precision)
+records the implementation and qualification.
 
 ### Drift policy validation and exact report cutoffs
 
