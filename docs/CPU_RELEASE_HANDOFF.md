@@ -60,6 +60,39 @@ and split checks take place when assessing and replaying the results.
 The focused CLI, schema, and mutation-baseline checks passed 238 tests
 and 8,216 subtests. The packaged schema registry contains 21 definitions.
 
+The exact assessment implementation passed 7,886 CPU tests and 8,713
+subtests. The schema checkpoint passed 7,889 CPU tests and 8,717 subtests
+across 24 batches, with five Windows or optional-tool skips. It collected
+7,894 items from 254 test files.
+
+The schema checkpoint produced identical wheels and source archives
+across repeated builds at both the default epoch and epoch zero.
+Clean Linux wheels on CPython 3.11–3.15 and a source
+install on CPython 3.15 validated a standalone plan, generated a
+byte-identical assessment with the planned and manual settings, and
+rejected a changed evaluation file. The claims gate passed all 33 claims.
+The source census compiled 410 Python files and 284,609 lines. The
+argument documentation test checked 563 structured sections.
+[Schema checkpoint](https://github.com/strmt7/TextForensics/commit/df92301defb0d5f21f3ef149afbc99bae422ce5f)
+
+The installed wheel also ran the documented plan template and replay
+commands. The previous and current wheels returned the same manual
+assessment bytes and exit codes for the defaults, boundary values, and
+invalid numeric settings. Seven individually introduced faults in a
+disposable package copy each failed a corresponding regression test.
+Those checks covered plan identity, alpha, family size, detector replay,
+conflicting arguments, plan-file preservation, and offline validation.
+
+The next automation target is review across a whole registered family.
+Start with a frozen list of slice identifiers and their exact plan file
+digests. Validate uniqueness and compare the list size and shared alpha
+with the plans. Associate each saved assessment with its benchmark and
+split inputs and reuse single-slice replay. Report missing, repeated,
+unreproducible, and incomplete slices alongside the results that met or
+missed their targets. Exercise a complete family and each of those
+outcomes with synthetic inputs before using the workflow on a licensed
+holdout.
+
 `verify-native-assessment --study-plan` checks the saved detector and split
 identities, pairing field, and qualification settings against an earlier
 policy document. Differences produce field paths before detector replay.
@@ -2038,8 +2071,10 @@ records the current gaps in qualified sample counts and confidence intervals.
    From the archived inputs run
    `verify-native-assessment ASSESSMENT RESULT --native-split DEV EVAL --study-plan PLAN`.
    Save the verification result with the original dated study record.
-   Preserve every outcome and any reasons for
-   withholding support. A reviewed record can claim support only after
+   Reconcile the reports with the registered slice list and check the
+   shared family size and error allowance. Account for missing results
+   and preserve every observed outcome, including incomplete or unmet
+   criteria. A reviewed record can claim support only after
    the result clears the decision, confidence, scope and provenance
    requirements.
    [Assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point) · [Study plan format](CALIBRATION.md#replaying-against-a-predeclared-study-plan)

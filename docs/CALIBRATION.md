@@ -378,7 +378,12 @@ checks count AI-like and human-like decisions in each reference class.
 Each test uses the familywise allowance from `--alpha` (default 0.05)
 divided by four times `--family-slices`. The recorded p-value tests the
 specified ceiling or floor. The interval decision follows from
-inverting the corresponding exact binomial test.
+inverting the corresponding exact binomial test. The binomial model
+assumes independent source outcomes with a common event probability for
+the reference class within a slice. The Bonferroni adjustment allows
+dependence between valid tests in the same family. Account for repeated
+sources within a slice when choosing the sampling unit and test method.
+[NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm) · [NIST Bonferroni method](https://www.itl.nist.gov/div898/handbook/prc/section4/prc473.htm)
 
 The resulting `textforensics.native-operating-point-assessment/v1`
 contains benchmark and split digests, counts, denominators, test targets
@@ -389,7 +394,6 @@ Each result covers a single slice. Save an assessment for every
 prespecified slice and use each result when reviewing a family claim.
 Use the statistical assessment with the provenance, scope and sample
 requirements of the validation registry for any Trust Map claim.
-[NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
 
 With `jsonschema` installed, you can inspect a saved assessment before
 obtaining the source files.
@@ -475,8 +479,9 @@ textforensics assess-native pairs.json --native-split development.jsonl edits.js
   --study-plan study-plan.json -o assessment.json
 ```
 
-Use the plan without manual policy options. The command checks the planned
-identities against the benchmark before opening the split files. It then
+Mixing `--study-plan` with manual policy options exits with a usage error.
+The command checks the planned identities against the benchmark before
+opening the split files. It then
 verifies those original files and, when `native_observations` is `reproduced`,
 repeats the detector observations. Use `not_checked` for a study that relies
 on recorded local adapter outcomes. A mismatched or invalid plan exits with
