@@ -44,6 +44,70 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Trust Map stability and finite score ranges
+
+Trust Maps v2 and v3 now exclude numeric verdict stability ratios
+outside [0, 1]. An invalid ratio is counted. It leaves the dimension
+unknown when no usable measurement remains and limits mixed usable
+and invalid measurements to partial. An invalid native-score range
+is represented as null in the observed row. The v2 API validates
+the supplied drift bound as finite and nonnegative. Report probes
+preserve their finite individual scores when their difference
+cannot be represented.
+[Stability contract](TRUST_MODEL.md#benign-stability) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/8dac9b40c66c343435a1999c19ee04e8bd37eb23)
+
+The regression suite reproduced invalid ratios, nonfinite drift
+bounds, and overflowing ranges. The updated tests detect six
+deliberately introduced faults. A local grid checked 189 combinations
+of ratio boundaries, score range boundaries, and drift bounds for
+the expected state and strict JSON output. With fixed timestamps,
+a valid built-in report, sealed case, and replay result matched the
+preceding implementation byte for byte.
+[JSON number syntax](https://www.rfc-editor.org/rfc/rfc8259#section-6) · [Python JSON encoding](https://docs.python.org/3/library/json.html#infinite-and-nan-number-values)
+
+Both Trust Map versions and replay of the synthetic overflow case
+passed from wheels on CPython 3.11–3.15 and a source install on 3.15.
+The 24 packaged schema files match the preceding build. The wheel
+and source archive each reproduced at epochs 1704067200 and zero.
+All 33 claims and the strict documentation build passed.
+
+The exact implementation passed 8,037 tests and 8,764 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,042 tests across 255 files,
+with 5 expected skips.
+
+The configured diff mutation run selected the Trust Map module and
+executed 200 trials. Tests caught 162 and 38 matched the recorded
+equivalence proofs. All 382 moved report and Trust Map mutation
+records revalidated. The source census compiled 414 tracked Python
+files and 288,702 lines.
+
+The preceding hosted Container, Reproducibility, and Semver
+workflows passed. The hosted mutation workflow completed with its
+trial step skipped. Hosted Core CI still reports failure at
+pre-commit and the coverage upload.
+[Hosted core workflow](https://github.com/strmt7/TextForensics/actions/runs/47345293794)
+
+#### Return validation errors for malformed Trust Maps
+
+The Python structural validator reports invalid JSON field types,
+including arrays in the Trust Map version and dimension state
+fields. The semantic dimension and completeness helpers currently
+raise `TypeError` on those same inputs. Passing an array as one
+version to the separate bundle and Trust Map pair check also raises.
+[Python hashable types](https://docs.python.org/3/glossary.html#term-hashable)
+
+1. Reproduce the behavior with a valid synthetic map and single
+   field edits. Include wrong scalar types, lists, and objects.
+2. Check identifier and state types before mapping and set lookups.
+   Use the existing error list for invalid input. Keep the four
+   supported version pairs and the v1 handling of dimension coverage.
+3. Check that bad dimension states and coverage counts yield readable
+   field diagnostics in a stable order. Preserve existing messages
+   and outcomes for valid v1, v2, and v3 fixtures.
+4. Update the public input and result descriptions. Run the existing
+   structural and completeness suites, the Python guide examples,
+   and replay of valid archived cases with the installed wheel.
+
 ### Python schema validation contracts
 
 The schema module now uses consistent input, result, and expected
@@ -89,33 +153,8 @@ with the correction. Four other policy-module survivors remain open.
 
 #### Qualify Trust Map stability measurements
 
-A synthetic stability row with a verdict stability of 1 and a
-`NaN` native score range currently produces `supported` and fails
-strict JSON serialization. A negative range, a ratio above 1, and
-a `NaN` ratio after a valid row can also produce `supported`. A
-`NaN` drift bound can admit a score range above the normal cutoff.
-The same stability helper is used by v2 assessment and v3 derivation.
-A synthetic report also exposed an infinite range after subtracting
-two finite probe scores at opposite extremes of the native scale.
-[JSON number syntax](https://www.rfc-editor.org/rfc/rfc8259#section-6) · [Python JSON encoding](https://docs.python.org/3/library/json.html#infinite-and-nan-number-values)
-
-1. Add focused regressions for ordering, nonfinite values, and the
-   valid equality boundaries of ratios, ranges, and the drift bound.
-   Assert both the resulting state and serializability with
-   `json.dumps(..., allow_nan=False)`.
-2. Require finite verdict stability in [0, 1] and finite,
-   nonnegative native score ranges. Carry invalid observations
-   through the existing unknown or partial evidence paths. Keep
-   the existing completeness counts and raw measurement scope.
-3. Validate an explicit drift bound as finite and nonnegative.
-   Preserve `None` as the option to omit a bound.
-4. Check range arithmetic in report generation. Preserve the finite
-   per-probe scores and represent an unrepresentable range as unknown.
-5. Exercise both Trust Map versions, report and case replay, and
-   the persisted JSON form with synthetic CPU inputs. Describe
-   acceptance and failure semantics at the public entry points.
-   Re-anchor affected mutation records and compare legacy valid
-   report fixtures.
+The [stability checkpoint](#trust-map-stability-and-finite-score-ranges)
+records the implementation, tests, and installed replay results.
 
 ### Optional schema validator diagnostics
 
