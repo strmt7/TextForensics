@@ -13,6 +13,7 @@ from tests.test_native_verdict_benchmark import CategoricalFixture
 from textforensics import native_assessment
 from textforensics.benchmark import benchmark_native_jsonl
 from textforensics.native_assessment import (
+    NATIVE_STUDY_PLAN_SCHEMA,
     _binomial_lower_tail,
     _binomial_upper_tail,
     assess_native_operating_point,
@@ -55,6 +56,82 @@ def _assess(benchmark, paths, **options):
             **options,
         },
     )
+
+
+def _study_plan(benchmark, *, observations="not_checked"):
+    base = benchmark["benchmark"]
+    return {
+        "schema": NATIVE_STUDY_PLAN_SCHEMA,
+        "detector_id": base["detector_id"],
+        "detector_version": base["detector_version"],
+        "analysis_profile": base["analysis_profile"],
+        "pair_by": benchmark["pair_by"],
+        "development_sha256": base["disjointness_proof"]["training_hash"],
+        "evaluation_sha256": base["dataset_sha256"],
+        "native_observations": observations,
+        "human_fpr_ceiling": 0.01,
+        "minimum_ai_recall": 0.5,
+        "minimum_decision_coverage": 0.8,
+        "alpha": 0.05,
+        "family_slices": 1,
+    }
+
+
+def test_study_plan_detects_recomputed_assessment_with_different_policy(tmp_path):
+    paths = _holdout(tmp_path)
+    benchmark = _measure(paths, CategoricalFixture())
+    plan = _study_plan(benchmark)
+    original = _assess(benchmark, paths)
+    assert verify_native_operating_point(original, benchmark, paths, study_plan=plan) == []
+
+    changed = _assess(benchmark, paths, human_fpr_ceiling=0.25, family_slices=2)
+    assert verify_native_operating_point(changed, benchmark, paths) == []
+    assert verify_native_operating_point(changed, benchmark, paths, study_plan=plan) == [
+        "study_plan.family_slices",
+        "study_plan.human_fpr_ceiling",
+    ]
+
+
+def test_plan_checks_split_and_observation_mode_before_replay(tmp_path):
+    paths = _holdout(tmp_path)
+    benchmark = _measure(paths, CategoricalFixture())
+    assessment = _assess(benchmark, paths)
+    plan = _study_plan(benchmark, observations="reproduced")
+    plan["evaluation_sha256"] = "0" * 64
+    missing = (tmp_path / "missing-dev", tmp_path / "missing-eval")
+    assert verify_native_operating_point(assessment, benchmark, missing, study_plan=plan) == [
+        "study_plan.evaluation_sha256",
+        "study_plan.native_observations",
+    ]
+    plan = _study_plan(benchmark)
+    assessment["checks"]["ai_decision_coverage"]["target"] = 0.6
+    assert verify_native_operating_point(assessment, benchmark, missing, study_plan=plan) == [
+        "study_plan.minimum_decision_coverage",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("schema", "unsupported", "Expected a .* study plan"),
+        ("extra", None, "exactly the v1 identity and policy fields"),
+        ("detector_id", " ", "detector_id must be a nonblank string"),
+        ("development_sha256", "F" * 64, "development_sha256 must be a lowercase"),
+        ("analysis_profile", "unknown", "analysis_profile is unsupported"),
+        ("pair_by", "unknown", "pair_by field is unsupported"),
+        ("native_observations", "unknown", "native_observations value is unsupported"),
+        ("minimum_decision_coverage", True, "minimum_decision_coverage must be a number"),
+    ],
+)
+def test_invalid_plan_does_not_read_split_files(tmp_path, field, value, message):
+    paths = _holdout(tmp_path)
+    benchmark = _measure(paths, CategoricalFixture())
+    assessment = _assess(benchmark, paths)
+    plan = _study_plan(benchmark)
+    plan[field] = value
+    missing = (tmp_path / "missing-dev", tmp_path / "missing-eval")
+    with pytest.raises(ValueError, match=message):
+        verify_native_operating_point(assessment, benchmark, missing, study_plan=plan)
 
 
 def test_binomial_tail_matches_direct_sums_on_both_sides_of_the_mode():
@@ -314,6 +391,26 @@ def test_cli_reproduces_the_builtin_observations_before_assessment(tmp_path):
         "assessment_sha256": hashlib.sha256(run.stdout).hexdigest(),
         "different_fields": [],
     }
+
+    plan_path = tmp_path / "study-plan.json"
+    plan = _study_plan(json.loads(result.read_bytes()), observations="reproduced")
+    plan_path.write_text(json.dumps(plan) + "\n", encoding="utf-8")
+    planned_args = [*verify_args, "--study-plan", str(plan_path)]
+    with_plan = subprocess.run(planned_args, capture_output=True, check=False)
+    assert with_plan.returncode == 0, with_plan.stderr.decode()
+    assert json.loads(with_plan.stdout) == {
+        **json.loads(verified.stdout),
+        "study_plan_sha256": hashlib.sha256(plan_path.read_bytes()).hexdigest(),
+    }
+    plan["detector_version"] = "different"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    wrong_plan = subprocess.run(planned_args, capture_output=True, check=False)
+    assert wrong_plan.returncode == 2, wrong_plan.stderr.decode()
+    assert json.loads(wrong_plan.stdout)["different_fields"] == ["study_plan.detector_version"]
+    plan_path.write_text("null", encoding="utf-8")
+    bad_plan = subprocess.run(planned_args, capture_output=True, check=False)
+    assert bad_plan.returncode == 3
+    assert b"study plan must be a JSON object" in bad_plan.stderr
 
     assessment["checks"]["ai_recall"]["denominator"] += 1
     saved.write_text(json.dumps(assessment), encoding="utf-8")

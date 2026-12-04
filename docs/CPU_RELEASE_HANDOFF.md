@@ -1964,13 +1964,13 @@ records the current gaps in qualified sample counts and confidence intervals.
    revision and runtime environment. Check each report with
    `schema validate --type native-operating-point-assessment ASSESSMENT`.
    From the archived inputs run
-   `verify-native-assessment ASSESSMENT RESULT --native-split DEV EVAL`.
-   Save its result and compare the recorded targets and family size to the
-   original study plan. Preserve every outcome and any reasons for
+   `verify-native-assessment ASSESSMENT RESULT --native-split DEV EVAL --study-plan PLAN`.
+   Save the verification result with the original dated study record.
+   Preserve every outcome and any reasons for
    withholding support. A reviewed record can claim support only after
    the result clears the decision, confidence, scope and provenance
    requirements.
-   [Assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point)
+   [Assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point) · [Study plan format](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 5. Run the resulting registry through `schema validate`, `report`, JSON
    case export, ZIP case export and replay. Use the same input conditions
    and evidence time across interfaces. The release claim should link the

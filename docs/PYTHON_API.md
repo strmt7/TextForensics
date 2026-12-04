@@ -195,7 +195,10 @@ split files for each prespecified slice. With `jsonschema` installed,
 `textforensics.schema.validate(assessment, "native-operating-point-assessment")`
 checks internal consistency from the assessment alone. The verification
 function also uses the original benchmark and split files, and returns a
-sorted list of differing fields. An empty list means the assessment reproduced.
+sorted list of differing fields. Pass `study_plan=plan` to compare detector
+and split identities and predeclared settings before replay. Differences
+against the plan use `study_plan.*` field paths. An empty list means the
+assessment reproduced and matched any supplied plan.
 [Operating-point guide](CALIBRATION.md#checking-a-predeclared-operating-point)
 
 ## Compare two drift snapshots

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from pathlib import Path
 from typing import Any
 
+from .analysis_input import CANONICAL_LF
 from .benchmark import (
     SOURCE_GROUP_FIELDS,
     DatasetFormatError,
@@ -20,6 +22,25 @@ from .validation import canonical_json_bytes
 from .verify import verify_benchmark
 
 NATIVE_ASSESSMENT_SCHEMA = "textforensics.native-operating-point-assessment/v1"
+NATIVE_STUDY_PLAN_SCHEMA = "textforensics.native-study-plan/v1"
+
+_STUDY_SHARED_FIELDS = (
+    "detector_id",
+    "detector_version",
+    "analysis_profile",
+    "pair_by",
+    "development_sha256",
+    "evaluation_sha256",
+    "native_observations",
+    "alpha",
+    "family_slices",
+)
+_STUDY_TARGETS = {
+    "human_fpr_ceiling": "human_false_positive_rate",
+    "minimum_ai_recall": "ai_recall",
+    "minimum_decision_coverage": "human_decision_coverage",
+}
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 def _benchmark_digest(benchmark: dict[str, Any]) -> str:
@@ -211,6 +232,61 @@ def _assessment_outcome(checks: dict[str, Any], complete: bool) -> str:
     return "passed" if all(check["passed"] for check in checks.values()) else "criteria_not_met"
 
 
+def _validate_targets(targets: dict[str, Any], alpha: Any, family_slices: Any) -> float:
+    """Validate the operating-point settings and calculate the per-check level.
+
+    Args:
+        targets: Human false-positive ceiling, AI recall floor, and coverage floor.
+        alpha: Familywise error allowance.
+        family_slices: Prespecified number of slices.
+
+    Returns:
+        The positive significance level for a single check.
+
+    Raises:
+        ValueError: A target or allowance is invalid or too small to represent.
+    """
+    for name, value in targets.items():
+        if type(value) not in (int, float) or not 0 <= value <= 1:
+            raise ValueError(f"{name} must be a number from 0 to 1.")
+    if type(alpha) not in (int, float) or not 0 < alpha < 1:
+        raise ValueError("alpha must be a number strictly between 0 and 1.")
+    if type(family_slices) is not int or family_slices < 1:
+        raise ValueError("family_slices must be a positive integer.")
+    return _per_check_alpha(alpha, family_slices)
+
+
+def _validate_study_plan(plan: dict[str, Any]) -> None:
+    """Validate the prespecified identities and policy for one assessment.
+
+    Args:
+        plan: Decoded v1 study plan with the expected detector, split,
+            source field, observation mode, and operating-point settings.
+
+    Raises:
+        ValueError: The plan version, fields, or values are invalid.
+    """
+    if not isinstance(plan, dict) or plan.get("schema") != NATIVE_STUDY_PLAN_SCHEMA:
+        raise ValueError(f"Expected a {NATIVE_STUDY_PLAN_SCHEMA} study plan.")
+    if plan.keys() != {"schema", *_STUDY_SHARED_FIELDS, *_STUDY_TARGETS}:
+        raise ValueError("The study plan must contain exactly the v1 identity and policy fields.")
+    for field in ("detector_id", "detector_version"):
+        if not isinstance(plan[field], str) or not plan[field].strip():
+            raise ValueError(f"Study plan {field} must be a nonblank string.")
+    for field in ("development_sha256", "evaluation_sha256"):
+        if not isinstance(plan[field], str) or not _SHA256.fullmatch(plan[field]):
+            raise ValueError(f"Study plan {field} must be a lowercase SHA-256 digest.")
+    if plan["analysis_profile"] not in (None, CANONICAL_LF):
+        raise ValueError("The study plan analysis_profile is unsupported.")
+    if plan["pair_by"] not in SOURCE_GROUP_FIELDS:
+        raise ValueError("The study plan pair_by field is unsupported.")
+    if plan["native_observations"] not in ("not_checked", "reproduced"):
+        raise ValueError("The study plan native_observations value is unsupported.")
+    _validate_targets(
+        {name: plan[name] for name in _STUDY_TARGETS}, plan["alpha"], plan["family_slices"]
+    )
+
+
 def assess_native_operating_point(
     benchmark: dict[str, Any],
     native_split: tuple[str | Path, str | Path],
@@ -253,18 +329,15 @@ def assess_native_operating_point(
             could not be verified.
         OSError: An input file could not be read during verification.
     """
-    for name, value in (
-        ("human_fpr_ceiling", human_fpr_ceiling),
-        ("minimum_ai_recall", minimum_ai_recall),
-        ("minimum_decision_coverage", minimum_decision_coverage),
-    ):
-        if type(value) not in (int, float) or not 0 <= value <= 1:
-            raise ValueError(f"{name} must be a number from 0 to 1.")
-    if type(alpha) not in (int, float) or not 0 < alpha < 1:
-        raise ValueError("alpha must be a number strictly between 0 and 1.")
-    if type(family_slices) is not int or family_slices < 1:
-        raise ValueError("family_slices must be a positive integer.")
-    per_check_alpha = _per_check_alpha(alpha, family_slices)
+    per_check_alpha = _validate_targets(
+        {
+            "human_fpr_ceiling": human_fpr_ceiling,
+            "minimum_ai_recall": minimum_ai_recall,
+            "minimum_decision_coverage": minimum_decision_coverage,
+        },
+        alpha,
+        family_slices,
+    )
     if not isinstance(benchmark, dict) or benchmark.get("schema") != (
         "textforensics.paired-native-verdict-benchmark/v1"
     ):
@@ -403,6 +476,8 @@ def verify_native_operating_point(
     assessment: dict[str, Any],
     benchmark: dict[str, Any],
     native_split: tuple[str | Path, str | Path],
+    *,
+    study_plan: dict[str, Any] | None = None,
 ) -> list[str]:
     """Replay a saved operating-point assessment with its original inputs.
 
@@ -411,11 +486,14 @@ def verify_native_operating_point(
         benchmark: Original paired native verdict benchmark.
         native_split: Original development and evaluation JSONL paths,
             in that order.
+        study_plan: Optional v1 plan with the expected identities and
+            assessment settings for this slice.
 
     Returns:
-        Sorted top-level fields that differ from the replay. An empty list
-        confirms reproduction with the recorded targets and observation
-        check, including an assessment whose criteria were unmet.
+        Sorted top-level fields that differ from the replay, or
+        ``study_plan.*`` fields that differ before replay. An empty list
+        confirms reproduction with the recorded settings and agreement
+        with a supplied plan, including assessments with unmet criteria.
 
     Raises:
         ValueError: An artifact, recorded setting, or source split is invalid.
@@ -425,6 +503,8 @@ def verify_native_operating_point(
         raise ValueError(f"Expected a {NATIVE_ASSESSMENT_SCHEMA} assessment.")
     if not isinstance(benchmark, dict):
         raise ValueError("The original benchmark must be a JSON object.")
+    if study_plan is not None:
+        _validate_study_plan(study_plan)
     if assessment.get("benchmark_sha256") != _benchmark_digest(benchmark):
         return ["benchmark_sha256"]
 
@@ -433,21 +513,31 @@ def verify_native_operating_point(
         raise ValueError("The assessment's native observation check is invalid.")
     try:
         checks = assessment["checks"]
-        human_fpr_ceiling = checks["human_false_positive_rate"]["target"]
-        minimum_ai_recall = checks["ai_recall"]["target"]
-        minimum_decision_coverage = checks["human_decision_coverage"]["target"]
+        targets = {name: checks[check]["target"] for name, check in _STUDY_TARGETS.items()}
     except (KeyError, TypeError) as exc:
         raise ValueError("The assessment must record all operating-point targets.") from exc
+
+    if study_plan is not None:
+        recorded = {**{field: assessment.get(field) for field in _STUDY_SHARED_FIELDS}, **targets}
+        differences = {
+            f"study_plan.{field}" for field, value in recorded.items() if study_plan[field] != value
+        }
+        ai_coverage = checks.get("ai_decision_coverage")
+        if (
+            not isinstance(ai_coverage, dict)
+            or ai_coverage.get("target") != study_plan["minimum_decision_coverage"]
+        ):
+            differences.add("study_plan.minimum_decision_coverage")
+        if differences:
+            return sorted(differences)
 
     replayed = assess_native_operating_point(
         benchmark,
         native_split,
-        human_fpr_ceiling=human_fpr_ceiling,
-        minimum_ai_recall=minimum_ai_recall,
-        minimum_decision_coverage=minimum_decision_coverage,
         alpha=assessment.get("alpha"),
         family_slices=assessment.get("family_slices"),
         rerun_native=observations == "reproduced",
+        **targets,
     )
     return [
         field

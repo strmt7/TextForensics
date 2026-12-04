@@ -32,6 +32,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - `verify-native-assessment` checks a saved operating-point assessment
   against its original paired benchmark and split using the recorded targets,
   error allowance, and detector replay setting.
+- `verify-native-assessment --study-plan` checks those settings and input
+  identities against a predeclared plan before replay.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 

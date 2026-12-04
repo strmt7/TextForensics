@@ -851,6 +851,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify_native_assessment.add_argument(
         "--native-split", nargs=2, required=True, metavar=("DEV", "EVAL")
     )
+    verify_native_assessment.add_argument("--study-plan", help="Predeclared v1 study plan JSON.")
 
     # Original benchmark command (backward compatible)
     bench = sub.add_parser(
@@ -2630,8 +2631,15 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
         assessment, digest = _read_hashed_json(args.assessment)
         benchmark = bounded_json_loads(Path(args.benchmark).read_bytes())
+        plan = None
+        plan_fields = {}
+        if args.study_plan is not None:
+            plan, plan_digest = _read_hashed_json(args.study_plan)
+            if not isinstance(plan, dict):
+                raise ValueError("The study plan must be a JSON object.")
+            plan_fields["study_plan_sha256"] = plan_digest
         differences = verify_native_operating_point(
-            assessment, benchmark, (args.native_split[0], args.native_split[1])
+            assessment, benchmark, (args.native_split[0], args.native_split[1]), study_plan=plan
         )
         _write_json(
             None,
@@ -2639,6 +2647,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
                 "verified": not differences,
                 "assessment_sha256": digest,
                 "different_fields": differences,
+                **plan_fields,
             },
         )
         return EXIT_INCOMPLETE if differences else EXIT_OK

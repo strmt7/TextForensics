@@ -423,14 +423,59 @@ The result gives the exact assessment file digest and lists differing
 top-level fields. Exit code 0 means the assessment reproduced, including
 an assessment with unmet criteria or incomplete observations. Exit code 2
 means the benchmark digest or recorded result differs. Invalid artifacts
-or split inputs exit with code 3. Compare the saved settings with the
-prospective study design before using the result as evidence.
+or split inputs exit with code 3.
 
 Record the Python version, operating system, and package revision with
 the original run. Replay compares numeric fields exactly. If `checks`
 differs after an environment change, rerun in the original environment to
 check whether the difference comes from its floating-point math library.
 [Python math implementation](https://docs.python.org/3.15/library/math.html#module-math)
+
+#### Replaying against a predeclared study plan
+
+Save a plan for each slice before inspecting the holdout results.
+Run `textforensics check development.jsonl edits.jsonl --source-groups`
+and copy its `training_hash` and `evaluation_hash` into the plan.
+Choose the detector identity, input profile, pairing field, and targets
+for the study. Use the same family size and error allowance across its
+prespecified slices. This template uses the built-in CPU detector and
+requires reproduced observations.
+
+```json
+{
+  "schema": "textforensics.native-study-plan/v1",
+  "detector_id": "textforensics/builtin-heuristic",
+  "detector_version": "0.1.0",
+  "analysis_profile": null,
+  "pair_by": "source_document_id",
+  "development_sha256": "<training_hash from the split proof>",
+  "evaluation_sha256": "<evaluation_hash from the split proof>",
+  "native_observations": "reproduced",
+  "human_fpr_ceiling": 0.01,
+  "minimum_ai_recall": 0.5,
+  "minimum_decision_coverage": 0.5,
+  "alpha": 0.05,
+  "family_slices": 4
+}
+```
+
+Use the planned values when running `benchmark-native` and
+`assess-native`. Pass `--rerun-native` to the assessment when the plan
+requires reproduced observations. Set `native_observations` to
+`not_checked` for a study that relies on recorded local adapter outcomes.
+Save the original plan, benchmark, assessment, and split files together.
+
+```bash
+textforensics verify-native-assessment assessment.json pairs.json \
+  --native-split development.jsonl edits.jsonl --study-plan study-plan.json
+```
+
+A plan mismatch returns code 2 with paths such as
+`study_plan.human_fpr_ceiling` before detector replay. A malformed plan
+returns code 3. The result includes the plan file's SHA-256 digest so it
+can be matched to the reviewed copy. Keep the study registration or
+dated record alongside the file to establish when the policy was fixed.
+[Center for Open Science registration guidance](https://www.cos.io/osfi-administrators)
 
 #### Minimum sample sizes for the false-positive check
 
