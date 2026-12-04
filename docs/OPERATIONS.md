@@ -147,6 +147,13 @@ For deterministic reports and case exports, supply
 such as `2026-01-03T12:15:00Z` or `2026-01-03T12:15:00+02:00`.
 The generated artifact retains the supplied spelling.
 
+With either registry, `--evidence-as-of` accepts an ISO-8601 date or
+datetime. A date or a datetime without an offset uses UTC. Reports
+check assessment inputs before running a detector. The original
+registry requires a positive `--evidence-max-age-days` and an
+`--evidence-fpr-ceiling` above zero and at most one. A validation
+registry also accepts a zero ceiling.
+
 Python callers may supply a single `DisjointnessProof` or a mapping from
 evidence record ID to its proof. Replay checks the same proof digest and
 re-reads the referenced files when the assessment used verification.

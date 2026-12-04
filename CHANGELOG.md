@@ -237,6 +237,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Report generation validates assessment dates, age limits and
+  false-positive ceilings before running detectors.
 - Explicit report, Trust Map and deterministic case generation
   timestamps require an ISO-8601 datetime with a UTC offset.
 - Trust Map completeness and bundle version-pair checks return

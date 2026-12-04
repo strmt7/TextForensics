@@ -1101,7 +1101,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "e867585281f31adfe353bd9638e563929194ae6c2c026b8aac2d83066b871606",
+            "a56cdbb664e720e4c6930d4faac9708672e2e1e4b80082b8f35d82724b883112",
         ),
         "textforensics.result_codec": (
             24,
@@ -1141,7 +1141,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.validation": (
             27,
-            "3da98f7028bba05a7c4dfab8e05e63a13bcd05498f2cd64752754993433399a8",
+            "2cce3c00fbe40dbcb00a2e5c80a4ca68b6690d3eb01d38b5a1fd8e6a5e0a600e",
         ),
         "textforensics.verify": (
             32,

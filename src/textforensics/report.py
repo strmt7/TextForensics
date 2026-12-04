@@ -41,9 +41,11 @@ from .evidence import (
     EvidenceAssessment,
     EvidenceProofs,
     EvidenceRegistry,
+    _parse_iso8601,
     load_registry,
     require_verified_artifacts,
     split_proof_digest,
+    validate_assessment_policy,
 )
 from .execution_policy import (
     CancellationToken,
@@ -494,15 +496,18 @@ def build_forensic_bundle(
         fixed_timestamp: Optional ISO-8601 report timestamp with a UTC
             offset, used in deterministic mode. Its spelling is preserved.
         include_legacy: Include legacy heuristic compatibility fields.
-        trust_max_age_days: Age limit for evidence from the original registry.
-        trust_fpr_ceiling: Human false-positive ceiling used in the applicable
-            Trust Map assessment.
+        trust_max_age_days: Positive integer age limit in days for evidence
+            from the original registry.
+        trust_fpr_ceiling: Human false-positive ceiling in (0, 1] for v2
+            assessments or [0, 1] for v3 assessments.
         execution_policy: Allowed detector execution and probe budget.
             The default keeps execution local.
         cancellation: Optional caller-provided cancellation token.
         disjointness: Split proofs supplied with the original registry's
             evidence.
-        evidence_as_of: Date-time at which to assess registry evidence.
+        evidence_as_of: Assessment date or time for either registry.
+            Dates and naive datetimes use UTC. If omitted, assess at the
+            report generation time.
         observations: Base detector predictions and failure rows collected
             by the caller for the prepared text.
         analysis_profile: Representation to analyze, such as
@@ -521,6 +526,7 @@ def build_forensic_bundle(
     Raises:
         ValueError: Inputs, detector IDs, observation rows, evidence options,
             or the combination of registry options are invalid.
+        TypeError: The v3 false-positive ceiling is not numeric.
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")
@@ -546,8 +552,29 @@ def build_forensic_bundle(
         validation_detector_id is not None or longitudinal is not None
     ):
         raise ValueError("A validation detector or probe summary requires a validation registry.")
-    if evidence_as_of is not None and registry is None and validation_registry is None:
-        raise ValueError("evidence_as_of requires an evidence registry.")
+    if evidence_as_of is not None:
+        if registry is None and validation_registry is None:
+            raise ValueError("evidence_as_of requires an evidence registry.")
+        if isinstance(evidence_as_of, datetime):
+            evidence_as_of = evidence_as_of.isoformat()
+        try:
+            evidence_as_of = _parse_iso8601(evidence_as_of, "evidence_as_of").isoformat()
+        except OverflowError as exc:
+            raise ValueError("evidence_as_of must represent a UTC timestamp.") from exc
+    if validation_registry is None and (
+        trust_max_age_days is not None or trust_fpr_ceiling is not None
+    ):
+        try:
+            validate_assessment_policy(
+                DEFAULT_MAX_AGE_DAYS if trust_max_age_days is None else trust_max_age_days,
+                DEFAULT_FPR_CEILING if trust_fpr_ceiling is None else trust_fpr_ceiling,
+            )
+        except OverflowError as exc:
+            raise ValueError("fpr_ceiling must be finite.") from exc
+    elif validation_registry is not None and trust_fpr_ceiling is not None:
+        from .validation import _validate_fpr_ceiling
+
+        _validate_fpr_ceiling(trust_fpr_ceiling)
 
     # Shared execution boundary (IF-01/IF-03): default local-only, explicit
     # remote consent, stop checked here and before every detector/probe.
@@ -665,7 +692,7 @@ def build_forensic_bundle(
     if registry is not None:
         as_of = generated_at_utc if evidence_as_of is None else evidence_as_of
         assessment = EvidenceAssessment(
-            assessed_at_utc=as_of.isoformat() if isinstance(as_of, datetime) else as_of,
+            assessed_at_utc=as_of,
             max_age_days=DEFAULT_MAX_AGE_DAYS if trust_max_age_days is None else trust_max_age_days,
             fpr_ceiling=DEFAULT_FPR_CEILING if trust_fpr_ceiling is None else trust_fpr_ceiling,
             requires_artifact_verification=verify_evidence,

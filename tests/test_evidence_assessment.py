@@ -7,6 +7,8 @@ import json
 import subprocess
 import sys
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 import pytest
 
@@ -494,17 +496,75 @@ def test_each_record_uses_its_own_split_and_verification_outcome(evidence, tmp_p
     assert not verdict.eligible
 
 
-def test_registry_assessment_requires_valid_portable_policy(evidence):
-    registry, _ = evidence
+def test_evidence_as_of_requires_a_registry():
     with pytest.raises(ValueError, match="requires an evidence registry"):
         build_forensic_bundle(TEXT, detectors=[], evidence_as_of=WHEN)
-    for options in (
-        {"trust_fpr_ceiling": float("nan")},
-        {"trust_max_age_days": False},
-        {"evidence_as_of": "yesterday"},
-    ):
-        with pytest.raises(ValueError):
-            build_forensic_bundle(TEXT, detectors=[], registry=registry, **options)
+
+
+@pytest.mark.parametrize(
+    ("mode", "invalid", "diagnostic"),
+    [
+        ("runtime", {"evidence_as_of": "last Thursday"}, "evidence_as_of"),
+        ("validation", {"evidence_as_of": "last Thursday"}, "evidence_as_of"),
+        ("validation", {"evidence_as_of": 0}, "evidence_as_of"),
+        ("runtime", {"evidence_as_of": "0001-01-01T00:00:00+00:01"}, "evidence_as_of"),
+        ("runtime", {"trust_max_age_days": False}, "max_age_days"),
+        ("runtime", {"trust_fpr_ceiling": float("nan")}, "fpr_ceiling"),
+        ("runtime", {"trust_fpr_ceiling": 10**400}, "fpr_ceiling"),
+        ("runtime", {"trust_fpr_ceiling": 0}, "fpr_ceiling"),
+        ("validation", {"trust_fpr_ceiling": False}, "fpr_ceiling"),
+        ("validation", {"trust_fpr_ceiling": 10**400}, "fpr_ceiling"),
+    ],
+)
+def test_invalid_assessment_settings_stop_before_detector_execution(mode, invalid, diagnostic):
+    profile = (
+        {"registry": EvidenceRegistry()}
+        if mode == "runtime"
+        else {"validation_registry": ValidationRegistry()}
+    )
+    detector = BuiltinHeuristicDetector()
+    with patch.object(detector, "detect", wraps=detector.detect) as detect:
+        with pytest.raises((ValueError, TypeError), match=diagnostic):
+            build_forensic_bundle(
+                TEXT, detectors=[detector], deterministic=True, **profile, **invalid
+            )
+        detect.assert_not_called()
+
+
+def test_invalid_assessment_time_precedes_detector_discovery():
+    with patch("textforensics.detectors.discover_detector_registry") as discover:
+        with pytest.raises(ValueError, match="evidence_as_of"):
+            build_forensic_bundle(
+                TEXT, validation_registry=ValidationRegistry(), evidence_as_of="last Thursday"
+            )
+        discover.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("supplied", "expected"),
+    [
+        ("2026-01-03", "2026-01-03T00:00:00+00:00"),
+        ("2026-01-03T12:15:00+02:00", "2026-01-03T10:15:00+00:00"),
+        (
+            datetime(2026, 1, 3, 12, 15, tzinfo=timezone(timedelta(hours=2))),
+            "2026-01-03T10:15:00+00:00",
+        ),
+    ],
+)
+def test_explicit_assessment_times_are_normalized_independently_of_report_time(supplied, expected):
+    v2 = build_forensic_bundle(
+        TEXT, deterministic=True, evidence_as_of=supplied, registry=EvidenceRegistry()
+    ).to_dict()
+    v3 = build_forensic_bundle(
+        TEXT,
+        deterministic=True,
+        evidence_as_of=supplied,
+        validation_registry=ValidationRegistry(),
+        trust_fpr_ceiling=0,
+    ).to_dict()
+    assert v2["evidence_registry"]["assessment"]["assessed_at_utc"] == expected
+    assert v3["trust_map"]["generated_at_utc"] == expected
+    assert v2["generated_at_utc"] == v3["generated_at_utc"] == "1970-01-01T00:00:00+00:00"
 
 
 def test_threshold_diagnostics_require_one_joint_regime_and_keep_each_cutoff(evidence):

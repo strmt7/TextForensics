@@ -2966,6 +2966,22 @@ def _live_dimensions(
     return diversity, stability
 
 
+def _validate_fpr_ceiling(fpr_ceiling: float) -> None:
+    """Check the false-positive ceiling for a v3 assessment.
+
+    Args:
+        fpr_ceiling: Maximum tolerated human false-positive rate in [0, 1].
+
+    Raises:
+        TypeError: The ceiling is outside the numeric types.
+        ValueError: The ceiling is outside [0, 1].
+    """
+    if isinstance(fpr_ceiling, bool) or not isinstance(fpr_ceiling, (int, float)):
+        raise TypeError("fpr_ceiling must be a number.")
+    if not 0.0 <= fpr_ceiling <= 1.0:
+        raise ValueError("fpr_ceiling must be between 0 and 1.")
+
+
 def derive_trust_map(
     conditions: InputConditions,
     registry: ValidationRegistry,
@@ -3017,10 +3033,7 @@ def derive_trust_map(
     longitudinal = _validate_longitudinal(
         probe_summary, detector_id=detector_id, detector_version=detector_version
     )
-    if isinstance(fpr_ceiling, bool) or not isinstance(fpr_ceiling, (int, float)):
-        raise TypeError("fpr_ceiling must be a number.")
-    if not 0.0 <= float(fpr_ceiling) <= 1.0:
-        raise ValueError("fpr_ceiling must be between 0 and 1.")
+    _validate_fpr_ceiling(fpr_ceiling)
     if isinstance(failure_count, bool) or not isinstance(failure_count, int):
         raise TypeError("failure_count must be an integer.")
     if failure_count < 0:
