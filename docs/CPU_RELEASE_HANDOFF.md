@@ -44,6 +44,89 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Shared tokenization and diagnostic Python contracts
+
+The built-in feature extractor now reuses sentence tokens for document
+word counts, vocabulary statistics, entropy, and trigrams. Paragraph
+lengths and sentence-prefix features retain their own tokenization rules.
+The focused feature, engine, report, and property suite passed 186 tests
+and 25 subtests. A fixed-seed comparison found byte-for-byte agreement in
+10,004 complete feature objects and 29 deterministic reports. The inputs
+included contractions, Unicode case mapping, multiple scripts, whitespace,
+punctuation, and empty feature inputs.
+[Feature pipeline](ARCHITECTURE.md#12-analyzers--feature-extraction-srctextforensicsanalyzerspy-featurespy) · [Feature implementation](https://github.com/strmt7/TextForensics/commit/2d79e37d428ea38b38931f285301d54c428f5c4d)
+
+Median feature extraction times came from 40 paired observations on the
+same CPython 3.12.14 environment in alternating order.
+
+| Fixture | Preceding median | Current median | Change |
+| --- | ---: | ---: | ---: |
+| Short text | 0.1536 ms | 0.1370 ms | −10.8% |
+| Many sentences | 11.8521 ms | 10.2995 ms | −13.1% |
+| One long sentence | 17.5608 ms | 17.6479 ms | +0.5% |
+| Mixed Unicode | 4.1033 ms | 3.6432 ms | −11.2% |
+
+The paired run checked feature outputs before recording latencies.
+A separate 20-pair run of deterministic built-in reports on the repository
+benchmark text measured 2.3173 ms at 100 words, 10.7195 ms at 1,000 words,
+and 93.9550 ms at 10,000 words. Median report latency fell 2.3%, 7.4%,
+and 10.1% on those synthetic workloads.
+[Repository benchmark workloads](../tests/test_performance.py)
+
+The documentation pass adds argument, return, and exception descriptions
+for 14 callables in input conditions, diagnostics, comparisons, drift
+alerts, and benchmark tools. It describes the units of storage capacity,
+conditions used in coverage matching, and benchmark publication statuses.
+The executable Python syntax trees matched across the docstring edits.
+All 394 mutation entries in the three affected modules with stored
+proofs retained their IDs. The focused documentation and proof run passed
+336 tests and 8,155 subtests.
+[Combined qualification revision](https://github.com/strmt7/TextForensics/commit/fed545dd0322d14489923d009d7fd24aa9078cf0)
+
+The installed wheel on CPython 3.11–3.15 and source archive on 3.15
+reproduced feature and report bytes against the original implementation
+on each interpreter. The earlier cases, probes, and local-service checks
+also passed. Both archives reproduced at epochs 1704067200 and zero.
+All 24 packaged schemas matched the preceding wheel. Strict Sphinx and
+all 33 claims passed.
+
+The exact implementation passed 8,191 tests and 8,834 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,196 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 291,597 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `e202f82`, Mutation Testing, Container,
+Reproducibility, Semver, Drift Observatory, wheel installation, the
+claims gate, the optional API and MCP jobs, and all six OS smoke cells
+passed. Core CI reported failures at pre-commit and the coverage upload
+across Python 3.11–3.15. Build Provenance passed and the separate
+release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47400034472) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47400034074) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47400034140)
+
+#### Record committed Git file revisions as process evidence
+
+A local Git checkout can provide an inspectable history of the bytes
+stored at one path. The current case and report pipeline measures
+textual outcomes and accepts other provenance artifacts. Add a read-only
+Git history command and Python entry point for the P9 process-evidence
+workflow.
+
+1. Resolve the requested revision to its full commit ID. Walk commits
+   that change the requested path on the first-parent branch. Record
+   shallow history and entry limits, and preserve the declared Git dates
+   and visible parent IDs.
+2. Record regular-file blob IDs, byte counts and SHA-256 digests. Retain
+   absent paths and other entry states. Read stored bytes locally while
+   keeping source text out of the report.
+3. Add a versioned schema and exercise the CLI and installed package.
+   Compare binary bytes, rename and deletion behavior, literal filenames,
+   shallow repositories and both supported Git object ID formats.
+4. Document how to repeat the query using its recorded revision, path,
+   limit and local Git objects. Keep the report's provenance role distinct
+   from detector evidence and from the owner's release decision.
+[Process evidence roadmap](IMPLEMENTATION_PLAN.md#p9--provenance-importers) · [Git history traversal](https://git-scm.com/docs/git-log)
+
 ### Local model client, historical summaries, and benchmark publication
 
 The Ollama client now replaces the installed inventory on refresh,
@@ -103,22 +186,8 @@ Provenance passed and the separate release-signature check failed.
 
 #### Reuse tokenization across built-in feature calculations
 
-A CPU profile of the scan and report paths traced a substantial share
-of their runtime to built-in word tokenization. The feature extractor
-scans the whole document for tokens, then scans each sentence again for
-its length. A sentence split consumes whitespace. Tokens can therefore
-be retained once in sentence order and used for the document-wide
-calculations.
-
-1. Share the token scan across sentence lengths, document counts and
-   lexical features. Preserve paragraph and sentence-prefix rules and
-   their Unicode behavior.
-2. Compare exact feature outputs on punctuation, contractions, whitespace,
-   multiple scripts and empty inputs. Compare deterministic report bytes
-   before and after the change on short and long specimens.
-3. Measure paired latency on short text, many sentences, one long sentence
-   and mixed Unicode input. Keep the samples and interpreter comparable.
-   Report the measured latency changes alongside compatibility tests.
+The [shared tokenization and contracts checkpoint](#shared-tokenization-and-diagnostic-python-contracts)
+records the implementation and qualification.
 
 ### Baseline epochs, provider observations, and Python contracts
 
