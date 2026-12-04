@@ -250,6 +250,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- The explanation report reader identifies a wrong JSON document type
+  and names malformed attribution fields and entries.
 - Saving an explanation report stages the new JSON before replacing an
   existing regular file. A failed serialization or write preserves the
   saved report.

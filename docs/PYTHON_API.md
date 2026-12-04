@@ -625,6 +625,11 @@ to regular files are followed. On POSIX, new regular files have
 owner-only access, and readers with the earlier file open can finish
 reading it after replacement. Streams receive direct writes.
 
+`load_explanation_report` expects a JSON object. If a segment or
+ranked attribution array has the wrong shape, the `ValueError` names
+the field and, for an invalid entry, its zero-based index. Older reports
+may omit attribution arrays or completeness accounting.
+
 The `analyze_semantic_consistency` API inspects variation in English text.
 Review its findings alongside `support_status`, `checks_failed`, and
 `limitations`. It returns unknown risk when the input has fewer than three

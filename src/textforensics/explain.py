@@ -581,6 +581,30 @@ def _attribution_from_dict(data: Mapping[str, Any]) -> SegmentAttribution:
     )
 
 
+def _load_attribution_list(data: Mapping[str, Any], field: str) -> list[SegmentAttribution]:
+    """Decode one optional attribution array.
+
+    Args:
+        data: The decoded explanation report object.
+        field: The name of the attribution array in the report.
+
+    Returns:
+        Attributions in file order. An omitted array gives an empty list.
+
+    Raises:
+        ValueError: The field is not an array of attribution objects.
+    """
+    entries = data.get(field, [])
+    if not isinstance(entries, list):
+        raise ValueError(f"{field} must be a JSON array.")
+    attributions = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise ValueError(f"{field}[{index}] must be a JSON object.")
+        attributions.append(_attribution_from_dict(entry))
+    return attributions
+
+
 def load_explanation_report(path: str) -> ExplanationReport:
     """Read an explanation report from a UTF-8 JSON file.
 
@@ -595,9 +619,12 @@ def load_explanation_report(path: str) -> ExplanationReport:
         OSError: The source could not be opened or read.
         json.JSONDecodeError: The source contains invalid JSON.
         KeyError: A required report or attribution field is missing.
+        ValueError: The JSON root or an attribution array has an invalid shape.
     """
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError("Explanation report must be a JSON object.")
     completeness_data = data.get("completeness")
     completeness = (
         CompletenessAccounting.from_dict(completeness_data)
@@ -612,11 +639,9 @@ def load_explanation_report(path: str) -> ExplanationReport:
         verdict=data.get("verdict", ""),
         n_segments=data["n_segments"],
         n_scored=data["n_scored"],
-        segment_attribution=[
-            _attribution_from_dict(s) for s in data.get("segment_attribution", [])
-        ],
-        top_ai_driving=[_attribution_from_dict(s) for s in data.get("top_ai_driving", [])],
-        top_human_driving=[_attribution_from_dict(s) for s in data.get("top_human_driving", [])],
+        segment_attribution=_load_attribution_list(data, "segment_attribution"),
+        top_ai_driving=_load_attribution_list(data, "top_ai_driving"),
+        top_human_driving=_load_attribution_list(data, "top_human_driving"),
         limitations=list(data.get("limitations", [])),
         explanation_id=data.get("explanation_id", ""),
         created_at=data.get("created_at", ""),

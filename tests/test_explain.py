@@ -327,6 +327,29 @@ class TestSegmentAttribution:
 
 
 class TestExplanationReport:
+    @pytest.mark.parametrize("value", [None, [], 42, "a different artifact"])
+    def test_load_rejects_json_without_a_report_object(self, tmp_path, value):
+        path = tmp_path / "explanation.json"
+        path.write_text(json.dumps(value), encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Explanation report must be a JSON object"):
+            load_explanation_report(str(path))
+
+    @pytest.mark.parametrize(
+        "field", ["segment_attribution", "top_ai_driving", "top_human_driving"]
+    )
+    @pytest.mark.parametrize("value", [None, [42]])
+    def test_load_rejects_invalid_attribution_shape(self, tmp_path, field, value):
+        report = explain_verdict("First sentence. Second sentence.", lambda text: 0.5)
+        path = tmp_path / "explanation.json"
+        payload = report.to_dict()
+        payload[field] = value
+        path.write_text(json.dumps(payload), encoding="utf-8")
+
+        suffix = r"\[0\]" if isinstance(value, list) else ""
+        with pytest.raises(ValueError, match=field + suffix):
+            load_explanation_report(str(path))
+
     def test_report_serialization(self):
         """Report serialization must be JSON-safe and include limitations."""
         report = ExplanationReport(
