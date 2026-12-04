@@ -44,6 +44,39 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Snapshot comparison coverage
+
+Snapshot reports count probes observed in both snapshots, only in the
+baseline, only in the current snapshot, and in neither. The counts
+partition the verified corpus. Failure totals count events. The overall
+report identifies coverage gaps even when the matched observations are
+stable. A reported shift on the matched samples retains its drift status.
+[Snapshot comparison guide](OBSERVATORY.md#compare-two-snapshots) · [Reporting available data at each measurement time](https://www.bmj.com/content/bmj/389/bmj-2024-081124.full.pdf#page=43)
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 verified full, sparse, disjoint, and failure-only comparisons and
+the Rich terminal summary. The existing fields in a full-coverage
+comparison matched the preceding wheel on 3.15 after omitting the
+generation timestamp. An independent count agreed on all 3,969 ordered
+comparisons of nonempty subsets of a six-probe corpus. Six individually
+introduced faults each failed a corresponding regression test. All 22
+packaged schemas matched byte for byte. The wheel and source archive
+reproduced at the default epoch and at epoch zero. All 33 claims passed.
+The source census compiled 413 Python files and 287,006 lines. The
+argument documentation check matched 587 sections to their signatures.
+[Snapshot comparison implementation](https://github.com/strmt7/TextForensics/commit/b3224e36eeb2cd1fcdbfa32bd4ea0cf7bc60a51c)
+
+The exact implementation passed 7,964 CPU tests and 8,721 subtests
+across 24 batches. It collected 7,969 items from 255 test files, with
+five expected Windows or optional-tool skips.
+
+For the next snapshot evidence change, retain a digest of the human
+reference membership with each snapshot. Exercise an unchanged set of
+sample IDs and texts with one changed label. Report whether the human
+reference set matched and keep the paired score and verdict comparisons
+available. Preserve the reader for older snapshots and document the
+scope their stored digests verify.
+
 ### Draft native evidence record comparison
 
 `verify-native-assessment --evidence-record RECORD SLICE` and
@@ -70,6 +103,8 @@ The argument documentation check matched 584 sections to signatures.
 The exact implementation passed 7,962 CPU tests and 8,721 subtests
 across 24 batches. It collected 7,967 items from 255 test files, with
 five expected Windows or optional-tool skips.
+The hosted container and semver checks passed on its handoff revision.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47314937516) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47314937682)
 
 ### Trust Map context in reports and comparisons
 
