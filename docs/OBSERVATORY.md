@@ -163,10 +163,17 @@ textforensics drift paired-verify paired-diagnostic.json reference-run.json curr
 ```
 
 The JSON result records the diagnostic file digest and lists any
-differing top-level fields. Exit status `0` means the diagnostic
-reproduced, including when its saved comparison was unavailable.
-Status `2` reports differences. The command reads the stored run
-scores and manifest metadata.
+differing top-level fields. The report's JSON spacing and field order
+can vary. Replay checks the field values and their JSON types. Exit
+status `0` means the diagnostic reproduced, including when its saved
+comparison was unavailable. Status `2` reports differences and status
+`3` reports an input error. The command reads the stored run scores
+and manifest metadata.
+Sampled replay uses the recorded seed and the v1 sampler. Python's
+cross-version reproducibility guarantee covers the generator's
+`random()` sequence with a compatible seeder. Test sampled replay
+when adding a supported Python version or changing the sampler.
+[Python reproducibility notes](https://docs.python.org/3.15/library/random.html#notes-on-reproducibility)
 
 ## CLI reference
 

@@ -49,7 +49,26 @@ manifest and run files. It checks their three digests and compares all
 saved report fields with a new calculation using the recorded slice
 family, budget, and seed. The verification result lists differing fields.
 The exact, sampled, and unavailable cases have CLI regressions.
+The wheel and source archive reproduced byte for byte and their
+base installations on CPython 3.15 replayed a report, detected changes
+to its measurements, and detected changes to an input file. Fresh
+wheels on CPython 3.11–3.15 reproduced the same exact and sampled
+archives. The previous and current wheels also produced identical
+exact and sampled reports from the same inputs, and the earlier
+reports replayed successfully. The source census parsed and compiled
+410 Python files with 283,542 lines and checked 532 structured argument
+sections.
 [Saved diagnostic replay](OBSERVATORY.md#replay-a-paired-diagnostic)
+
+The exact replay revision passed 7,848 CPU tests and 8,704 subtests
+across 24 batches. It collected 7,853 items from 254 files and recorded
+five Windows or optional-tool skips. Strict Sphinx, 430 local Markdown
+links, and all 19 packaged schema checks passed.
+[Verified replay revision](https://github.com/strmt7/TextForensics/commit/cdaa03b59230fca36c889c096397a42d1790f3eb)
+
+Hosted Core CI, reproducibility, and mutation testing for the prior
+paired-arithmetic handoff were queued at the December 4 check.
+[Core CI](https://github.com/strmt7/TextForensics/actions/runs/47242104150) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47242104421) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47242104160)
 
 The exact paired-arithmetic revision passed 7,844 CPU tests and 8,704
 subtests across 24 batches. It collected 7,849 items from 254 files
