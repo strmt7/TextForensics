@@ -722,6 +722,7 @@ _MODULE_TEST_FILES: dict[str, list[str]] = {
     "textforensics.benchmark": [
         "tests/test_benchmark.py",
         "tests/test_benchmark_fingerprint.py",
+        "tests/test_native_assessment.py",
         "tests/test_native_verdict_benchmark.py",
         "tests/test_audit_w2_worker_f_benchmark.py",
     ],

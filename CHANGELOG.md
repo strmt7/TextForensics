@@ -42,6 +42,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   complete registered slice list and reports every slice's outcome.
 - `prepare-native-study-family` validates the planned comparison family
   and records exact file digests in a registration ready to archive.
+- `benchmark-native --study-plan` applies the planned input profile and
+  pairing field and checks detector and split identities before scoring.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 

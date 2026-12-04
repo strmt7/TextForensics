@@ -461,7 +461,7 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
 
         errors.extend(_assessment_consistency_errors(bundle))
     elif schema_name == "native-study-plan" and not errors:
-        from .native_assessment import _validate_study_plan
+        from ._native_study_plan import _validate_study_plan
 
         try:
             _validate_study_plan(bundle)

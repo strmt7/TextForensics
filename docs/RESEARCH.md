@@ -23,15 +23,19 @@ measures for ranking, probability quality and audience believability.
 TextForensics likewise needs distinct outcomes for ranking quality,
 calibrated probability and the categorical detector decision. The CPU
 OpAI-Bench follow-up measures the last of those at the built-in adapter's
-native rule. The NIST track describes its protocol for a different text
-setting. [NIST 2026 Text Discriminators](https://ai-challenges.nist.gov/challenges/4?track=14) · [CPU follow-up](CALIBRATION.md#follow-up-on-512-previously-unused-sources)
+native rule. The NIST evaluation plan specifies separate development
+and test resources and requires teams to finish tuning before submission.
+TextForensics binds its paired measurement to the previously saved detector
+identity, input profile, and split digests.
+[NIST 2026 evaluation plan](https://ai-challenges.nist.gov/uassets/GenAI_Text2026_Evalplan.pdf#page=9) · [CPU follow-up](CALIBRATION.md#follow-up-on-512-previously-unused-sources)
 
 ### Operating-point evidence
 
 The 2025 TOP Guidelines distinguish study registration from the analysis
 plan and list computational transparency as a separate verification practice.
-TextForensics applies the saved settings at assessment time, then checks
-them again when replaying the result. Keep the independently dated study
+TextForensics checks the planned detector and split identities before
+measurement, then uses the saved settings for assessment and replay.
+Keep the independently dated study
 record with the exact plan and assessment for each prespecified slice.
 OSF provides a preregistration template for studies using existing data.
 [TOP Guidelines](https://www.cos.io/initiatives/top-guidelines) · [OSF preregistration guidance](https://help.osf.io/article/330-registrations) · [Study plan and replay](CALIBRATION.md#replaying-against-a-predeclared-study-plan)

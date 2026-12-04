@@ -10,8 +10,9 @@ from decimal import Decimal, localcontext
 import pytest
 
 from tests.test_native_verdict_benchmark import CategoricalFixture
+from textforensics import benchmark as benchmark_module
 from textforensics import native_assessment
-from textforensics.benchmark import benchmark_native_jsonl
+from textforensics.benchmark import DatasetFormatError, benchmark_native_jsonl
 from textforensics.native_assessment import (
     NATIVE_STUDY_PLAN_SCHEMA,
     _binomial_lower_tail,
@@ -76,6 +77,133 @@ def _study_plan(benchmark, *, observations="not_checked"):
         "alpha": 0.05,
         "family_slices": 1,
     }
+
+
+def test_study_plan_drives_native_benchmark_pairing_and_profile(tmp_path, monkeypatch):
+    def alternate_field(rows):
+        for row in rows:
+            row["document_id"] = row.pop("source_document_id")
+            row["text"] += "\r\nAnother line."
+
+    development, evaluation = _holdout(tmp_path, change=alternate_field)
+    manual = benchmark_native_jsonl(
+        evaluation,
+        detector=CategoricalFixture(),
+        development_path=development,
+        pair_by="document_id",
+        analysis_profile="canonical-lf/v1",
+    )
+    plan = _study_plan(manual)
+    detector = CategoricalFixture()
+    prove = benchmark_module.prove_disjointness
+    proofs = []
+
+    def record_proof(*args, **kwargs):
+        proofs.append(prove(*args, **kwargs))
+        return proofs[-1]
+
+    monkeypatch.setattr(benchmark_module, "prove_disjointness", record_proof)
+
+    measured = benchmark_native_jsonl(
+        evaluation, detector=detector, development_path=development, study_plan=plan
+    )
+
+    assert measured == manual
+    assert len(proofs) == 1
+    assert len(detector.inputs) == 6
+    assert all("\r" not in text for text in detector.inputs)
+
+
+@pytest.mark.parametrize(
+    "field", ["detector_id", "detector_version", "development_sha256", "evaluation_sha256"]
+)
+def test_planned_benchmark_rejects_mismatched_detector_and_split_before_scoring(tmp_path, field):
+    development, evaluation = paths = _holdout(tmp_path)
+    plan = _study_plan(_measure(paths, CategoricalFixture()))
+    plan[field] = "0" * 64
+    if field.startswith("detector_"):
+        development.unlink()
+        evaluation.unlink()
+    detector = CategoricalFixture()
+
+    with pytest.raises(ValueError, match=rf"study_plan\.{field}"):
+        benchmark_native_jsonl(
+            evaluation, detector=detector, development_path=development, study_plan=plan
+        )
+
+    assert detector.inputs == []
+
+
+def test_planned_benchmark_stops_when_evaluation_changes_after_split_proof(tmp_path, monkeypatch):
+    development, evaluation = paths = _holdout(tmp_path)
+    plan = _study_plan(_measure(paths, CategoricalFixture()))
+    detector = CategoricalFixture()
+    prove = benchmark_module.prove_disjointness
+
+    def change_after_proof(*args, **kwargs):
+        proof = prove(*args, **kwargs)
+        evaluation.write_bytes(evaluation.read_bytes() + b"\n")
+        return proof
+
+    monkeypatch.setattr(benchmark_module, "prove_disjointness", change_after_proof)
+
+    with pytest.raises(DatasetFormatError, match="paired evaluation bytes differ"):
+        benchmark_native_jsonl(
+            evaluation, detector=detector, development_path=development, study_plan=plan
+        )
+
+    assert detector.inputs == []
+
+
+def test_benchmark_cli_applies_the_study_plan_and_preserves_input_artifacts(tmp_path):
+    development, evaluation = paths = _holdout(tmp_path)
+    plan = _study_plan(_measure(paths), observations="reproduced")
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    base = [sys.executable, "-m", "textforensics.cli", "benchmark-native", str(evaluation)]
+    options = ["--development-dataset", str(development)]
+    manual = subprocess.run(
+        [*base, *options, "--pair-by", "source_document_id"], capture_output=True, check=True
+    )
+    planned_args = [*base, "--study-plan", str(plan_path)]
+    planned = subprocess.run([*planned_args, *options], capture_output=True, check=True)
+    assert planned.stdout == manual.stdout
+
+    archived = tmp_path / "pairs.json"
+    archived.write_bytes(manual.stdout)
+    original_plan = plan_path.read_bytes()
+    for added, diagnostic in (
+        ([], b"requires the original development dataset"),
+        (
+            [*options, "--pair-by", "source_document_id"],
+            b"manual analysis profile or pairing field",
+        ),
+        (
+            [*options, "--analysis-profile", "canonical-lf/v1"],
+            b"manual analysis profile or pairing field",
+        ),
+    ):
+        refused = subprocess.run(
+            [*planned_args, *added, "-o", str(archived)], capture_output=True, check=False
+        )
+        assert refused.returncode == 3
+        assert diagnostic in refused.stderr
+        assert archived.read_bytes() == manual.stdout
+
+    overwrite = subprocess.run(
+        [*planned_args, *options, "-o", str(plan_path)], capture_output=True, check=False
+    )
+    assert overwrite.returncode == 3
+    assert b"output path distinct" in overwrite.stderr
+    assert plan_path.read_bytes() == original_plan
+
+    plan_path.write_text("null", encoding="utf-8")
+    invalid = subprocess.run(
+        [*planned_args, *options, "-o", str(archived)], capture_output=True, check=False
+    )
+    assert invalid.returncode == 3
+    assert b"study plan must be a JSON object" in invalid.stderr
+    assert archived.read_bytes() == manual.stdout
 
 
 def test_study_plan_detects_recomputed_assessment_with_different_policy(tmp_path):

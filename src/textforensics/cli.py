@@ -811,6 +811,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Compare one human and one AI endpoint for each value of this source field.",
     )
     native.add_argument("--analysis-profile", choices=(CANONICAL_LF,))
+    native.add_argument(
+        "--study-plan",
+        help="Use a v1 study plan with the original development and evaluation files.",
+    )
     native.add_argument("--output", "-o")
 
     native_assessment = sub.add_parser(
@@ -2689,12 +2693,20 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         _write_json(args.output, artifact)
 
     elif args.command == "benchmark-native":
-        _check_output_path(args.output, args.dataset, args.development_dataset, label="benchmark")
+        _check_output_path(
+            args.output, args.dataset, args.development_dataset, args.study_plan, label="benchmark"
+        )
+        plan = None
+        if args.study_plan is not None:
+            plan = bounded_json_loads(Path(args.study_plan).read_bytes())
+            if not isinstance(plan, dict):
+                raise ValueError("The study plan must be a JSON object.")
         result = benchmark_native_jsonl(
             args.dataset,
             analysis_profile=args.analysis_profile,
             development_path=args.development_dataset,
             pair_by=args.pair_by,
+            study_plan=plan,
         )
         _write_json(args.output, result)
         if any(row["failed"] for row in result.get("benchmark", result)["counts"].values()):

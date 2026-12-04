@@ -102,11 +102,12 @@ The exact preparation implementation passed 7,907 CPU tests and 8,721
 subtests across 24 batches, with five expected Windows or optional-tool
 skips. It collected 7,912 items from 255 test files.
 
-For planned measurement, extend `benchmark-native` to apply the plan's
-detector, input profile, and pairing field. Reuse the split proof to check
-the planned digests before running the detector. Verify that a mismatch
-stops before measurement and that equivalent manual and planned commands
-produce the same paired benchmark artifact.
+`benchmark-native --study-plan` and the `study_plan` argument of
+`benchmark_native_jsonl` apply the plan's profile and pairing field.
+They compare detector identity and both original split digests before
+scoring and reuse the split proof for the measurement. Equivalent manual
+and planned commands produce the same paired benchmark artifact.
+[Planned measurement](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
 `verify-native-study-family` and `verify_native_study_family` compare
 every supplied slice with a frozen registration. They check the raw
@@ -2108,7 +2109,9 @@ records the current gaps in qualified sample counts and confidence intervals.
    Then run `prepare-native-study-family` with one `--plan ID PLAN` per
    slice and preserve the resulting registration in the dated study record.
    [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
-4. Save the original split proof and paired outcomes. Verify the full
+4. Run `benchmark-native EVAL --development-dataset DEV --study-plan PLAN -o RESULT`
+   to check the plan's detector and split identities before measuring.
+   Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL
    --rerun-native` for the installed built-in adapter. Run
    `assess-native RESULT --native-split DEV EVAL --study-plan PLAN -o ASSESSMENT`

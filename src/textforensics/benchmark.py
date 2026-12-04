@@ -1,11 +1,9 @@
 """JSONL benchmarking and dataset fingerprinting for TextForensics.
 
-Benchmarking scores a JSONL dataset with the built-in heuristic detector,
-selects operating thresholds at a target human false-positive rate, and
-evaluates a fitted threshold on held-out data. Dataset fingerprinting
-provides immutable per-dataset fingerprints and disjointness checks so
-training, threshold selection, calibration, and final evaluation stay
-disjoint (AGENTS.md rule 12).
+Measure native decisions and fitted thresholds on held-out data.
+Dataset fingerprints and source-group checks keep training, threshold
+selection, calibration, and final evaluation disjoint under
+AGENTS.md rule 12.
 """
 
 from __future__ import annotations
@@ -21,8 +19,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ._native_study_plan import _validate_study_plan
 from .analysis_input import CANONICAL_LF, AnalysisProfile, prepare_analysis_text
 from .atomic_io import atomic_write_bytes
+from .constants import SOURCE_GROUP_FIELDS as SOURCE_GROUP_FIELDS
 from .detectors import BuiltinHeuristicDetector, Detector, execute_detector, is_remote_detector
 from .engine import analyze_text
 from .evidence import DISJOINTNESS_PROOF_V2, DisjointnessProof
@@ -472,8 +472,8 @@ def load_calibration_artifact(path: str | Path) -> dict[str, Any]:
 # __post_init__ validation moved with the class, unchanged in substance:
 # "verified" still allows group_overlap_count in (0, -1) — a sample-only
 # proof is a legitimate object — but no consumer may treat it as full
-# verification for a held-out label.
-SOURCE_GROUP_FIELDS = ("source_document_id", "document_id", "source_id", "group_id")
+# verification for a held-out label. Full verification checks all declared
+# source identifiers as well as normalized text.
 
 
 def _normalize_text_for_group(text: str) -> str:
@@ -1446,6 +1446,21 @@ def _native_rate(numerator: int, denominator: int) -> dict[str, Any]:
     }
 
 
+def _require_native_plan_identities(plan: dict[str, Any], **identities: str | None) -> None:
+    """Require detector or split identities to match a validated study plan.
+
+    Args:
+        plan: Validated v1 native study plan.
+        **identities: Detector metadata or hashes obtained from the split proof.
+
+    Raises:
+        ValueError: At least one recorded identity differs from the plan.
+    """
+    differences = [f"study_plan.{key}" for key, value in identities.items() if plan[key] != value]
+    if differences:
+        raise ValueError("Measurement differs from the study plan in " + ", ".join(differences))
+
+
 def benchmark_native_jsonl(
     path: str | Path,
     *,
@@ -1454,6 +1469,7 @@ def benchmark_native_jsonl(
     development_path: str | Path | None = None,
     strict: bool = True,
     pair_by: str | None = None,
+    study_plan: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Measure a local detector's categorical verdicts.
 
@@ -1466,6 +1482,10 @@ def benchmark_native_jsonl(
         strict: Raise on malformed rows. When false, count skipped rows.
         pair_by: Optional source identifier field. Paired mode requires
             exactly one valid human and one valid AI endpoint per source.
+        study_plan: Optional decoded v1 plan supplying the profile and pairing
+            field and requiring matching detector and verified split identities.
+            Supply ``development_path`` and leave ``analysis_profile`` and
+            ``pair_by`` unset when using a plan.
 
     Returns:
         Native verdict counts and measured rates for each class, including
@@ -1476,11 +1496,24 @@ def benchmark_native_jsonl(
         OSError: An input file could not be read.
         DatasetFormatError: Input rows, paired endpoints, or the supplied split
             fail verification.
-        ValueError: The detector or analysis profile is unsupported.
+        ValueError: The detector or profile is unsupported, or the study plan
+            is invalid, conflicts with manual settings, or disagrees with inputs.
     """
     adapter = BuiltinHeuristicDetector() if detector is None else detector
     if is_remote_detector(adapter):
         raise ValueError("Native verdict benchmarking requires a local detector.")
+    if study_plan is not None:
+        _validate_study_plan(study_plan)
+        if development_path is None:
+            raise ValueError("A study plan requires the original development dataset.")
+        if analysis_profile is not None or pair_by is not None:
+            raise ValueError(
+                "A study plan cannot be combined with a manual analysis profile or pairing field."
+            )
+        _require_native_plan_identities(
+            study_plan, detector_id=adapter.detector_id, detector_version=adapter.detector_version
+        )
+        analysis_profile, pair_by = study_plan["analysis_profile"], study_plan["pair_by"]
     if analysis_profile not in (None, CANONICAL_LF):
         raise ValueError("Unsupported analysis profile.")
     proof = None
@@ -1493,7 +1526,15 @@ def benchmark_native_jsonl(
             raise DatasetFormatError(
                 "Could not verify the development/evaluation split: " + "; ".join(proof.errors)
             )
+        if study_plan is not None:
+            _require_native_plan_identities(
+                study_plan,
+                development_sha256=proof.training_hash,
+                evaluation_sha256=proof.evaluation_hash,
+            )
     layout = _native_pair_layout(path, pair_by) if pair_by is not None else None
+    if proof is not None and layout is not None and layout[2] != proof.evaluation_hash:
+        raise DatasetFormatError("The paired evaluation bytes differ from the verified split.")
     outcomes_by_row: list[str] = []
     counts = {
         label: {"ai_like": 0, "human_like": 0, "abstain": 0, "failed": 0}

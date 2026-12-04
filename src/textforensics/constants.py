@@ -1,4 +1,4 @@
-"""Exit code constants as a product contract.
+"""Shared process statuses and input field names.
 
 These codes form a stable API for shell/CI consumers. They must not be
 reassigned without a deliberate schema bump.
@@ -18,6 +18,8 @@ DRIFT_INCOMPLETE_STATES = frozenset(
         "no_comparable_detectors",
     }
 )
+
+SOURCE_GROUP_FIELDS = ("source_document_id", "document_id", "source_id", "group_id")
 
 _EXIT_NAMES: dict[int, str] = {
     EXIT_OK: "EXIT_OK",

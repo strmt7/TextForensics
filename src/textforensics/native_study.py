@@ -9,12 +9,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .native_assessment import (
+from ._native_study_plan import (
     _SHA256,
     _validate_family_policy,
     _validate_study_plan,
-    verify_native_operating_point,
 )
+from .native_assessment import verify_native_operating_point
 from .probe_metrics import strict_json_loads
 
 NATIVE_STUDY_FAMILY_SCHEMA = "textforensics.native-study-family/v1"

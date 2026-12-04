@@ -470,9 +470,20 @@ file. The later assessment checks that its detector and split identities
 match the verified benchmark.
 [Study plan schema](../src/textforensics/schemas/native-study-plan.schema.json)
 
-Use the planned detector, profile, and pairing field when running
-`benchmark-native`. Pass the plan to `assess-native` to apply its targets,
-family settings, and observation mode directly.
+Run the measurement with the plan and the original development and
+evaluation files. The command uses the plan's profile and pairing field.
+It checks the installed built-in detector's identity and compares the
+verified split to the planned digests before scoring. A mismatch exits
+with code 3 before writing a benchmark. Leave `--analysis-profile` and
+`--pair-by` unset when supplying `--study-plan`.
+
+```bash
+textforensics benchmark-native edits.jsonl --development-dataset development.jsonl \
+  --study-plan study-plan.json -o pairs.json
+```
+
+Pass the same plan to `assess-native` to apply its targets, family settings,
+and observation mode.
 
 ```bash
 textforensics assess-native pairs.json --native-split development.jsonl edits.jsonl \
@@ -481,8 +492,8 @@ textforensics assess-native pairs.json --native-split development.jsonl edits.js
 
 Mixing `--study-plan` with manual policy options exits with a usage error.
 The command checks the planned identities against the benchmark before
-opening the split files. It then
-verifies those original files and, when `native_observations` is `reproduced`,
+opening the split files. It verifies those original files and, when
+`native_observations` is `reproduced`,
 repeats the detector observations. Use `not_checked` for a study that relies
 on recorded local adapter outcomes. A mismatched or invalid plan exits with
 code 3 before writing a report. A valid plan uses the same assessment schema
