@@ -92,6 +92,23 @@ includes a complete passing family, missed criteria, incomplete observations,
 changed inputs, and a duplicate plan with different file bytes.
 [Family registration and replay](CALIBRATION.md#verifying-a-registered-study-family)
 
+Fresh Linux wheels on CPython 3.11–3.15 and a source install on 3.15
+verified the two-slice workflow and rejected a missing slice and a later
+plan edit. All 21 earlier packaged schemas matched the previous wheel
+byte for byte. The new registration brings the registry to 22 schemas.
+The wheel and source archive reproduced at the default epoch and at
+epoch zero. All 33 claims passed. The source census compiled 412 Python
+files and 285,124 lines. The argument documentation test checked 568
+structured sections. Seven individually introduced faults in a disposable
+package each failed a corresponding family regression test.
+[Family implementation](https://github.com/strmt7/TextForensics/commit/f81e049d1cb49fc4f228f7c835a96c8f68023c85)
+
+The exact family implementation passed 7,900 CPU tests and 8,721
+subtests across 24 batches, with five expected Windows or optional-tool
+skips. It collected 7,905 items from 255 test files. One unchanged
+standalone timestamp test failed on the first attempt and passed with the
+rest of its batch on retry. Both attempt logs were retained.
+
 The preceding CPU checkpoint passed hosted container, reproducibility,
 and semver checks. Hosted Core passed Ruff lint and formatting and stopped
 at the deferred secret-scanning check.
