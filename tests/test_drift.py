@@ -540,6 +540,15 @@ class SnapshotComparisonTests(unittest.TestCase):
         self.assertEqual(report["schema"], "textforensics.drift-report/v1")
         self.assertEqual(report["overall"]["status"], "stable")
         self.assertFalse(report["overall"]["detectors_with_drift"])
+        coverage = report["detectors"][0]["probe_coverage"]
+        self.assertEqual(
+            (
+                coverage["baseline_only_samples"],
+                coverage["current_only_samples"],
+                coverage["unobserved_samples"],
+            ),
+            (0, 0, 0),
+        )
 
     def test_compare_reports_partial_probe_coverage_on_each_side(self):
         obs = self._make_obs()
@@ -557,6 +566,7 @@ class SnapshotComparisonTests(unittest.TestCase):
 
         report = obs.compare_snapshots(baseline, current)
         detector = report["detectors"][0]
+        self.assertEqual(report["overall"]["status"], "stable_with_coverage_gaps")
         self.assertEqual(detector["status"], "stable")
         self.assertEqual(detector["comparable_samples"], 2)
         self.assertEqual(
@@ -567,8 +577,43 @@ class SnapshotComparisonTests(unittest.TestCase):
                 "current_observations": 3,
                 "baseline_failures": 0,
                 "current_failures": 2,
+                "baseline_only_samples": 2,
+                "current_only_samples": 1,
+                "unobserved_samples": 1,
             },
         )
+
+    def test_compare_disjoint_observations_preserves_unmatched_counts(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        baseline = _make_snapshot(sample_ids[:2], snapshot_id="baseline")
+        current = _make_snapshot(sample_ids[2:5], snapshot_id="current")
+        baseline["corpus_sha256"] = current["corpus_sha256"] = obs.corpus_sha256
+
+        report = obs.compare_snapshots(baseline, current)
+        detector = report["detectors"][0]
+        self.assertEqual(report["overall"]["status"], "insufficient_evidence")
+        self.assertEqual(detector["comparable_samples"], 0)
+        coverage = detector["probe_coverage"]
+        self.assertEqual(coverage["baseline_only_samples"], 2)
+        self.assertEqual(coverage["current_only_samples"], 3)
+        self.assertEqual(coverage["unobserved_samples"], 1)
+        self.assertEqual(detector["verdict_flips"]["status"], "no_paired_verdicts")
+        self.assertIsNone(detector["verdict_flips"]["flip_rate"])
+
+    def test_compare_preserves_detected_drift_with_coverage_gaps(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        baseline = _make_snapshot(sample_ids[:4], snapshot_id="baseline", score=0.3)
+        current = _make_snapshot(sample_ids[1:4], snapshot_id="current", score=0.8)
+        baseline["corpus_sha256"] = current["corpus_sha256"] = obs.corpus_sha256
+
+        report = obs.compare_snapshots(baseline, current)
+        self.assertEqual(report["overall"]["status"], "drift_detected")
+        detector = report["detectors"][0]
+        self.assertEqual(detector["comparable_samples"], 3)
+        self.assertEqual(detector["probe_coverage"]["unobserved_samples"], 2)
+        self.assertTrue(detector["score_distribution"]["significant"])
 
     def test_compare_counts_a_detector_that_failed_in_both_snapshots(self):
         obs = self._make_obs()
@@ -590,8 +635,12 @@ class SnapshotComparisonTests(unittest.TestCase):
                 "current_observations": 0,
                 "baseline_failures": 1,
                 "current_failures": 2,
+                "baseline_only_samples": 0,
+                "current_only_samples": 0,
+                "unobserved_samples": 6,
             },
         )
+        self.assertEqual(detector["verdict_flips"]["status"], "no_paired_verdicts")
         self.assertIn("no observations in either snapshot", detector["findings"][0]["detail"])
 
     def test_compare_score_shift_detected(self):

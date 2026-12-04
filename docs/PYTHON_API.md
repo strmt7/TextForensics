@@ -281,7 +281,10 @@ baseline = observatory.take_snapshot(detectors=detectors, snapshot_id="baseline"
 current = observatory.take_snapshot(detectors=detectors, snapshot_id="current")
 
 report = observatory.compare_snapshots(baseline, current)
-assert report["detectors"][0]["comparable_samples"] == len(corpus)
+comparison = report["detectors"][0]
+coverage = comparison["probe_coverage"]
+assert comparison["comparable_samples"] == len(corpus)
+assert coverage["unobserved_samples"] == 0
 observatory.save_snapshots(Path("artifacts") / "drift-snapshots.json")
 ```
 
@@ -289,7 +292,8 @@ Each call to `take_snapshot` records its result in memory. Use
 `save_snapshots` to persist the store and `load_snapshots` to import it
 against the original corpus. Compare snapshots from the same probe set and
 inspect the report's coverage and claim eligibility before interpreting a
-change as drift.
+change as drift. The coverage counts identify observations present on
+only one side and samples absent from both snapshots.
 [Drift observatory](OBSERVATORY.md)
 
 ## Prepare a dataset row for a local benchmark

@@ -386,6 +386,17 @@ def _compare_verdict_flips(
     flip_rate_threshold: float,
     min_samples: int,
 ) -> dict[str, Any]:
+    """Measure verdict changes among samples observed in both snapshots.
+
+    Args:
+        pairs: Baseline and current observations joined by sample ID.
+        claim_allowed: Whether the overall detector comparison has enough observations.
+        flip_rate_threshold: Minimum fraction of changed verdicts to flag.
+        min_samples: Minimum paired verdict count needed to flag a change.
+
+    Returns:
+        Transition counts, a flip rate when observed, and a comparison status.
+    """
     total = len(pairs)
     flip_count = 0
     severe_flip_count = 0
@@ -415,7 +426,9 @@ def _compare_verdict_flips(
         "flip_rate": _round(flip_rate),
         "transitions": dict(sorted(transitions.items())),
         "significant": significant,
-        "status": "verdict_flip_change" if significant else "stable",
+        "status": (
+            "verdict_flip_change" if significant else "stable" if total else "no_paired_verdicts"
+        ),
     }
 
 
@@ -667,15 +680,27 @@ def _compare_supported_regime(
 
 
 def _overall_summary(reports: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Summarize detector outcomes and incomplete probe coverage.
+
+    Args:
+        reports: Per-detector comparison results for one corpus.
+
+    Returns:
+        Overall status and counts of compared, drifting, insufficient,
+        missing, and stable detectors.
+    """
     compared = len(reports)
-    drift_detected = sum(1 for report in reports if report.get("status") == "drift_detected")
-    insufficient = sum(1 for report in reports if report.get("status") == "insufficient_evidence")
-    missing = sum(
-        1
+    statuses = Counter(report.get("status") for report in reports)
+    drift_detected = statuses["drift_detected"]
+    insufficient = statuses["insufficient_evidence"]
+    missing = statuses["missing_in_baseline"] + statuses["missing_in_current"]
+    stable = statuses["stable"]
+    partial_coverage = any(
+        report.get("comparable_samples", 0)
+        < report.get("probe_coverage", {}).get("corpus_samples", 0)
         for report in reports
-        if report.get("status") in {"missing_in_baseline", "missing_in_current"}
+        if report.get("status") == "stable"
     )
-    stable = sum(1 for report in reports if report.get("status") == "stable")
 
     if compared == 0:
         status = "no_detectors_compared"
@@ -685,7 +710,7 @@ def _overall_summary(reports: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         status = "no_comparable_detectors"
     elif insufficient == compared:
         status = "insufficient_evidence"
-    elif stable and (insufficient or missing):
+    elif stable and (insufficient or missing or partial_coverage):
         status = "stable_with_coverage_gaps"
     elif stable:
         status = "stable"
@@ -1568,69 +1593,35 @@ class DriftObservatory:
         baseline_failures: int,
         current_failures: int,
     ) -> dict[str, Any]:
-        coverage = {
-            "corpus_samples": len(self.samples),
-            "baseline_observations": len(baseline_records),
-            "current_observations": len(current_records),
-            "baseline_failures": baseline_failures,
-            "current_failures": current_failures,
-        }
-        if not baseline_records or not current_records:
-            status = "missing_in_baseline" if not baseline_records else "missing_in_current"
-            detail = f"Detector {detector_id} is missing from one snapshot."
-            if not baseline_records and not current_records:
-                detail = f"Detector {detector_id} returned no observations in either snapshot."
-            score = _compare_score_distribution(
-                [],
-                claim_allowed=False,
-                shift_threshold=self.score_shift_threshold,
-                min_samples=self.min_samples_for_drift_claim,
-            )
-            verdict = _compare_verdict_flips(
-                [],
-                claim_allowed=False,
-                flip_rate_threshold=self.verdict_flip_rate_threshold,
-                min_samples=self.min_samples_for_drift_claim,
-            )
-            threshold = _compare_thresholds([], baseline_records, current_records)
-            calibration = _compare_calibration(
-                [],
-                claim_allowed=False,
-                shift_threshold=self.calibration_shift_threshold,
-                min_samples=self.min_samples_for_drift_claim,
-            )
-            human = _compare_human_fpr(
-                [],
-                claim_allowed=False,
-                min_slice_samples=self.min_slice_samples,
-                increase_threshold=self.human_fpr_increase_threshold,
-                samples=self.samples,
-            )
-            provider = _compare_provider_metadata(baseline_records, current_records)
-            regime = _compare_supported_regime(baseline_records, current_records)
-            return {
-                "detector_id": detector_id,
-                "comparable_samples": 0,
-                "probe_coverage": coverage,
-                "drift_claim_allowed": False,
-                "status": status,
-                "drift_detected": False,
-                "behavioral_drift_detected": False,
-                "configuration_drift_detected": False,
-                "score_distribution": score,
-                "verdict_flips": verdict,
-                "threshold_changes": threshold,
-                "calibration_drift": calibration,
-                "human_slice_fpr": human,
-                "provider_metadata": provider,
-                "supported_regime": regime,
-                "findings": [_finding(status, "warning", detail)],
-            }
+        """Compare one detector's observations from two verified snapshots.
+
+        Args:
+            detector_id: Identifier present in at least one observation or failure.
+            baseline_records: Baseline observations for this detector.
+            current_records: Current observations for this detector.
+            baseline_failures: Baseline failure event count.
+            current_failures: Current failure event count.
+
+        Returns:
+            Scope counts, paired metrics, and findings for this detector.
+        """
 
         baseline_index = _index_by_sample(baseline_records)
         current_index = _index_by_sample(current_records)
         common_ids = sorted(set(baseline_index) & set(current_index))
         comparable = len(common_ids)
+        baseline_only = len(baseline_index) - comparable
+        current_only = len(current_index) - comparable
+        coverage = {
+            "corpus_samples": len(self.samples),
+            "baseline_observations": len(baseline_index),
+            "current_observations": len(current_index),
+            "baseline_failures": baseline_failures,
+            "current_failures": current_failures,
+            "baseline_only_samples": baseline_only,
+            "current_only_samples": current_only,
+            "unobserved_samples": len(self.samples) - comparable - baseline_only - current_only,
+        }
         claim_allowed = comparable >= self.min_samples_for_drift_claim
         pairs = [
             (baseline_index[sample_id], current_index[sample_id], sample_id)
@@ -1665,6 +1656,35 @@ class DriftObservatory:
         )
         provider = _compare_provider_metadata(baseline_records, current_records)
         regime = _compare_supported_regime(baseline_records, current_records)
+        summary = {
+            "detector_id": detector_id,
+            "comparable_samples": comparable,
+            "probe_coverage": coverage,
+            "drift_claim_allowed": claim_allowed,
+        }
+        metrics = {
+            "score_distribution": score,
+            "verdict_flips": verdict,
+            "threshold_changes": threshold,
+            "calibration_drift": calibration,
+            "human_slice_fpr": human,
+            "provider_metadata": provider,
+            "supported_regime": regime,
+        }
+        if not baseline_records or not current_records:
+            status = "missing_in_baseline" if not baseline_records else "missing_in_current"
+            detail = f"Detector {detector_id} is missing from one snapshot."
+            if not baseline_records and not current_records:
+                detail = f"Detector {detector_id} returned no observations in either snapshot."
+            return {
+                **summary,
+                "status": status,
+                "drift_detected": False,
+                "behavioral_drift_detected": False,
+                "configuration_drift_detected": False,
+                **metrics,
+                "findings": [_finding(status, "warning", detail)],
+            }
 
         findings: list[dict[str, Any]] = []
         if not claim_allowed:
@@ -1820,21 +1840,12 @@ class DriftObservatory:
             status = "stable"
 
         return {
-            "detector_id": detector_id,
-            "comparable_samples": comparable,
-            "probe_coverage": coverage,
-            "drift_claim_allowed": claim_allowed,
+            **summary,
             "status": status,
             "drift_detected": drift_detected,
             "behavioral_drift_detected": behavioral,
             "configuration_drift_detected": configuration_drift,
-            "score_distribution": score,
-            "verdict_flips": verdict,
-            "threshold_changes": threshold,
-            "calibration_drift": calibration,
-            "human_slice_fpr": human,
-            "provider_metadata": provider,
-            "supported_regime": regime,
+            **metrics,
             "findings": findings,
         }
 

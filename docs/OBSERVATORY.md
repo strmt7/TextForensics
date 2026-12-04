@@ -11,6 +11,9 @@ corpus identity, and observed scope.
 The installed package includes a small bundled drift corpus. For your own
 observations, pass the same `--corpus FILE` to every command. Use the same
 configured detector adapters when you want to measure repeatability.
+The corpus digest binds sample IDs to text. The human false-positive
+comparison uses labels from the corpus loaded at comparison time. Save
+that corpus file alongside the snapshots to retain the original labels.
 
 ```sh
 textforensics drift snapshot --label baseline --output baseline.json
@@ -20,8 +23,19 @@ textforensics drift compare baseline.json current.json --output comparison.json
 
 The comparison discusses matched observations, score distributions and
 verdict transitions. Read each detector's coverage and findings before
-interpreting its rates. `drift report --rich` presents a terminal summary
-when Rich is installed. Add `--output FILE` if you also want JSON.
+interpreting its rates. `comparable_samples` counts observations present
+in both snapshots. The `probe_coverage` object records samples observed
+only in the baseline (`baseline_only_samples`), only in the current
+snapshot (`current_only_samples`), and in neither (`unobserved_samples`).
+These three counts and the matched count sum to the corpus size. Failure
+counts describe events, so repeated failures can refer to the same sample.
+
+When matched observations are stable but some corpus items are unpaired,
+the overall status is `stable_with_coverage_gaps`. With no paired
+observations, there is no measured verdict flip rate. A detected shift on
+the matched subset still appears in the report. `drift report --rich`
+presents a terminal summary when Rich is installed. Add `--output FILE`
+if you also want JSON.
 [Python snapshot example](PYTHON_API.md#compare-two-drift-snapshots)
 
 Python callers can pass the comparison's per-detector results to
