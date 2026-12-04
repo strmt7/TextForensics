@@ -175,17 +175,29 @@ class StorageHealth:
 
     @property
     def free_gb(self) -> float:
-        """Report free space in gibibytes."""
+        """Report available storage.
+
+        Returns:
+            Available capacity in gibibytes.
+        """
         return self.free_bytes / (1024**3)
 
     @property
     def used_gb(self) -> float:
-        """Report used space in gibibytes."""
+        """Report occupied storage.
+
+        Returns:
+            Occupied capacity in gibibytes.
+        """
         return self.used_bytes / (1024**3)
 
     @property
     def total_gb(self) -> float:
-        """Report total capacity in gibibytes."""
+        """Report filesystem capacity.
+
+        Returns:
+            Total capacity in gibibytes.
+        """
         return self.total_bytes / (1024**3)
 
     def to_dict(self) -> dict[str, Any]:
@@ -718,7 +730,12 @@ class DiagnosticsEngine:
         return indicators
 
     def get_storage_health(self) -> list[StorageHealth]:
-        """Get storage health for all monitored paths."""
+        """Measure capacity and writability for monitored paths.
+
+        Returns:
+            One record per configured path. An unavailable path reports zero
+            capacity and is marked unwritable.
+        """
         health = []
         for path in self.storage_paths:
             try:

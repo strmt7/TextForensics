@@ -2112,7 +2112,12 @@ class DriftAlert:
     snapshot_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize the alert with its detector and optional snapshot ID."""
+        """Serialize a detector drift alert.
+
+        Returns:
+            The detector, severity, category, recommended action, and snapshot ID
+            when available.
+        """
         return {
             "detector_id": self.detector_id,
             "severity": self.severity,

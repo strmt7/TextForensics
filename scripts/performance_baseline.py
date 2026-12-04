@@ -74,13 +74,14 @@ def build_environment_identity(
 
 
 def extract_identity(data: dict[str, Any]) -> dict[str, Any]:
-    """Read a benchmark document's identity, from either shape.
+    """Read recorded benchmark identities in the supported JSON shapes.
 
-    The stamped ``environment`` block (written by `stamp`) wins; a
-    raw pytest-benchmark document's native ``machine_info`` /
-    ``commit_info`` fields are honoured too. Only present fields are
-    returned: a missing field means that identity fact is unknown,
-    never a default.
+    Args:
+        data: Raw or stamped pytest-benchmark JSON object.
+
+    Returns:
+        Recorded identity fields. Stamped fields take precedence, with
+        pytest-benchmark metadata supplying missing revision and Python values.
     """
     identity: dict[str, Any] = {}
     env = data.get("environment")
@@ -149,7 +150,18 @@ def stamp_identity(
 
 
 def load_json(path: Path) -> dict[str, Any]:
-    """Load a benchmark JSON object."""
+    """Read a benchmark JSON object.
+
+    Args:
+        path: UTF-8 benchmark result path.
+
+    Returns:
+        The top-level benchmark mapping.
+
+    Raises:
+        OSError: The file could not be opened or read.
+        ValueError: Its content is malformed or has a different top-level shape.
+    """
     with path.open("r", encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict):
@@ -207,7 +219,14 @@ def save_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def create_baseline(*, output: Path) -> int:
-    """Create a new performance baseline from current pytest-benchmark results."""
+    """Measure the configured performance tests and publish a baseline.
+
+    Args:
+        output: Destination for the complete benchmark JSON.
+
+    Returns:
+        Zero after publishing a stamped baseline or one after an error.
+    """
     try:
         # Stage and stamp the plugin's JSON before replacing an existing baseline.
         with TemporaryDirectory(
@@ -306,7 +325,7 @@ def compare_baselines(
     Args:
         baseline: Saved results for the comparison revision.
         current: Results for the revision being assessed.
-        threshold: Minimum slowdown ratio to flag a regression.
+        threshold: Slowdown ratio above which a regression is flagged.
         expected_benchmarks: Optional list of workloads required in both files.
         expected_baseline_code_sha: Optional expected revision of the baseline.
         validate_only: Check recorded workload coverage and the expected
@@ -500,20 +519,20 @@ def resolve_baseline_requirement(
     bootstrap_baseline: bool = False,
     workflow_ref: str = "refs/heads/main",
 ) -> tuple[str, str]:
-    """Decide whether baseline comparison is required for a workflow event.
+    """Resolve the comparison requirement for a workflow event.
 
-    Returns (status, baseline_ref) where status is one of the shared
-    gate vocabulary values ``required`` / ``skipped``:
+    Args:
+        event_name: Trigger name from the workflow.
+        baseline_ref_input: Optional baseline reference supplied at dispatch.
+        bootstrap_baseline: Whether to record the first baseline during manual dispatch.
+        workflow_ref: Git reference under which the workflow is running.
 
-    A manual dispatch on ``main`` with ``bootstrap-baseline`` enabled
-    skips comparison so it can publish the first baseline. On another
-    ref, that flag is invalid. All other runs compare against the
-    specified baseline ref, which defaults to ``main``.
+    Returns:
+        The comparison status and baseline reference. A manual bootstrap on
+        main returns ``skipped`` and an empty reference.
 
-    The workflow's compare step mirrors this decision table; the
-    structural tests in tests/test_performance_baseline.py assert the
-    two agree. ``baseline_ref_input=None`` means the event carries no
-    ``baseline-ref`` input (push/schedule).
+    Raises:
+        ValueError: A manual bootstrap was requested outside main.
     """
     ref = (baseline_ref_input or "").strip()
     if event_name == "workflow_dispatch" and bootstrap_baseline:
@@ -571,6 +590,14 @@ def update_baseline(*, baseline: Path, current: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse and run one performance baseline command.
+
+    Args:
+        argv: Command-line arguments, defaulting to the process arguments.
+
+    Returns:
+        The command exit status.
+    """
     parser = argparse.ArgumentParser(
         description="Manage performance baselines for TextForensics",
     )

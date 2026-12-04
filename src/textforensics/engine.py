@@ -231,7 +231,11 @@ class ComparisonResult:
     words_removed_estimate: int
 
     def to_dict(self) -> dict:
-        """Return a serialized copy of the scores, verdicts, and token changes."""
+        """Serialize the comparison of two text revisions.
+
+        Returns:
+            A copy of the scores, verdicts, token changes, and similarity.
+        """
         return asdict(self)
 
 

@@ -836,21 +836,35 @@ class InputConditions:
 
     @property
     def effective_language(self) -> str:
-        """Language suitable for coverage matching; ``und`` when uncertain."""
+        """Choose the language used for coverage matching.
+
+        Returns:
+            The observed or declared language when it has sufficient confidence,
+            or ``und`` otherwise.
+        """
         if self.language_confidence in {"high", "medium", "declared"}:
             return self.language
         return "und"
 
     @property
     def effective_domain(self) -> str:
-        """Domain suitable for coverage matching; ``unknown`` when uncertain."""
+        """Choose the domain used for coverage matching.
+
+        Returns:
+            The observed or declared domain when it has sufficient confidence,
+            or ``unknown`` otherwise.
+        """
         if self.domain_confidence in {"high", "medium", "declared"}:
             return self.domain_genre
         return "unknown"
 
     @property
     def effective_editing_regime(self) -> str:
-        """Return the regime when supported by this record's schema, otherwise unknown."""
+        """Choose the editing regime allowed by the recorded schema.
+
+        Returns:
+            The declared regime when valid for this schema, or ``unknown``.
+        """
         regimes = (
             EDITING_REGIMES if self.schema == CONDITIONS_SCHEMA_V2 else _LEGACY_EDITING_REGIMES
         )
