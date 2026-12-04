@@ -1016,7 +1016,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "063565b16a82763cf1b683f0afa642740f88299fdd84332ac30fec2a56628176",
+            "6d79fae116eda4bf912f6b27dd2dd829660e8dcd6a3c96dd09c01cb6efef5bdf",
         ),
         "textforensics.consensus": (
             26,

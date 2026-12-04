@@ -83,6 +83,11 @@ disposable package copy each failed a corresponding regression test.
 Those checks covered plan identity, alpha, family size, detector replay,
 conflicting arguments, plan-file preservation, and offline validation.
 
+`prepare-native-study-family` and `prepare_native_study_family` build
+the registration directly from the saved plans before measurement. They
+check each plan's contents, compare the shared alpha and family size,
+reject equivalent plans, and save the exact plan digests ordered by slice ID.
+
 `verify-native-study-family` and `verify_native_study_family` compare
 every supplied slice with a frozen registration. They check the raw
 plan digest, registered family policy, and assessment replay. The report
@@ -2080,6 +2085,8 @@ records the current gaps in qualified sample counts and confidence intervals.
    Archive the dated study record and one JSON plan per prespecified slice
    before inspecting the holdout outcomes. Record the original split
    digests in each plan and run `schema validate --type native-study-plan PLAN`.
+   Then run `prepare-native-study-family` with one `--plan ID PLAN` per
+   slice and preserve the resulting registration in the dated study record.
    [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 4. Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL

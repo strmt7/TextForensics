@@ -857,6 +857,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_native_assessment.add_argument("--study-plan", help="Predeclared v1 study plan JSON.")
 
+    prepare_native_family = sub.add_parser(
+        "prepare-native-study-family",
+        help="Build a family registration from its prespecified study plan files.",
+    )
+    prepare_native_family.add_argument(
+        "--plan",
+        required=True,
+        action="append",
+        nargs=2,
+        metavar=("ID", "PLAN"),
+        help="A registered slice ID and its plan JSON. Repeat for each slice.",
+    )
+    prepare_native_family.add_argument(
+        "-o", "--output", help="Write the registration to this path."
+    )
+
     verify_native_family = sub.add_parser(
         "verify-native-study-family",
         help="Replay every supplied slice against its registered study plan.",
@@ -2686,6 +2702,12 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
     elif args.command == "assess-native":
         return _run_assess_native(args)
+
+    elif args.command == "prepare-native-study-family":
+        from .native_study import prepare_native_study_family
+
+        _check_output_path(args.output, *(path for _, path in args.plan), label="study family")
+        _write_json(args.output, prepare_native_study_family(args.plan))
 
     elif args.command == "verify-native-study-family":
         from .native_study import NativeStudySliceInputs, verify_native_study_family

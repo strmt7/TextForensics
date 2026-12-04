@@ -211,9 +211,11 @@ against the plan use `study_plan.*` field paths. An empty list means the
 assessment reproduced and matched any supplied plan.
 [Operating-point guide](CALIBRATION.md#checking-a-predeclared-operating-point)
 
-For a registered family, import `NativeStudySliceInputs` and
-`verify_native_study_family` from `textforensics.native_study`. Create one
-input with `slice_id`, `study_plan`, `assessment`, `benchmark`, and the
+Use `prepare_native_study_family` from `textforensics.native_study` with
+an iterable of `(slice_id, plan_path)` pairs to build a registration.
+Save the returned object as JSON alongside the exact plans and the dated
+study record. For replay, create a `NativeStudySliceInputs` from the same
+module with `slice_id`, `study_plan`, `assessment`, `benchmark`, and the
 original `(development, evaluation)` paths as `native_split`. Pass the
 registration file and an iterable of these inputs to
 `verify_native_study_family(registration, inputs)`. The report retains

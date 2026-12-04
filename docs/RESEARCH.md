@@ -38,10 +38,12 @@ OSF provides a preregistration template for studies using existing data.
 
 TOP's Results Transparency practice compares a study's reported results
 with the registered research practices to assess selective reporting.
+OSF preserves the files attached at submission. Prepare the family
+registration from the exact plan files intended for that dated record.
 The family verifier retains every registered slice and records missing or
 unreproduced results alongside reproduced ones. Reviewers establish when
 the family was registered from the separately retained dated record.
-[TOP Results Transparency](https://www.cos.io/initiatives/top-guidelines) · [Family replay](CALIBRATION.md#verifying-a-registered-study-family)
+[TOP Results Transparency](https://www.cos.io/initiatives/top-guidelines) · [OSF registration guidance](https://help.osf.io/article/330-welcome-to-registrations) · [Family replay](CALIBRATION.md#verifying-a-registered-study-family)
 
 MLCommons' Croissant 1.1 uses W3C PROV-O to describe derivation at
 dataset, file and individual record level. The distinction matters for

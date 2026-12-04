@@ -505,23 +505,22 @@ dated record alongside the file to establish when the policy was fixed.
 
 #### Verifying a registered study family
 
-Before reviewing outcomes, archive a family registration with the dated
-study record and the plans it references. In `family.json`, give each
-prespecified slice a unique ID and the lowercase SHA-256 digest of its
-exact plan file bytes. Both plans in this two-slice example use `alpha`
-of 0.05 and `family_slices` of 2. Replace the illustrative digests with
-those of the frozen files.
+Before reviewing outcomes, prepare a family registration from the saved
+plans. Give each prespecified slice a unique ID. Both plans in this
+two-slice example use `alpha` of 0.05 and `family_slices` of 2.
 
-```json
-{
-  "schema": "textforensics.native-study-family/v1",
-  "alpha": 0.05,
-  "slices": [
-    {"slice_id": "articles", "study_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-    {"slice_id": "reviews", "study_plan_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
-  ]
-}
+```bash
+textforensics prepare-native-study-family \
+  --plan articles articles-plan.json --plan reviews reviews-plan.json \
+  -o family.json
 ```
+
+The command reads only the plans. It checks that their policies agree on
+the family size and error allowance, rejects equivalent plans under
+different IDs, and records the SHA-256 digest of the exact bytes it read
+for each plan. An invalid or unreadable plan exits with code 3 before
+the output is written. Archive `family.json` and the referenced plans with
+the dated study record.
 
 With `jsonschema` installed, `textforensics schema validate --type native-study-family family.json`
 checks the registration alone. To replay the family, pass the original

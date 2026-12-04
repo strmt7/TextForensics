@@ -1,4 +1,4 @@
-"""Verify paired native assessments against a registered family of study slices."""
+"""Prepare registered study families and replay their paired native assessments."""
 
 from __future__ import annotations
 
@@ -78,6 +78,79 @@ def _registered_slices(family: dict[str, Any]) -> dict[str, str]:
     return registered
 
 
+def _family_policy_differences(
+    plan: dict[str, Any], *, alpha: float, family_slices: int
+) -> list[str]:
+    """Compare a validated plan with the shared policy of its family.
+
+    Args:
+        plan: Decoded and validated v1 study plan.
+        alpha: Familywise error allowance.
+        family_slices: Total number of prespecified slices in the family.
+
+    Returns:
+        Plan field paths that differ from the family policy.
+    """
+    return [
+        f"study_plan.{key}"
+        for key, expected in (("alpha", alpha), ("family_slices", family_slices))
+        if plan[key] != expected
+    ]
+
+
+def prepare_native_study_family(study_plans: Iterable[tuple[str, str | Path]]) -> dict[str, Any]:
+    """Prepare a family registration from its prespecified study plan files.
+
+    Args:
+        study_plans: Pairs of slice ID and original v1 study plan path.
+
+    Returns:
+        A v1 registration with the shared alpha and slices ordered by ID.
+        Each digest covers the exact plan bytes that were validated.
+
+    Raises:
+        ValueError: A slice ID or study plan is invalid, the family policies
+            disagree, or two slices have equivalent plans.
+        OSError: A study plan file could not be read.
+    """
+    paths: dict[str, str | Path] = {}
+    for slice_id, path in study_plans:
+        if not isinstance(slice_id, str) or not slice_id.strip() or slice_id in paths:
+            raise ValueError("Registered slice IDs must be unique nonblank strings.")
+        paths[slice_id] = path
+    if not paths:
+        raise ValueError("The family registration requires at least one slice.")
+
+    alpha = None
+    slices = []
+    seen_plans: dict[tuple[tuple[str, Any], ...], str] = {}
+    for slice_id, path in sorted(paths.items()):
+        data = Path(path).read_bytes()
+        try:
+            plan = strict_json_loads(data)
+            _validate_study_plan(plan)
+        except ValueError as exc:
+            raise ValueError(f"Invalid study plan for {slice_id!r}. {exc}") from exc
+
+        if alpha is None:
+            alpha = plan["alpha"]
+        differences = _family_policy_differences(plan, alpha=alpha, family_slices=len(paths))
+        if differences:
+            raise ValueError(
+                f"Study plan for {slice_id!r} disagrees with the family in "
+                + ", ".join(differences)
+            )
+        settings = tuple(sorted(plan.items()))
+        if settings in seen_plans:
+            raise ValueError(
+                f"Slices {seen_plans[settings]!r} and {slice_id!r} have equivalent study plans."
+            )
+        seen_plans[settings] = slice_id
+        slices.append({"slice_id": slice_id, "study_plan_sha256": hashlib.sha256(data).hexdigest()})
+
+    return {"schema": NATIVE_STUDY_FAMILY_SCHEMA, "alpha": alpha, "slices": slices}
+
+
 def _match_study_plan(
     path: str | Path, record: dict[str, Any], *, alpha: float, family_slices: int
 ) -> dict[str, Any] | None:
@@ -109,11 +182,7 @@ def _match_study_plan(
     except ValueError:
         record["status"] = "invalid_study_plan"
         return None
-    differences = [
-        f"study_plan.{key}"
-        for key, expected in (("alpha", alpha), ("family_slices", family_slices))
-        if plan[key] != expected
-    ]
+    differences = _family_policy_differences(plan, alpha=alpha, family_slices=family_slices)
     if differences:
         record.update(status="study_plan_policy_mismatch", different_fields=differences)
         return None

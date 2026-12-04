@@ -15,6 +15,7 @@ from textforensics.native_study import (
     NATIVE_STUDY_FAMILY_SCHEMA,
     NATIVE_STUDY_VERIFICATION_SCHEMA,
     NativeStudySliceInputs,
+    prepare_native_study_family,
     verify_native_study_family,
 )
 from textforensics.schema import validate
@@ -61,6 +62,85 @@ def _family(*slices):
             for entry in slices
         ],
     }
+
+
+def test_prepare_family_reads_only_plans_and_records_their_exact_bytes(tmp_path):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", fpr=0.95)
+    for entry in (first, second):
+        for path in (entry.assessment, entry.benchmark, *entry.native_split):
+            path.unlink()
+    second.study_plan.write_bytes(second.study_plan.read_bytes() + b"\n")
+    plans = [(second.slice_id, second.study_plan), (first.slice_id, first.study_plan)]
+
+    family = prepare_native_study_family(iter(plans))
+
+    assert family == _family(first, second)
+    assert family == prepare_native_study_family(reversed(plans))
+    assert validate(family, "native-study-family") == []
+
+
+@pytest.mark.parametrize("ids", [[], ["repeated", "repeated"], [" "]])
+def test_prepare_family_rejects_bad_slice_lists_before_reading_plans(tmp_path, ids):
+    with pytest.raises(ValueError, match="at least one slice|unique nonblank strings"):
+        prepare_native_study_family((slice_id, tmp_path / "missing.json") for slice_id in ids)
+
+
+def test_prepare_family_rejects_conflicting_family_policy(tmp_path):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", alpha=0.04, family_slices=1)
+
+    with pytest.raises(ValueError) as raised:
+        prepare_native_study_family([("first", first.study_plan), ("second", second.study_plan)])
+
+    assert str(raised.value) == (
+        "Study plan for 'second' disagrees with the family in study_plan.alpha, study_plan.family_slices"
+    )
+
+
+def test_prepare_family_rejects_a_reformatted_duplicate_plan(tmp_path):
+    entry = _slice(tmp_path, "first")
+    duplicate = tmp_path / "duplicate.json"
+    duplicate.write_bytes(entry.study_plan.read_bytes() + b"\n")
+
+    with pytest.raises(ValueError, match="Slices 'first' and 'second' have equivalent study plans"):
+        prepare_native_study_family([("second", duplicate), ("first", entry.study_plan)])
+
+
+def test_prepare_family_cli_writes_a_replayable_registration_and_protects_inputs(tmp_path):
+    entry = _slice(tmp_path, "reference", family_slices=1)
+    base = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "prepare-native-study-family",
+        "--plan",
+        entry.slice_id,
+        str(entry.study_plan),
+    ]
+    path = tmp_path / "family.json"
+    prepared = subprocess.run([*base, "-o", str(path)], capture_output=True, check=False)
+    assert prepared.returncode == 0, prepared.stderr.decode()
+    verification = verify_native_study_family(path, [entry])
+    assert verification["verified"] is True
+
+    printed = subprocess.run(base, capture_output=True, check=False)
+    assert printed.returncode == 0, printed.stderr.decode()
+    assert printed.stdout == path.read_bytes()
+    original_plan = entry.study_plan.read_bytes()
+    overwritten = subprocess.run(
+        [*base, "-o", str(entry.study_plan)], capture_output=True, check=False
+    )
+    assert overwritten.returncode == 3
+    assert b"output path distinct from the input file" in overwritten.stderr
+    assert entry.study_plan.read_bytes() == original_plan
+
+    original_registration = path.read_bytes()
+    entry.study_plan.write_text("null\n", encoding="utf-8")
+    invalid = subprocess.run([*base, "-o", str(path)], capture_output=True, check=False)
+    assert invalid.returncode == 3
+    assert b"Invalid study plan for 'reference'" in invalid.stderr
+    assert path.read_bytes() == original_registration
 
 
 @pytest.mark.parametrize(

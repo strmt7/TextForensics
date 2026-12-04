@@ -40,6 +40,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   settings before the benchmark or assessment is available.
 - `verify-native-study-family` reconciles replayed assessments with the
   complete registered slice list and reports every slice's outcome.
+- `prepare-native-study-family` validates the planned comparison family
+  and records exact file digests in a registration ready to archive.
 - `schema validate --type native-operating-point-assessment` checks a saved
   report's structure, arithmetic, and decisions without opening source files.
 
