@@ -34,34 +34,31 @@ to the normalized sample and its manifest.
 
 ## Split discipline
 
-Never use the final evaluation split for model training, detector selection, threshold selection, calibration, ensemble weighting or prompt tuning.
+Reserve the final evaluation split for measuring the fixed detector and
+operating point. Keep data used for training, detector selection, prompt
+tuning, threshold selection, probability calibration, and ensemble weights
+outside that split. Record the purpose and deterministic partition rule
+for each dataset.
 
-Keep conceptually separate:
-1. development/training;
-2. threshold-selection data where needed;
-3. calibration data;
-4. final held-out evaluation.
+Keep each original document, excerpt, and revision in one partition.
+Resolve source identifiers according to their dataset's provenance and
+preserve the same grouping through export. The split proof counts
+connected groups formed by declared identifiers and normalized text.
+Sampling from unseen source groups is a separate property of the study.
+[Grouped cross-validation guidance](https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-iterators-for-grouped-data)
 
-Derivatives of the same source document must stay in the same partition. Record deterministic split rules and prevent source/near-duplicate leakage.
-
-Check the original development and evaluation JSONL files for exact sample
-matches and linked source groups before fitting or scoring. The same v2
-proof is available through the CLI, Python, and MCP.
+Before fitting or scoring, check the original development and evaluation
+JSONL files through the CLI, Python, or MCP. Archive the v2 proof alongside
+the split files. Read the proof's status and errors before using it as
+evidence for a held-out result.
 [Grouped split commands](OPERATIONS.md#verify-a-dataset-split)
 
 ## Dataset fingerprints
 
-Every serious run should record:
-- dataset name and source,
-- version/revision and retrieval date,
-- license,
-- file checksums,
-- filters,
-- sample counts,
-- split method,
-- split fingerprints.
-
-Do not silently mutate a benchmark under the same name.
+Record the dataset name, upstream revision, retrieval date, license, and
+filters. Save the source file digests, sample counts, split method,
+and split fingerprints. Give altered inputs a new fingerprint and keep the
+earlier inputs available for replay under their original identity.
 
 ## Required metrics
 

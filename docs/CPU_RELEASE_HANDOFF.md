@@ -44,6 +44,38 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+`check --source-groups` and the MCP tool `prove_disjointness` expose the
+same v2 split proof used in Python benchmark evaluation. The CLI returns
+distinct exit codes for verified separation, overlap, and an unknown
+proof. Plain `check` and MCP `check_contamination` retain their
+sample-only results.
+[Grouped split commands](OPERATIONS.md#verify-a-dataset-split) · [Implementation](https://github.com/strmt7/TextForensics/commit/9014f052ee652c2cd983f6ad17e8b24e64b118ba)
+
+An independent graph traversal matched the proof's counts, digests, and
+status on 240 synthetic cohorts. Python, the CLI, and both MCP stdio
+modes returned the same proof for a group linked across identifier fields.
+An installed-wheel comparison checked that all 19 existing MCP tool
+definitions stayed compatible. The README workflow evaluated the
+separated fixture and stopped before fitting when the source IDs
+overlapped. Keep the proof with the original inputs and review source
+provenance when designing an independent held-out evaluation.
+[Split discipline](BENCHMARKING.md#split-discipline)
+
+The wheel and source archive reproduced byte for byte. Fresh Linux wheels
+on CPython 3.11–3.15 exercised all three proof statuses and the legacy
+sample check. The source archive passed the same smoke on CPython 3.15.
+The source census parsed and compiled 410 Python files with 284,133
+lines. The documentation test checked 558 structured argument sections,
+including the benchmark helpers and MCP tool inputs.
+
+The exact implementation revision passed 7,867 CPU tests and 8,713
+subtests across 24 batches. It collected 7,872 items from 254 files,
+with five Windows or optional-tool skips. All 20 packaged schema
+checks and all 33 claims checks passed.
+[Verified implementation](https://github.com/strmt7/TextForensics/commit/9014f052ee652c2cd983f6ad17e8b24e64b118ba)
+
+### Offline assessment validation
+
 `schema validate --type native-operating-point-assessment` now inspects a
 saved assessment without its benchmark or split files. It checks totals,
 rates, significance allowances, and whether each decision follows from

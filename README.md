@@ -177,23 +177,23 @@ A local hash ledger is **not** an independent trusted timestamp.
 
 ### Split-aware calibration diagnostics
 
-The built-in baseline can fit a threshold artifact on one dataset and evaluate it on a different dataset:
+Check samples and source groups before fitting a threshold and evaluating
+the fixed rule on a held-out split.
 
 ```bash
-textforensics calibrate calibration.jsonl --target-fpr 0.01 --output calibration.json
-textforensics benchmark held-out.jsonl --calibration calibration.json
+textforensics check calibration.jsonl held-out.jsonl --source-groups &&
+  textforensics calibrate calibration.jsonl --target-fpr 0.01 --output calibration.json &&
+  textforensics benchmark held-out.jsonl --calibration calibration.json \
+    --calibration-dataset calibration.jsonl
 ```
 
-By default, TextForensics rejects evaluation when the evaluation file has the same SHA-256 fingerprint as the calibration file.
-
-This prevents one easy form of in-sample performance inflation; it is not a complete replacement for source/near-duplicate leakage control on serious benchmarks.
-
-With `--calibration-dataset`, the CLI proves the calibration and evaluation datasets disjoint (sample + source-group level) and labels the run `held_out_evaluation` only when the proof verifies; the proof and the calibration fingerprint are recorded on the run. A contaminated pair, an artifact whose fingerprint does not match the supplied dataset, or an unverifiable proof fails closed instead of producing a verified claim. Without the option the run stays `diagnostic`, and `--calibration-dataset` alone (no artifact) fits the threshold on the supplied dataset first:
-
-```bash
-textforensics benchmark held-out.jsonl --calibration calibration.json --calibration-dataset calibration.jsonl
-textforensics benchmark held-out.jsonl --calibration-dataset calibration.jsonl
-```
+With `--calibration-dataset`, the benchmark rechecks the split and records
+the proof and fit fingerprint. A verified proof and a matching calibration
+artifact permit the `held_out_evaluation` label. Supplying only the
+calibration artifact produces a diagnostic run, with reuse of the fit
+file rejected by its digest. Supplying only `--calibration-dataset` fits a
+threshold on that file before evaluation.
+[Split verification](docs/OPERATIONS.md#verify-a-dataset-split) · [Calibration guide](docs/CALIBRATION.md)
 
 ## Install
 
