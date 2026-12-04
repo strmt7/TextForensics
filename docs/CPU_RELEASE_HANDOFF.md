@@ -52,6 +52,12 @@ interface also rejects nonfinite measurements, including score bounds
 that overflow during JSON parsing.
 [Paired diagnostic format](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Packaged schema](../src/textforensics/schemas/paired-probe-diagnostic.schema.json)
 
+The schema checkpoint passed 7,809 CPU tests and 8,706 subtests.
+Its 24 batches covered 7,814 collected items from 254 files, with
+five Windows or optional-tool skips. The generated unknown-schema
+fixture now includes the newly registered format.
+[Verified schema revision](https://github.com/strmt7/TextForensics/commit/c0d87f88cbc7bffb896dc76bff9f485e3674ec07)
+
 The source-count sensitivity study holds the item count at 50 per
 slice. With eight, sixteen, and thirty-two source groups, the shifted
 slice cleared the Holm threshold in 3, 75, and 143 of 200 trials.
@@ -2864,6 +2870,8 @@ analysis. [Planning examples](CALIBRATION.md#planning-for-nonzero-false-positive
 4. Build local distributions with pinned tools. Test clean installs and the
    normal entry points. Verify reproducibility at both the default epoch
    and epoch zero when packaging inputs change.
+   The routine reproduction command discards each source checkout after
+   its build. Use `--keep` to retain the inputs for inspection.
 5. Push only the verified commit to `main`, confirm its exact SHA on GitHub,
    and read the verdicts of the workflows it triggered. For performance,
    check matched workload count and remeasure both revisions on the same

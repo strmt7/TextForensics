@@ -237,8 +237,9 @@ def test_build_subprocess_uses_documented_umask(check_module, tmp_path):
         assert os.umask(previous) == 0o077
 
 
+@pytest.mark.parametrize("keep_checkouts", [True, False])
 def test_build_profile_comes_from_archived_source(
-    tmp_path, check_module, monkeypatch, build_source
+    tmp_path, check_module, monkeypatch, build_source, keep_checkouts
 ):
     lockfile = build_source / "requirements-tools-hashed.txt"
     archived_lock = lockfile.read_bytes()
@@ -259,11 +260,25 @@ def test_build_profile_comes_from_archived_source(
     identity = json.dumps({"source_commit": source_sha, "source_commit_verified": True}).encode()
     _make_wheel(wheel, {"textforensics/_build_info.json": identity})
     _make_sdist(sdist, {"build/src/textforensics/_sdist_provenance.json": identity})
+    build_directories = []
+
+    def fake_build_once(build_python, source_dir, outdir, epoch):
+        build_directories.append(source_dir.name)
+        assert (source_dir / lockfile.name).read_bytes() == archived_lock
+        if source_dir.name == "copy-b":
+            assert (workdir / "copy-a").is_dir() is keep_checkouts
+        return {"wheel": wheel, "sdist": sdist}
+
     monkeypatch.setattr(check_module, "_make_build_venv", fake_build_venv)
-    monkeypatch.setattr(check_module, "_build_once", lambda *a: {"wheel": wheel, "sdist": sdist})
+    monkeypatch.setattr(check_module, "_build_once", fake_build_once)
 
-    report = check_module.check_reproducibility(build_source, 1704067200, workdir)
+    report = check_module.check_reproducibility(
+        build_source, 1704067200, workdir, keep_checkouts=keep_checkouts
+    )
 
+    assert build_directories == ["copy-a", "copy-b"]
+    assert (workdir / "copy-a").is_dir() is keep_checkouts
+    assert (workdir / "copy-b").is_dir() is keep_checkouts
     assert used_locks == [archived_lock]
     assert report["source_sha"] == source_sha
     assert report["tools_lockfile_sha256"] == hashlib.sha256(archived_lock).hexdigest()
@@ -320,24 +335,46 @@ def test_container_context_uses_committed_root_files_and_verified_wheel(
 
 
 @pytest.mark.parametrize("keep", [True, False])
+@pytest.mark.parametrize("stage_context", [True, False])
 def test_cli_preserves_work_directory_only_when_requested(
-    tmp_path, check_module, monkeypatch, keep
+    tmp_path, check_module, monkeypatch, keep, stage_context
 ):
     workdirs = []
+    contexts = []
 
-    def fake_check(source, epoch, workdir):
+    def fake_check(source, epoch, workdir, *, keep_checkouts):
+        assert keep_checkouts is (keep or stage_context)
         workdirs.append(workdir)
         (workdir / "build-note.txt").write_text("build note", encoding="utf-8")
-        return {"identical": True, "wheel_a_sha256": "wheel", "sdist_a_sha256": "sdist"}
+        wheel_dir = workdir / "dist-a"
+        wheel_dir.mkdir()
+        (wheel_dir / "test.whl").touch()
+        return {
+            "identical": True,
+            "source_sha": "selected-revision",
+            "wheel_a_sha256": "wheel",
+            "sdist_a_sha256": "sdist",
+        }
+
+    def fake_context(source, revision, wheel, dest):
+        assert source == workdirs[0] / "copy-a"
+        assert revision == "selected-revision"
+        assert wheel == workdirs[0] / "dist-a" / "test.whl"
+        contexts.append(dest)
 
     monkeypatch.setattr(check_module, "check_reproducibility", fake_check)
+    monkeypatch.setattr(check_module, "_stage_container_context", fake_context)
     outdir = tmp_path / "output"
+    context = tmp_path / "container"
     args = ["--outdir", str(outdir)]
     if keep:
         args.append("--keep")
+    if stage_context:
+        args.extend(("--container-context", str(context)))
 
     assert check_module.main(args) == 0
     [workdir] = workdirs
+    assert contexts == ([context] if stage_context else [])
     assert workdir.exists() is keep
     if keep:
         assert workdir.parent == outdir

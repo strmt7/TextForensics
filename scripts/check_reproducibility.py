@@ -311,12 +311,29 @@ def _stage_container_context(source: Path, revision: str, wheel: Path, dest: Pat
     shutil.copyfile(wheel, package_dir / wheel.name)
 
 
-def check_reproducibility(source: Path, epoch: int, workdir: Path) -> dict[str, object]:
-    """Run the two-build comparison; return a report dict.
+def check_reproducibility(
+    source: Path,
+    epoch: int,
+    workdir: Path,
+    *,
+    keep_checkouts: bool = True,
+) -> dict[str, object]:
+    """Compare two independent builds of the same committed source.
 
-    Raises OSError or RuntimeError when inputs are missing or a build
-    fails. The report records the source commit, tools lockfile digest,
-    artifact hashes, and any member-level differences.
+    Args:
+        source: Path inside the repository whose HEAD identifies the inputs.
+        epoch: Timestamp applied to both sets of build inputs.
+        workdir: Directory for the build environment and output files.
+        keep_checkouts: Retain both source trees for inspection. When false,
+            discard each source tree after its build finishes.
+
+    Returns:
+        The source commit, tools lockfile digest, artifact hashes, and
+        any member-level differences.
+
+    Raises:
+        OSError: An input file could not be read or a build file written.
+        RuntimeError: Git, a build tool, or artifact verification failed.
     """
     source_root = _git_toplevel(source)
     revision = _run(["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=source_root)
@@ -326,7 +343,6 @@ def check_reproducibility(source: Path, epoch: int, workdir: Path) -> dict[str, 
     copy_a = workdir / "copy-a"
     copy_b = workdir / "copy-b"
     _export_clean_copy(source_root, source_sha, copy_a)
-    _export_clean_copy(source_root, source_sha, copy_b)
     lockfile = copy_a / TOOLS_LOCKFILE
     pins = _tools_lockfile_pins(lockfile)
     profile_tools = ("build", "setuptools", "wheel")
@@ -337,12 +353,17 @@ def check_reproducibility(source: Path, epoch: int, workdir: Path) -> dict[str, 
         )
     lockfile_sha256 = _sha256_file(lockfile)
     _normalize_mtimes(copy_a, epoch)
-    _normalize_mtimes(copy_b, epoch)
     build_python = _make_build_venv(workdir, lockfile)
     out_a = workdir / "dist-a"
     out_b = workdir / "dist-b"
     artifacts_a = _build_once(build_python, copy_a, out_a, epoch)
+    if not keep_checkouts:
+        shutil.rmtree(copy_a)
+    _export_clean_copy(source_root, source_sha, copy_b)
+    _normalize_mtimes(copy_b, epoch)
     artifacts_b = _build_once(build_python, copy_b, out_b, epoch)
+    if not keep_checkouts:
+        shutil.rmtree(copy_b)
     diffs: list[str] = []
     artifact_hashes: dict[str, str] = {}
     for kind in ("wheel", "sdist"):
@@ -373,6 +394,14 @@ def check_reproducibility(source: Path, epoch: int, workdir: Path) -> dict[str, 
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the reproducibility command and report its result.
+
+    Args:
+        argv: Command arguments, or None to read the process arguments.
+
+    Returns:
+        Zero when both builds match and one for a build or comparison failure.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--source",
@@ -415,7 +444,12 @@ def main(argv: list[str] | None = None) -> int:
             temporary = tempfile.TemporaryDirectory(prefix="textforensics-repro-")
         with temporary as temp_dir:
             workdir = Path(temp_dir).resolve()
-            report = check_reproducibility(args.source, args.sde, workdir)
+            report = check_reproducibility(
+                args.source,
+                args.sde,
+                workdir,
+                keep_checkouts=args.keep or args.container_context is not None,
+            )
             if args.outdir is not None:
                 # Both builds produce the same file names, so keep them apart.
                 for label, name in (("build-a", "dist-a"), ("build-b", "dist-b")):
