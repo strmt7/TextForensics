@@ -44,6 +44,71 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Wide native score comparison
+
+Drift comparisons now preserve finite means and medians when the sum of
+large native scores would overflow. Finite paired changes retain their
+mean, mean absolute change, and maximum absolute change. Pooled spread
+uses a scaled Euclidean norm. When a paired change exceeds the float
+range, the comparison retains both distributions and the paired count.
+It records `unrepresentable_score_change` and leaves the paired change
+statistics unavailable. Independent findings can still establish drift.
+An observation score outside the supported numeric range raises a
+field-specific error.
+[Observatory guide](OBSERVATORY.md#compare-two-snapshots) · [Python API](PYTHON_API.md#compare-two-drift-snapshots) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/84e0e9b20f7cfee0d9cdb5a65d6d51bb271deaac)
+
+The regression selection recorded five failures on the preceding
+revision. The focused run passed 405 tests and 41 subtests. Eight
+isolated code reversals failed their target regressions. All 299 affected
+observatory mutation records retained their IDs and revalidated. A
+frozen comparison on the ordinary score scale matched byte for byte.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+finite wide-score comparisons, the explicit unavailable finding, and
+installed CLI serialization. The previous drift settings and archive
+replay checks also passed. All 24 packaged schema files matched the
+preceding wheel. Both archives reproduced at epochs 1704067200 and zero.
+The strict documentation build and all 33 claims passed.
+
+The exact implementation passed 8,122 tests and 8,829 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,127 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 289,490 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Mutation Testing, Container,
+Reproducibility, Semver, the wheel install, the claims gate, the optional
+API and MCP jobs, and all six OS smoke cells passed. Core CI reported
+failures at pre-commit and the coverage upload across Python 3.11–3.15.
+Build Provenance passed and the separate release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47375324989) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47375325032) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47375325114)
+
+#### Measure the same scored probes in both saved runs
+
+A synthetic slice with 49 unchanged pairs and 51 scores available on
+only one side in each run reported 100 pairs, a KS distance of 0.51, and
+a Tier 3 alert. The current score list and the reference score list
+came from different probe subsets. Two observations with no common
+score also produced a distribution comparison. Using the same scored
+IDs on both sides makes these comparisons consistent with the recorded
+pair count.
+[NIST paired observations](https://www.itl.nist.gov/div898/handbook/prc/section3/prc311.htm) · [SciPy two-sample KS](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html)
+
+1. Select both score arrays in the same pass over observed probe IDs.
+   Include a probe when a valid native score is present in both runs.
+   Derive KS, PSI, and the sample floor from these pairs.
+2. Test an entirely unmatched slice, a partially matched slice, and a
+   stable complete control. Compare per-slice and overall measurements.
+   Keep coverage counts for observations with no score and retain the
+   unavailable status when there are zero pairs.
+3. Exercise a real change at 49 and 50 scored pairs. Check that the alert
+   floor uses 50 measured pairs and that a measured shift below the
+   floor still appears in the metrics.
+4. Check the installed Python and CLI surfaces, unchanged artifacts for
+   complete cohorts, and the validity of saved reports. Describe the
+   legacy KS probability as an independent-sample screening diagnostic
+   and link to the source-group diagnostic for paired inference.
+
 ### Drift policy validation and exact report cutoffs
 
 The drift observatory checks positive integer sample floors and finite,
@@ -81,26 +146,8 @@ checked.
 
 #### Preserve valid drift summaries at large native score magnitudes
 
-Two equal finite native scores of `1e308` produced null mean and median
-fields because the intermediate addition overflowed. Repeated finite
-changes of the same size produced a null mean change and a positive
-drift decision. A pair whose change exceeded the floating-point range
-also produced a positive drift decision with an unavailable metric.
-[Python arithmetic mean](https://docs.python.org/3/library/statistics.html#statistics.mean) · [Python Euclidean norm](https://docs.python.org/3/library/math.html#math.hypot)
-
-1. Reproduce the three cases with frozen synthetic snapshots. Retain
-   the finite mean, median, and paired mean when the result can be
-   represented, including when a naive intermediate sum overflows.
-2. Report unrepresentable paired changes explicitly and keep the raw
-   paired observation counts available. Review detector-level findings
-   and overall coverage for the unavailable native score comparison.
-3. Compute pooled spread without overflowing on otherwise finite
-   standard deviations. Exercise both ordinary scales and wide native
-   scores. Check that verdict, calibration, and human false-positive
-   comparisons keep their existing results.
-4. Compare the default report and CLI output, update the Python guide,
-   revalidate mutation records, and verify clean installs and archived
-   fixtures.
+The [wide native score checkpoint](#wide-native-score-comparison)
+records the implementation and qualification.
 
 ### Case reference timing and measured slice provenance
 
