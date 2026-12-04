@@ -44,6 +44,82 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Local model client, historical summaries, and benchmark publication
+
+The Ollama client now replaces the installed inventory on refresh,
+including empty results. Cache age uses elapsed time. Successful pulls
+and deletions invalidate current and in-flight cache snapshots. Pull
+progress streams through the shared line reader and closes on early
+exit. An accepted deletion can have an empty body. Model-management
+requests use the provider's documented `model` field. Serialization
+copies mutable generation and embedding values, including the options
+that receive an explicit temperature.
+[Python client guide](PYTHON_API.md#inspect-a-local-ollama-inventory) · [Ollama inventory](https://docs.ollama.com/api/tags) · [Ollama pull](https://docs.ollama.com/api/pull) · [Ollama delete](https://docs.ollama.com/api/delete) · [Client implementation](https://github.com/strmt7/TextForensics/commit/a4261d5252c769fff0dc8f8080e8bcc8138f2ed6)
+
+Historical `drift status --as-of` reads demotions from a caller-supplied
+registry snapshot and records its registry ID. Without a readable
+snapshot the JSON reports that the demotion registry is unavailable.
+The preceding implementation attached a later demotion from the
+checkout registry to an earlier observation. Live status uses the
+checkout registry when available.
+[Historical status](OBSERVATORY.md#cli-reference) · [Status implementation](https://github.com/strmt7/TextForensics/commit/602e8bbb8905d3cfe2ba40331e36148cf0a294d5)
+
+Benchmark stamping compares available measurements' recorded revision,
+interpreter and lockfile identity to the stamping environment. A
+conflicting file returns an error and retains the original contents.
+Stamping and update publish the new JSON with a single replacement.
+A real CPython 3.12.14 pytest-benchmark run measured `test_scan_100_words`,
+recorded the exact revision and dependency lock, and passed the stamp,
+update and comparison commands. The comparison used the same measurement
+in both files to verify identity and publication behavior.
+[pytest-benchmark](https://pypi.org/project/pytest-benchmark/) · [Combined qualification revision](https://github.com/strmt7/TextForensics/commit/6e47c5b937f73c6dfe4549e0e9936bd4df61a29a)
+
+The local service and historical replay focus passed 286 tests and 8,116
+subtests. The benchmark publication suite passed 55 tests. An exact
+3.12 wheel with the optional Ollama dependencies streamed the first
+progress item before a loopback test service released the final item,
+then read the refreshed inventory and handled a bodyless deletion.
+The test service used synthetic model names and protocol responses.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+inventory, historical status and preceding evidence checks. Both
+archives reproduced at epochs 1704067200 and zero. All 24 packaged
+schemas matched the previous wheel. Strict Sphinx and all 33 claims
+passed.
+
+The exact implementation passed 8,191 tests and 8,833 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,196 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 291,525 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `b9898a4`, Container, Reproducibility,
+Semver, Drift Observatory, wheel installation, the claims gate, the
+optional API and MCP jobs, and all six OS smoke cells passed. Mutation
+Testing was still running when checked. Core CI reported failures at
+pre-commit and the coverage upload across Python 3.11–3.15. Build
+Provenance passed and the separate release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47397680710) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47397680758) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47397680660)
+
+#### Reuse tokenization across built-in feature calculations
+
+A CPU profile of the scan and report paths traced a substantial share
+of their runtime to built-in word tokenization. The feature extractor
+scans the whole document for tokens, then scans each sentence again for
+its length. A sentence split consumes whitespace. Tokens can therefore
+be retained once in sentence order and used for the document-wide
+calculations.
+
+1. Share the token scan across sentence lengths, document counts and
+   lexical features. Preserve paragraph and sentence-prefix rules and
+   their Unicode behavior.
+2. Compare exact feature outputs on punctuation, contractions, whitespace,
+   multiple scripts and empty inputs. Compare deterministic report bytes
+   before and after the change on short and long specimens.
+3. Measure paired latency on short text, many sentences, one long sentence
+   and mixed Unicode input. Keep the samples and interpreter comparable.
+   Report the measured latency changes alongside compatibility tests.
+
 ### Baseline epochs, provider observations, and Python contracts
 
 A probe baseline now belongs to the uninterrupted detector and provider
@@ -96,26 +172,8 @@ release-signature check failed.
 
 #### Verify local model inventory and streaming contracts
 
-A forced local Ollama inventory read can retain removed entries, and
-an empty inventory can trigger a request on every lookup. Wall-clock
-changes affect cache expiry. A generation request with explicit
-`temperature` can modify the caller's shared options. The pull method
-buffers a streamed response before attempting to iterate it, and a
-successful bodyless deletion can fail during JSON parsing.
-[Ollama inventory](https://docs.ollama.com/api/tags) · [Pull progress](https://docs.ollama.com/api/pull) · [Deletion response](https://docs.ollama.com/api/delete)
-
-1. Replace the cached inventory with each successful refresh and retain
-   an empty inventory for the same elapsed-time window. Confirm that a
-   completed model change invalidates both cached and in-flight refreshes.
-2. Copy request options and context before serialization. Verify the
-   explicit temperature in the wire payload and isolate subsequent
-   edits to nested option values.
-3. Request streaming for a streamed pull and yield progress incrementally.
-   Reuse the line reader and close the response when iteration ends.
-   Treat an accepted deletion with no response body as a success.
-4. Check the installed optional client against a loopback test service
-   that represents inventory, pull progress and deletion. Use mock
-   model entries, with the CPU verification independent of model execution.
+The [local services and benchmark checkpoint](#local-model-client-historical-summaries-and-benchmark-publication)
+records the implementation and qualification.
 
 ### Distinct probe observation times and registry order
 
