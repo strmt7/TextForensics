@@ -96,6 +96,7 @@ class TestValidateSchemas:
             "forensic-bundle.schema.json",
             "input-conditions.schema.json",
             "mixed-origin-report.schema.json",
+            "paired-probe-diagnostic.schema.json",
             "probe-run.schema.json",
             "run-artifact.schema.json",
             "runtime-evidence-registry.schema.json",

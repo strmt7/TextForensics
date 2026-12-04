@@ -763,15 +763,14 @@ and 20.547 ms.
    a reproducible input for varying independent group counts and
    assignment budgets.
    [Shared-group simulation](RESEARCH.md#shared-groups-across-a-comparison-family)
-4. Publish a schema for saved diagnostics through the package's schema
-   registry and test both Python output and CLI output against it.
-   Require both run-file digests when either is present. Check that an
-   unavailable slice has a reason and null measurements. Verify that
-   exact results use a null seed and sampled results retain their seed.
-   Version the inferential method and its stored settings before
+4. Validate each saved diagnostic with the packaged v1 schema. Tests
+   exercise Python and CLI outputs, including both run-file digests,
+   unavailable slices, and exact and sampled seeds. Preserve those
+   structural checks when extending the stored result. Version the
+   inferential method and its stored settings before
    changing alert decisions. Verify historical runs against their
    original rule and qualify the revised rule on held-out evidence.
-   [JSON Schema conditional constraints](https://json-schema.org/understanding-json-schema/reference/conditionals)
+   [Paired diagnostic schema](../src/textforensics/schemas/paired-probe-diagnostic.schema.json) · [JSON Schema conditional constraints](https://json-schema.org/understanding-json-schema/reference/conditionals)
 [Operator interpretation](OBSERVATORY.md#interpret-score-shift-and-verdict-intervals) · [Current runner](../src/textforensics/probe_runs.py) · [Two-sample KS assumptions](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html) · [Paired permutation methods](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html)
 
 ### Detector catalog and HTTP API

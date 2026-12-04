@@ -134,6 +134,18 @@ Confirm exchangeability under the proposed null before using the
 results for qualification.
 [Paired permutation methods](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html) · [Paired alert qualification](CPU_RELEASE_HANDOFF.md#qualify-score-shift-alerts-for-paired-probes)
 
+With `jsonschema` installed, use the packaged v1 schema to check the
+structure of saved diagnostics. It checks the slice status and
+measurement fields, the exact or sampled seed convention, and the
+paired run-file digests when present. The comparison itself checks
+corpus linkage and computes the measurements.
+
+```sh
+textforensics schema validate --type paired-probe-diagnostic paired-diagnostic.json
+```
+
+[Paired diagnostic schema](../src/textforensics/schemas/paired-probe-diagnostic.schema.json)
+
 ## CLI reference
 
 Run these commands on a machine that has the verified files in its local

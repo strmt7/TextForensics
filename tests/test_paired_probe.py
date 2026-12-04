@@ -12,6 +12,7 @@ from textforensics.cli import _run, build_parser
 from textforensics.config import Settings
 from textforensics.constants import EXIT_INCOMPLETE, EXIT_OK
 from textforensics.paired_probe import compare_saved_probe_runs
+from textforensics.schema import validate
 
 
 @pytest.fixture
@@ -59,6 +60,7 @@ def test_saved_comparison_counts_exclusions_and_retains_unavailable_slice_in_hol
     result = compare_saved_probe_runs(
         manifest, reference, current, manifest_sha256=digest, slices=["human-native", "human-short"]
     )
+    assert validate(result, "paired-probe-diagnostic") == []
     assert result["status"] == "ok"
     assert result["corpus_fingerprint"] == manifest.items_sha256
     assert result["reference_run_id"] == "run-reference"
@@ -92,6 +94,7 @@ def test_sampled_saved_comparison_is_invariant_to_record_and_slice_order(saved_p
         **options,
     )
     assert result == permuted
+    assert validate(result, "paired-probe-diagnostic") == []
     scores = result["slices"]["human-native"]
     assert not scores["paired_ks"]["exact"]
     assert scores["paired_ks"]["seed"] == 17
@@ -105,6 +108,7 @@ def test_saved_comparison_withholds_a_slice_with_mixed_score_scales(saved_pair):
     result = compare_saved_probe_runs(
         manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
     )
+    assert validate(result, "paired-probe-diagnostic") == []
     assert result["status"] == "unavailable"
     diagnostic = result["slices"]["human-native"]
     assert diagnostic["comparable_pairs"] == 4
@@ -122,6 +126,7 @@ def test_saved_comparison_reports_legacy_unassigned_source_pairs(saved_pair):
     result = compare_saved_probe_runs(
         legacy, reference, current, manifest_sha256="a" * 64, slices=["human-native"]
     )
+    assert validate(result, "paired-probe-diagnostic") == []
     assert result["status"] == "unavailable"
     assert result["reference_recorded_manifest_sha256"] is None
     assert result["slices"]["human-native"]["unknown_source_pairs"] == 7
@@ -160,6 +165,28 @@ def test_saved_comparison_rejects_foreign_scores_and_duplicate_slices(saved_pair
         compare_saved_probe_runs(manifest, reference, current, slices=["human-native"], **options)
 
 
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("status",), "unavailable"),
+        (("schema",), "textforensics.paired-probe-diagnostic/v2"),
+        (("slices", "human-short", "p_value_holm_adjusted"), 0.5),
+        (("slices", "human-native", "paired_ks", "seed"), 1),
+        (("slices", "human-native", "paired_scores_sha256"), "d" * 64 + "\n"),
+    ],
+)
+def test_saved_comparison_schema_rejects_inconsistent_report(saved_pair, path, value):
+    _, manifest, digest, reference, current, _ = saved_pair
+    result = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native", "human-short"]
+    )
+    parent = result
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = value
+    assert validate(result, "paired-probe-diagnostic")
+
+
 def test_paired_compare_cli_uses_saved_files_and_retains_previous_output(saved_pair, tmp_path):
     manifest_path, _, digest, reference, current, _ = saved_pair
     before = tmp_path / "reference.json"
@@ -180,9 +207,12 @@ def test_paired_compare_cli_uses_saved_files_and_retains_previous_output(saved_p
     ]
     assert _run(parser.parse_args([*argv, "--slice", "human-native"]), Settings()) == EXIT_OK
     report = json.loads(output.read_bytes())
+    assert validate(report, "paired-probe-diagnostic") == []
     assert report["corpus_manifest_sha256"] == digest
     assert report["reference_run_sha256"] == sha256(before.read_bytes()).hexdigest()
     assert report["current_run_sha256"] == sha256(after.read_bytes()).hexdigest()
+    report.pop("reference_run_sha256")
+    assert validate(report, "paired-probe-diagnostic")
     with pytest.raises(ValueError, match="distinct from the input file"):
         _run(
             parser.parse_args([*argv, "--slice", "human-native", "--output", str(before)]),
@@ -190,6 +220,7 @@ def test_paired_compare_cli_uses_saved_files_and_retains_previous_output(saved_p
         )
     assert _run(parser.parse_args([*argv, "--slice", "human-short"]), Settings()) == EXIT_INCOMPLETE
     published = output.read_bytes()
+    assert validate(json.loads(published), "paired-probe-diagnostic") == []
     current["corpus_manifest_sha256"] = "d" * 64
     after.write_text(json.dumps(current), encoding="utf-8")
     with pytest.raises(ValueError, match="manifest file digest"):

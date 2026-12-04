@@ -524,7 +524,10 @@ family as `slices`. The returned dictionary counts eligible and
 excluded pairs and gives the raw and Holm-adjusted tails for usable slices.
 Check each slice's `status` before reading its result. Invalid run or
 corpus linkage raises `ValueError`. The command-line entry point reads
-and hashes all three files.
+and hashes all three files. Use
+`textforensics.schema.validate(result, "paired-probe-diagnostic")` to
+check a stored result's structure. Validation returns a list of errors
+and returns an empty list when the schema check passes.
 [Compare saved runs](OBSERVATORY.md#compare-paired-scores-from-saved-runs)
 
 ## Profile a local text corpus

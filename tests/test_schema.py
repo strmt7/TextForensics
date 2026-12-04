@@ -499,10 +499,19 @@ SCHEMAS_DIR = REPO_ROOT / "src" / "textforensics" / "schemas"
 
 def _valid_payloads() -> dict[str, dict]:
     """One minimal valid synthetic payload per shipped schema."""
+    from tests.test_probe_corpus import _full_manifest
+    from tests.test_probe_runs import _manifest as _run_manifest
     from textforensics.conditions import extract_conditions
     from textforensics.localize import assess_segment_anomalies
+    from textforensics.paired_probe import compare_saved_probe_runs
     from textforensics.sentence_boundaries import build_sentence_boundary_map
 
+    manifest = _full_manifest()
+    digest = "c" * 64
+    run_fields = {
+        "corpus_fingerprint": manifest.items_sha256,
+        "corpus_manifest_sha256": digest,
+    }
     return {
         "input-conditions": extract_conditions("One sentence.").to_dict(),
         "segment-anomaly-assessment": assess_segment_anomalies("One sentence.", threshold=0),
@@ -573,6 +582,13 @@ def _valid_payloads() -> dict[str, dict]:
             },
             "recorded_at_utc": "2026-11-06T00:00:00+00:00",
         },
+        "paired-probe-diagnostic": compare_saved_probe_runs(
+            manifest,
+            _run_manifest(run_id="run-reference", **run_fields),
+            _run_manifest(run_id="run-current", **run_fields),
+            manifest_sha256=digest,
+            slices=["human-native"],
+        ),
         "probe-run": {
             "schema": "textforensics.probe-run/v1",
             "run_id": "run-1",

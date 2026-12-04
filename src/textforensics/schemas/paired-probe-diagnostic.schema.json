@@ -1,0 +1,181 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/paired-probe-diagnostic.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics saved-run paired score diagnostic",
+  "description": "Aggregate native score comparisons over a declared family of frozen corpus slices.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "textforensics.paired-probe-diagnostic/v1"},
+    "status": {"enum": ["ok", "unavailable"]},
+    "corpus_version": {"$ref": "#/$defs/nonemptyString"},
+    "corpus_fingerprint": {"$ref": "#/$defs/sha256"},
+    "corpus_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "detector_id": {"$ref": "#/$defs/nonemptyString"},
+    "detector_version": {"$ref": "#/$defs/nonemptyString"},
+    "reference_run_id": {"$ref": "#/$defs/nonemptyString"},
+    "current_run_id": {"$ref": "#/$defs/nonemptyString"},
+    "reference_code_sha": {"$ref": "#/$defs/nonemptyString"},
+    "current_code_sha": {"$ref": "#/$defs/nonemptyString"},
+    "reference_recorded_manifest_sha256": {
+      "anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]
+    },
+    "current_recorded_manifest_sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "reference_scope": {"$ref": "#/$defs/scope"},
+    "current_scope": {"$ref": "#/$defs/scope"},
+    "assignment_budget": {"$ref": "#/$defs/positiveCount"},
+    "seed": {"type": "integer"},
+    "slices": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "human-native",
+          "human-short",
+          "ai-current-generator",
+          "ai-legacy-generator",
+          "ai-paraphrased",
+          "ai-humanized",
+          "mixed-origin",
+          "benign-transformed"
+        ]
+      },
+      "additionalProperties": {"$ref": "#/$defs/slice"}
+    },
+    "reference_run_sha256": {"$ref": "#/$defs/sha256"},
+    "current_run_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "required": [
+    "schema",
+    "status",
+    "corpus_version",
+    "corpus_fingerprint",
+    "corpus_manifest_sha256",
+    "detector_id",
+    "detector_version",
+    "reference_run_id",
+    "current_run_id",
+    "reference_code_sha",
+    "current_code_sha",
+    "reference_recorded_manifest_sha256",
+    "current_recorded_manifest_sha256",
+    "reference_scope",
+    "current_scope",
+    "assignment_budget",
+    "seed",
+    "slices"
+  ],
+  "dependentRequired": {
+    "reference_run_sha256": ["current_run_sha256"],
+    "current_run_sha256": ["reference_run_sha256"]
+  },
+  "if": {"properties": {"status": {"const": "unavailable"}}},
+  "then": {"$ref": "#/$defs/allSlicesUnavailable"},
+  "else": {"not": {"$ref": "#/$defs/allSlicesUnavailable"}},
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+    "nonemptyString": {"type": "string", "minLength": 1},
+    "count": {"type": "integer", "minimum": 0},
+    "positiveCount": {"type": "integer", "minimum": 1},
+    "tailProbability": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "scope": {"enum": ["full", "monthly-attacked", "monthly-current-generator", "event-driven"]},
+    "allSlicesUnavailable": {
+      "properties": {
+        "slices": {"additionalProperties": {"properties": {"status": {"const": "unavailable"}}}}
+      }
+    },
+    "pairedKS": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "distance": {"type": "number", "minimum": 0, "maximum": 1},
+        "p_value": {"$ref": "#/$defs/tailProbability"},
+        "pairs": {"$ref": "#/$defs/positiveCount"},
+        "groups": {"$ref": "#/$defs/positiveCount"},
+        "active_groups": {"$ref": "#/$defs/count"},
+        "assignments": {"$ref": "#/$defs/positiveCount"},
+        "exceedances": {"$ref": "#/$defs/count"},
+        "exact": {"type": "boolean"},
+        "seed": {"type": ["integer", "null"]}
+      },
+      "required": [
+        "distance",
+        "p_value",
+        "pairs",
+        "groups",
+        "active_groups",
+        "assignments",
+        "exceedances",
+        "exact",
+        "seed"
+      ],
+      "if": {"properties": {"exact": {"const": true}}},
+      "then": {"properties": {"seed": {"const": null}}},
+      "else": {"properties": {"seed": {"type": "integer"}}}
+    },
+    "slice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {"$ref": "#/$defs/count"},
+        "missing_score_pairs": {"$ref": "#/$defs/count"},
+        "unknown_source_pairs": {"$ref": "#/$defs/count"},
+        "incompatible_score_pairs": {"$ref": "#/$defs/count"},
+        "comparable_pairs": {"$ref": "#/$defs/count"},
+        "status": {"enum": ["ok", "unavailable"]},
+        "reason": {"anyOf": [{"$ref": "#/$defs/nonemptyString"}, {"type": "null"}]},
+        "native_score_direction": {"enum": ["higher_means_ai", "lower_means_ai", null]},
+        "score_range": {
+          "anyOf": [
+            {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            {"type": "null"}
+          ]
+        },
+        "paired_scores_sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+        "group_assignments_sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+        "paired_ks": {"anyOf": [{"$ref": "#/$defs/pairedKS"}, {"type": "null"}]},
+        "p_value_holm_adjusted": {
+          "anyOf": [{"$ref": "#/$defs/tailProbability"}, {"type": "null"}]
+        }
+      },
+      "required": [
+        "items",
+        "missing_score_pairs",
+        "unknown_source_pairs",
+        "incompatible_score_pairs",
+        "comparable_pairs",
+        "status",
+        "reason",
+        "native_score_direction",
+        "score_range",
+        "paired_scores_sha256",
+        "group_assignments_sha256",
+        "paired_ks",
+        "p_value_holm_adjusted"
+      ],
+      "if": {"properties": {"status": {"const": "ok"}}},
+      "then": {
+        "properties": {
+          "reason": {"const": null},
+          "comparable_pairs": {"$ref": "#/$defs/positiveCount"},
+          "native_score_direction": {"enum": ["higher_means_ai", "lower_means_ai"]},
+          "paired_scores_sha256": {"$ref": "#/$defs/sha256"},
+          "group_assignments_sha256": {"$ref": "#/$defs/sha256"},
+          "paired_ks": {"$ref": "#/$defs/pairedKS"},
+          "p_value_holm_adjusted": {"$ref": "#/$defs/tailProbability"}
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {"$ref": "#/$defs/nonemptyString"},
+          "native_score_direction": {"const": null},
+          "score_range": {"const": null},
+          "paired_scores_sha256": {"const": null},
+          "group_assignments_sha256": {"const": null},
+          "paired_ks": {"const": null},
+          "p_value_holm_adjusted": {"const": null}
+        }
+      }
+    }
+  }
+}

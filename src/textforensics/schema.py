@@ -70,6 +70,7 @@ _SCHEMA_NAMES = {
     "forensic-bundle": "forensic-bundle.schema.json",
     "input-conditions": "input-conditions.schema.json",
     "mixed-origin-report": "mixed-origin-report.schema.json",
+    "paired-probe-diagnostic": "paired-probe-diagnostic.schema.json",
     "probe-run": "probe-run.schema.json",
     "run-artifact": "run-artifact.schema.json",
     "runtime-evidence-registry": "runtime-evidence-registry.schema.json",
