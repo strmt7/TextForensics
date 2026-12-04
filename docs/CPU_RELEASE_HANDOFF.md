@@ -44,6 +44,79 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Trust Map v3 assessment clock and archive replay
+
+Direct `derive_trust_map` calls validate an explicit `now` before
+reading the prediction or robustness iterables. The accepted instant
+controls future-record filtering, freshness, probe timing, and the
+returned generation timestamp. A call with no explicit time captures
+one UTC instant.
+[Python API](PYTHON_API.md#load-and-inspect-evidence-registries) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/e4b95a88fa92368c5d48eeb1672b728591e78e85)
+
+Replay uses the bound assessment time when present and the recorded
+generation time for earlier maps. An older archive with an unusable
+generation label remains eligible for integrity verification and detector
+comparison. Its Trust Map replay yields an explicit unavailable-time
+warning and an inconclusive outcome when the other checks pass. An invalid
+bound time yields a failed replay with a specific assessment-time error.
+[Operator reference](OPERATIONS.md#assessment-time-and-replay)
+
+Valid deterministic v2 and v3 reports, case files, and replay results
+matched the preceding revision byte for byte. Six deliberately introduced
+faults failed their regressions. All 898 affected mutation records
+revalidated with their original IDs. The historical malformed-time probe
+now expects the explicit error. Its omitted-time scenario runs against a
+fixed clock. The source census compiled 414 tracked Python files and
+289,023 lines and found no signature mismatches in existing `Args` sections.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+direct derivation, normal report and replay, and the older case with a
+display-only generation label. That case also returned the inconclusive
+exit status through the installed CLI. The 24 packaged schema files
+match the preceding wheel. Both archives reproduced at epochs 1704067200
+and zero. The strict documentation build and all 33 claims passed.
+
+The exact implementation passed 8,078 tests and 8,804 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,083 tests across 255 files,
+with 5 expected skips.
+The optional metrics parser checks used `prometheus-client` 0.26.0
+in a temporary test environment.
+
+On the preceding hosted revision, Container, Reproducibility, and
+Semver passed. All six Linux, macOS, and Windows smoke cells passed,
+as did the wheel install and optional HTTP API and MCP jobs. Mutation
+Testing passed with its trial step skipped. Hosted Core reported
+failures at pre-commit and the coverage upload across Python 3.11–3.15.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47358036898) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47358037047)
+
+#### Apply one assessment time to a direct v2 batch
+
+A direct v2 assessment with an empty prediction list can return a map
+with an invalid time or policy limit. A two-prediction call to
+`coverage_for_predictions` samples the default UTC clock twice, which
+allows one batch to straddle a freshness boundary. A datetime with a
+`tzinfo` whose offset is `None` also produces different UTC results
+under different workstation timezones in both registry modes.
+[Python timezone semantics](https://docs.python.org/3/library/datetime.html#determining-if-an-object-is-aware-or-naive)
+
+1. Cover invalid inputs for `assess_trust_map` and
+   `coverage_for_predictions` before consuming supplied iterables.
+   Exercise both empty and populated batches. Check the existing
+   positive-day and (0, 1] ceiling rules, including oversized integers.
+   Exercise the compatibility wrapper `build_trust_map` through the same
+   entry point.
+2. Normalize or capture one UTC assessment time for a batch. Keep
+   generation timestamps independent. Exercise a clock at a freshness
+   boundary and confirm all rows use the same instant.
+3. Use the UTC-offset result to identify naive datetimes. Check date-only
+   strings, ordinary naive and offset-aware datetimes, and timezone
+   providers that return `None`. Verify with different system timezones.
+4. Keep record-level applicability and archived derivation behavior.
+   Align the public Python signatures and documentation, revalidate the
+   affected mutation records, and compare valid deterministic artifacts.
+   Start with the evidence assessment, Trust Map, validation Trust Map,
+   and case replay test modules before the clean-install matrix.
+
 ### Evidence assessment preflight
 
 The report builder normalizes an explicit assessment time to UTC and
@@ -82,27 +155,8 @@ still running when checked.
 
 #### Validate the direct v3 derivation clock
 
-A direct `derive_trust_map` call currently accepts an invalid time
-string and can emit a generation time from the current clock. An
-integer passed as `now` can instead raise `AttributeError` when the
-function reads its timezone. The report builder now checks its
-explicit assessment option before calling the derivation function.
-
-1. Validate an explicit `now` before consuming detector or probe
-   observations. Cover malformed strings, invalid types, and dates
-   that overflow when converted to UTC.
-2. Keep the existing date-only and offset-aware inputs. Capture the
-   current UTC clock when the caller omits `now`. Apply the single
-   parsed instant to dated probes, future-record filtering, and the
-   recorded generation time.
-3. Exercise replay with valid archived derivation metadata. Report
-   unavailable re-derivation when the case lacks a usable assessment
-   time. A synthetic archive with a non-date display label passed
-   verification but reported a successful re-derivation using a new
-   clock. Retain the archived timestamp and verification result
-   while reporting the missing assessment instant.
-4. Align the public Python contract, add targeted regressions, and
-   verify the installed report and replay paths.
+The [v3 assessment clock checkpoint](#trust-map-v3-assessment-clock-and-archive-replay)
+records the implementation and qualification.
 
 ### Report and Trust Map generation timestamps
 
