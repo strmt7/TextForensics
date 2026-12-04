@@ -366,6 +366,7 @@ def ks_statistic(sample_a: list[float], sample_b: list[float]) -> float:
     Returns:
         The largest absolute gap between the empirical cumulative
         distributions. Both distributions advance together at tied values.
+        Integer rank counts preserve the maximum gap before final division.
 
     Raises:
         ValueError: A sample is empty or contains an invalid score.
@@ -376,25 +377,21 @@ def ks_statistic(sample_a: list[float], sample_b: list[float]) -> float:
     b = sorted(require_finite_number(v, "sample_b value") for v in sample_b)
     n, m = len(a), len(b)
     i = j = 0
-    cdf_a = cdf_b = 0.0
-    d = 0.0
+    distance_count = 0
     while i < n or j < m:
         if j == m or (i < n and a[i] < b[j]):
             i += 1
-            cdf_a = i / n
         elif i == n or b[j] < a[i]:
             j += 1
-            cdf_b = j / m
         else:  # tied values: advance both before measuring the gap
             value = a[i]
             while i < n and a[i] == value:
                 i += 1
             while j < m and b[j] == value:
                 j += 1
-            cdf_a = i / n
-            cdf_b = j / m
-        d = max(d, abs(cdf_a - cdf_b))
-    return d
+        # Put both empirical CDFs over the common denominator n * m.
+        distance_count = max(distance_count, abs(i * m - j * n))
+    return distance_count / (n * m)
 
 
 def ks_pvalue(d: float, n: int, m: int) -> float:

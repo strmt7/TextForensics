@@ -31,6 +31,14 @@ def test_wilson_ci_known_values():
         pm.wilson_ci(0, 0)
 
 
+def test_ks_distance_uses_exact_rank_counts_before_division():
+    reference = [0.0] * 6 + [1.0] * 4
+    current = [0.0] * 5 + [1.0] * 5
+    assert pm.ks_statistic(reference, current) == 0.1
+    assert pm.ks_statistic(current, reference) == 0.1
+    assert pm.ks_statistic(reference, [0.0, 1.0]) == 0.1
+
+
 def test_ks_statistic_and_pvalue():
     assert pm.ks_statistic([1, 2, 3], [1, 2, 3]) == 0.0
     assert pm.ks_pvalue(0.0, 10, 10) == 1.0

@@ -346,9 +346,12 @@ The KS distance measures the largest gap between the two cumulative score
 distributions. The observatory's approximate KS p-value uses the independent
 two-sample calculation. Treat it as a screening diagnostic because repeat
 scores for the same item are paired. Holm–Bonferroni adjusts the raw p-values
-for multiple slice comparisons. The Wilson intervals reported with observed
-verdict rates assume independent trials; related source items can reduce the
-effective sample size.
+before rounding the report fields. A statistic near an alert cutoff retains
+its calculated precision when rounding would land on the cutoff. The overall
+score shift can report `screening_only` for an unadjusted KS signal. A KS
+alert requires an eligible slice with a Holm-adjusted result. The Wilson
+intervals reported with observed verdict rates assume independent trials.
+Related source items can reduce the effective sample size.
 [Two-sample KS](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html) · [Wilson intervals](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats._result_classes.BinomTestResult.proportion_ci.html) · [Holm adjustment](https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html)
 
 For a separate analysis with matched scores and verified source groups,

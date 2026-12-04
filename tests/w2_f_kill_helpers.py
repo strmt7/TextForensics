@@ -4671,12 +4671,16 @@ def probe_pr_slice_metrics():
 
 
 def _sm_row(out):
-    """Record the FULL _slice_metrics result (was: only n + flips)."""
+    """Record the full slice result with portable precision for the raw KS tail."""
     if out[0] != "ok":
         return out
     import ast as _ast
 
-    return ("ok", _ast.literal_eval(out[1]))
+    result = _ast.literal_eval(out[1])
+    shift = result["score_shift"]
+    if shift["ks_pvalue"] is not None:
+        shift["ks_pvalue"] = round(shift["ks_pvalue"], 6)
+    return ("ok", result)
 
 
 def probe_pr_compute_run_metrics():

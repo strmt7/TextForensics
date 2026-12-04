@@ -1093,11 +1093,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.probe_metrics": (
             62,
-            "123a54fa086037389564ada9fa4bbf441d4dc1d33631f6ee728938733cbaa7a4",
+            "6ed97a6785c93750189f23880a009d3e099e30483090cd40d4b4d130801af6d6",
         ),
         "textforensics.probe_runs": (
             91,
-            "17b68de30682d95829b341d843d0f36761b81d09c740e29fb11212bfe92f9c93",
+            "d6700531d1a06902d237ba26df0cd5fdba7b2a6a19f5aeae4ea21945a7b5f223",
         ),
         "textforensics.report": (
             18,
@@ -1753,15 +1753,14 @@ class EquivalentBaselineTests(unittest.TestCase):
                 65,
                 73,
                 92,
-                93,
                 94,
                 95,
                 103,
                 105,
                 130,
                 166,
-                192,
-                193,
+                190,
+                191,
                 210,
                 211,
                 510,
@@ -1816,7 +1815,9 @@ class EquivalentBaselineTests(unittest.TestCase):
             "threshold evaluation moved it to 166. "
             "Reusing the build identity "
             "in probe runs moved the abstention sites from 80/81 to 76/77. "
-            "Sharing score scale validation moved them to 92/93.)",
+            "Sharing score scale validation moved them to 92/93. "
+            "Sharing the alert rule moved them to 94/95, and using integer "
+            "KS ranks moved the probe-metric sites from 192/193 to 190/191.)",
         )
         self.assertEqual(
             {e["function"] for e in unobservable},

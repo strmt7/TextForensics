@@ -388,8 +388,8 @@ EXPECTED_PROBE_PR_COMPUTE_RUN_METRICS = [
                     "ks_pvalue_holm_adjusted": None,
                     "psi": 0.0,
                     "n_paired": 10,
-                    "status": "stable",
-                    "reason": "PSI <= 0.2 and KS within bounds",
+                    "status": "screening_only",
+                    "reason": "KS screening signal without a per-slice adjustment",
                 },
                 "flips": {
                     "n": 10,
@@ -803,8 +803,8 @@ EXPECTED_PROBE_PR_COMPUTE_RUN_METRICS = [
                     "ks_pvalue_holm_adjusted": None,
                     "psi": 0.0,
                     "n_paired": 10,
-                    "status": "stable",
-                    "reason": "PSI <= 0.2 and KS within bounds",
+                    "status": "screening_only",
+                    "reason": "KS screening signal without a per-slice adjustment",
                 },
                 "flips": {
                     "n": 10,
@@ -2158,8 +2158,8 @@ EXPECTED_PROBE_PR_SLICE_METRICS = [
                     "ks_pvalue_holm_adjusted": None,
                     "psi": 0.0,
                     "n_paired": 10,
-                    "status": "stable",
-                    "reason": "PSI <= 0.2 and KS within bounds",
+                    "status": "screening_only",
+                    "reason": "KS screening signal without a per-slice adjustment",
                 },
                 "flips": {
                     "n": 10,

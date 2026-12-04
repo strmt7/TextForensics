@@ -573,6 +573,60 @@ def test_probe_metrics_oversized_numeric_fields_raise_probe_error(field):
         compute_run_metrics(**_metrics_kwargs(current, labels, slices, baseline=baseline))
 
 
+def test_score_shift_uses_psi_before_rounding_at_the_alert_cutoff():
+    n = 15127
+    labels = {str(index): 0 for index in range(n)}
+    slices = dict.fromkeys(labels, "human-native")
+    baseline = [
+        {"sample_id": sample_id, "score": 1.0, "verdict": "human_like"} for sample_id in labels
+    ]
+    current = [
+        dict(record, score=0.0 if index < 517 else 1.0) for index, record in enumerate(baseline)
+    ]
+    metrics = compute_run_metrics(**_metrics_kwargs(current, labels, slices, baseline=baseline))
+    shift = metrics["slices"]["human-native"]["score_shift"]
+    assert shift["ks_statistic"] < 0.1
+    assert 0.2 < shift["psi"] < 0.2000005
+    assert shift["status"] == "breach"
+    alerts = evaluate_tiers(metrics=metrics, detector_version="0.1.0")["alerts"]
+    assert alerts[0]["statistic"]["statistics"] == [{"statistic": "psi", "value": shift["psi"]}]
+
+
+def test_score_shift_uses_unrounded_ks_tails_for_holm(stub_primitives):
+    records, labels, slices = _make_records(
+        seed=17, human_native=50, human_short=50, ai_current=0, ai_paraphrased=0
+    )
+    stub_primitives.ks_statistic = lambda *_: 0.1
+    stub_primitives.ks_pvalue = lambda *_: 0.02499984
+    stub_primitives.psi = lambda *_: 0.2
+    metrics = compute_run_metrics(
+        **_metrics_kwargs(records, labels, slices, baseline=records), primitives=stub_primitives
+    )
+    for result in metrics["slices"].values():
+        assert result["score_shift"]["ks_pvalue"] == 0.025
+        assert result["score_shift"]["ks_pvalue_holm_adjusted"] == 0.04999968
+        assert result["score_shift"]["status"] == "breach"
+    assert set(metrics["holm"]["adjusted_pvalues"].values()) == {0.04999968}
+    alerts = evaluate_tiers(metrics=metrics, detector_version="0.1.0")["alerts"]
+    assert len(alerts) == 2
+
+
+def test_score_shift_does_not_round_subthreshold_ks_effect_up(stub_primitives):
+    records, labels, slices = _make_records(
+        seed=17, human_native=50, human_short=0, ai_current=0, ai_paraphrased=0
+    )
+    stub_primitives.ks_statistic = lambda *_: 0.09999975
+    stub_primitives.ks_pvalue = lambda *_: 0.01
+    stub_primitives.psi = lambda *_: 0.2
+    metrics = compute_run_metrics(
+        **_metrics_kwargs(records, labels, slices, baseline=records), primitives=stub_primitives
+    )
+    shift = metrics["slices"]["human-native"]["score_shift"]
+    assert shift["ks_statistic"] == 0.09999975
+    assert shift["status"] == "stable"
+    assert not evaluate_tiers(metrics=metrics, detector_version="0.1.0")["alerts"]
+
+
 def test_compute_run_metrics_drift_injection_shows_psi_breach(stub_primitives):
     baseline, labels, slices = _make_records(seed=3)
     current, _, _ = _make_records(seed=3, shift_paraphrased=0.25)
@@ -592,9 +646,8 @@ def test_compute_run_metrics_ks_only_breach_shows_breach_status(stub_primitives)
     # Point-mass scores, uniformly shifted: KS = 1.0 with Holm p = 0,
     # but the test-double PSI (quantile bins over a point mass)
     # collapses to 0. The status must still say "breach" — it follows
-    # the Tier-3 rule (PSI or KS), not PSI alone. (The real
-    # probe_metrics.psi uses equal-width bins over the combined range
-    # and would also breach here; the stub's 0.0 is a double artifact.)
+    # the Tier-3 rule, which includes the adjusted KS screening signal.
+    # The overall KS statistic has no family adjustment.
     def _point_records(score: float) -> tuple[list[dict], dict, dict]:
         records: list[dict] = []
         labels: dict[str, int] = {}
@@ -636,6 +689,10 @@ def test_compute_run_metrics_ks_only_breach_shows_breach_status(stub_primitives)
     assert shift["psi"] == 0.0
     assert shift["status"] == "breach"
     assert "KS statistic" in shift["reason"]
+    overall = metrics["overall"]["score_shift"]
+    assert overall["ks_statistic"] == 1.0
+    assert overall["ks_pvalue_holm_adjusted"] is None
+    assert overall["status"] == "screening_only"
 
 
 def test_compute_run_metrics_flips_directional(stub_primitives):

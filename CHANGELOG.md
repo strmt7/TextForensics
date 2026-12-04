@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Score-shift alerts retain precision near the statistical cutoffs. Holm
+  adjustment uses unrounded KS tails, and a significant unadjusted overall
+  KS result is recorded as screening evidence.
 - Saved-run score shift checks that paired scores share their declared native
   direction and range. Reports retain the count of excluded pairs, and
   incompatible scores cannot produce a shift alert.

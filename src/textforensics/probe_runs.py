@@ -243,12 +243,7 @@ class ProbeRunError(ValueError):
 
 
 class ProbeMetricsUnavailable(ProbeRunError):
-    """The ``textforensics.probe_metrics`` primitives are not importable.
-
-    They ship on the ``u3-corpus`` branch; until that branch merges,
-    metric computation needs an injected ``primitives`` object (tests do
-    this) and the ``drift run`` CLI refuses with this error.
-    """
+    """The probe metric functions are unavailable or incomplete."""
 
 
 def _now_iso() -> str:
@@ -623,32 +618,45 @@ def _verdict(record: Mapping[str, Any]) -> str:
     return str(verdict)
 
 
-def _score_shift_status(shift: Mapping[str, Any]) -> tuple[str, str]:
-    """Status + reason for a score-shift dict, from the Tier-3 rule.
+def _display_shift_statistic(value: float | None, cutoff: float) -> float | None:
+    """Apply report precision while preserving a statistic's decision boundary.
 
-    ``breach`` iff PSI > 0.2, or KS effect >= 0.10 with Holm-adjusted
-    p < 0.05 — exactly the rule :func:`_drift_breaches_for_slice`
-    applies, so the label can never disagree with the breach list.
-    Before the Holm fill the adjusted p is None and the KS branch
-    cannot fire (same as the breach rule); the caller recomputes the
-    status after the fill.
+    Args:
+        value: Calculated statistic, or None when it is unavailable.
+        cutoff: Alert threshold used to interpret the statistic.
+
+    Returns:
+        The display value, with full precision when rounding would land on
+        the cutoff.
     """
+    rounded = _round(value)
+    return value if rounded == cutoff else rounded
+
+
+def _score_shift_status(shift: Mapping[str, Any]) -> tuple[str, str]:
+    """Classify the measured score shift with the same rules as the alerts.
+
+    Args:
+        shift: Recorded PSI, KS distance, and any raw or adjusted tails.
+
+    Returns:
+        A status and its supporting reason. An unadjusted KS signal can be
+        reported as screening evidence. Alert eligibility also uses coverage.
+    """
+    breaches = _score_shift_breaches(shift)
+    if breaches:
+        return "breach", breaches[0]["detail"]
     psi = shift.get("psi")
     ks = shift.get("ks_statistic")
-    ks_p_adj = shift.get("ks_pvalue_holm_adjusted")
-    if psi is not None and psi > PSI_ACTION:
-        return "breach", f"PSI {psi} > {PSI_ACTION}"
+    ks_p = shift.get("ks_pvalue")
     if (
         ks is not None
-        and ks_p_adj is not None
-        and ks_p_adj < KS_P_THRESHOLD
         and ks >= KS_EFFECT_SIZE
+        and shift.get("ks_pvalue_holm_adjusted") is None
+        and ks_p is not None
+        and ks_p < KS_P_THRESHOLD
     ):
-        return (
-            "breach",
-            f"KS statistic {ks} >= {KS_EFFECT_SIZE} with Holm-adjusted p "
-            f"{ks_p_adj} < {KS_P_THRESHOLD}",
-        )
+        return "screening_only", "KS screening signal without a per-slice adjustment"
     if psi is None and ks is None:
         return "unavailable", "no baseline run to compare against"
     return "stable", "PSI <= 0.2 and KS within bounds"
@@ -689,7 +697,8 @@ def _slice_metrics(
 
     Returns:
         Coverage, score shift, verdict flips, calibration, error rates, and
-        abstention measurements. Score shift uses the same probe IDs on both sides.
+        abstention measurements. Score shift retains the raw KS tail for
+        the caller's multiple-comparison adjustment.
     """
     present = [item for item in item_ids if item in current]
     n = len(present)
@@ -744,9 +753,11 @@ def _slice_metrics(
         if n_paired:
             ks = primitives.ks_statistic(baseline_scores, paired_current_scores)
             score_shift.update(
-                ks_statistic=_round(ks),
-                ks_pvalue=_round(primitives.ks_pvalue(ks, n_paired, n_paired)),
-                psi=_round(primitives.psi(baseline_scores, paired_current_scores)),
+                ks_statistic=_display_shift_statistic(ks, KS_EFFECT_SIZE),
+                ks_pvalue=primitives.ks_pvalue(ks, n_paired, n_paired),
+                psi=_display_shift_statistic(
+                    primitives.psi(baseline_scores, paired_current_scores), PSI_ACTION
+                ),
             )
             # The caller recomputes this status after the Holm family adjustment.
             score_shift["status"], score_shift["reason"] = _score_shift_status(score_shift)
@@ -1229,9 +1240,11 @@ def compute_run_metrics(
             score_direction=score_direction,
         )
         slice_metrics[slice_name] = result
-        ks_p = result["score_shift"].get("ks_pvalue")
+        shift = result["score_shift"]
+        ks_p = shift["ks_pvalue"]
         if ks_p is not None:
             ks_pvalues.append((slice_name, float(ks_p)))
+            shift["ks_pvalue"] = _display_shift_statistic(ks_p, KS_P_THRESHOLD)
 
     # Multiple-testing control (§7.5 rule 4): the family is the per-slice
     # KS tests in this run. Holm-adjusted p-values are recorded; the Tier-3
@@ -1240,8 +1253,9 @@ def compute_run_metrics(
     if ks_pvalues:
         adjusted = primitives.holm_adjusted([p for _, p in ks_pvalues])
         for (slice_name, _), adj in zip(ks_pvalues, adjusted, strict=True):
-            holm_adjusted[slice_name] = _round(adj)
-            slice_metrics[slice_name]["score_shift"]["ks_pvalue_holm_adjusted"] = _round(adj)
+            adjusted_pvalue = _display_shift_statistic(adj, KS_P_THRESHOLD)
+            holm_adjusted[slice_name] = adjusted_pvalue
+            slice_metrics[slice_name]["score_shift"]["ks_pvalue_holm_adjusted"] = adjusted_pvalue
     # The score-shift status follows the Tier-3 rule (PSI or KS with
     # Holm-adjusted p); recompute it now the adjusted p-values exist,
     # so the label can never disagree with the breach list.
@@ -1266,6 +1280,11 @@ def compute_run_metrics(
         calibration_created_at=calibration_created_at,
         now=now,
         score_direction=score_direction,
+    )
+
+    overall_shift = overall["score_shift"]
+    overall_shift["ks_pvalue"] = _display_shift_statistic(
+        overall_shift["ks_pvalue"], KS_P_THRESHOLD
     )
 
     # Worst human-slice FPR (never the mean) across claimable human slices.
@@ -1315,16 +1334,17 @@ def _breach_key(rule: str, slice_name: str) -> str:
     return f"{rule}:{slice_name}"
 
 
-def _drift_breaches_for_slice(
-    slice_metrics: Mapping[str, Any],
-) -> list[dict[str, Any]]:
-    """Tier-3 drift-statistic breaches for one slice (PSI/KS only).
+def _score_shift_breaches(shift: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Identify the PSI and adjusted KS measurements above their limits.
 
-    MMD is unavailable in v1.0 (see the module docstring); the gap is
-    recorded on the run manifest, not silently skipped.
+    Args:
+        shift: The score-shift measurements for a slice or the overall run.
+
+    Returns:
+        Breach records in PSI, then KS order. The caller applies alert coverage
+        and persistence requirements.
     """
     breaches: list[dict[str, Any]] = []
-    shift = slice_metrics.get("score_shift") or {}
     psi_value = shift.get("psi")
     if psi_value is not None and psi_value > PSI_ACTION:
         breaches.append(
@@ -1478,7 +1498,7 @@ def evaluate_tiers(
             n_paired = slice_metrics.get("n")
         if n_paired is None or n_paired < MIN_SLICE_N:
             continue
-        slice_breaches = _drift_breaches_for_slice(slice_metrics)
+        slice_breaches = _score_shift_breaches(shift)
         if not slice_breaches:
             continue
         for breach in slice_breaches:
