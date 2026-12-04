@@ -232,6 +232,8 @@ def _validate_digest(value: Any, label: str) -> None:
 
 def _validate_portable_bundle(bundle: Mapping[str, Any]) -> None:
     schema = bundle.get("schema")
+    if not isinstance(schema, str):
+        schema = None
     if schema not in {BUNDLE_SCHEMA, LEGACY_BUNDLE_SCHEMA}:
         raise ValueError(
             "Case files require a TextForensics forensic-bundle/v2 object "
@@ -1365,47 +1367,44 @@ def seal_case_file(
     determinism_reasons: Mapping[str, str] | None = None,
     include_raw_text: bool = False,
 ) -> dict[str, Any]:
-    """Seal a forensic bundle into a case file.
+    """Seal a forensic bundle into a versioned case record.
 
-    ``version`` selects the case-file schema: ``"v4"`` (default, the
-    current format — v3 sections plus a per-observation determinism
-    declaration), ``"v3"`` (the U2 legal-process format),
-    ``"v2"`` (the previous shape) or ``"v1"`` (legacy bundles only).
-    A v3/v4 seal requires a v2 bundle; a legacy v1 bundle always seals
-    as v1.  ``process`` supplies the D1–D10 checklist (defaults to all
-    ``unknown``); ``custody`` supplies extra custody events to chain
-    after the genesis entry; ``validation_registry`` supplies the U1
-    registry for ``validation_refs``; ``input_meta`` supplies
-    acquisition metadata (``source``, ``acquired_by``,
-    ``acquisition_method``, ``authorisation_ref``,
-    ``acquired_at_utc``).  ``signing_seed`` + ``signer`` attach the T2
-    Ed25519/DSSE signature over the case body;
-    ``digest_publication`` records where the sealed bundle digest was
-    published out-of-band.  ``determinism`` / ``determinism_reasons``
-    are explicit seal-time determinism declarations keyed by detector
-    ID (values ``"deterministic"`` / ``"non_deterministic"`` /
-    ``"unknown"``); an explicit declaration wins over the
-    bundle-recorded value and is recorded in the sealed bundle copy
-    as well as the observations, so verification rebuilds exactly
-    what was sealed.  Absent everywhere, a detector is
-    ``"unknown"``.  Overrides apply to v3/v4 seals only (v1/v2 carry
-    no observations).
-    ``include_raw_text`` is the explicit opt-in to retaining literal
-    source text in the case (W1: C03).  It defaults to ``False``: the
-    completed case is then scanned recursively for forbidden raw-text
-    keys in EVERY section (forensic bundle, process/reviewer, appeal,
-    custody, validation references, limitations, nested lists) and
-    rejected when any is found, so the case can never declare
-    ``raw_text_included=false`` while carrying literal text.  With
-    ``include_raw_text=True`` the case records
-    ``raw_text_included=True`` accurately — but such a case is NOT
-    portable evidence: portable verification refuses it
-    (``raw_text_policy_violation``).  The forensic bundle itself stays
-    raw-text-free in both modes.
+    Args:
+        forensic_bundle: Versioned serialized forensic report.
+        deterministic: Use a fixed generation timestamp and normalize
+            recorded runtime fields for reproducible output.
+        fixed_timestamp: Timestamp with a UTC offset for deterministic
+            output. The original spelling is retained. The default is
+            ``1970-01-01T00:00:00+00:00``.
+        version: Case schema version. Version 4 adds per-observation
+            determinism to version 3. Legacy version 1 bundles seal as
+            legacy cases. Versions 3 and 4 require a version 2 bundle.
+        process: Version 3 or 4 process data. The D1–D10 checklist defaults
+            to unknown.
+        custody: Optional events appended to the case's genesis event.
+        validation_registry: Registry snapshot for the case's validation
+            references. Supply the registry identified by the Trust Map.
+        input_meta: Input acquisition details including source, acquirer,
+            method, authorisation reference and UTC timestamp.
+        signing_seed: Optional seed for an attached case signature.
+        signer: Signer metadata used with the signing seed.
+        digest_publication: Reference to a separate publication of the
+            sealed digest.
+        limitations: Additional case limitations.
+        determinism: Explicit detector determinism by detector ID for
+            version 3 or 4 observations. An override wins over the
+            bundle declaration. Missing declarations resolve to unknown.
+        determinism_reasons: Reasons for the detector determinism declarations.
+        include_raw_text: Permit raw text in case metadata. Portable case
+            verification requires the default of ``False``.
 
-    In deterministic mode, a supplied ``fixed_timestamp`` is an
-    ISO-8601 timestamp with a UTC offset. The stored value retains
-    its spelling.
+    Returns:
+        A new case mapping with its seal digest, copied forensic bundle,
+        and the metadata supported by the selected case version.
+
+    Raises:
+        ValueError: The bundle, version, or supplied case metadata cannot
+            be used to construct the selected case format.
     """
     if version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError(f"Unsupported case-file version: {version!r}.")
@@ -1629,11 +1628,21 @@ def seal_case_file(
 
 
 def _verify_manifest(case: Mapping[str, Any], bundle: Mapping[str, Any]) -> list[str]:
+    """Compare the recorded manifest with the forensic bundle metadata.
+
+    Args:
+        case: Decoded case containing the manifest and tool metadata.
+        bundle: Forensic bundle stored in the case.
+
+    Returns:
+        A missing-manifest or field mismatch diagnostic for any failed check.
+    """
     errors: list[str] = []
     manifest = case.get("manifest")
     if not isinstance(manifest, Mapping):
         return ["missing_manifest"]
-    expected = _manifest_for(bundle, case.get("tool", {}))
+    tool = case.get("tool")
+    expected = _manifest_for(bundle, tool if isinstance(tool, Mapping) else {})
     for key in (
         "content_sha256",
         "registry_id",
@@ -1649,15 +1658,17 @@ def _verify_manifest(case: Mapping[str, Any], bundle: Mapping[str, Any]) -> list
 def verify_case_file(
     payload: Mapping[str, Any], *, public_key: bytes | None = None
 ) -> dict[str, Any]:
-    """Verify a case file (v1, v2, v3 or v4).
+    """Verify a decoded version 1, 2, 3 or 4 case record.
 
-    ``public_key`` supplies the Ed25519 public key for cryptographic
-    verification of a v3/v4 T2 signature.  Without it, a present signature
-    is reported as a warning (present but not cryptographically
-    verified), never as a pass: a signature nobody checks authenticates
-    nothing.
+    Args:
+        payload: Decoded case object to check.
+        public_key: Optional public key for a supplied case signature.
+            Verification reports a warning when a signature has no key.
 
-    Never raises for a non-mapping payload: it is reported invalid.
+    Returns:
+        A result with validity, errors, warnings, the declared schema and
+        the stored case digest. A non-object input produces an invalid
+        result. Verification concerns the case record's integrity.
     """
     errors: list[str] = []
     warnings: list[str] = []
@@ -1679,6 +1690,8 @@ def verify_case_file(
     if find_forbidden_raw_text_keys(payload):
         errors.append("raw_text_present_in_case")
     schema = payload.get("schema")
+    if not isinstance(schema, str):
+        schema = None
     if schema not in CASE_SCHEMAS:
         errors.append("unsupported_schema")
     if payload.get("raw_text_included") is not False:
@@ -1736,7 +1749,8 @@ def verify_case_file(
                     "by a custody append (re-sign or explicit downgrade); it is "
                     "preserved as historical evidence, not the current seal."
                 )
-        if payload.get("tool", {}).get("name") != "TextForensics":
+        tool = payload.get("tool")
+        if not isinstance(tool, Mapping) or tool.get("name") != "TextForensics":
             errors.append("invalid_tool_identity")
 
     return {

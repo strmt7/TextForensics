@@ -1013,7 +1013,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             96,
-            "fb7154aad38e18ab0b23c1abd4e4d1c0cf5d5b8f34e4636fd4be30c7d98517ba",
+            "e1d38e989000f35fb1cd572947321fe8884f8cafa018cc256dd0069466236cf4",
         ),
         "textforensics.cli": (
             10,
@@ -1145,7 +1145,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.verify": (
             32,
-            "2c848153193560e58dbe81a083b0ba2edae60317288da0985130d2c023e7f337",
+            "99cbe8b359498008161f690e35f6c0340075b5bd047069e8e0c48a22e3d6b48d",
         ),
         "textforensics.watermarking": (
             17,
@@ -1753,7 +1753,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 64,
                 65,
                 73,
-                92,
+                93,
                 94,
                 95,
                 100,
@@ -2048,20 +2048,20 @@ class EquivalentBaselineTests(unittest.TestCase):
         # re-appended as the same unobservable-value entry.)
         casefile_unobs = [e for e in unobservable if e["module"] == "textforensics.casefile"]
         self.assertEqual(len(casefile_unobs), 4)
-        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 32, 52, 92})
+        self.assertEqual({e["occurrence"] for e in casefile_unobs}, {17, 32, 52, 93})
         self.assertEqual(
             {e["function"] for e in casefile_unobs},
             {"_compare_scores", "replay_case_file", "write_case_file"},
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in casefile_unobs},
-            {(1896, 73), (1971, 24), (2747, 16), (2749, 63)},
+            {(1910, 73), (1985, 24), (2761, 16), (2763, 63)},
         )
         self.assertEqual(
             {e["source_text"] for e in casefile_unobs},
             {"1", "==", "False", "or"},
         )
-        # Four functions, hence four fingerprints.
+        # The four sites are in three functions.
         self.assertEqual(len({e["source_fingerprint"] for e in casefile_unobs}), 3)
         # The fourteen datasets entries (F4 re-proof append
         # 2026-11-13): 11 Sub_* + 2 NumberReplacer in the dead

@@ -25,10 +25,10 @@ from typing import Any
 # Trust Map re-derivation (independent code path)
 # ---------------------------------------------------------------------------
 
-_TRUST_STATES = frozenset({"supported", "partial", "unknown", "out_of_scope"})
+_TRUST_STATES = ("supported", "partial", "unknown", "out_of_scope")
 # v3 adds the "stale" state: a matching record exists but its effective
 # status is stale (detector-version change, revalidation due, demotion).
-_TRUST_STATES_V3 = frozenset({"supported", "partial", "unknown", "out_of_scope", "stale"})
+_TRUST_STATES_V3 = (*_TRUST_STATES, "stale")
 _TRUST_MAP_V3_SCHEMA = "textforensics.trust-map/v3"
 _TRUST_MAP_V2_SCHEMA = "textforensics.trust-map/v2"
 _TRUST_MAP_V1_SCHEMA = "textforensics.trust-map/v1"
@@ -39,20 +39,14 @@ _TRUST_MAP_V1_SCHEMA = "textforensics.trust-map/v1"
 # embedded in a case file must verify, with "stale" as a distinct state.
 # v4 case files add the per-observation determinism declaration; they
 # verify through the same sections as v3.
-_CASE_FILE_SCHEMAS = frozenset(
-    {
-        "textforensics.case-file/v4",
-        "textforensics.case-file/v3",
-        "textforensics.case-file/v2",
-        "textforensics.case-file/v1",
-    }
+_CASE_FILE_SCHEMAS = (
+    "textforensics.case-file/v4",
+    "textforensics.case-file/v3",
+    "textforensics.case-file/v2",
+    "textforensics.case-file/v1",
 )
-_BUNDLE_SCHEMAS = frozenset(
-    {"textforensics.forensic-bundle/v2", "textforensics.forensic-bundle/v1"}
-)
-_DETECTOR_RESULT_SCHEMAS = frozenset(
-    {"textforensics.detector-result/v2", "textforensics.detector-result/v1"}
-)
+_BUNDLE_SCHEMAS = ("textforensics.forensic-bundle/v2", "textforensics.forensic-bundle/v1")
+_DETECTOR_RESULT_SCHEMAS = ("textforensics.detector-result/v2", "textforensics.detector-result/v1")
 _CALIBRATION_SCHEMAS = frozenset(
     {"textforensics.calibration-artifact/v2", "textforensics.calibration/v1"}
 )
@@ -86,9 +80,12 @@ def _json_depth_exceeded(value: Any) -> bool:
 def _verify_trust_dimension(dim: dict[str, Any], *, allow_stale: bool = False) -> str:
     """Validate a single Trust Map dimension entry.
 
-    Returns the verification status for this dimension.  ``allow_stale``
-    is true only for Trust Map v3, whose state vocabulary adds "stale";
-    a v2/v1 map carrying "stale" is rejected here.
+    Args:
+        dim: Decoded dimension object.
+        allow_stale: Permit the stale state defined by Trust Map v3.
+
+    Returns:
+        The verification status or a dimension diagnostic.
     """
     if not isinstance(dim, dict):
         return "error: dimension is not a dict"
@@ -130,7 +127,9 @@ def _recompute_overall(dimensions: list[dict[str, Any]]) -> str | None:
     from .schema import DECLARED_TRUST_MAP_DIMENSIONS
 
     by_name = {
-        dim.get("dimension"): dim.get("state", "") for dim in dimensions if isinstance(dim, dict)
+        dim["dimension"]: dim.get("state", "")
+        for dim in dimensions
+        if isinstance(dim, dict) and isinstance(dim.get("dimension"), str)
     }
     states = by_name.values()
     supported = sum(state == "supported" for state in states)
@@ -166,7 +165,9 @@ def _recompute_overall_v3(dimensions: list[dict[str, Any]]) -> str | None:
     from .schema import DECLARED_TRUST_MAP_DIMENSIONS
 
     by_name = {
-        dim.get("dimension"): dim.get("state", "") for dim in dimensions if isinstance(dim, dict)
+        dim["dimension"]: dim.get("state", "")
+        for dim in dimensions
+        if isinstance(dim, dict) and isinstance(dim.get("dimension"), str)
     }
     states = by_name.values()
     supported = sum(state == "supported" for state in states)
@@ -308,7 +309,8 @@ def verify_case_file(payload: dict[str, Any]) -> dict[str, Any]:
                 # A non-object dimension has no name to report (W1:
                 # C12): it was already reported as an error above, so
                 # do not call .get on it here.
-                dname = dim.get("dimension", "<unnamed>") if isinstance(dim, dict) else "<unnamed>"
+                name = dim.get("dimension") if isinstance(dim, dict) else None
+                dname = name if isinstance(name, str) and name else "<unnamed>"
                 dimensions_status[dname] = status
                 if status != "ok":
                     errors.append(f"trust dimension {dname}: {status}")
@@ -374,7 +376,7 @@ def verify_case_file(payload: dict[str, Any]) -> dict[str, Any]:
                     elif not math.isfinite(float(score)):
                         errors.append(f"detector {dr.get('detector_id')} score is not finite")
                 verdict = dr.get("verdict")
-                if verdict not in {"ai_like", "human_like", "abstain"}:
+                if verdict not in ("ai_like", "human_like", "abstain"):
                     errors.append(f"detector {dr.get('detector_id')} has invalid verdict")
             else:
                 # C12: a non-dict detector result is malformed data,

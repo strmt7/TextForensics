@@ -242,6 +242,58 @@ class CaseFileVerifyTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertIn("unsupported_schema", result["errors"])
 
+    def test_verify_reports_malformed_case_metadata(self):
+        for value in (None, [], {"unexpected": True}, 17):
+            with self.subTest(value=value):
+                result = verify_case_file({"schema": value})
+                self.assertFalse(result["valid"])
+                self.assertIsNone(result["schema"])
+                self.assertIn("unsupported_schema", result["errors"])
+
+    def test_file_verifier_reports_malformed_nested_metadata(self):
+        bundle = build_forensic_bundle(TEXT).to_dict()
+        case = seal_case_file(bundle, deterministic=True)
+        for field in ("tool", "schema"):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as temporary:
+                invalid = copy.deepcopy(case)
+                if field == "tool":
+                    invalid["tool"] = []
+                    expected = "invalid_tool_identity"
+                else:
+                    invalid["forensic_bundle"]["schema"] = []
+                    expected = "invalid_or_nonportable_forensic_bundle"
+                path = Path(temporary) / "case.json"
+                path.write_text(json.dumps(invalid), encoding="utf-8")
+                result = verify_case_file_path(path)
+                self.assertFalse(result["valid"])
+                self.assertIn(expected, result["errors"])
+
+    def test_combined_verifier_reports_malformed_nested_identifiers(self):
+        from textforensics.verify import verify_case_file_combined
+
+        bundle = build_forensic_bundle(TEXT).to_dict()
+        case = seal_case_file(bundle, deterministic=True)
+        for trail, diagnostic in (
+            (("schema",), "unexpected case schema"),
+            (("forensic_bundle", "schema"), "forensic_bundle has unexpected schema"),
+            (("forensic_bundle", "detector_results", 0, "schema"), "has wrong schema"),
+            (("forensic_bundle", "detector_results", 0, "verdict"), "has invalid verdict"),
+            (("forensic_bundle", "trust_map", "dimensions", 0, "state"), "invalid state"),
+            (("forensic_bundle", "trust_map", "dimensions", 0, "dimension"), "dimension name"),
+        ):
+            with self.subTest(trail=trail):
+                invalid = copy.deepcopy(case)
+                value = invalid
+                for field in trail[:-1]:
+                    value = value[field]
+                value[trail[-1]] = []
+                checked = verify_case_file_combined(invalid)
+                self.assertFalse(checked["valid"])
+                self.assertTrue(
+                    any(diagnostic in error for error in checked["nversion"]["errors"]),
+                    checked,
+                )
+
     def test_verify_rejects_raw_text_inclusion(self):
         result = verify_case_file({"schema": CASE_SCHEMA, "raw_text_included": True})
         self.assertFalse(result["valid"])

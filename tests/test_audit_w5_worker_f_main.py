@@ -509,12 +509,11 @@ class TestSessionManager:
         manager = SessionManager()
         manager.create_session("s")
         a, b = _FakeWS(), _FakeWS()
-        manager.join_user("s", "k1", a)
+        socket_key = "k1"
+        manager.join_user("s", socket_key, a)
         manager.join_user("s", "k2", b)
         excluded = "".join(["k", "1"])
-        # Deliberate identity check: a distinct equal string, so the
-        # Eq_Is mutant (== instead of is) is killed. noqa: F632
-        assert excluded == "k1" and excluded is not "k1"  # noqa: F632
+        assert excluded == socket_key and excluded is not socket_key
         assert await manager.broadcast("s", {"type": "ping"}, exclude_ws_key=excluded) == 1
         assert a.sent == [] and len(b.sent) == 1
 
@@ -685,14 +684,13 @@ class TestEvictExpired:
         # Evicted session whose stored key is a distinct equal string:
         # the mapping value and the iterated key compare equal but are
         # not identical objects.
-        manager.create_session("mmm")
-        manager.join_user("mmm", "k-mmm", _FakeWS())
-        manager._sessions["mmm"]["last_activity"] = old
+        session_id = "mmm"
+        manager.create_session(session_id)
+        manager.join_user(session_id, "k-mmm", _FakeWS())
+        manager._sessions[session_id]["last_activity"] = old
         distinct = "".join(["m", "m", "m"])
-        # Deliberate identity check: a distinct equal string, so the
-        # Eq_Is mutant (== instead of is) is killed. noqa: F632
-        assert distinct == "mmm" and distinct is not "mmm"  # noqa: F632
-        manager._sessions[distinct] = manager._sessions.pop("mmm")
+        assert distinct == session_id and distinct is not session_id
+        manager._sessions[distinct] = manager._sessions.pop(session_id)
         assert manager.cleanup() == 2
         assert "mmm" not in manager._sessions and distinct not in manager._sessions
         assert "nnn" not in manager._sessions

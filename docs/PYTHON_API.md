@@ -66,6 +66,22 @@ supplied digest. Use replay to compare an earlier analysis with a new run
 under the recorded conditions.
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps) · [Historical verification records](VERIFICATION.md) · [Replay with evidence](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
+## Seal and verify a case in Python
+
+`seal_case_file(bundle, deterministic=True)` returns a new versioned
+case dictionary. The default v4 format records per-detector determinism.
+A fixed timestamp can be supplied for deterministic generation.
+`write_case_file(path, bundle, deterministic=True)` writes the case to
+a local JSON file.
+
+`verify_case_file(case)` checks a decoded case and returns a dictionary
+with `valid`, `errors`, `warnings` and the case digest metadata.
+`verify_case_file_path(path)` loads the same format from disk. Incorrect
+schema identifiers and malformed tool metadata appear in the errors.
+For replay with the input text and its evidence, use
+`replay_case_file` with the original conditions and registry.
+[Case commands and replay](OPERATIONS.md#saving-cases-and-archives)
+
 ## Read local Git file history
 
 `textforensics.git_history.read_git_file_history` reads committed changes
