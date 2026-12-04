@@ -44,6 +44,64 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Drift policy validation and exact report cutoffs
+
+The drift observatory checks positive integer sample floors and finite,
+nonnegative cutoffs before reading the probe corpus. Reports record the
+actual comparison cutoffs, including small values below the display
+precision of summary statistics. A zero cutoff requires a change to
+flag score, verdict, or calibration drift.
+[Python API](PYTHON_API.md#compare-two-drift-snapshots) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/1bb40603748289ba8dd41dcfd685929325f04a1d)
+
+Thirteen new regression subtests failed on the preceding revision. The
+focused run passed 401 tests and 39 subtests. Six deliberately introduced
+faults failed their regressions. All 299 affected observatory mutation
+records revalidated with their original IDs. A frozen comparison with
+default settings matched the preceding revision byte for byte.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+the settings checks, exact-cutoff comparisons, and installed CLI defaults.
+The other installed report and archive replay checks passed. The 24
+packaged schema files match the preceding wheel. Both archives reproduced
+at epochs 1704067200 and zero. The strict documentation build and all
+33 claims passed.
+
+The exact implementation passed 8,118 tests and 8,827 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,123 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 289,388 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Container, Reproducibility, Semver,
+the wheel install, the optional API and MCP jobs, and all six OS smoke
+cells passed. Core CI reported failures at pre-commit and the coverage
+upload across Python 3.11–3.15. Mutation Testing was in progress when
+checked.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47372404194) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47372403983)
+
+#### Preserve valid drift summaries at large native score magnitudes
+
+Two equal finite native scores of `1e308` produced null mean and median
+fields because the intermediate addition overflowed. Repeated finite
+changes of the same size produced a null mean change and a positive
+drift decision. A pair whose change exceeded the floating-point range
+also produced a positive drift decision with an unavailable metric.
+[Python arithmetic mean](https://docs.python.org/3/library/statistics.html#statistics.mean) · [Python Euclidean norm](https://docs.python.org/3/library/math.html#math.hypot)
+
+1. Reproduce the three cases with frozen synthetic snapshots. Retain
+   the finite mean, median, and paired mean when the result can be
+   represented, including when a naive intermediate sum overflows.
+2. Report unrepresentable paired changes explicitly and keep the raw
+   paired observation counts available. Review detector-level findings
+   and overall coverage for the unavailable native score comparison.
+3. Compute pooled spread without overflowing on otherwise finite
+   standard deviations. Exercise both ordinary scales and wide native
+   scores. Check that verdict, calibration, and human false-positive
+   comparisons keep their existing results.
+4. Compare the default report and CLI output, update the Python guide,
+   revalidate mutation records, and verify clean installs and archived
+   fixtures.
+
 ### Case reference timing and measured slice provenance
 
 Case validation references now share one UTC assessment time. The
@@ -88,30 +146,8 @@ checked.
 
 #### Validate drift settings and preserve the applied cutoffs
 
-The drift observatory accepts Boolean and fractional sample counts and
-casts them to integers. It accepts nonfinite and negative cutoffs. The
-report can then record an invalid value as null or round a small valid
-cutoff to zero. A synthetic comparison confirmed that a native score
-cutoff of `0.0000004` was recorded as zero. A separate comparison
-flagged score, verdict, and calibration drift on identical snapshots
-when their cutoffs were zero.
-[JSON number syntax](https://www.rfc-editor.org/rfc/rfc8259#section-6)
-
-1. Validate minimum comparable sample and slice sizes as positive
-   integers before opening the corpus. Exercise Boolean, fractional,
-   zero, and valid integer values.
-2. Validate the four drift cutoffs as finite, nonnegative numbers.
-   Cover overflow, negative values, infinities, and NaN. Retain zero
-   and finite cutoffs larger than one because some native scores use
-   units outside the probability range. Require an actual change
-   for a zero cutoff to flag drift.
-3. Keep the applied cutoff in the serialized comparison settings.
-   Exercise exact JSON round trips for small positive values and
-   the existing default comparison settings.
-4. Update the public constructor and Python guide. Compare valid
-   detector, calibration, verdict, and human false-positive reports.
-   Exercise the CLI defaults and revalidate the affected mutation
-   records and installed CPU paths.
+The [drift settings checkpoint](#drift-policy-validation-and-exact-report-cutoffs)
+records the implementation and qualification.
 
 ### UTC range errors in saved case assessments and record freshness
 
