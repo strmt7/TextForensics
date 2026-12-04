@@ -151,6 +151,29 @@ exercise alternate field names, shared links, and exact normalized text.
 [Planned dataset checks](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
 Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 rejected planned pairs linked by declared identifiers or normalized
+text and preserved the archived diagnostic benchmarks. Full family replay
+reports matched the preceding wheel for complete, missing, and changed
+inputs. All 22 packaged schema files matched byte for byte. The wheel and
+source archive reproduced at the default epoch and at epoch zero. All 33
+claims passed. Six individually introduced faults in a disposable package
+copy each failed a corresponding regression test. The source census
+compiled 413 Python files and 285,949 lines. The argument documentation
+test checked 578 structured sections.
+[Dataset preflight implementation](https://github.com/strmt7/TextForensics/commit/b5efb03142d3729421c9a834dfa1b152175c49ce)
+
+The exact dataset preflight implementation passed 7,922 CPU tests and
+8,721 subtests across 24 batches, with five expected Windows or
+optional-tool skips. It collected 7,927 items from 255 test files.
+
+For plan preparation, derive the detector identity and split digests from
+the selected adapter and original files. Reuse disjointness and pair
+layout checks before writing a v1 plan, and take targets and family
+settings from the study design. Verify that preparation makes zero
+detector calls, rejects linked pairs, and emits a plan that the measurement
+and registration commands accept.
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
 3.15 exercised both commands with the registration. A reformatted plan
 was rejected and both archived outputs were preserved. All 22 packaged
 schemas matched the previous wheel byte for byte. The wheel and source
