@@ -40,14 +40,14 @@ import threading
 import uuid
 from collections import defaultdict, deque
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from ._bounded_json import bounded_json_loads
-from .atomic_io import atomic_write_bytes
+from .atomic_io import atomic_write_bytes, file_lock
 
 __all__ = [
     "AuditAnchor",
@@ -83,6 +83,14 @@ __all__ = [
 
 
 def sha256_bytes(data: bytes) -> str:
+    """Hash the supplied byte sequence.
+
+    Args:
+        data: Bytes whose exact representation is recorded.
+
+    Returns:
+        The hexadecimal SHA-256 digest.
+    """
     return hashlib.sha256(data).hexdigest()
 
 
@@ -214,6 +222,14 @@ def _verify_ledger_unlocked(ledger_path: Path) -> dict[str, Any]:
 
 
 def verify_ledger(ledger_path: str | Path) -> dict[str, Any]:
+    """Check the file snapshot ledger's records and their chain.
+
+    Args:
+        ledger_path: Local JSONL file written by :func:`snapshot_file`.
+
+    Returns:
+        Validity, record count, diagnostics, and the local-clock warning.
+    """
     ledger = Path(ledger_path)
     with _ledger_lock(ledger):
         return _verify_ledger_unlocked(ledger)
@@ -223,6 +239,20 @@ def snapshot_file(
     file_path: str | Path,
     ledger_path: str | Path,
 ) -> dict[str, Any]:
+    """Record an observation of a local file in the snapshot ledger.
+
+    Args:
+        file_path: File whose current bytes will be read and hashed.
+        ledger_path: Local snapshot JSONL path.
+
+    Returns:
+        The appended record with the file size and digest, local UTC
+        timestamp, and ledger chain references.
+
+    Raises:
+        ValueError: The existing snapshot ledger is invalid.
+        OSError: A source, ledger, or lock file could not be opened or written.
+    """
     file_path = Path(file_path)
     ledger_path = Path(ledger_path)
     data = file_path.read_bytes()
@@ -694,42 +724,50 @@ def _validate_nonempty_text(text: str) -> None:
 
 
 def canonical_text(text: str) -> str:
-    """*text* in the repository-controlled representation (canonical LF).
+    """Normalize text line endings before hashing or JSON encoding.
 
-    CRLF and lone CR newlines become LF. This is the string form of
-    the normalisation :func:`canonical_text_bytes` applies before
-    hashing; use it when a hash input is built as JSON around the text
-    (the JSON escaping must see the normalised text, not the raw one).
+    Args:
+        text: Source string.
+
+    Returns:
+        The string with CRLF and lone CR converted to LF.
     """
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def canonical_text_bytes(text: str) -> bytes:
-    """UTF-8 bytes of *text* in the repository-controlled representation.
+    """Encode the canonical text representation for hashing.
 
-    Hash-covered text is canonical LF (audit W6/ENG-08): CRLF and lone
-    CR newlines are normalised to LF before encoding, so the same
-    logical text hashes identically on a Windows host (where text may
-    arrive with CRLF line endings) and on Linux. This normalisation
-    applies to HASHES only — it never rewrites stored text (dataset
-    rows, case files and cached bytes keep their bytes verbatim).
+    Args:
+        text: Source string to normalize and encode.
+
+    Returns:
+        UTF-8 bytes with CRLF and lone CR converted to LF.
     """
     return canonical_text(text).encode("utf-8")
 
 
 def canonical_text_sha256(text: str) -> str:
-    """SHA-256 of *text* in the canonical-LF representation (see above)."""
+    """Hash text after line ending normalization.
+
+    Args:
+        text: Source string to normalize and encode.
+
+    Returns:
+        SHA-256 of the UTF-8 canonical LF bytes.
+    """
     return hashlib.sha256(canonical_text_bytes(text)).hexdigest()
 
 
 def text_sha256(text: str) -> str:
-    """Compute SHA-256 hash of text, in the canonical-LF representation.
+    """Compute the canonical text digest used in decision records.
 
-    The digest is over :func:`canonical_text_bytes`, so ``"a\\r\\nb"``
-    and ``"a\\nb"`` — the same logical text on Windows and Linux —
-    hash identically (audit W6/ENG-08). Callers that hash canonical
-    JSON strings are unaffected: JSON escapes newlines, so those
-    strings contain no raw CR to normalise.
+    Args:
+        text: Source text. Callers preparing JSON around source text
+            can normalize the source before applying JSON escaping.
+
+    Returns:
+        SHA-256 of the UTF-8 canonical LF bytes.
     """
     return canonical_text_sha256(text)
 
@@ -803,30 +841,35 @@ class DecisionLedger:
             self._load()
 
     def _load(self) -> None:
-        """Load existing records from JSONL file."""
-        if not self.store_path or not self.store_path.exists():
-            return
-
-        with self.store_path.open("r", encoding="utf-8") as f:
-            for line_num, line in enumerate(f, 1):
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    data = bounded_json_loads(line)
-                    record = DecisionRecord.from_dict(data)
-                    _validate_sha256(record.text_sha256, "text_sha256")
-                    self._records.append(record)
-                except (json.JSONDecodeError, KeyError, ValueError) as exc:
-                    raise DecisionLedgerError(f"Corrupt JSONL at line {line_num}: {exc}") from exc
+        """Load existing decisions when a store path is configured."""
+        if self.store_path:
+            self._records.extend(load_ledger(self.store_path))
 
     def _append_to_file(self, record: DecisionRecord) -> None:
-        """Append a single record to the JSONL file."""
-        if not self.store_path:
+        """Append one UTF-8 JSONL record while the caller holds the writer lock.
+
+        Args:
+            record: The decision to publish.
+
+        Raises:
+            OSError: The local record could not be persisted.
+        """
+        if self.store_path is None:
             return
-        self.store_path.parent.mkdir(parents=True, exist_ok=True)
-        with self.store_path.open("a", encoding="utf-8") as f:
-            f.write(record.to_json_line() + "\n")
+        data = (record.to_json_line() + "\n").encode("utf-8")
+        with self.store_path.open("a+b", buffering=0) as handle:
+            original_size = handle.seek(0, os.SEEK_END)
+            if original_size:
+                handle.seek(-1, os.SEEK_END)
+                if handle.read(1) != b"\n":
+                    data = b"\n" + data
+            try:
+                if handle.write(data) != len(data):
+                    raise OSError("Decision ledger append wrote only part of the record.")
+                os.fsync(handle.fileno())
+            except OSError:
+                handle.truncate(original_size)
+                raise
 
     def _extract_prediction_fields(
         self, prediction: Any
@@ -850,7 +893,21 @@ class DecisionLedger:
         )
 
     def record(self, text: str, prediction: Any) -> DecisionRecord:
-        """Record a single detector decision."""
+        """Record a single detector decision.
+
+        Args:
+            text: Input text to normalize and hash.
+            prediction: Object exposing the detector identity, version,
+                verdict, and optional score and runtime.
+
+        Returns:
+            The appended decision record. When a store path is configured,
+            the record is written before entering the in-memory ledger.
+
+        Raises:
+            DecisionLedgerError: Text or detector metadata is invalid.
+            OSError: The configured ledger could not persist the record.
+        """
         _validate_nonempty_text(text)
 
         text_hash = text_sha256(text)
@@ -871,8 +928,9 @@ class DecisionLedger:
             runtime_ms=runtime_ms,
         )
 
-        self._records.append(record)
-        self._append_to_file(record)
+        with file_lock(self.store_path) if self.store_path else nullcontext():
+            self._append_to_file(record)
+            self._records.append(record)
         return record
 
     def record_all(self, text: str, predictions: Sequence[Any]) -> list[DecisionRecord]:
@@ -995,38 +1053,53 @@ class DecisionLedger:
 
 
 def save_ledger(records: Sequence[DecisionRecord], path: str | Path) -> None:
-    """Save records to JSONL file (one record per line).
+    """Replace a decision ledger with a UTF-8 JSONL export.
 
-    Bytes, never text mode (audit W6/ENG-08): the ledger file carries
-    the decision records and their entry hashes, so its bytes must be
-    the same canonical LF bytes on every host.
+    Args:
+        records: Decisions in the order they should appear in the ledger.
+        path: Local destination, with missing parents created as needed.
+
+    Raises:
+        OSError: The writer could not lock, stage, or save the ledger.
     """
     output = Path(path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_bytes(
-        output,
-        b"".join((record.to_json_line() + "\n").encode("utf-8") for record in records),
-    )
+    data = b"".join((record.to_json_line() + "\n").encode("utf-8") for record in records)
+    with file_lock(output):
+        atomic_write_bytes(output, data)
 
 
 def load_ledger(path: str | Path) -> list[DecisionRecord]:
-    """Load records from JSONL file."""
+    """Load detector decisions from a UTF-8 JSONL file.
+
+    Args:
+        path: Local decision ledger path.
+
+    Returns:
+        Records in file order. A missing file returns an empty list.
+
+    Raises:
+        DecisionLedgerError: A row has invalid structure, JSON, or text digest.
+        OSError: An existing ledger could not be read.
+        UnicodeError: The ledger does not decode as UTF-8.
+    """
     records: list[DecisionRecord] = []
     input_path = Path(path)
     if not input_path.exists():
         return records
 
-    with input_path.open("r", encoding="utf-8") as f:
-        for line_num, line in enumerate(f, 1):
+    with input_path.open("r", encoding="utf-8") as handle:
+        for line_num, line in enumerate(handle, 1):
             line = line.strip()
             if not line:
                 continue
             try:
                 data = bounded_json_loads(line)
+                if not isinstance(data, dict):
+                    raise ValueError("expected a JSON object")
                 record = DecisionRecord.from_dict(data)
                 _validate_sha256(record.text_sha256, "text_sha256")
                 records.append(record)
-            except (json.JSONDecodeError, KeyError, ValueError) as exc:
+            except (DecisionLedgerError, KeyError, ValueError) as exc:
                 raise DecisionLedgerError(f"Corrupt JSONL at line {line_num}: {exc}") from exc
     return records
 
@@ -1035,12 +1108,18 @@ def detect_drift(
     records: Sequence[DecisionRecord],
     baseline: Sequence[DecisionRecord],
 ) -> list[dict[str, Any]]:
-    """Compare two sets of records for detector drift.
+    """Compare paired detector decisions for the same text.
 
-    For each detector_id present in both sets, computes:
-    - mean score delta (skipping None scores)
-    - verdict flip count
-    - drift_detected: True iff paired_count >= 1 and (abs(mean_score_delta) > 0.05 or verdict_flips > 0)
+    Args:
+        records: Current decisions.
+        baseline: Reference decisions. Each collection uses its last
+            record for a given detector ID and text digest.
+
+    Returns:
+        Detector-ID ordered rows with pair counts, mean
+        score difference for pairs with scores, and verdict flips. A
+        pair with a changed verdict or a detector mean score shift
+        greater than 0.05 in magnitude triggers the legacy drift flag.
     """
     # Index by detector_id
     records_by_detector: dict[str, list[DecisionRecord]] = {}
@@ -1512,9 +1591,14 @@ def create_evidence_node(
 
 
 def save_graph(graph: ProvenanceGraph, path: str | Path) -> None:
-    """Save graph to JSON file.
+    """Write a provenance graph as UTF-8 JSON.
 
-    Bytes, never text mode (audit W6/ENG-08): see :func:`save_ledger`.
+    Args:
+        graph: Graph whose nodes and edges will be serialized.
+        path: Local output path, with missing parents created as needed.
+
+    Raises:
+        OSError: The graph could not be written.
     """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -1525,7 +1609,18 @@ def save_graph(graph: ProvenanceGraph, path: str | Path) -> None:
 
 
 def load_graph(path: str | Path) -> ProvenanceGraph:
-    """Load graph from JSON file."""
+    """Read a saved provenance graph.
+
+    Args:
+        path: Local UTF-8 graph JSON file.
+
+    Returns:
+        The deserialized graph with its nodes and edges.
+
+    Raises:
+        ValueError: The file contains invalid JSON.
+        OSError: The source file could not be read.
+    """
     data = bounded_json_loads(Path(path).read_text(encoding="utf-8"))
     return ProvenanceGraph.from_dict(data)
 

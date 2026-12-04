@@ -247,6 +247,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Decision ledger loaders report malformed records by line number.
+  Failed appends preserve previous decisions, and successful appends
+  keep the earlier file bytes while writing the new row with LF.
 - Case verification reports invalid schema identifiers and malformed
   tool metadata as structured errors for decoded and saved case records.
 - Built-in feature extraction reuses sentence tokens for document-level

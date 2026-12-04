@@ -1069,7 +1069,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.ledger": (
             24,
-            "a5f5ab0ea6be5504fdec8cb956715dfb9099b4249ca7c3ae28d21da0b0684e67",
+            "dbc1d006b57696ac476e43f3c8863f9dc443370b028079249b09b81f00cc1837",
         ),
         "textforensics.mixed_origin": (
             11,
@@ -1754,8 +1754,6 @@ class EquivalentBaselineTests(unittest.TestCase):
                 65,
                 73,
                 93,
-                94,
-                95,
                 100,
                 101,
                 103,

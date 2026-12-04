@@ -82,6 +82,22 @@ For replay with the input text and its evidence, use
 `replay_case_file` with the original conditions and registry.
 [Case commands and replay](OPERATIONS.md#saving-cases-and-archives)
 
+## Record and reload detector decisions
+
+Create `DecisionLedger(path)` to load a local decision JSONL file and
+append subsequent observations. Call `ledger.record(text, prediction)`
+with a detector prediction. The returned record includes the detector
+identity, score, verdict, and digest of the normalized input text. The
+file stores one decision per line with UTF-8 encoding and LF line endings
+for new records. A successful write adds the decision to the ledger
+instance. A failed append leaves that instance's previous records intact.
+
+`load_ledger(path)` reads decisions in file order. It returns an empty list
+for an absent file and reports invalid rows by line number. Use
+`save_ledger(records, path)` for a complete export. Ledger writers
+coordinate on a persistent `.lock` file beside the decision data.
+[Case replay](OPERATIONS.md#case-replay) · [Decision records](../src/textforensics/ledger.py)
+
 ## Read local Git file history
 
 `textforensics.git_history.read_git_file_history` reads committed changes

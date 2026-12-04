@@ -50,6 +50,67 @@ def make_prediction(
     )
 
 
+@pytest.mark.parametrize("loader", [DecisionLedger, load_ledger])
+def test_decision_ledger_loaders_report_a_non_object_row(tmp_path, loader):
+    path = tmp_path / "decisions.jsonl"
+    record = DecisionLedger().record("Draft", make_prediction())
+    path.write_text(record.to_json_line() + "\n[]\n", encoding="utf-8")
+    with pytest.raises(DecisionLedgerError, match="line 2: expected a JSON object"):
+        loader(path)
+
+
+def test_decision_ledger_append_preserves_older_line_bytes(tmp_path):
+    path = tmp_path / "decisions.jsonl"
+    old = DecisionLedger().record("First draft", make_prediction())
+    initial = old.to_json_line().encode("utf-8")
+    path.write_bytes(initial)
+    ledger = DecisionLedger(path)
+    assert not path.with_suffix(".jsonl.lock").exists()
+    new = ledger.record("Second draft", make_prediction())
+    assert path.read_bytes() == initial + b"\n" + new.to_json_line().encode("utf-8") + b"\n"
+    assert load_ledger(path) == [old, new]
+
+
+def test_decision_ledger_rolls_back_a_failed_file_append(tmp_path, monkeypatch):
+    from textforensics import ledger as ledger_module
+
+    path = tmp_path / "decisions.jsonl"
+    ledger = DecisionLedger(path)
+    previous = ledger.record("Saved draft", make_prediction())
+    original = path.read_bytes()
+
+    def fail_sync(_fd):
+        raise OSError("synchronization failed")
+
+    with monkeypatch.context() as context:
+        context.setattr(ledger_module.os, "fsync", fail_sync)
+        with pytest.raises(OSError, match="synchronization failed"):
+            ledger.record("Unsaved draft", make_prediction())
+
+    assert list(ledger) == [previous]
+    assert path.read_bytes() == original
+    retry = ledger.record("Unsaved draft", make_prediction())
+    assert load_ledger(path) == [previous, retry]
+
+
+def test_decision_ledger_updates_memory_before_releasing_the_writer_lock(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+
+    from textforensics import ledger as ledger_module
+
+    path = tmp_path / "decisions.jsonl"
+    ledger = DecisionLedger(path)
+
+    @contextmanager
+    def observe_lock(target):
+        assert target == path and not list(ledger)
+        yield
+        assert path.read_bytes() == (list(ledger)[0].to_json_line() + "\n").encode("utf-8")
+
+    monkeypatch.setattr(ledger_module, "file_lock", observe_lock)
+    assert ledger.record("Saved text", make_prediction()) == list(ledger)[0]
+
+
 class TestDecisionRecord:
     def test_record_fields_populated(self):
         """DecisionRecord should have all required fields populated."""
