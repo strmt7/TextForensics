@@ -481,12 +481,12 @@ def _probe_instant(value: datetime | None, field_name: str) -> datetime:
         raise ProbeRunError(f"{field_name} must represent a UTC timestamp.") from exc
 
 
-def _calibration_created_time(value: str, calibration_id: str) -> datetime:
-    """Read a referenced calibration timestamp in the probe run's UTC clock.
+def _probe_timestamp(value: str, field_name: str) -> datetime:
+    """Read an assessment timestamp on the probe run's UTC clock.
 
     Args:
-        value: ISO-8601 creation timestamp for the calibration artifact.
-        calibration_id: Record identifier included in error messages.
+        value: An ISO-8601 timestamp.
+        field_name: Name of the input recorded in diagnostics.
 
     Returns:
         An aware UTC datetime. Naive timestamps are interpreted as UTC.
@@ -495,12 +495,34 @@ def _calibration_created_time(value: str, calibration_id: str) -> datetime:
         ProbeRunError: The timestamp cannot be parsed or represented in UTC.
     """
     try:
-        return _as_utc(datetime.fromisoformat(str(value)))
-    except (OverflowError, ValueError) as exc:
+        return _as_utc(datetime.fromisoformat(value))
+    except (OverflowError, TypeError, ValueError) as exc:
         raise ProbeRunError(
-            f"calibration_created_at[{calibration_id!r}] must be an ISO-8601 timestamp "
-            "representable in UTC."
+            f"{field_name} must be an ISO-8601 timestamp representable in UTC."
         ) from exc
+
+
+def _previous_run_age_days(run_at: str, previous_run_at: str) -> int | float:
+    """Measure the exact elapsed days between two probe run times.
+
+    Args:
+        run_at: Current assessment timestamp.
+        previous_run_at: Timestamp of the preceding observation.
+
+    Returns:
+        Elapsed days, with any fractional day retained.
+
+    Raises:
+        ProbeRunError: An instant is invalid or the previous one is later.
+    """
+    current = _probe_timestamp(run_at, "run_at")
+    previous = _probe_timestamp(previous_run_at, "previous_run_at")
+    elapsed = current - previous
+    if elapsed < timedelta(0):
+        raise ProbeRunError("previous_run_at must be at or before run_at.")
+    if elapsed.seconds or elapsed.microseconds:
+        return elapsed / timedelta(days=1)
+    return elapsed.days
 
 
 _ScoreScale = tuple[str, tuple[float, float] | None]
@@ -925,7 +947,10 @@ def _slice_metrics(
         ages = (
             (
                 now
-                - _calibration_created_time(calibration_created_at[calibration_id], calibration_id)
+                - _probe_timestamp(
+                    str(calibration_created_at[calibration_id]),
+                    f"calibration_created_at[{calibration_id!r}]",
+                )
             ).days
             for calibration_id in sorted(calibration_ids & calibration_created_at.keys())
         )
@@ -1421,12 +1446,13 @@ def evaluate_tiers(
     Args:
         metrics: Results from :func:`compute_run_metrics`.
         previous_breaches: Rule and slice pairs recorded by the preceding run.
-        previous_run_at: Optional time of the previous run.
+        previous_run_at: Optional ISO-8601 time of the previous run.
         detector_version: Version measured in the current run.
         previous_detector_version: Optional version from the previous run.
         previous_provider_metadata: Provider metadata from the previous run.
         provider_metadata: Provider metadata from the current run.
-        run_at: Optional current run time for version age checks.
+        run_at: Optional ISO-8601 assessment time for version age checks.
+            Timestamps without an offset are interpreted as UTC.
         fpr_cap: Finite human false-positive ceiling from zero to one.
 
     Returns:
@@ -1435,7 +1461,8 @@ def evaluate_tiers(
         follows the performance and version-change rules.
 
     Raises:
-        ProbeRunError: The detector version or false-positive ceiling is invalid.
+        ProbeRunError: The detector version, false-positive ceiling, or
+            relevant assessment times are invalid.
     """
     detector_version = _require_nonempty_string(detector_version, "detector_version")
     try:
@@ -1740,104 +1767,107 @@ def evaluate_tiers(
     # stays unrevalidated until an adequately sampled run decides it.
     n_scored = _run_scored_count(metrics)
     adequately_sampled = n_scored is not None and n_scored >= MIN_SLICE_N
-    if previous_detector_version is not None and previous_detector_version != detector_version:
-        days_since_previous = None
-        if previous_run_at is not None and run_at is not None:
-            days_since_previous = (
-                datetime.fromisoformat(run_at) - datetime.fromisoformat(previous_run_at)
-            ).days
-        if days_since_previous is None or days_since_previous > VERSION_CHANGE_STALE_DAYS:
-            if adequately_sampled:
-                demote = True
-                _alert(
-                    tier=1,
-                    rule=RULE_VERSION_CHANGE_NO_RUN,
-                    slice_name="overall",
-                    statistic={
-                        "previous_detector_version": previous_detector_version,
-                        "detector_version": detector_version,
-                        "days_since_previous_run": days_since_previous,
-                        "n_scored": n_scored,
-                    },
-                    threshold=VERSION_CHANGE_STALE_DAYS,
-                    consecutive_runs=1,
-                    action="demote",
-                    detail=(
-                        f"Detector version changed {previous_detector_version!r} -> {detector_version!r} with no probe run within {VERSION_CHANGE_STALE_DAYS} days "
-                        f"({days_since_previous} days since the previous run). Demote the detector's U1 records to stale until this run completes."
-                    ),
-                )
-            else:
-                watch = True
-                _alert(
-                    tier=2,
-                    rule=RULE_VERSION_CHANGE_NO_RUN,
-                    slice_name="overall",
-                    statistic={
-                        "previous_detector_version": previous_detector_version,
-                        "detector_version": detector_version,
-                        "days_since_previous_run": days_since_previous,
-                        "n_scored": n_scored,
-                    },
-                    threshold=VERSION_CHANGE_STALE_DAYS,
-                    consecutive_runs=1,
-                    action="investigate",
-                    detail=(
-                        f"Detector version changed {previous_detector_version!r} -> {detector_version!r} with no probe run within {VERSION_CHANGE_STALE_DAYS} days "
-                        f"({days_since_previous} days since the previous run), but this run scored only {n_scored} observation(s) "
-                        f"(below the {MIN_SLICE_N} sample floor). The change is recorded for investigation, not escalated to a demotion."
-                    ),
-                )
     provider_diff = {}
     if previous_provider_metadata is not None and provider_metadata is not None:
         for key in sorted(set(previous_provider_metadata) | set(provider_metadata)):
             prev, curr = previous_provider_metadata.get(key), provider_metadata.get(key)
             if prev != curr:
                 provider_diff[key] = [prev, curr]
-    if provider_diff and previous_run_at is not None and run_at is not None:
-        days_since_previous = (
-            datetime.fromisoformat(run_at) - datetime.fromisoformat(previous_run_at)
-        ).days
-        if days_since_previous > VERSION_CHANGE_STALE_DAYS:
-            if adequately_sampled:
-                demote = True
-                _alert(
-                    tier=1,
-                    rule=RULE_VERSION_CHANGE_NO_RUN,
-                    slice_name="overall",
-                    statistic={
-                        "provider_metadata_diff": provider_diff,
-                        "days_since_previous_run": days_since_previous,
-                        "n_scored": n_scored,
-                    },
-                    threshold=VERSION_CHANGE_STALE_DAYS,
-                    consecutive_runs=1,
-                    action="demote",
-                    detail=(
-                        f"Provider metadata changed {provider_diff} with no probe run within {VERSION_CHANGE_STALE_DAYS} days "
-                        f"({days_since_previous} days since the previous run). Demote the detector's U1 records to stale until this run completes."
-                    ),
-                )
-            else:
-                watch = True
-                _alert(
-                    tier=2,
-                    rule=RULE_VERSION_CHANGE_NO_RUN,
-                    slice_name="overall",
-                    statistic={
-                        "provider_metadata_diff": provider_diff,
-                        "days_since_previous_run": days_since_previous,
-                        "n_scored": n_scored,
-                    },
-                    threshold=VERSION_CHANGE_STALE_DAYS,
-                    consecutive_runs=1,
-                    action="investigate",
-                    detail=(
-                        f"Provider metadata changed {provider_diff} with no probe run within {VERSION_CHANGE_STALE_DAYS} days "
-                        f"({days_since_previous} days since the previous run), but this run scored only {n_scored} observation(s) "
-                        f"(below the {MIN_SLICE_N} sample floor). The change is recorded for investigation, not escalated to a demotion."
-                    ),
-                )
+    detector_changed = (
+        previous_detector_version is not None and previous_detector_version != detector_version
+    )
+    days_since_previous = None
+    if (detector_changed or provider_diff) and previous_run_at is not None and run_at is not None:
+        days_since_previous = _previous_run_age_days(run_at, previous_run_at)
+
+    if detector_changed and (
+        days_since_previous is None or days_since_previous > VERSION_CHANGE_STALE_DAYS
+    ):
+        if adequately_sampled:
+            demote = True
+            _alert(
+                tier=1,
+                rule=RULE_VERSION_CHANGE_NO_RUN,
+                slice_name="overall",
+                statistic={
+                    "previous_detector_version": previous_detector_version,
+                    "detector_version": detector_version,
+                    "days_since_previous_run": days_since_previous,
+                    "n_scored": n_scored,
+                },
+                threshold=VERSION_CHANGE_STALE_DAYS,
+                consecutive_runs=1,
+                action="demote",
+                detail=(
+                    f"Detector version changed {previous_detector_version!r} -> {detector_version!r} with no probe run within {VERSION_CHANGE_STALE_DAYS} days "
+                    f"({days_since_previous} days since the previous run). Demote the detector's U1 records to stale until this run completes."
+                ),
+            )
+        else:
+            watch = True
+            _alert(
+                tier=2,
+                rule=RULE_VERSION_CHANGE_NO_RUN,
+                slice_name="overall",
+                statistic={
+                    "previous_detector_version": previous_detector_version,
+                    "detector_version": detector_version,
+                    "days_since_previous_run": days_since_previous,
+                    "n_scored": n_scored,
+                },
+                threshold=VERSION_CHANGE_STALE_DAYS,
+                consecutive_runs=1,
+                action="investigate",
+                detail=(
+                    f"Detector version changed {previous_detector_version!r} -> {detector_version!r} with no probe run within {VERSION_CHANGE_STALE_DAYS} days "
+                    f"({days_since_previous} days since the previous run), but this run scored only {n_scored} observation(s) "
+                    f"(below the {MIN_SLICE_N} sample floor). The change is recorded for investigation, not escalated to a demotion."
+                ),
+            )
+    if (
+        provider_diff
+        and days_since_previous is not None
+        and days_since_previous > VERSION_CHANGE_STALE_DAYS
+    ):
+        if adequately_sampled:
+            demote = True
+            _alert(
+                tier=1,
+                rule=RULE_VERSION_CHANGE_NO_RUN,
+                slice_name="overall",
+                statistic={
+                    "provider_metadata_diff": provider_diff,
+                    "days_since_previous_run": days_since_previous,
+                    "n_scored": n_scored,
+                },
+                threshold=VERSION_CHANGE_STALE_DAYS,
+                consecutive_runs=1,
+                action="demote",
+                detail=(
+                    f"Provider metadata changed {provider_diff} with no probe run within {VERSION_CHANGE_STALE_DAYS} days "
+                    f"({days_since_previous} days since the previous run). Demote the detector's U1 records to stale until this run completes."
+                ),
+            )
+        else:
+            watch = True
+            _alert(
+                tier=2,
+                rule=RULE_VERSION_CHANGE_NO_RUN,
+                slice_name="overall",
+                statistic={
+                    "provider_metadata_diff": provider_diff,
+                    "days_since_previous_run": days_since_previous,
+                    "n_scored": n_scored,
+                },
+                threshold=VERSION_CHANGE_STALE_DAYS,
+                consecutive_runs=1,
+                action="investigate",
+                detail=(
+                    f"Provider metadata changed {provider_diff} with no probe run within {VERSION_CHANGE_STALE_DAYS} days "
+                    f"({days_since_previous} days since the previous run), but this run scored only {n_scored} observation(s) "
+                    f"(below the {MIN_SLICE_N} sample floor). The change is recorded for investigation, not escalated to a demotion."
+                ),
+            )
 
     return {
         "alerts": alerts,
@@ -3024,6 +3054,9 @@ def perform_probe_run(
 ) -> dict[str, Any]:
     """Score a frozen probe cohort and build its longitudinal record.
 
+    The baseline and preceding run come from strictly earlier observations
+    of the same detector on the same frozen corpus.
+
     A live run can update the registry and save a manifest. Those writes
     share a transaction that restores the previous registry when the run
     cannot be saved. A supported clean full run can clear demotions from
@@ -3175,10 +3208,17 @@ def perform_probe_run(
         else default_probe_runs_dir(corpus_version=corpus_version)
     )
     history = load_run_history(directory) if directory.is_dir() else []
-    detector_history = [r for r in history if r.get("detector_id") == detector_id]
+    detector_history = [
+        run
+        for run in history
+        if run["detector_id"] == detector_id
+        and run["corpus_version"] == corpus_version
+        and run["corpus_fingerprint"] == corpus_fingerprint
+        and _parse_run_at_utc(run["run_at_utc"]) < run_at_dt
+    ]
     previous = detector_history[-1] if detector_history else None
     baseline = resolve_baseline(
-        history,
+        detector_history,
         detector_id=detector_id,
         detector_version=detector_version,
         corpus_fingerprint=corpus_fingerprint,

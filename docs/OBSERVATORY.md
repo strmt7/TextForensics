@@ -105,6 +105,11 @@ bound to the measured cohort by its corpus fingerprint.
 Keep histories for different versions in separate directories. A
 changed corpus fingerprint starts a new comparison cohort and
 requires an eligible full or event-driven baseline for comparisons.
+The runner selects baselines and preceding runs from strictly earlier
+observations of the same detector, corpus version, and corpus fingerprint.
+Detector and provider age checks use elapsed UTC time, including fractions
+of a day. Python callers can supply ISO-8601 timestamps with or without
+an explicit UTC offset.
 
 Every recorded outcome must belong to the selected probe IDs. The run
 keeps missing, failed, and abstained IDs in its completeness record.

@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Probe history comparisons use strictly earlier runs from the same frozen
+  corpus. Backdated runs load the history available at the assessment time.
+  Detector and provider age checks use the full elapsed UTC interval.
 - Probe alerts use the calculated Wilson intervals, borderline verdict flip
   rates, and paired calibration changes before display rounding. The Python
   alert evaluator validates the human false-positive ceiling.

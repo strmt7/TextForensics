@@ -1097,7 +1097,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.probe_runs": (
             91,
-            "3992e06df7f98ff07021742a3a2609ad4ca16af48d83f49706759c07d5a1346a",
+            "419dd11000f87ccdcb24d8b8aae10c44f7086a11e9793c256f3fd28d767609cc",
         ),
         "textforensics.report": (
             18,
@@ -1738,6 +1738,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 36,
                 37,
                 38,
+                40,
                 51,
                 52,
                 54,
@@ -1755,8 +1756,8 @@ class EquivalentBaselineTests(unittest.TestCase):
                 92,
                 94,
                 95,
-                96,
-                97,
+                100,
+                101,
                 103,
                 105,
                 130,
@@ -1820,7 +1821,9 @@ class EquivalentBaselineTests(unittest.TestCase):
             "Sharing score scale validation moved them to 92/93. "
             "Sharing the alert rule moved them to 94/95, and using integer "
             "KS ranks moved the probe-metric sites from 192/193 to 190/191. "
-            "Keeping the measured confidence bounds moved the abstention sites to 96/97.)",
+            "Keeping the measured confidence bounds moved the abstention sites to 96/97. "
+            "Sharing the elapsed time calculation moved them to 100/101 and the "
+            "timestamp parsing diagnostic to 40.)",
         )
         self.assertEqual(
             {e["function"] for e in unobservable},

@@ -1139,6 +1139,39 @@ def test_tier1_version_change_with_no_run_within_7_days():
     )
 
 
+@pytest.mark.parametrize("identity_change", ["detector", "provider"])
+def test_revision_change_compares_exact_elapsed_utc_time(identity_change):
+    metrics = {"overall": {"n": 50}, "slices": {}}
+    change = (
+        {"previous_detector_version": "old"}
+        if identity_change == "detector"
+        else {"previous_provider_metadata": {"model": "old"}, "provider_metadata": {"model": "new"}}
+    )
+    options = dict(
+        metrics=metrics, detector_version="new", previous_run_at="2026-12-01T00:00:00", **change
+    )
+    at_boundary = evaluate_tiers(**options, run_at="2026-12-08T05:00:00+05:00")
+    outside = evaluate_tiers(**options, run_at="2026-12-08T05:00:01+05:00")
+    assert not at_boundary["demote"]
+    assert outside["demote"]
+    [alert] = outside["alerts"]
+    assert alert["statistic"]["days_since_previous_run"] == pytest.approx(7 + 1 / 86400)
+
+
+@pytest.mark.parametrize(
+    "previous_time", ["invalid", "9999-12-31T23:59:59-01:00", "2026-12-09T00:00:00Z"]
+)
+def test_revision_change_rejects_an_invalid_or_future_previous_clock(previous_time):
+    with pytest.raises(ProbeRunError, match="previous_run_at"):
+        evaluate_tiers(
+            metrics={"overall": {"n": 50}},
+            detector_version="new",
+            previous_detector_version="old",
+            run_at="2026-12-08T00:00:00Z",
+            previous_run_at=previous_time,
+        )
+
+
 def test_version_change_with_recent_run_does_not_demote():
     result = evaluate_tiers(
         metrics=_tier_metrics(),

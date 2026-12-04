@@ -330,6 +330,92 @@ def test_scoreless_abstention_round_trips_into_the_next_run(tmp_path):
     assert load_run_history(tmp_path) == [first, second]
 
 
+def test_backdated_probe_uses_only_strictly_earlier_history(tmp_path):
+    manifest, texts, holdback = _build_corpus()
+    start = datetime(2026, 12, 4, tzinfo=UTC)
+    early = _run(
+        manifest,
+        texts,
+        holdback,
+        StubDetector(),
+        tmp_path,
+        run_at=start.replace(day=2),
+    )
+    _run(manifest, texts, holdback, StubDetector(shift=0.01), tmp_path, run_at=start)
+    _run(manifest, texts, holdback, StubDetector(shift=0.01), tmp_path, run_at=start.replace(day=5))
+    replay = _run(
+        manifest,
+        texts,
+        holdback,
+        StubDetector(),
+        tmp_path,
+        dry_run=True,
+        run_at=start.astimezone(timezone(timedelta(hours=5))),
+    )
+    assert replay["previous_run_id"] == early["run_id"]
+    assert replay["baseline_run_id"] == early["run_id"]
+    assert replay["metrics"]["overall"]["flips"]["flips"] == 0
+    assert len(load_run_history(tmp_path)) == 3
+
+
+def test_backdated_first_run_does_not_select_a_future_baseline(tmp_path):
+    manifest, texts, holdback = _build_corpus()
+    future = _run(
+        manifest,
+        texts,
+        holdback,
+        StubDetector(),
+        tmp_path,
+        run_at=datetime(2026, 12, 5, tzinfo=UTC),
+    )
+    earlier = _run(
+        manifest,
+        texts,
+        holdback,
+        StubDetector(),
+        tmp_path,
+        dry_run=True,
+        run_at=datetime(2026, 12, 4, tzinfo=UTC),
+    )
+    assert earlier["previous_run_id"] is None
+    assert earlier["is_baseline"]
+    assert earlier["baseline_run_id"] == earlier["run_id"]
+    assert load_run_history(tmp_path) == [future]
+
+
+def test_probe_history_does_not_compare_reused_ids_from_a_different_corpus(tmp_path):
+    manifest, texts, holdback = _build_corpus()
+    previous_manifest, previous_texts, previous_holdback = _build_corpus()
+    item = previous_manifest["items"][0]
+    sample_id = item["item_id"]
+    previous_texts[sample_id] = previous_texts[sample_id].replace("HUMAN", "MACHINE")
+    item["content_sha256"] = hashlib.sha256(previous_texts[sample_id].encode()).hexdigest()
+    item["char_count"] = len(previous_texts[sample_id])
+    previous_manifest["items_sha256"] = hashlib.sha256(
+        json.dumps(previous_manifest["items"], sort_keys=True).encode()
+    ).hexdigest()
+    _run(
+        previous_manifest,
+        previous_texts,
+        previous_holdback,
+        StubDetector(),
+        tmp_path,
+        run_at=datetime(2026, 12, 3, tzinfo=UTC),
+    )
+    current = _run(
+        manifest,
+        texts,
+        holdback,
+        StubDetector(),
+        tmp_path,
+        run_at=datetime(2026, 12, 4, tzinfo=UTC),
+    )
+    assert current["previous_run_id"] is None
+    assert current["is_baseline"]
+    assert current["metrics"]["overall"]["flips"] is None
+    assert len(load_run_history(tmp_path)) == 2
+
+
 def test_two_clean_runs_give_two_consecutive_clean_full_runs(tmp_path, primitives):
     manifest, texts, holdback = _build_corpus()
     _run(manifest, texts, holdback, StubDetector(), tmp_path, primitives=primitives)
