@@ -44,6 +44,79 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Python schema validation contracts
+
+The schema module now uses consistent input, result, and expected
+exception descriptions across 22 public functions. The Python guide
+shows how to inspect a cached schema in a core install and how to check
+a serialized bundle with the optional validator. It describes schema
+validation, Trust Map completeness, and replay from source inputs. The executable syntax tree and the 24
+packaged schema files match the preceding revision. All 26 affected
+mutation records revalidated at their live sites.
+[Python schema guide](PYTHON_API.md#inspect-and-validate-installed-artifact-schemas) · [Contract revision](https://github.com/strmt7/TextForensics/commit/cd9ccd4e658114cde3ed7c373e20b15c00ad864a)
+
+The focused run passed 249 tests and 8,204 subtests. The strict Sphinx
+build passed and over 500 local Markdown links and anchors resolved. Both
+examples ran from clean wheels on CPython 3.11–3.15 and a source install
+on 3.15. The core example ran before installation of the optional
+validator. The wheel and source archive were byte-identical across two
+builds at each tested epoch, 1704067200 and zero. All 33 claims passed.
+The tracked source census compiled 414 Python files and 288,604 lines.
+The root architecture overview now directs readers to the current
+TFDP/2, forensic report, and Trust Map contracts. The detailed
+architecture table identifies the packaged v2 calibration schemas
+and the replay entry points for their archived v1 artifacts.
+[Architecture overview](https://github.com/strmt7/TextForensics/blob/main/ARCHITECTURE.md) · [Schema versions](ARCHITECTURE.md#6-schema-versions)
+
+[Python cache behavior](https://docs.python.org/3/library/functools.html#functools.lru_cache) · [JSON Schema format annotations](https://json-schema.org/draft/2020-12/json-schema-validation.html#section-7.2.1)
+
+The exact contract revision passed 8,033 tests and 8,744 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,038 tests across 255 files,
+with 5 expected skips.
+
+On the preceding hosted revision, Container, Reproducibility, and
+Semver completed successfully. The hosted core jobs stopped at
+pre-commit, skipped the tests, and reported a coverage upload failure.
+Local runs supply the CPU test evidence for this checkpoint.
+The earlier diff mutation job ran 200 policy-module trials. It killed
+183, matched 12 survivors to the equivalence baseline, and reported
+five unexplained survivors. A focused reproduction traced one
+survivor to an already cached validator exceptions module. The
+updated test clears that cache and catches the exact introduced
+fault. The schema and policy suites passed 231 tests and 59 subtests
+with the correction. Four other policy-module survivors remain open.
+[Hosted core workflow](https://github.com/strmt7/TextForensics/actions/runs/47342058166) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47342058258) · [Test correction](https://github.com/strmt7/TextForensics/commit/4772b534bdd1d38015604a60620bcb75b9381f5b)
+
+#### Qualify Trust Map stability measurements
+
+A synthetic stability row with a verdict stability of 1 and a
+`NaN` native score range currently produces `supported` and fails
+strict JSON serialization. A negative range, a ratio above 1, and
+a `NaN` ratio after a valid row can also produce `supported`. A
+`NaN` drift bound can admit a score range above the normal cutoff.
+The same stability helper is used by v2 assessment and v3 derivation.
+A synthetic report also exposed an infinite range after subtracting
+two finite probe scores at opposite extremes of the native scale.
+[JSON number syntax](https://www.rfc-editor.org/rfc/rfc8259#section-6) · [Python JSON encoding](https://docs.python.org/3/library/json.html#infinite-and-nan-number-values)
+
+1. Add focused regressions for ordering, nonfinite values, and the
+   valid equality boundaries of ratios, ranges, and the drift bound.
+   Assert both the resulting state and serializability with
+   `json.dumps(..., allow_nan=False)`.
+2. Require finite verdict stability in [0, 1] and finite,
+   nonnegative native score ranges. Carry invalid observations
+   through the existing unknown or partial evidence paths. Keep
+   the existing completeness counts and raw measurement scope.
+3. Validate an explicit drift bound as finite and nonnegative.
+   Preserve `None` as the option to omit a bound.
+4. Check range arithmetic in report generation. Preserve the finite
+   per-probe scores and represent an unrepresentable range as unknown.
+5. Exercise both Trust Map versions, report and case replay, and
+   the persisted JSON form with synthetic CPU inputs. Describe
+   acceptance and failure semantics at the public entry points.
+   Re-anchor affected mutation records and compare legacy valid
+   report fixtures.
+
 ### Optional schema validator diagnostics
 
 Schema listing and export load the packaged definitions independently of
@@ -79,17 +152,8 @@ The hosted Container workflow passed at the preceding checkpoint with
 the automated threshold smoke check.
 [Container workflow](https://github.com/strmt7/TextForensics/actions/runs/47338754335)
 
-#### Standardize the Python schema validation contracts
-
-1. Audit the exported schema readers and validators for consistent
-   argument, result, and exception descriptions. Include the sealed bundle
-   manifest, Trust Map helpers, and bundle and Trust Map version checks.
-2. Describe the data each function accepts, the error list it returns,
-   and any optional dependency it needs. Keep documented structure checks
-   and replay or consistency checks aligned with their actual entry points.
-3. Check each docstring against the Python signature. Build the published
-   API reference and run the documented examples from the candidate
-   installation.
+The [Python schema contract review](#python-schema-validation-contracts)
+records the follow-up documentation and installed examples.
 
 ### Automated threshold workflow check for candidate images
 

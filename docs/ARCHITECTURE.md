@@ -120,6 +120,7 @@ controls.
 | Input | Prepare the text representation, extract features and record known operating conditions. | `analysis_input`, `features`, `conditions` |
 | Observation | Run versioned adapters, validate observations and collect categorical family votes and benign-variant measurements. | `detectors`, `engine`, `consensus`, `report` |
 | Evaluation | Bind a dataset or split to reproducible measurements and match eligible records to the current input. | `datasets`, `benchmark`, `calibration`, `evidence`, `validation`, `trust` |
+| Artifact validation | Read the installed schema catalog, validate payload versions and structure, and check supported artifact invariants. | `schema`, `result_codec`, artifact-specific modules |
 | Review | Join observations, applicability and limitations in a forensic bundle. On request, analyze score sensitivity or inspect boundaries. | `report`, `explain`, `semantic`, `mixed_origin`, `sentence_boundaries` |
 | Longitudinal monitoring | Compare paired snapshots and track versioned probe runs. | `observatory`, `probe_runs`, `probe_metrics` |
 | Runtime diagnostics | Sample host readiness and application measurements for local monitoring. | `diagnostics` |
@@ -639,12 +640,14 @@ identifies the case verification and archive entry points.
 | `textforensics.drift-snapshot/v1` | (inline) | Single drift observation |
 | `textforensics.drift-snapshot-store/v1` | (inline) | Multiple drift snapshots |
 | `textforensics.drift-report/v1` | (inline) | Drift comparison report |
-| `textforensics.threshold-selection/v1` | (inline) | Calibration threshold artifact |
-| `textforensics.evaluation-result/v1` and `/v2` | (inline) | Threshold evaluation with optional explicit rates and operating point |
+| `textforensics.threshold-selection/v2` | `schemas/threshold-selection.schema.json` | Fit-cohort cutoff and positive counts |
+| `textforensics.evaluation-result/v2` | `schemas/evaluation-result.schema.json` | Held-out or diagnostic rates with explicit denominators and operating point |
 | `textforensics.benchmark-result/v1` and `/v2` | (inline) | Benchmark metrics with optional explicit rates |
 | `textforensics.capability-ledger/v1` | (inline) | Capability claims registry |
 | `textforensics-ledger/v1` | (inline) | Provenance ledger record |
 
 Versioned payloads declare their schema identifier. Changes to field meaning
 require a schema version review. Use `textforensics schema list` for the
-installed schema inventory.
+installed schema inventory. The v1 threshold selection and evaluation
+formats remain available through their artifact readers and replay commands.
+[Python schema contracts](PYTHON_API.md#inspect-and-validate-installed-artifact-schemas) · [Threshold replay](OPERATIONS.md#32-calibration-replay)
