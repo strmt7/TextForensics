@@ -237,6 +237,12 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Ollama model inventory refreshes replace stale entries and retain empty
+  inventories for the cache interval. Model pulls yield progress as it
+  arrives. A successful pull or deletion refreshes the next inventory,
+  including deletion responses with no body.
+- Ollama request serialization keeps caller options and context independent
+  of the outgoing payload, including an explicit generation temperature.
 - A detector or provider rollback starts a fresh probe baseline, including
   when a partial run records the rollback first.
   Observations retain their reported provider version and mixed versions

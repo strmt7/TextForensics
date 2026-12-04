@@ -32,6 +32,7 @@ import logging
 import math
 import time
 from collections.abc import AsyncIterator
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urljoin, urlparse
@@ -363,7 +364,11 @@ class OllamaModel:
 
     @property
     def capabilities(self) -> ModelCapabilities | None:
-        """Extract capabilities from model details or infer from model name."""
+        """Inspect the model capabilities described by its inventory entry.
+
+        Returns:
+            Features inferred from the model name and available details.
+        """
         # Extract family and parameter size from details if available
         family = ""
         param_size = ""
@@ -389,6 +394,11 @@ class OllamaModel:
         )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the model inventory entry.
+
+        Returns:
+            Model metadata and a copy of its optional details.
+        """
         result = {
             "name": self.name,
             "model": self.model,
@@ -397,11 +407,19 @@ class OllamaModel:
             "modified_at": self.modified_at,
         }
         if self.details:
-            result["details"] = self.details
+            result["details"] = deepcopy(self.details)
         return result
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> OllamaModel:
+        """Read a model entry from the installed inventory.
+
+        Args:
+            data: Provider metadata for one installed model.
+
+        Returns:
+            A model entry with defaults for fields the provider omitted.
+        """
         return cls(
             name=data.get("name", ""),
             model=data.get("model", ""),
@@ -430,6 +448,12 @@ class GenerationRequest:
     temperature: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Build a generation request payload.
+
+        Returns:
+            Model, prompt, context, and optional settings for the provider.
+            An explicit temperature takes precedence in the copied options.
+        """
         data = {
             "model": self.model,
             "prompt": self.prompt,
@@ -440,9 +464,9 @@ class GenerationRequest:
         if self.template is not None:
             data["template"] = self.template
         if self.context is not None:
-            data["context"] = self.context
+            data["context"] = list(self.context)
         if self.options is not None:
-            data["options"] = self.options
+            data["options"] = deepcopy(self.options)
         if self.raw:
             data["raw"] = True
         if self.keep_alive is not None:
@@ -477,6 +501,14 @@ class GenerationResponse:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> GenerationResponse:
+        """Read a model response or streamed progress item.
+
+        Args:
+            data: Provider response object from a generation request.
+
+        Returns:
+            The response text, completion state, and available timing fields.
+        """
         return cls(
             model=data.get("model", ""),
             created_at=data.get("created_at", ""),
@@ -493,12 +525,17 @@ class GenerationResponse:
         )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize a generation response.
+
+        Returns:
+            The output text, completion state, optional context, and timing fields.
+        """
         return {
             "model": self.model,
             "created_at": self.created_at,
             "response": self.response,
             "done": self.done,
-            "context": self.context,
+            "context": list(self.context) if self.context is not None else None,
             "total_duration": self.total_duration,
             "load_duration": self.load_duration,
             "prompt_eval_count": self.prompt_eval_count,
@@ -510,7 +547,11 @@ class GenerationResponse:
 
     @property
     def tokens_per_second(self) -> float | None:
-        """Calculate tokens per second if eval data available."""
+        """Measure generation throughput from the reported evaluation fields.
+
+        Returns:
+            Tokens per second, or None without a token count and positive duration.
+        """
         if self.eval_count and self.eval_duration and self.eval_duration > 0:
             return (self.eval_count / self.eval_duration) * 1_000_000_000
         return None
@@ -530,13 +571,18 @@ class EmbeddingRequest:
         # `truncate` is always serialized explicitly (IF-13): omitting
         # it lets the service default (truncate=true) contradict an
         # explicit `truncate=False`, which refuses truncation.
+        """Build an embedding request payload.
+
+        Returns:
+            The provider request with its copied inputs, options, and truncation flag.
+        """
         data: dict[str, Any] = {
             "model": self.model,
-            "input": self.input,
+            "input": list(self.input) if isinstance(self.input, list) else self.input,
             "truncate": self.truncate,
         }
         if self.options:
-            data["options"] = self.options
+            data["options"] = deepcopy(self.options)
         if self.keep_alive:
             data["keep_alive"] = self.keep_alive
         return data
@@ -554,6 +600,14 @@ class EmbeddingResponse:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> EmbeddingResponse:
+        """Read a provider embedding response.
+
+        Args:
+            data: Provider response object containing embedding vectors.
+
+        Returns:
+            The reported vectors and timing fields.
+        """
         return cls(
             model=data.get("model", ""),
             embeddings=data.get("embeddings", []),
@@ -608,7 +662,8 @@ class OllamaClient:
         self.config = config or OllamaConfig()
         self._session: aiohttp.ClientSession | None = None
         self._model_cache: dict[str, OllamaModel] = {}
-        self._cache_timestamp: float = 0
+        self._cache_timestamp: float | None = None
+        self._model_cache_revision = 0
         self._cache_ttl = 300  # 5 minutes
         # Redirect hops followed by the most recent request, as
         # (status, destination host) pairs — bounded, auditable, and
@@ -622,6 +677,9 @@ class OllamaClient:
         Each entry is ``(status, destination host)``. Empty when the
         last request followed no redirect (the default: redirects are
         refused, not followed).
+
+        Returns:
+            An immutable sequence of status and destination host pairs.
         """
         return self._last_redirect_chain
 
@@ -776,61 +834,107 @@ class OllamaClient:
 
         return response
 
+    def _invalidate_model_cache(self) -> None:
+        """Discard inventory freshness, including refreshes already underway."""
+        self._model_cache_revision += 1
+        self._cache_timestamp = None
+
     async def list_models(self, force_refresh: bool = False) -> list[OllamaModel]:
-        """List available models."""
-        now = time.time()
+        """List the installed models in the provider's current inventory.
+
+        Args:
+            force_refresh: Request a new inventory even when the cached one
+                is still fresh.
+
+        Returns:
+            The model entries in the reported order. An empty inventory is
+            cached for the same interval as a populated one.
+        """
         if (
             not force_refresh
-            and self._model_cache
-            and (now - self._cache_timestamp) < self._cache_ttl
+            and self._cache_timestamp is not None
+            and time.monotonic() - self._cache_timestamp < self._cache_ttl
         ):
             return list(self._model_cache.values())
 
+        self._model_cache_revision += 1
+        revision = self._model_cache_revision
         response = await self._request("GET", "api/tags")
         data = await response.json()
-
-        models = []
-        for model_data in data.get("models", []):
-            model = OllamaModel.from_dict(model_data)
-            self._model_cache[model.name] = model
-            models.append(model)
-
-        self._cache_timestamp = time.time()
+        models = [OllamaModel.from_dict(item) for item in data.get("models", [])]
+        if revision == self._model_cache_revision:
+            self._model_cache = {model.name: model for model in models}
+            self._cache_timestamp = time.monotonic()
         return models
 
     async def get_model(self, name: str) -> OllamaModel | None:
-        """Get a specific model by name."""
-        models = await self.list_models()
-        for model in models:
+        """Find one model in the installed inventory.
+
+        Args:
+            name: Model name or full model identifier.
+
+        Returns:
+            The matching model or None when absent from the inventory.
+        """
+        for model in await self.list_models():
             if model.name == name or model.model == name:
                 return model
         return None
 
     async def pull_model(self, name: str, stream: bool = True) -> AsyncIterator[dict]:
-        """Pull a model from Ollama registry."""
-        response = await self._request("POST", "api/pull", {"name": name, "stream": stream})
+        """Pull a model and yield the provider's progress responses.
 
+        Args:
+            name: Model name or tag to pull.
+            stream: Yield each progress object as it arrives. When false,
+                yield the final response after the pull completes.
+
+        Yields:
+            Provider progress objects or the single final response. A success
+            response invalidates the cached inventory.
+        """
+        response = await self._request(
+            "POST", "api/pull", {"model": name, "stream": stream}, stream=stream
+        )
         if stream:
-            async for line in _iter_capped_lines(
-                response, max_bytes=self.config.max_response_bytes
-            ):
-                if line:
-                    yield json.loads(line)
+            try:
+                async for data in _iter_stream_json(
+                    response, max_bytes=self.config.max_response_bytes
+                ):
+                    if data.get("status") == "success":
+                        self._invalidate_model_cache()
+                    yield data
+            finally:
+                _close_response(response)
         else:
             data = await response.json()
+            if data.get("status") == "success":
+                self._invalidate_model_cache()
             yield data
 
     async def delete_model(self, name: str) -> bool:
-        """Delete a model."""
-        response = await self._request("DELETE", "api/delete", {"name": name})
-        await response.json()
-        if name in self._model_cache:
-            del self._model_cache[name]
+        """Remove a model and refresh the inventory on the next lookup.
+
+        Args:
+            name: Model name or tag to remove.
+
+        Returns:
+            True after the provider accepts the deletion.
+        """
+        await self._request("DELETE", "api/delete", {"model": name})
+        self._invalidate_model_cache()
         return True
 
     async def show_model_info(self, name: str) -> dict[str, Any]:
-        """Get detailed model information."""
-        response = await self._request("POST", "api/show", {"name": name})
+        """Retrieve the provider details for a model.
+
+        Args:
+            name: Model name or tag to inspect.
+
+        Returns:
+            The model details object returned by the provider.
+        """
+        response = await self._request("POST", "api/show", {"model": name})
         return await response.json()
 
     async def generate(
@@ -847,6 +951,14 @@ class OllamaClient:
         single-JSON parse would fail on NDJSON), and a ``stream=True``
         call must not leave the body at the request default
         ``stream:false``.
+
+        Args:
+            request: Model, prompt, and generation settings.
+            stream: Whether to request an incremental response from the provider.
+
+        Returns:
+            A complete generation response, or an async iterator over
+            progress responses when streaming.
         """
         data = request.to_dict()
         data["stream"] = stream
@@ -893,7 +1005,17 @@ class OllamaClient:
         stream: bool = False,
         options: dict | None = None,
     ) -> dict | AsyncIterator[dict]:
-        """Chat completion (for models that support chat)."""
+        """Request a completion from a chat model.
+
+        Args:
+            model: Installed chat model name or tag.
+            messages: Conversation turns in chronological order.
+            stream: Whether to request and iterate incremental progress.
+            options: Optional generation settings for the provider.
+
+        Returns:
+            A complete chat response object or an async iterator of streamed objects.
+        """
         data = {
             "model": model,
             "messages": messages,
@@ -935,6 +1057,12 @@ class OllamaClient:
         returns a single ``embedding`` and is deliberately not used —
         no legacy adapter is shipped. The response is validated
         (count, dimensions, finite values) before it is accepted.
+
+        Args:
+            request: Model, input text or list of inputs, and embedding settings.
+
+        Returns:
+            Validated vectors in the same order as the request inputs.
         """
         inputs = request.input
         if isinstance(inputs, list):
@@ -960,7 +1088,11 @@ class OllamaClient:
         )
 
     async def check_health(self) -> bool:
-        """Check if Ollama server is reachable."""
+        """Check whether the Ollama service responds successfully.
+
+        Returns:
+            True for a successful health response and False after a failed check.
+        """
         try:
             response = await self._request("GET", "")
             return response.status == 200
@@ -968,7 +1100,11 @@ class OllamaClient:
             return False
 
     async def get_version(self) -> str:
-        """Get Ollama server version."""
+        """Retrieve the installed Ollama service version.
+
+        Returns:
+            The reported version, or ``unknown`` when the field is omitted.
+        """
         response = await self._request("GET", "api/version")
         data = await response.json()
         return data.get("version", "unknown")
@@ -998,7 +1134,11 @@ class OllamaDetectorMixin:
 
     @property
     def ollama_client(self) -> OllamaClient:
-        """Lazy initialization of Ollama client."""
+        """Get the mixin’s lazily initialized client.
+
+        Returns:
+            The client configured for this detector instance.
+        """
         if self._ollama_client is None:
             self._ollama_client = OllamaClient(self._ollama_config)
         return self._ollama_client

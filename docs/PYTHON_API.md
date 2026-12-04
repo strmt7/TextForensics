@@ -441,6 +441,26 @@ Use `build_forensic_bundle` when you also need the applicable validation
 evidence, Trust Map, and report provenance.
 [Adapter result metadata](PROVIDERS.md#adapter-result-metadata)
 
+## Inspect a local Ollama inventory
+
+With `textforensics[ollama]` installed and an Ollama service available,
+use `OllamaClient` as an async context manager. `list_models()` returns
+installed models in the order reported by the service. It caches the
+inventory for five minutes, including an empty result. Pass
+`force_refresh=True` to check immediately. A successful model pull or
+deletion invalidates the inventory for the next lookup.
+
+`pull_model(name)` is an async iterator over progress objects. Close the
+iterator if you stop reading before completion. Pass `stream=False` to
+receive a single final response. `delete_model(name)` returns `True`
+after the service accepts the deletion, including an empty success
+response.
+
+Generation and embedding requests serialize copies of their mutable
+options and inputs. A generation request's explicit temperature takes
+precedence in its outgoing options.
+[Ollama list models](https://docs.ollama.com/api/tags) · [Ollama pull](https://docs.ollama.com/api/pull) · [Ollama delete](https://docs.ollama.com/api/delete)
+
 ## Cache local detector observations
 
 Cache entries use the input text, detector ID, and exact version as their

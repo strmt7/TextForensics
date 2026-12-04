@@ -7,6 +7,7 @@ error hierarchy, and the detector mixin contract.
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -243,6 +244,20 @@ class TestGenerationRequest:
         assert d["options"]["top_p"] == 0.9
         assert d["options"]["temperature"] == 0.2
 
+    def test_serialization_does_not_change_reusable_request_options(self):
+        options = {"temperature": 0.9, "stop": ["original"]}
+        context = [1, 2]
+        request = GenerationRequest(
+            model="test", prompt="sample", options=options, context=context, temperature=0.2
+        )
+        payload = request.to_dict()
+        assert payload["options"]["temperature"] == 0.2
+        assert options == {"temperature": 0.9, "stop": ["original"]}
+        payload["options"]["stop"].append("new")
+        payload["context"].append(3)
+        assert request.to_dict()["options"]["stop"] == ["original"]
+        assert request.to_dict()["context"] == [1, 2]
+
 
 class TestGenerationResponse:
     def test_roundtrip(self):
@@ -321,6 +336,24 @@ class TestEmbeddingResponse:
         assert resp.embeddings[0] == [0.1, 0.2]
 
 
+def test_ollama_serializers_return_independent_mutable_fields():
+    details = {"families": ["original"]}
+    model = OllamaModel.from_dict({"name": "sample", "details": details})
+    model.to_dict()["details"]["families"].append("new")
+    assert details == {"families": ["original"]}
+
+    completion = GenerationResponse.from_dict({"context": [1, 2]})
+    completion.to_dict()["context"].append(3)
+    assert completion.context == [1, 2]
+
+    request = EmbeddingRequest(model="sample", input=["first"], options={"stop": ["original"]})
+    payload = request.to_dict()
+    payload["input"].append("second")
+    payload["options"]["stop"].append("new")
+    assert request.input == ["first"]
+    assert request.options == {"stop": ["original"]}
+
+
 class TestOllamaErrors:
     def test_error_hierarchy(self):
         assert issubclass(OllamaConnectionError, OllamaError)
@@ -345,6 +378,155 @@ class TestOllamaClient:
         model = OllamaModel(name="x", model="x", size=1, digest="d", modified_at="t")
         client._model_cache[model.name] = model
         assert "x" in client._model_cache
+
+    @pytest.mark.asyncio
+    async def test_model_refresh_replaces_the_cache_and_caches_an_empty_inventory(
+        self, monkeypatch
+    ):
+        client = OllamaClient()
+        inventories = iter(([{"name": "first"}], [{"name": "second"}], []))
+        requests = []
+
+        class Response:
+            async def json(self):
+                return {"models": next(inventories)}
+
+        async def request(method, endpoint):
+            requests.append((method, endpoint))
+            return Response()
+
+        monkeypatch.setattr(client, "_request", request)
+        assert [model.name for model in await client.list_models()] == ["first"]
+        assert [model.name for model in await client.list_models(force_refresh=True)] == ["second"]
+        assert [model.name for model in await client.list_models()] == ["second"]
+        assert await client.list_models(force_refresh=True) == []
+        assert await client.list_models() == []
+        assert await client.get_model("first") is None
+        assert requests == [("GET", "api/tags")] * 3
+
+    @pytest.mark.asyncio
+    async def test_model_inventory_uses_elapsed_time_for_expiry(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from textforensics import ollama
+
+        client = OllamaClient()
+        ticks = [1_000.0]
+        wall_clock = [100_000.0]
+        monkeypatch.setattr(
+            ollama, "time", SimpleNamespace(monotonic=lambda: ticks[0], time=lambda: wall_clock[0])
+        )
+        calls = []
+
+        class Response:
+            async def json(self):
+                return {"models": [{"name": str(len(calls))}]}
+
+        async def request(method, endpoint):
+            calls.append(endpoint)
+            return Response()
+
+        monkeypatch.setattr(client, "_request", request)
+        assert [model.name for model in await client.list_models()] == ["1"]
+        wall_clock[0] += 9_000
+        assert [model.name for model in await client.list_models()] == ["1"]
+        wall_clock[0] -= 18_000
+        ticks[0] += client._cache_ttl
+        assert [model.name for model in await client.list_models()] == ["2"]
+        assert calls == ["api/tags", "api/tags"]
+
+    @pytest.mark.asyncio
+    async def test_pull_streams_progress_and_closes_on_early_exit(self, monkeypatch):
+        client = OllamaClient()
+        requests = []
+
+        class Response:
+            def __init__(self):
+                self.read_count = 0
+                self.closed = False
+                self.content = self.events()
+
+            async def events(self):
+                for event in (b'{"status":"pulling manifest"}\n', b"\n", b'{"status":"success"}\n'):
+                    self.read_count += 1
+                    yield event
+
+            def close(self):
+                self.closed = True
+
+        async def request(method, endpoint, data, stream=False):
+            response = Response()
+            requests.append((method, endpoint, data, stream, response))
+            if not stream:
+                _ = [line async for line in response.content]
+            return response
+
+        monkeypatch.setattr(client, "_request", request)
+        client._cache_timestamp = 123
+        progress = client.pull_model("sample")
+        try:
+            assert await anext(progress) == {"status": "pulling manifest"}
+            method, endpoint, data, streamed, response = requests[-1]
+            assert (method, endpoint, data, streamed) == (
+                "POST",
+                "api/pull",
+                {"model": "sample", "stream": True},
+                True,
+            )
+            assert response.read_count == 1 and not response.closed
+        finally:
+            await progress.aclose()
+        assert response.closed and client._cache_timestamp == 123
+        assert [event async for event in client.pull_model("sample")] == [
+            {"status": "pulling manifest"},
+            {"status": "success"},
+        ]
+        assert client._cache_timestamp is None
+
+    @pytest.mark.asyncio
+    async def test_delete_handles_no_content_and_revokes_an_inflight_inventory(self, monkeypatch):
+        client = OllamaClient()
+        requested = asyncio.Event()
+        finish = asyncio.Event()
+        requests = []
+
+        class Inventory:
+            def __init__(self, names):
+                self.names = names
+
+            async def json(self):
+                return {"models": [{"name": name} for name in self.names]}
+
+        class Deleted:
+            status = 204
+
+            async def json(self):
+                pytest.fail("A no-content deletion has no JSON response.")
+
+        async def request(method, endpoint, data=None):
+            requests.append((method, endpoint, data))
+            if endpoint == "api/delete":
+                return Deleted()
+            if not requested.is_set():
+                requested.set()
+                await finish.wait()
+                return Inventory(["sample"])
+            return Inventory([])
+
+        monkeypatch.setattr(client, "_request", request)
+        inflight = asyncio.create_task(client.list_models(force_refresh=True))
+        await requested.wait()
+        try:
+            assert await client.delete_model("sample")
+        finally:
+            finish.set()
+        assert [model.name for model in await inflight] == ["sample"]
+        assert await client.list_models() == []
+        assert requests == [
+            ("GET", "api/tags", None),
+            ("DELETE", "api/delete", {"model": "sample"}),
+            ("GET", "api/tags", None),
+        ]
 
 
 class TestOllamaDetectorMixin:
