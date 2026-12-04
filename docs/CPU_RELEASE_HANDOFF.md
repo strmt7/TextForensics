@@ -44,6 +44,34 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Snapshot false-positive alert cutoff
+
+Implementation `7c05c73` uses the change in false-positive counts over
+the shared matched human sample count. On 20 probes, an increase from
+two to three false positives meets the default five-percentage-point
+cutoff. The earlier subtraction of separately rounded rates missed that
+alert. The regression also checks a cutoff one float above five
+percentage points, which the same count increase falls below.
+[Snapshot comparison rule](OBSERVATORY.md#interpret-human-false-positive-rates) · [Implementation](https://github.com/strmt7/TextForensics/commit/7c05c739635e22d2b56367cba50d11d9bd813b4a)
+
+The wheel passed installed checks on Python 3.11–3.15, and the source
+archive passed on 3.15. Each install matched 171 synthetic cutoff
+decisions against an independent count-ratio calculation. The normal
+`drift compare` CLI reproduced the corrected alert from snapshots
+written by the preceding wheel and left their bytes intact. Both
+distributions reproduced at epochs 1704067200 and zero. All 27 packaged
+schemas matched the preceding wheel, and all 6,977 mutation proof
+records were retained.
+
+The exact hash-pinned Core run on CPython 3.12.14 passed 8,242 tests and
+8,870 subtests with seven expected skips. Combined coverage reached
+87.89% against the 75% gate. The golden case matched its fixture.
+
+On published checkpoint `8fb4c57`, the 14 other CI jobs, container,
+reproducibility, and mutation workflows passed. The five hosted Core
+jobs stopped at pre-commit and skipped coverage upload.
+[Hosted CI](https://github.com/strmt7/TextForensics/actions/runs/47431464961)
+
 ### Exact drift ROC cutoffs
 
 Implementation `16df876` preserves the native cutoff for the edited-AI
