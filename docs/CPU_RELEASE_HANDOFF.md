@@ -109,6 +109,27 @@ scoring and reuse the split proof for the measurement. Equivalent manual
 and planned commands produce the same paired benchmark artifact.
 [Planned measurement](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 prepared, measured, assessed, and replayed the same two-slice family.
+Measurements made with manual settings matched planned measurements byte
+for byte. A changed evaluation file left the archived measurement intact.
+All 22 packaged schema files matched the preceding wheel. The wheel and
+source archive reproduced at the default epoch and at epoch zero. All 33
+claims passed. Seven individually introduced faults in a disposable package
+copy each failed a corresponding regression test. The source census
+compiled 413 Python files and 285,496 lines. The argument documentation
+test checked 571 structured sections.
+[Planned measurement implementation](https://github.com/strmt7/TextForensics/commit/4b66bd22f08e3b70c47acab8380c08f0ca4d7552)
+
+The exact measurement implementation passed 7,914 CPU tests and 8,721
+subtests across 24 batches, with five expected Windows or optional-tool
+skips. It collected 7,919 items from 255 test files.
+
+The preceding preparation checkpoint passed hosted container,
+reproducibility, and semver checks. Hosted Core passed Ruff lint and
+formatting and stopped at the deferred secret-scanning check.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47293518922) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47293518878) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47293518914)
+
 `verify-native-study-family` and `verify_native_study_family` compare
 every supplied slice with a frozen registration. They check the raw
 plan digest, registered family policy, and assessment replay. The report
