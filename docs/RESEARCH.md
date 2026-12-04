@@ -50,6 +50,13 @@ unreproduced results alongside reproduced ones. Reviewers establish when
 the family was registered from the separately retained dated record.
 [TOP Results Transparency](https://www.cos.io/initiatives/top-guidelines) · [OSF registered files](https://help.osf.io/article/387-files) · [Family replay](CALIBRATION.md#verifying-a-registered-study-family)
 
+The Provenance Run Crate 0.6 profile tracks workflow plans and step
+executions as distinct records. TextForensics follows that distinction
+in its native study workflow. The plan check records whether the archived
+plans agree with the registration. Family replay records the outcome of
+reproducing the assessments.
+[Provenance Run Crate 0.6](https://www.researchobject.org/workflow-run-crate/profiles/provenance_run_crate/index.html)
+
 MLCommons' Croissant 1.1 uses W3C PROV-O to describe derivation at
 dataset, file and individual record level. The distinction matters for
 holdouts. A file digest identifies the bytes, while a common document ID

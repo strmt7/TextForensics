@@ -18,6 +18,7 @@ from .native_assessment import verify_native_operating_point
 from .probe_metrics import strict_json_loads
 
 NATIVE_STUDY_FAMILY_SCHEMA = "textforensics.native-study-family/v1"
+NATIVE_STUDY_PLAN_CHECK_SCHEMA = "textforensics.native-study-family-plan-check/v1"
 NATIVE_STUDY_VERIFICATION_SCHEMA = "textforensics.native-study-family-verification/v1"
 
 
@@ -260,6 +261,93 @@ def _replay_slice(
         record.update(status="verified", outcome=assessment["outcome"])
 
 
+def _inspect_registered_plans(
+    registration: str | Path, study_plans: Iterable[tuple[str, str | Path]]
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    """Check every registered plan and identify which slices can be replayed.
+
+    Args:
+        registration: Frozen native study family registration JSON path.
+        study_plans: Pairs of slice ID and original v1 study plan path.
+
+    Returns:
+        Registration metadata with per-slice records, and a mapping of
+        slice IDs to plans whose identities, settings, and files agreed.
+
+    Raises:
+        ValueError: The registration cannot specify a valid family.
+        OSError: The registration file could not be read.
+    """
+    data = Path(registration).read_bytes()
+    family = strict_json_loads(data)
+    registered = _registered_slices(family)
+    family_slices = len(registered)
+    alpha = family["alpha"]
+    supplied: dict[str, list[str | Path]] = defaultdict(list)
+    for slice_id, path in study_plans:
+        supplied[slice_id].append(path)
+
+    results: dict[str, dict[str, Any]] = {}
+    ready: dict[str, dict[str, Any]] = {}
+    plans_by_settings: dict[tuple[tuple[str, Any], ...], list[str]] = defaultdict(list)
+    for slice_id, digest in sorted(registered.items()):
+        record: dict[str, Any] = {"expected_study_plan_sha256": digest}
+        results[slice_id] = record
+        entries = supplied.get(slice_id, [])
+        if len(entries) != 1:
+            record["status"] = "duplicate_input" if entries else "missing_input"
+            continue
+        plan = _match_study_plan(entries[0], record, alpha=alpha, family_slices=family_slices)
+        if plan is not None:
+            ready[slice_id] = plan
+            plans_by_settings[tuple(sorted(plan.items()))].append(slice_id)
+
+    for matching_slices in plans_by_settings.values():
+        if len(matching_slices) > 1:
+            for slice_id in matching_slices:
+                del ready[slice_id]
+                results[slice_id].update(
+                    status="duplicate_study_plan", matching_slices=matching_slices.copy()
+                )
+
+    return {
+        "registration_sha256": hashlib.sha256(data).hexdigest(),
+        "alpha": alpha,
+        "family_slices": family_slices,
+        "unregistered_slices": sorted(supplied.keys() - registered.keys()),
+        "slices": results,
+    }, ready
+
+
+def check_native_study_family_plans(
+    registration: str | Path, study_plans: Iterable[tuple[str, str | Path]]
+) -> dict[str, Any]:
+    """Reconcile plan files with their family registration before measurement.
+
+    Args:
+        registration: Frozen native study family registration JSON path.
+        study_plans: Pairs of slice ID and original v1 study plan path.
+
+    Returns:
+        Plan check with the exact registration digest and a status for
+        every registered slice. Verification covers the registration and
+        supplied plans. Measurement and replay perform the split checks.
+
+    Raises:
+        ValueError: The registration cannot specify a valid family.
+        OSError: The registration file could not be read.
+    """
+    checked, ready = _inspect_registered_plans(registration, study_plans)
+    results = checked["slices"]
+    for slice_id in ready:
+        results[slice_id]["status"] = "plan_verified"
+    return {
+        "schema": NATIVE_STUDY_PLAN_CHECK_SCHEMA,
+        **checked,
+        "verified": not checked["unregistered_slices"] and len(ready) == len(results),
+    }
+
+
 def verify_native_study_family(
     registration: str | Path, inputs: Iterable[NativeStudySliceInputs]
 ) -> dict[str, Any]:
@@ -282,44 +370,19 @@ def verify_native_study_family(
         ValueError: The registration cannot specify a valid family.
         OSError: The registration file could not be read.
     """
-    data = Path(registration).read_bytes()
-    family = strict_json_loads(data)
-    registered = _registered_slices(family)
-    family_slices = len(registered)
-    alpha = family["alpha"]
-    supplied: dict[str, list[NativeStudySliceInputs]] = defaultdict(list)
-    for entry in inputs:
-        supplied[entry.slice_id].append(entry)
+    supplied: dict[str, NativeStudySliceInputs] = {}
 
-    results: dict[str, dict[str, Any]] = {}
-    plans_by_settings: dict[
-        tuple[tuple[str, Any], ...], list[tuple[NativeStudySliceInputs, dict[str, Any]]]
-    ] = defaultdict(list)
-    for slice_id, digest in sorted(registered.items()):
-        record: dict[str, Any] = {"expected_study_plan_sha256": digest}
-        results[slice_id] = record
-        entries = supplied.get(slice_id, [])
-        if len(entries) != 1:
-            record["status"] = "duplicate_input" if entries else "missing_input"
-            continue
-        plan = _match_study_plan(
-            entries[0].study_plan, record, alpha=alpha, family_slices=family_slices
-        )
-        if plan is not None:
-            plans_by_settings[tuple(sorted(plan.items()))].append((entries[0], plan))
+    def study_plans() -> Iterable[tuple[str, str | Path]]:
+        for entry in inputs:
+            supplied[entry.slice_id] = entry
+            yield entry.slice_id, entry.study_plan
 
-    for aliases in plans_by_settings.values():
-        if len(aliases) > 1:
-            matching_slices = [entry.slice_id for entry, _ in aliases]
-            for slice_id in matching_slices:
-                results[slice_id].update(
-                    status="duplicate_study_plan", matching_slices=matching_slices.copy()
-                )
-        else:
-            ((entry, plan),) = aliases
-            _replay_slice(entry, plan, results[entry.slice_id])
+    checked, ready = _inspect_registered_plans(registration, study_plans())
+    results = checked["slices"]
+    for slice_id, plan in ready.items():
+        _replay_slice(supplied[slice_id], plan, results[slice_id])
 
-    unregistered = sorted(supplied.keys() - registered.keys())
+    unregistered = checked["unregistered_slices"]
     verified = not unregistered and all(row["status"] == "verified" for row in results.values())
     outcomes = {row.get("outcome") for row in results.values()}
     if not verified or "incomplete" in outcomes:
@@ -328,9 +391,9 @@ def verify_native_study_family(
         outcome = "passed" if outcomes == {"passed"} else "criteria_not_met"
     return {
         "schema": NATIVE_STUDY_VERIFICATION_SCHEMA,
-        "registration_sha256": hashlib.sha256(data).hexdigest(),
-        "alpha": alpha,
-        "family_slices": family_slices,
+        "registration_sha256": checked["registration_sha256"],
+        "alpha": checked["alpha"],
+        "family_slices": checked["family_slices"],
         "verified": verified,
         "outcome": outcome,
         "unregistered_slices": unregistered,

@@ -116,6 +116,13 @@ commands retain their existing artifact formats when the registered plan
 matches.
 [Registered measurement and assessment](CALIBRATION.md#verifying-a-registered-study-family)
 
+`check-native-study-family` and `check_native_study_family_plans` check
+the registration and the complete list of supplied plans before opening
+holdout files. The check and the full replay share the plan identity,
+family policy, and duplicate handling. Archive the plan check alongside
+the dated study registration and retain the scientific outcomes from the
+later assessment replay.
+
 Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
 3.15 exercised both commands with the registration. A reformatted plan
 was rejected and both archived outputs were preserved. All 22 packaged
@@ -2158,6 +2165,8 @@ records the current gaps in qualified sample counts and confidence intervals.
    digests in each plan and run `schema validate --type native-study-plan PLAN`.
    Then run `prepare-native-study-family` with one `--plan ID PLAN` per
    slice and preserve the resulting registration in the dated study record.
+   Reconcile the files with that copy using `check-native-study-family FAMILY`
+   and one `--plan ID PLAN` per slice before opening the holdout files.
    [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 4. Run `benchmark-native EVAL --development-dataset DEV --study-plan PLAN --registered-slice FAMILY ID -o RESULT`
    to check the plan's detector and split identities before measuring.

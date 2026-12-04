@@ -533,6 +533,23 @@ for each plan. An invalid or unreadable plan exits with code 3 before
 the output is written. Archive `family.json` and the referenced plans with
 the dated study record.
 
+Run the plan check before accessing the holdout files. Supply the saved
+registration and the plan paths for the whole family.
+
+```bash
+textforensics check-native-study-family family.json \
+  --plan articles articles-plan.json --plan reviews reviews-plan.json \
+  > family-plan-check.json
+```
+
+The report records the registration digest and one status for every
+registered slice. It identifies missing, duplicate, changed, and invalid
+plans, as well as IDs absent from the registration. Exit code 0 means the
+plans match the registration and share the registered family policy.
+Exit code 2 means the check found an issue. An invalid or unreadable
+registration exits with code 3. Measurement and replay perform the split
+and outcome checks.
+
 When measuring or assessing one registered slice, add
 `--registered-slice family.json articles` alongside its `--study-plan`.
 The command checks the slice ID, exact plan digest, family size, and

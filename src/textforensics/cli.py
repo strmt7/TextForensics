@@ -887,6 +887,19 @@ def build_parser() -> argparse.ArgumentParser:
         "-o", "--output", help="Write the registration to this path."
     )
 
+    check_native_family = sub.add_parser(
+        "check-native-study-family",
+        help="Check every registered plan file before measurement.",
+    )
+    check_native_family.add_argument("registration", help="Frozen study family registration JSON.")
+    check_native_family.add_argument(
+        "--plan",
+        action="append",
+        nargs=2,
+        metavar=("ID", "PLAN"),
+        help="A registered slice ID and its plan JSON. Repeat for each supplied slice.",
+    )
+
     verify_native_family = sub.add_parser(
         "verify-native-study-family",
         help="Replay every supplied slice against its registered study plan.",
@@ -2765,6 +2778,13 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
         _check_output_path(args.output, *(path for _, path in args.plan), label="study family")
         _write_json(args.output, prepare_native_study_family(args.plan))
+
+    elif args.command == "check-native-study-family":
+        from .native_study import check_native_study_family_plans
+
+        result = check_native_study_family_plans(args.registration, args.plan or ())
+        _write_json(None, result)
+        return EXIT_OK if result["verified"] else EXIT_INCOMPLETE
 
     elif args.command == "verify-native-study-family":
         from .native_study import NativeStudySliceInputs, verify_native_study_family

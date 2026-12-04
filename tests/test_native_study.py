@@ -14,8 +14,10 @@ from tests.test_native_verdict_benchmark import CategoricalFixture
 from textforensics.native_assessment import assess_native_operating_point_from_plan
 from textforensics.native_study import (
     NATIVE_STUDY_FAMILY_SCHEMA,
+    NATIVE_STUDY_PLAN_CHECK_SCHEMA,
     NATIVE_STUDY_VERIFICATION_SCHEMA,
     NativeStudySliceInputs,
+    check_native_study_family_plans,
     load_registered_native_study_plan,
     prepare_native_study_family,
     verify_native_study_family,
@@ -64,6 +66,99 @@ def _family(*slices):
             for entry in slices
         ],
     }
+
+
+def test_family_plan_check_reads_only_the_registered_plan_files(tmp_path, monkeypatch):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", fpr=0.95)
+    registration = _write(tmp_path / "family.json", _family(second, first))
+    supplied = [(second.slice_id, second.study_plan), (first.slice_id, first.study_plan)]
+    expected_digest = _digest(registration)
+    expected_plans = {entry.slice_id: _digest(entry.study_plan) for entry in (first, second)}
+    for entry in (first, second):
+        for path in (entry.assessment, entry.benchmark, *entry.native_split):
+            path.unlink()
+
+    read_bytes = Path.read_bytes
+    reads = []
+
+    def track_read(path):
+        reads.append(path)
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", track_read)
+    result = check_native_study_family_plans(registration, iter(supplied))
+
+    assert reads == [registration, first.study_plan, second.study_plan]
+    assert result == {
+        "schema": NATIVE_STUDY_PLAN_CHECK_SCHEMA,
+        "registration_sha256": expected_digest,
+        "alpha": 0.05,
+        "family_slices": 2,
+        "verified": True,
+        "unregistered_slices": [],
+        "slices": {
+            slice_id: {
+                "status": "plan_verified",
+                "expected_study_plan_sha256": digest,
+                "study_plan_sha256": digest,
+            }
+            for slice_id, digest in expected_plans.items()
+        },
+    }
+    assert list(result["slices"]) == ["first", "second"]
+
+
+def test_family_plan_check_preserves_missing_extra_duplicate_and_changed_plan_statuses(tmp_path):
+    first = _slice(tmp_path, "first", family_slices=3)
+    second = _slice(tmp_path, "second", family_slices=3, fpr=0.95)
+    third = _slice(tmp_path, "third", family_slices=3, fpr=0.8)
+    registration = _write(tmp_path / "family.json", _family(first, second, third))
+    first.study_plan.write_bytes(first.study_plan.read_bytes() + b"\n")
+    extra = replace(third, slice_id="unregistered", study_plan=tmp_path / "missing.json")
+    supplied = [first, second, second, extra]
+
+    checked = check_native_study_family_plans(
+        registration, [(entry.slice_id, entry.study_plan) for entry in supplied]
+    )
+    replayed = verify_native_study_family(registration, supplied)
+
+    assert checked["verified"] is False
+    assert checked["unregistered_slices"] == ["unregistered"]
+    assert checked["slices"] == replayed["slices"]
+    assert {key: row["status"] for key, row in checked["slices"].items()} == {
+        "first": "study_plan_digest_mismatch",
+        "second": "duplicate_input",
+        "third": "missing_input",
+    }
+
+
+def test_family_plan_check_cli_reports_preflight_status_and_invalid_registration(tmp_path):
+    entry = _slice(tmp_path, "reference", family_slices=1)
+    registration = _write(tmp_path / "family.json", _family(entry))
+    command = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "check-native-study-family",
+        str(registration),
+    ]
+    supplied = [*command, "--plan", entry.slice_id, str(entry.study_plan)]
+
+    verified = subprocess.run(supplied, capture_output=True, check=True)
+    assert json.loads(verified.stdout) == check_native_study_family_plans(
+        registration, [(entry.slice_id, entry.study_plan)]
+    )
+
+    missing = subprocess.run(command, capture_output=True, check=False)
+    assert missing.returncode == 2, missing.stderr.decode()
+    assert json.loads(missing.stdout)["slices"]["reference"]["status"] == "missing_input"
+
+    registration.write_text("null", encoding="utf-8")
+    invalid = subprocess.run(supplied, capture_output=True, check=False)
+    assert invalid.returncode == 3
+    assert invalid.stdout == b""
+    assert b"registration" in invalid.stderr
 
 
 def test_load_registered_plan_checks_original_bytes_and_slice_before_using_plan(
@@ -301,8 +396,13 @@ def test_copied_plan_with_different_json_bytes_cannot_fill_a_second_slice(tmp_pa
     path = _write(tmp_path / "family.json", _family(first, second))
 
     result = verify_native_study_family(path, [first, second])
+    checked = check_native_study_family_plans(
+        path, [(entry.slice_id, entry.study_plan) for entry in (first, second)]
+    )
 
     assert result["verified"] is False
+    assert checked["verified"] is False
+    assert checked["slices"] == result["slices"]
     for row in result["slices"].values():
         assert row["status"] == "duplicate_study_plan"
         assert row["matching_slices"] == ["first", "second"]

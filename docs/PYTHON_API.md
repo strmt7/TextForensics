@@ -221,6 +221,9 @@ study record. Call `load_registered_native_study_plan(registration, slice_id, pl
 from the same module to check the plan file against that registration
 before measurement or assessment. Pass the decoded result to
 `benchmark_native_jsonl` or `assess_native_operating_point_from_plan`.
+Use `check_native_study_family_plans(registration, study_plans)` to check
+the whole family at once. It accepts the same `(slice_id, plan_path)` pairs
+as preparation and reports each registered slice's status.
 For replay, create a `NativeStudySliceInputs` from the same
 module with `slice_id`, `study_plan`, `assessment`, `benchmark`, and the
 original `(development, evaluation)` paths as `native_split`. Pass the
