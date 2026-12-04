@@ -1140,6 +1140,18 @@ def inference_identity_for_prediction(
     ``score_semantics``. The prediction is validated first (against
     ``detector`` when given, as in :func:`execute_detector`): no identity
     is derived from a contract-violating prediction.
+
+    Args:
+        prediction: Protocol response to validate and identify.
+        detector: Optional adapter to check against the response identity.
+        config_hash: Digest of the inference configuration, when available.
+        regime: Input regime to bind, when available.
+
+    Returns:
+        Identity combining the validated response and caller declarations.
+
+    Raises:
+        DetectorContractError: The response violates the detector protocol.
     """
     from .evidence import InferenceIdentity
 
@@ -1206,6 +1218,27 @@ def apply_calibration(
       ``allow_unvalidated=True``). In that case the returned prediction
       carries a ``calibration_diagnostic`` evidence item and no calibrated
       probability.
+
+    Args:
+        prediction: Detector response with a native score.
+        artifact: Calibration artifact applicable to this inference identity.
+        identity: Optional caller-supplied identity. Its configuration and
+            regime take precedence when set. Prediction-owned fields must
+            agree with the validated prediction.
+        detector: Optional adapter to check against the response identity.
+        config_hash: Digest used when the explicit identity omits it.
+        regime: Input regime used when the explicit identity omits it.
+        allow_unvalidated: Permit diagnostic results for an ineligible artifact.
+
+    Returns:
+        A new prediction with the calibrated probability and its provenance,
+        or a diagnostic result when the caller permits one.
+
+    Raises:
+        DetectorContractError: A required score or identity field is missing,
+            or the provided response or identity violates the contract.
+        CalibrationError: The artifact mismatches the binding identity or
+            cannot yield the requested result.
     """
     from .calibration import CalibrationArtifact
     from .evidence import InferenceIdentity

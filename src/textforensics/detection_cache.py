@@ -234,6 +234,9 @@ class CacheEntry:
 
         Fail closed: an unparseable or naive expiry counts as expired
         instead of raising, so a corrupt entry can never crash a read.
+
+        Returns:
+            Whether UTC has reached the expiry time or the expiry is invalid.
         """
         expires_at = _parse_time(self.expires_at)
         if expires_at is None:
@@ -275,7 +278,11 @@ class CacheStats:
 
     @property
     def hit_rate(self) -> float:
-        """Return the fraction of lookups that hit, or zero before any lookup."""
+        """Return the fraction of lookups that hit, or zero before any lookup.
+
+        Returns:
+            Cache hits divided by total lookups, or zero without lookups.
+        """
         total = self.hits + self.misses
         return self.hits / total if total > 0 else 0.0
 
@@ -947,6 +954,9 @@ class DetectionCache:
         False (and records :attr:`last_persistence_error`) on failure
         instead of claiming success; the previous durable file is left
         untouched.
+
+        Returns:
+            Whether a configured destination accepted the cache snapshot.
         """
         return self._save_to_disk()
 
@@ -1005,6 +1015,9 @@ class DetectionCache:
         publishing anything. Returns False (and records
         :attr:`last_persistence_error`) on any malformed input, leaving
         the prior in-memory state untouched.
+
+        Returns:
+            Whether an existing cache file loaded successfully.
         """
         return self._load_from_disk()
 

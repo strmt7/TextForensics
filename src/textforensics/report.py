@@ -105,7 +105,11 @@ class ForensicBundle:
 
     @property
     def verdict_integrity(self) -> dict[str, Any] | None:
-        """Compatibility accessor for the deprecated alpha diagnostic."""
+        """Compatibility accessor for the deprecated alpha diagnostic.
+
+        Returns:
+            The integrity details associated with the verdict, or None when absent.
+        """
         if self.legacy is None:
             return None
         return self.legacy.get("verdict_integrity")

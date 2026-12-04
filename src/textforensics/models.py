@@ -78,7 +78,11 @@ class AnalysisResult:
 
     @property
     def diagnostic_reliability(self) -> float:
-        """Return the diagnostic reliability stored in the legacy confidence field."""
+        """Return the diagnostic reliability stored in the legacy confidence field.
+
+        Returns:
+            The analysis reliability field recorded by the scoring engine.
+        """
         return self.confidence
 
     def to_dict(self) -> dict[str, Any]:

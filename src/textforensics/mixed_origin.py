@@ -152,6 +152,17 @@ def segment_covered_regimes(
     signature each independently block coverage; partial or
     below-chance experimental segment evidence stays available in the
     report but never lifts withholding.
+
+    Args:
+        registry: Registry containing candidate segment validation records.
+        slice_ids: Metric slices to admit, defaulting to SEGMENT_SLICE_IDS.
+        detector_version: Measured detector version, defaulting to the builtin.
+        detector_id: Measured detector ID, defaulting to the builtin.
+        now: Assessment instant for evidence freshness.
+        word_count: Optional segment length to check against the record.
+
+    Returns:
+        Language and domain pairs supported by eligible segment records.
     """
     from .validation import (
         MIN_AI_SAMPLES,
@@ -260,6 +271,13 @@ def segment_verdict(score: float, n_words: int) -> str:
     verdict would zero out every segment-level native metric. The
     segment verdict is defined by the declared operating point
     instead; the U1 segment record states this explicitly.
+
+    Args:
+        score: Native segment score on the report's scale.
+        n_words: Word count for the segment's length gate.
+
+    Returns:
+        ``ai_like``, ``human_like``, or ``abstain`` at the segment operating point.
     """
     return {
         "ai-consistent": "ai_like",

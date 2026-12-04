@@ -334,11 +334,19 @@ class CorpusAnalyzer:
         return self._term_counter.get(term.lower(), 0)
 
     def get_vocabulary(self) -> set[str]:
-        """Get the corpus vocabulary."""
+        """Get the corpus vocabulary.
+
+        Returns:
+            An independent set of terms observed in the corpus.
+        """
         return set(self._term_counter)
 
     def document_count(self) -> int:
-        """Get the number of documents in the corpus."""
+        """Get the number of documents in the corpus.
+
+        Returns:
+            The number of documents currently represented in the analyzer.
+        """
         return len(self._documents)
 
     def clear(self) -> None:

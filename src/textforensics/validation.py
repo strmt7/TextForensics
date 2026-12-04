@@ -1033,6 +1033,9 @@ class ValidationRecord:
 
         These are the fields :func:`effective_status` uses to cap the
         effective status at ``partial``; see :func:`missing_mandatory_fields`.
+
+        Returns:
+            Validation notes in their recorded order.
         """
         return tuple(missing_mandatory_fields(self.to_dict()))
 
@@ -1931,17 +1934,29 @@ class ValidationRegistry:
 
     @property
     def registry_id(self) -> str:
-        """Return the content ID computed from the schema and records."""
+        """Return the content ID computed from the schema and records.
+
+        Returns:
+            The canonical digest identifying the registry contents.
+        """
         return self._registry_id
 
     @property
     def created_at_utc(self) -> str:
-        """Return the recorded creation timestamp."""
+        """Return the recorded creation timestamp.
+
+        Returns:
+            The registry creation time in its serialized UTC form.
+        """
         return self._created_at_utc
 
     @property
     def records(self) -> tuple[ValidationRecord, ...]:
-        """Return all records ordered by record ID."""
+        """Return all records ordered by record ID.
+
+        Returns:
+            An immutable sequence of the registered validation records.
+        """
         return self._ordered_records()
 
     def records_for(

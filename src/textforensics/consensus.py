@@ -58,7 +58,11 @@ class ConsensusResult:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        """Serialize the result with independent family votes and warnings."""
+        """Serialize the result with independent family votes and warnings.
+
+        Returns:
+            Consensus verdict, contributing detector evidence, and limitations.
+        """
         return asdict(self)
 
 
@@ -203,7 +207,11 @@ class PairwiseAgreement:
     confusion: dict[str, int]
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize pairwise statistics with a copy of the confusion counts."""
+        """Serialize pairwise statistics with a copy of the confusion counts.
+
+        Returns:
+            The detector pair and its agreement counts and statistics.
+        """
         return {
             "detector_a": self.detector_a,
             "detector_b": self.detector_b,
@@ -227,7 +235,11 @@ class AgreementMatrix:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize the agreement matrix as an independent snapshot."""
+        """Serialize the agreement matrix as an independent snapshot.
+
+        Returns:
+            Detector IDs, pairwise agreement, and aggregate statistics.
+        """
         return {
             "detectors": list(self.detectors),
             "pairwise": [p.to_dict() for p in self.pairwise],

@@ -432,7 +432,11 @@ class CalibrationCurve:
 
     @property
     def is_legacy(self) -> bool:
-        """True for v2 temperature curves using the superseded map."""
+        """True for v2 temperature curves using the superseded map.
+
+        Returns:
+            Whether the curve uses the legacy temperature schema.
+        """
         return self.schema == LEGACY_CURVE_SCHEMA
 
     def _validate_score_range(self) -> None:
@@ -490,7 +494,11 @@ class CalibrationCurve:
 
     @property
     def is_diagnostic_only(self) -> bool:
-        """Indicate whether this curve's method is limited to diagnostics."""
+        """Indicate whether this curve's method is limited to diagnostics.
+
+        Returns:
+            Whether the method is reserved for diagnostic use.
+        """
         return self.method in DIAGNOSTIC_METHODS
 
     def calibrate(self, score: float) -> float:
@@ -1213,12 +1221,20 @@ class CalibrationArtifact:
 
     @property
     def eligible_for_probability(self) -> bool:
-        """Indicate whether the recorded validation satisfies the eligibility checks."""
+        """Indicate whether the recorded validation satisfies the eligibility checks.
+
+        Returns:
+            Whether the artifact passes every validation check.
+        """
         return not self.validation_issues()
 
     @property
     def calibration_status(self) -> str:
-        """Describe progress from a fitted curve to probability eligibility."""
+        """Describe progress from a fitted curve to probability eligibility.
+
+        Returns:
+            The diagnostic, validated, evaluated-incomplete, fit-only, or incomplete status.
+        """
         if self.curve.is_diagnostic_only:
             return "diagnostic"
         if self.eligible_for_probability:

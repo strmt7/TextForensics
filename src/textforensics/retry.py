@@ -152,17 +152,29 @@ class RetryGate:
 
     @property
     def state(self) -> CircuitState:
-        """Current circuit state."""
+        """Current circuit state.
+
+        Returns:
+            The current state of the retry gate.
+        """
         return self._state
 
     @property
     def failures(self) -> int:
-        """Number of consecutive failures."""
+        """Number of consecutive failures.
+
+        Returns:
+            The failure count the retry gate currently retains.
+        """
         return self._failures
 
     @property
     def last_transition(self) -> CircuitTransition:
-        """Last circuit state transition."""
+        """Last circuit state transition.
+
+        Returns:
+            The latest recorded retry-gate transition.
+        """
         return self._last_transition
 
     def _grant_half_open_probe(self, now: float) -> None:

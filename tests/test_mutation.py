@@ -1009,7 +1009,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "899dbd68fa1648a48ff01146006a8203226d130cd7c1d6d2e00b7433717b2e6f",
+            "2b4809064cdf12fea3b9ee6eabb476bc76f1cf07eacf4421968f951a203084fd",
         ),
         "textforensics.casefile": (
             96,
@@ -1021,7 +1021,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.consensus": (
             26,
-            "bfa1933e4e76d4176e33640fc6974bbf9e8a3ac9836f8d96cf42170a5c585bd5",
+            "318f60ef0744efe4bdcac880b961c7f744b8bb3ffca3cd368b77f342e9f33b55",
         ),
         "textforensics.datasets": (
             18,
@@ -1029,11 +1029,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.detection_cache": (
             21,
-            "5c0f71bc3828ee4eac3faede850b7d98c09505270cd1fbca0a5fc199cdf1e0ee",
+            "e646755dbd3c87758feb207d560c973678d3f8742f71b31cd004b8f0f909f867",
         ),
         "textforensics.detectors": (
             23,
-            "b140ba673ca8c7722b3b4fb2e19349b552d957066c40f71f4eeeb6662de4f521",
+            "2f27153fc874b5f140083fc99ff9c96d9fac11e3ca5fdf668700e887ebe47a2a",
         ),
         "textforensics.diagnostics": (
             11,
@@ -1057,7 +1057,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "edd541d43ac79314b05c48ac2949199d158ae60c10beb42b303f5c90920ed9e5",
+            "5e6ada119b99bc66d6f79ddf10159f6096d916e4f8f6153617bb608cf21a7df4",
         ),
         "textforensics.execution_policy": (
             24,
@@ -1073,7 +1073,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.mixed_origin": (
             11,
-            "cc4fe02fdb1ad3308ea3935d9bf1d9f4a7363f97452d75b6818eda18f39c0f8b",
+            "23bffe6da52fb790f726350932ea3c22f88161756cce448cfb0a3a8e91f55ca1",
         ),
         "textforensics.model_card": (
             8,
@@ -1101,7 +1101,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "ab394ed718dc44641de5293ff40b68d3105797cb18926091fe86ed4c69280d50",
+            "a1cd61248b04925112c9ea2ed175ff0cf1aec4a2e11da718cf7d3d0c325901df",
         ),
         "textforensics.result_codec": (
             24,
@@ -1109,7 +1109,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.retry": (
             18,
-            "b98e86724587291a483c5e1c2e2bbd7d952c808cb71b25b7e74ffff8cf93c825",
+            "7393d01d09fc4f17d784d3801c71050839b98d51099f357e98b4187df09645ae",
         ),
         "textforensics.rich_output": (
             8,
@@ -1141,7 +1141,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.validation": (
             27,
-            "68a82d12178592c4314c2ddc531f2f8d5dfa95d7b03d23dfaecd96209b7bd7e3",
+            "1b5ffa0d8d7e6241c288d85be5862b1f6fb96e79d0f27d1f02e10baaec9c31b0",
         ),
         "textforensics.verify": (
             32,
@@ -1956,7 +1956,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len({e["source_fingerprint"] for e in bench}), 3)
         # The two cohens_kappa p_o else-branch entries share one position
         # and function (consensus).
-        cohen_fallback = [e for e in unobservable if tuple(e["start_pos"]) == (365, 41)]
+        cohen_fallback = [
+            e
+            for e in unobservable
+            if e["module"] == "textforensics.consensus" and tuple(e["start_pos"]) == (377, 41)
+        ]
         self.assertEqual(len(cohen_fallback), 2)
         self.assertEqual({e["occurrence"] for e in cohen_fallback}, {64, 65})
         self.assertEqual({e["source_text"] for e in cohen_fallback}, {"0.0"})
@@ -2003,7 +2007,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(coerce_false), 1)
         self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1765, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1781, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False

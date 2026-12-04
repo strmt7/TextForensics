@@ -327,7 +327,11 @@ class MetricEstimate:
 
     @property
     def has_ci(self) -> bool:
-        """Indicate whether the estimate includes both confidence bounds."""
+        """Indicate whether the estimate includes both confidence bounds.
+
+        Returns:
+            Whether both confidence interval bounds are present.
+        """
         return self.ci_lower is not None and self.ci_upper is not None
 
     def to_dict(self) -> dict[str, Any]:
@@ -611,12 +615,20 @@ class ValidationSlice:
 
     @property
     def total_samples(self) -> int:
-        """Return the combined human and AI sample count."""
+        """Return the combined human and AI sample count.
+
+        Returns:
+            The sum of human and AI sample counts.
+        """
         return self.n_human + self.n_ai
 
     @property
     def adequate_samples(self) -> bool:
-        """Indicate whether both cohorts meet their minimum sample counts."""
+        """Indicate whether both cohorts meet their minimum sample counts.
+
+        Returns:
+            Whether both classes meet the declared sample floors.
+        """
         return self.n_human >= MIN_HUMAN_SAMPLES and self.n_ai >= MIN_AI_SAMPLES
 
     def metric(self, name: str) -> MetricEstimate | None:
@@ -895,12 +907,20 @@ class EvidenceRecord:
 
     @property
     def evaluated_at(self) -> datetime:
-        """Return the recorded evaluation instant in UTC."""
+        """Return the recorded evaluation instant in UTC.
+
+        Returns:
+            The record’s parsed evaluation instant.
+        """
         return _parse_iso8601(self.evaluated_at_utc, "evaluated_at_utc")
 
     @property
     def available_at(self) -> datetime:
-        """Earliest instant at which the recorded run and evaluation have both occurred."""
+        """Earliest instant at which the recorded run and evaluation have both occurred.
+
+        Returns:
+            The first instant at which the record is available for assessment.
+        """
         executed = _parse_iso8601(self.provenance.executed_at_utc, "executed_at_utc")
         return max(self.evaluated_at, executed)
 
@@ -1187,6 +1207,9 @@ class InferenceIdentity:
         Only a fully-bound identity can select a calibration artifact
         for emitting a validated probability; a partially-bound identity
         is a statement about what ran, not a calibration binding.
+
+        Returns:
+            Whether all fields required for artifact matching are populated.
         """
         return all(
             getattr(self, name) is not None
@@ -1483,7 +1506,11 @@ class EvidenceAssessment:
 
     @property
     def native_verdict_fpr(self) -> bool:
-        """V1 assessed the recorded cutoffs. V2 assesses the detector's native verdict."""
+        """V1 assessed the recorded cutoffs. V2 assesses the detector's native verdict.
+
+        Returns:
+            Whether the assessment measures native categorical false positives.
+        """
         return self.schema == ASSESSMENT_V2
 
     def to_dict(self) -> dict[str, Any]:
@@ -2597,17 +2624,29 @@ class EvidenceRegistry:
 
     @property
     def registry_id(self) -> str:
-        """Return the content ID computed from the schema and records."""
+        """Return the content ID computed from the schema and records.
+
+        Returns:
+            The canonical digest identifying these evidence records.
+        """
         return self._registry_id
 
     @property
     def created_at_utc(self) -> str:
-        """Return the recorded creation timestamp."""
+        """Return the recorded creation timestamp.
+
+        Returns:
+            The registry creation time in its serialized UTC form.
+        """
         return self._created_at_utc
 
     @property
     def records(self) -> tuple[EvidenceRecord, ...]:
-        """Return all records ordered by evidence ID."""
+        """Return all records ordered by evidence ID.
+
+        Returns:
+            An immutable sequence of the registered evidence records.
+        """
         return self._ordered_records()
 
     def records_for(
