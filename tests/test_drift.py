@@ -662,6 +662,76 @@ class SnapshotComparisonTests(unittest.TestCase):
         self.assertEqual(scores["delta_mean"], 0.5)
         self.assertTrue(scores["significant"])
 
+    def test_large_finite_native_scores_retain_representable_statistics(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        current = _make_snapshot(sample_ids, score=1e308, verdict="human_like")
+        current["corpus_sha256"] = obs.corpus_sha256
+        for baseline_score, expected_delta in ((1e308, 0.0), (0.0, 1e308)):
+            with self.subTest(baseline_score=baseline_score):
+                baseline = _make_snapshot(sample_ids, score=baseline_score, verdict="human_like")
+                baseline["corpus_sha256"] = obs.corpus_sha256
+                scores = obs.compare_snapshots(baseline, current)["detectors"][0][
+                    "score_distribution"
+                ]
+                self.assertEqual(scores["n_paired"], len(sample_ids))
+                self.assertEqual(scores["current"]["mean"], 1e308)
+                self.assertEqual(scores["current"]["median"], 1e308)
+                self.assertEqual(scores["delta_mean"], expected_delta)
+                self.assertEqual(scores["mean_abs_delta"], expected_delta)
+                self.assertEqual(scores["max_abs_delta"], expected_delta)
+                self.assertEqual(scores["significant"], expected_delta > 0)
+
+    def test_unrepresentable_native_score_delta_reports_insufficient_evidence(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        baseline = _make_snapshot(sample_ids, score=-1e308, verdict="human_like")
+        current = _make_snapshot(sample_ids, score=1e308, verdict="human_like")
+        baseline["corpus_sha256"] = current["corpus_sha256"] = obs.corpus_sha256
+        report = obs.compare_snapshots(baseline, current)
+        detector = report["detectors"][0]
+        scores = detector["score_distribution"]
+        self.assertEqual(scores["n_paired"], len(sample_ids))
+        self.assertEqual(scores["baseline"]["mean"], -1e308)
+        self.assertEqual(scores["current"]["mean"], 1e308)
+        for field in ("delta_mean", "mean_abs_delta", "max_abs_delta", "shift_magnitude"):
+            self.assertIsNone(scores[field])
+        self.assertFalse(scores["significant"])
+        self.assertEqual(scores["status"], "unrepresentable_score_change")
+        self.assertIn("unrepresentable_score_change", {row["code"] for row in detector["findings"]})
+        self.assertEqual(detector["status"], "insufficient_evidence")
+        self.assertEqual(report["overall"]["status"], "insufficient_evidence")
+
+        for record in current["records"]:
+            record["verdict"] = "ai_like"
+        changed = obs.compare_snapshots(baseline, current)
+        self.assertTrue(changed["detectors"][0]["verdict_flips"]["significant"])
+        self.assertFalse(changed["detectors"][0]["score_distribution"]["significant"])
+        self.assertEqual(changed["overall"]["status"], "drift_detected")
+
+    def test_standardized_change_uses_finite_pooled_spread_for_wide_scores(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        baseline = _make_snapshot(sample_ids, score=0.0, verdict="human_like")
+        current = _make_snapshot(sample_ids, score=0.0, verdict="human_like")
+        baseline["corpus_sha256"] = current["corpus_sha256"] = obs.corpus_sha256
+        for index, (previous, next_row) in enumerate(
+            zip(baseline["records"], current["records"], strict=True)
+        ):
+            previous["score"] = -1e308 if index % 2 else 1e308
+            next_row["score"] = previous["score"] + 1e307
+        scores = obs.compare_snapshots(baseline, current)["detectors"][0]["score_distribution"]
+        self.assertAlmostEqual(scores["standardized_mean_difference"], 0.1)
+
+    def test_native_score_outside_the_float_range_yields_a_field_error(self):
+        obs = self._make_obs()
+        sample_ids = list(obs.samples)
+        baseline = _make_snapshot(sample_ids, score=0.5, verdict="human_like")
+        current = _make_snapshot(sample_ids, score=10**400, verdict="human_like")
+        baseline["corpus_sha256"] = current["corpus_sha256"] = obs.corpus_sha256
+        with self.assertRaisesRegex(ValueError, "score"):
+            obs.compare_snapshots(baseline, current)
+
     def test_compare_changed_score_contract_reports_configuration_drift(self):
         obs = self._make_obs()
         sample_ids = list(obs.samples)

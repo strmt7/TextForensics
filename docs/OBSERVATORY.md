@@ -40,6 +40,13 @@ presents a terminal summary when Rich is installed. Add `--output FILE`
 if you also want JSON.
 [Python snapshot example](PYTHON_API.md#compare-two-drift-snapshots)
 
+Native scores can use scales wider than probabilities. If any paired
+score change exceeds the supported numeric range, the report retains
+both distributions and the number of paired scores. It leaves paired
+change statistics unavailable and records `unrepresentable_score_change`.
+The detector status is `insufficient_evidence` unless another metric
+establishes drift.
+
 Read `human_reference.status` before using the human false-positive
 comparison. `matched` means both snapshots record the loaded human
 reference set. `mismatch` leaves the human false-positive counts and

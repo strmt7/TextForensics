@@ -166,7 +166,10 @@ def _coerce_float(
         raise ValueError(f"{field_name} must not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{field_name} must be a finite number.")
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{field_name} must be finite.") from exc
     if not math.isfinite(number):
         raise ValueError(f"{field_name} must be finite.")
     if minimum is not None and number < minimum:
@@ -240,8 +243,8 @@ def _distribution_summary(values: Iterable[float]) -> dict[str, Any]:
         stdev = 0.0
     return {
         "n": count,
-        "mean": _round(sum(clean) / count),
-        "median": _round(statistics.median(clean)),
+        "mean": _round(statistics.mean(clean)),
+        "median": _round(_percentile(clean, 0.5)),
         "stdev": _round(stdev),
         "min": _round(clean[0]),
         "max": _round(clean[-1]),
@@ -364,6 +367,18 @@ def _compare_score_distribution(
     shift_threshold: float,
     min_samples: int,
 ) -> dict[str, Any]:
+    """Measure paired native score change for one compatible score contract.
+
+    Args:
+        pairs: Baseline observation, current observation, and sample ID triples.
+        claim_allowed: Whether the comparison has enough overall coverage.
+        shift_threshold: Minimum absolute mean change in native score units.
+        min_samples: Minimum number of pairs with scores on both sides.
+
+    Returns:
+        Score summaries, paired changes, and eligibility for a drift finding.
+        Paired changes are unavailable if any delta exceeds the float range.
+    """
     baseline_values: list[float] = []
     current_values: list[float] = []
     deltas: list[float] = []
@@ -402,17 +417,19 @@ def _compare_score_distribution(
 
     baseline_summary = _distribution_summary(baseline_values)
     current_summary = _distribution_summary(current_values)
-    delta_mean = sum(deltas) / len(deltas)
-    mean_abs_delta = sum(abs(delta) for delta in deltas) / len(deltas)
-    max_abs_delta = max(abs(delta) for delta in deltas)
+    deltas_representable = all(math.isfinite(delta) for delta in deltas)
+    delta_mean = statistics.mean(deltas) if deltas_representable else None
+    mean_abs_delta = statistics.mean(map(abs, deltas)) if deltas_representable else None
+    max_abs_delta = max(map(abs, deltas)) if deltas_representable else None
     sd_baseline = float(baseline_summary.get("stdev") or 0.0)
     sd_current = float(current_summary.get("stdev") or 0.0)
-    pooled_sd = math.sqrt((sd_baseline * sd_baseline + sd_current * sd_current) / 2.0)
-    standardized = delta_mean / pooled_sd if pooled_sd > 1e-12 else None
-    shift_magnitude = abs(delta_mean)
+    pooled_sd = math.hypot(sd_baseline / math.sqrt(2.0), sd_current / math.sqrt(2.0))
+    standardized = delta_mean / pooled_sd if delta_mean is not None and pooled_sd > 1e-12 else None
+    shift_magnitude = abs(delta_mean) if delta_mean is not None else None
     significant = bool(
         claim_allowed
         and len(deltas) >= min_samples
+        and shift_magnitude is not None
         and shift_magnitude > 0.0
         and shift_magnitude >= shift_threshold
     )
@@ -426,7 +443,13 @@ def _compare_score_distribution(
         "standardized_mean_difference": _round(standardized),
         "shift_magnitude": _round(shift_magnitude),
         "significant": significant,
-        "status": "score_distribution_shift" if significant else "stable",
+        "status": (
+            "unrepresentable_score_change"
+            if not deltas_representable
+            else "score_distribution_shift"
+            if significant
+            else "stable"
+        ),
         "native_score_contract_changed": contract_changed,
     }
 
@@ -1858,6 +1881,15 @@ class DriftObservatory:
                     comparable_samples=comparable,
                 )
             )
+        score_range_exceeded = score["status"] == "unrepresentable_score_change"
+        if score_range_exceeded:
+            findings.append(
+                _finding(
+                    "unrepresentable_score_change",
+                    "warning",
+                    "Some native score changes exceed the numeric range of the drift comparison.",
+                )
+            )
         if score["significant"]:
             findings.append(
                 _finding(
@@ -2002,10 +2034,10 @@ class DriftObservatory:
         configuration_drift = bool(configuration and claim_allowed)
         drift_detected = bool(behavioral or configuration_drift)
 
-        if not claim_allowed:
-            status = "insufficient_evidence"
-        elif drift_detected:
+        if claim_allowed and drift_detected:
             status = "drift_detected"
+        elif not claim_allowed or score_range_exceeded:
+            status = "insufficient_evidence"
         else:
             status = "stable"
 

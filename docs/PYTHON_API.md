@@ -311,6 +311,10 @@ The observatory accepts positive integer sample floors and finite,
 nonnegative cutoffs. The native score cutoff uses the detector's score
 units. A zero cutoff still requires an observed change. Each drift report
 records the applied cutoffs in `settings` at their original precision.
+If a paired native score change exceeds the float range,
+`score_distribution.status` is `unrepresentable_score_change`. The
+comparison retains the paired count and both score summaries. Paired
+change statistics are `None`, and independent metrics can still show drift.
 [Drift observatory](OBSERVATORY.md)
 
 ## Prepare a dataset row for a local benchmark

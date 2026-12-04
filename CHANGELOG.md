@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Drift reports retain finite means, medians, and pooled spread on wide
+  native score scales. Unrepresentable paired changes produce an explicit
+  finding while independently measured drift remains visible.
 - The drift observatory validates sample floors and numeric cutoffs before
   reading the probe corpus. Reports retain the applied cutoffs, and a zero
   cutoff requires an observed change.
