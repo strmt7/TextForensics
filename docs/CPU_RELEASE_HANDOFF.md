@@ -44,6 +44,57 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Case verification and Python contract checkpoint
+
+At implementation commit `3c1f92a142cb8ac1711a47bffd838be0dcefdf5a`,
+both case verification paths report malformed version, tool, detector,
+and Trust Map metadata as structured errors. The CLI retains the
+individual verifier results when it refuses a saved case. The Python
+case assembly and verification docstrings now use the repository's
+argument and return conventions. The source census confirms agreement
+for all 70 parameterized package exports. It compiles the tracked
+Python files with syntax warnings treated as errors.
+[Python case contracts](PYTHON_API.md#seal-and-verify-a-case-in-python) · [Case replay](OPERATIONS.md#case-replay) · [Implementation](https://github.com/strmt7/TextForensics/commit/3c1f92a142cb8ac1711a47bffd838be0dcefdf5a)
+
+The focused checks covered decoded cases, saved JSON, and the installed
+CLI, including the independent Trust Map results. The mutation inventory
+re-anchored 876 casefile and verifier proof entries and retained their
+IDs. The wheel passed the installed checks on Python 3.11–3.15 and the
+source distribution passed on 3.15. Both archives reproduced at epochs
+1704067200 and zero. All 27 packaged schemas matched the preceding
+wheel. Strict Sphinx and all 33 claims passed.
+
+The exact implementation passed 8,228 tests and 8,858 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,233 tests across 258 files,
+with 5 expected skips. The source census compiled 420 tracked
+Python files and 292,985 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `8172fb5`, Mutation Testing, Container,
+Reproducibility, Semver and Drift Observatory passed. Build Provenance
+passed and the separate release-signature check failed. Core CI and
+Fuzz Testing were queued at the time of this check.
+
+The first local hash-pinned Core run inherited an offline pip setting.
+Its failed install-dependent tests passed when the setting was removed
+and 34 tests on the same portable report revision were repeated.
+The exact case implementation is running in that corrected Core
+environment for a full coverage measurement.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47408833288) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47408833113) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47408833159)
+
+#### Unify decision ledger reads and preserve complete appends
+
+1. Share the JSONL decoder between the decision ledger class and the
+   standalone loader. Report the physical line for an invalid JSON
+   record, including non-object rows and invalid digest values.
+2. Keep the existing persisted bytes when appending to a readable old
+   ledger. Write the new decision as UTF-8 with LF and preserve the
+   previous in-memory and file records when a write or flush fails.
+3. Exercise regular appends, a legacy final line without a separator,
+   failed writes and retry. Document the API and confirm the same
+   behavior from installed artifacts.
+[Python API guide](PYTHON_API.md) · [Case replay](OPERATIONS.md#case-replay)
+
 ### Portable process provenance checkpoint
 
 At implementation commit `78df33c949761143848cbd36b58beb9cb8b496b3`,
@@ -82,18 +133,8 @@ commit.
 
 #### Report malformed case metadata through both verification paths
 
-1. Use structured diagnostics for non-string version identifiers and
-   malformed tool, detector and Trust Map metadata in decoded and saved
-   cases. Exercise the primary and independent paths and retain their
-   individual verification results.
-2. Document the root Python case assembly and verification function
-   arguments and return values in the contributor format. Preserve the
-   serialized case format and the established verdicts for valid inputs.
-3. Re-run the archived case, the file path and CLI format checks, both
-   verification paths, current mutation proofs and the CPU package
-   matrix. Compare local core coverage against the existing gate using
-   the hash-pinned development environment.
-[Case commands and replay](OPERATIONS.md#saving-cases-and-archives) · [Python guide](PYTHON_API.md)
+The [Case verification and Python contract checkpoint](#case-verification-and-python-contract-checkpoint)
+records the implementation and qualification.
 
 ### DOCX tracked revision checkpoint
 
