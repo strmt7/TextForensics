@@ -1081,7 +1081,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.observatory": (
             49,
-            "fc11d0dd60ee84cd9677546d142de6b6fcc2eefa15ed9d20556b180fbec7682b",
+            "368c81e97f6c46f9688b41c6a33b7298fe3f43799007a5bfdae0aa6933212532",
         ),
         "textforensics.ollama": (
             3,
@@ -1097,7 +1097,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.probe_runs": (
             91,
-            "3a7d154e1d9e592c84530af6e4a92135712aef8afed7f7612ccc1fe84aeac232",
+            "e3797b66a40e6434d69c35593714f11953009a92e306b5054542175ed33e1e32",
         ),
         "textforensics.report": (
             18,

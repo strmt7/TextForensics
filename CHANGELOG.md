@@ -237,6 +237,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- A detector or provider rollback starts a fresh probe baseline, including
+  when a partial run records the rollback first.
+  Observations retain their reported provider version and mixed versions
+  stop the probe before holdback labels are loaded.
 - Simultaneous clean probe runs count as one observation time for temporal
   stability. The history still includes each saved run.
 - Out-of-order probe runs respect later registry decisions. A Tier-1

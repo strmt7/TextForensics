@@ -115,6 +115,7 @@ import os
 import re
 import tempfile
 import uuid
+from bisect import bisect_right
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -3037,6 +3038,34 @@ def _scoped_slices(scope: str) -> frozenset[str] | None:
     return None
 
 
+def _baseline_epoch(
+    history: Sequence[Mapping[str, Any]],
+    *,
+    detector_version: str,
+    provider_metadata: Mapping[str, Any],
+) -> tuple[Sequence[Mapping[str, Any]], Mapping[str, Any] | None]:
+    """Select the contiguous history eligible to establish the current baseline.
+
+    Args:
+        history: Validated earlier runs for this detector and frozen corpus,
+            ordered from oldest to newest.
+        detector_version: Version measured by the current run.
+        provider_metadata: Provider identity measured by the current run.
+
+    Returns:
+        Eligible runs strictly after the last detector or provider change,
+        and the saved record that marks that boundary, when present.
+    """
+    for run in reversed(history):
+        if (
+            run["detector_version"] != detector_version
+            or _provider_identity(run) != provider_metadata
+        ):
+            first = bisect_right(history, _run_at_sort_key(run), key=_run_at_sort_key)
+            return history[first:], run
+    return history, None
+
+
 def _registry_chronology_gap(
     directory: Path, detector_id: str, run_at: datetime, *, demoting: bool
 ) -> str | None:
@@ -3105,7 +3134,9 @@ def perform_probe_run(
     """Score a frozen probe cohort and build its longitudinal record.
 
     The baseline and preceding run come from strictly earlier observations
-    of the same detector on the same frozen corpus.
+    of the same detector on the same frozen corpus. A baseline additionally
+    belongs to the current uninterrupted detector and provider history.
+    Conflicting provider versions stop the run before the holdback is read.
 
     A live run can update the registry and save a manifest. Those writes
     share a transaction that restores the previous registry when the run
@@ -3218,11 +3249,11 @@ def perform_probe_run(
     current_records = snapshot.get("records") or []
     if not current_records:
         raise ProbeRunError("probe run scored no records.")
-    provider_metadata: dict[str, Any] = {}
-    for record in current_records:
-        provider_version = record.get("provider_version")
-        if provider_version is not None:
-            provider_metadata[str(record.get("detector_id", detector_id))] = provider_version
+    provider_versions = {record.get("provider_version") for record in current_records}
+    if len(provider_versions) > 1:
+        raise ProbeRunError("provider_version changed or was missing within one probe run.")
+    (provider_version,) = provider_versions
+    provider_metadata = {detector_id: provider_version} if provider_version is not None else {}
 
     # S01: the completeness accounting is an invariant against the
     # scope-selected item set. The observatory already collects
@@ -3270,37 +3301,24 @@ def perform_probe_run(
         and _parse_run_at_utc(run["run_at_utc"]) < run_at_dt
     ]
     previous = detector_history[-1] if detector_history else None
+    baseline_history, prior_epoch = _baseline_epoch(
+        detector_history, detector_version=detector_version, provider_metadata=provider_metadata
+    )
     baseline = resolve_baseline(
-        detector_history,
+        baseline_history,
         detector_id=detector_id,
         detector_version=detector_version,
         corpus_fingerprint=corpus_fingerprint,
         provider_metadata=provider_metadata,
     )
-    version_changed = (
-        previous is not None
-        and previous.get("detector_version") is not None
-        and previous.get("detector_version") != detector_version
-    )
-    # S06: a provider/model identity change is an evidence-epoch
-    # change exactly like a detector-version change: it re-baselines.
-    provider_changed = previous is not None and _provider_identity(previous) != provider_metadata
-    identity_changed = version_changed or provider_changed
-    # Only a genuinely complete full-scope run can be (or
-    # re-establish) the baseline (S01). A monthly partial run with no
-    # baseline yet simply has none, and an incomplete run never becomes
-    # one — the next complete run re-baselines instead.
+    # A partial or incomplete run can record an identity change. A later
+    # complete full run still needs its own baseline for that deployment.
     is_baseline = baseline is None and scope in ("full", "event-driven") and support_eligible
-    rebaselined_from: str | None = None
-    if identity_changed and scope in ("full", "event-driven"):
-        if support_eligible:
-            is_baseline = True
-            rebaselined_from = (
-                baseline.get("run_id")
-                if baseline
-                else (previous.get("run_id") if previous else None)
-            )
-        baseline = None
+    rebaselined_from = (
+        prior_epoch.get("baseline_run_id") or prior_epoch["run_id"]
+        if is_baseline and prior_epoch is not None
+        else None
+    )
 
     metrics = compute_run_metrics(
         current_records=current_records,

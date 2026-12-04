@@ -384,6 +384,129 @@ def test_backdated_first_run_does_not_select_a_future_baseline(tmp_path):
     assert load_run_history(tmp_path) == [future]
 
 
+@pytest.mark.parametrize("identity_field", ["detector_version", "provider_version"])
+def test_rollback_starts_a_baseline_for_the_new_measurement_epoch(
+    tmp_path, primitives, identity_field
+):
+    corpus = _build_corpus()
+
+    def measure(day, identity, *, scope="full", shift=0.0):
+        detector = StubDetector(shift=shift)
+        setattr(detector, identity_field, identity)
+        return _run(
+            *corpus,
+            detector,
+            tmp_path,
+            scope=scope,
+            primitives=primitives,
+            run_at=datetime(2026, 12, day, tzinfo=UTC),
+        )
+
+    original = measure(1, "A", shift=-0.08)
+    upgrade = measure(2, "B")
+    partial = measure(3, "A", scope="monthly-attacked")
+    assert original["is_baseline"] and upgrade["is_baseline"]
+    assert not partial["is_baseline"] and partial["baseline_run_id"] is None
+    assert partial["previous_run_id"] == upgrade["run_id"]
+    shift = partial["metrics"]["overall"]["score_shift"]
+    assert shift["status"] == "unavailable" and shift["n_paired"] is None
+    assert not any(alert["rule"] == "drift_statistic" for alert in partial["alerts"])
+    baseline = measure(4, "A")
+    assert baseline["is_baseline"] and baseline["baseline_run_id"] == baseline["run_id"]
+    assert baseline["rebaselined_from"] == upgrade["run_id"]
+    assert baseline["previous_run_id"] == partial["run_id"]
+    next_partial = measure(5, "A", scope="monthly-attacked")
+    assert next_partial["baseline_run_id"] == baseline["run_id"]
+    assert [run["run_id"] for run in load_run_history(tmp_path)] == [
+        original["run_id"],
+        upgrade["run_id"],
+        partial["run_id"],
+        baseline["run_id"],
+        next_partial["run_id"],
+    ]
+
+
+def test_baseline_requires_an_observation_strictly_after_a_shared_identity_change(
+    tmp_path, primitives
+):
+    corpus = _build_corpus()
+    initial_time = datetime(2026, 12, 1, tzinfo=UTC)
+    shared_time = initial_time + timedelta(days=1)
+    detector = StubDetector()
+    detector.detector_version = "A"
+    _run(*corpus, detector, tmp_path, primitives=primitives, run_at=shared_time)
+    upgrade = StubDetector()
+    upgrade.detector_version = "B"
+    boundary = _run(*corpus, upgrade, tmp_path, primitives=primitives, run_at=shared_time)
+    later = _run(
+        *corpus,
+        detector,
+        tmp_path,
+        primitives=primitives,
+        run_at=shared_time + timedelta(microseconds=1),
+    )
+    assert later["is_baseline"] and later["baseline_run_id"] == later["run_id"]
+    assert later["rebaselined_from"] == boundary["run_id"]
+
+
+class _RuntimeProviderDetector(StubDetector):
+    def __init__(self, *versions, declared=None):
+        super().__init__()
+        self.versions = versions
+        self.provider_version = declared
+
+    def detect(self, text):
+        prediction = super().detect(text)
+        prediction.schema = "textforensics.detector-result/v2"
+        prediction.runtime = {
+            "mode": "local",
+            "provider_version": self.versions[(self.calls - 1) % len(self.versions)],
+        }
+        return prediction
+
+
+def test_probe_baseline_uses_the_provider_version_from_each_observation(tmp_path, primitives):
+    corpus = _build_corpus()
+    initial_time = datetime(2026, 12, 1, tzinfo=UTC)
+    versions = ("observed-a", "observed-b")
+    prior = None
+    for day, version in enumerate(versions):
+        current = _run(
+            *corpus,
+            _RuntimeProviderDetector(version, declared="configured"),
+            tmp_path,
+            primitives=primitives,
+            run_at=initial_time + timedelta(days=day),
+        )
+        assert current["provider_metadata"] == {DETECTOR_ID: version}
+        assert current["is_baseline"]
+        if prior is not None:
+            assert current["rebaselined_from"] == prior["run_id"]
+        prior = current
+
+
+@pytest.mark.parametrize("other_version", ["observed-b", None])
+def test_probe_rejects_mixed_provider_observations_before_loading_labels(tmp_path, other_version):
+    manifest, texts, labels = _build_corpus()
+    opened = []
+
+    def holdback():
+        opened.append(True)
+        return labels
+
+    with pytest.raises(ProbeRunError, match="provider_version"):
+        perform_probe_run(
+            manifest=manifest,
+            texts=texts,
+            holdback_loader=holdback,
+            detector=_RuntimeProviderDetector("observed-a", other_version),
+            runs_dir=tmp_path,
+            scope="full",
+        )
+    assert opened == []
+    assert not list(tmp_path.iterdir())
+
+
 def test_probe_history_does_not_compare_reused_ids_from_a_different_corpus(tmp_path):
     manifest, texts, holdback = _build_corpus()
     previous_manifest, previous_texts, previous_holdback = _build_corpus()

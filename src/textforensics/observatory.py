@@ -1215,6 +1215,20 @@ class DriftObservatory:
         detector: Detector,
         prediction: DetectorPrediction,
     ) -> dict[str, Any]:
+        """Record the validated observation and its measurement provenance.
+
+        Args:
+            sample: Frozen corpus item whose result was measured.
+            detector: Adapter that produced the observation.
+            prediction: Validated protocol response for the sample.
+
+        Returns:
+            Snapshot record using the provider version reported by the
+            observation, or the adapter declaration when unavailable.
+        """
+        provider_version = (prediction.runtime or {}).get("provider_version")
+        if provider_version is None:
+            provider_version = getattr(detector, "provider_version", None)
         return {
             "sample_id": sample.sample_id,
             "text_sha256": sample.text_sha256,
@@ -1239,7 +1253,7 @@ class DriftObservatory:
             "reliability": prediction.reliability,
             "supported_languages": list(prediction.supported_languages),
             "min_words": prediction.min_words,
-            "provider_version": getattr(detector, "provider_version", None),
+            "provider_version": provider_version,
         }
 
     def snapshot_from_observations(

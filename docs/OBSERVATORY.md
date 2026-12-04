@@ -477,6 +477,18 @@ when unavailable. An optional alert callback can read the complete
 result and its retained alerts. If the callback raises, its exception
 reaches the caller after the monitoring history has been updated.
 
+The operational baseline belongs to the uninterrupted detector and
+provider history on the frozen corpus. After an identity change, a
+partial or incomplete run reports the measurements available for its
+scope. The next complete full or event-driven run establishes the new
+baseline, even when the detector or provider has returned to an earlier
+version. When an identity change shares an instant with other runs, the
+new baseline starts with an observation strictly after that instant.
+Snapshot observations retain the provider version from the detector's
+response when available and use its configured declaration otherwise.
+If the observations disagree about their provider version, the probe
+stops before opening the holdback labels or publishing a run.
+
 The registry update checks the saved history while holding the registry's
 writer lock. A complete full run without a Tier-1 alert can clear earlier
 demotions. A Tier-1 alert at the same or a later instant takes precedence.
