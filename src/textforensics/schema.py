@@ -71,6 +71,7 @@ _SCHEMA_NAMES = {
     "forensic-bundle": "forensic-bundle.schema.json",
     "input-conditions": "input-conditions.schema.json",
     "mixed-origin-report": "mixed-origin-report.schema.json",
+    "native-operating-point-assessment": "native-operating-point-assessment.schema.json",
     "paired-probe-diagnostic": "paired-probe-diagnostic.schema.json",
     "probe-run": "probe-run.schema.json",
     "run-artifact": "run-artifact.schema.json",
@@ -411,7 +412,8 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
 
     The same operation checks nested evidence records in a validation
     registry and ordered source ranges in a sentence-boundary map.
-    Paired probe diagnostics also require finite and consistent measurements.
+    Paired probe diagnostics and native operating-point assessments also
+    require finite and consistent measurements.
 
     Args:
         bundle: The dictionary to validate.
@@ -450,6 +452,10 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
             errors.append(str(exc))
         else:
             errors.extend(_diagnostic_consistency_errors(bundle))
+    elif schema_name == "native-operating-point-assessment" and not errors:
+        from .native_assessment import _assessment_consistency_errors
+
+        errors.extend(_assessment_consistency_errors(bundle))
     return errors
 
 

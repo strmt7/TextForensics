@@ -18,6 +18,9 @@ from textforensics.native_assessment import (
     assess_native_operating_point,
     verify_native_operating_point,
 )
+from textforensics.schema import validate
+
+ASSESSMENT_TYPE = "native-operating-point-assessment"
 
 
 def _holdout(tmp_path, count=3, *, human="human_like", ai="ai_like", change=None):
@@ -102,6 +105,8 @@ def test_predeclared_family_budget_changes_the_false_positive_check(tmp_path):
     assert multiple["per_check_alpha"] == 0.05 / 16
     assert not multiple["checks"]["human_false_positive_rate"]["passed"]
     assert multiple["checks"]["ai_recall"]["passed"]
+    assert validate(single, ASSESSMENT_TYPE) == []
+    assert validate(multiple, ASSESSMENT_TYPE) == []
 
 
 def test_tiny_positive_floors_do_not_round_the_null_probability_to_zero(tmp_path):
@@ -133,6 +138,66 @@ def test_empty_decisions_and_failed_observations_remain_distinct(tmp_path, human
     assert coverage["denominator"] == 3
     assert coverage["value"] == (None if human == "failed" else 0)
     assert coverage["passed"] is (None if human == "failed" else False)
+    assert validate(assessed, ASSESSMENT_TYPE) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "message"),
+    [
+        (("benchmark_sha256",), "c" * 63, "benchmark_sha256:"),
+        (("pair_by",), "missing_group", "pair_by:"),
+        (("family_slices",), 10**400, "too small to represent"),
+        (("per_check_alpha",), 0.04, "per_check_alpha:"),
+        (("counts", "human", "abstain"), 1, "counts.human:"),
+        (("checks", "ai_recall", "denominator"), 4, "checks.ai_recall:"),
+        (("checks", "ai_recall", "target_type"), "ceiling", "checks.ai_recall.target_type:"),
+        (("checks", "ai_recall", "value"), 0.0, "checks.ai_recall.value:"),
+        (("checks", "ai_recall", "p_value"), None, "checks.ai_recall.p_value:"),
+        (("checks", "ai_recall", "p_value"), float("nan"), "non-finite"),
+        (("checks", "ai_recall", "passed"), True, "checks.ai_recall.passed:"),
+        (("checks", "ai_decision_coverage", "target"), 0.9, "checks.ai_decision_coverage.target:"),
+        (("outcome",), "passed", "outcome:"),
+    ],
+)
+def test_schema_reports_inconsistent_saved_assessments(tmp_path, path, value, message):
+    paths = _holdout(tmp_path)
+    assessment = _assess(_measure(paths, CategoricalFixture()), paths)
+    field = assessment
+    for parent in path[:-1]:
+        field = field[parent]
+    field[path[-1]] = value
+    assert any(message.lower() in error.lower() for error in validate(assessment, ASSESSMENT_TYPE))
+
+
+def test_cli_validates_a_saved_assessment_without_its_source_files(tmp_path):
+    paths = _holdout(tmp_path)
+    assessment = _assess(_measure(paths, CategoricalFixture()), paths)
+    saved = tmp_path / "assessment.json"
+    saved.write_text(json.dumps(assessment), encoding="utf-8")
+    for path in paths:
+        path.unlink()
+    args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "schema",
+        "validate",
+        "--type",
+        ASSESSMENT_TYPE,
+        str(saved),
+    ]
+    verified = subprocess.run(args, capture_output=True, check=False)
+    assert verified.returncode == 0, verified.stderr.decode()
+    assert json.loads(verified.stdout) == {"valid": True, "errors": []}
+
+    assessment["outcome"] = "incomplete"
+    saved.write_text(json.dumps(assessment), encoding="utf-8")
+    changed = subprocess.run(args, capture_output=True, check=False)
+    assert changed.returncode == 2, changed.stderr.decode()
+    assert json.loads(changed.stdout) == {
+        "valid": False,
+        "errors": ["outcome: overall outcome disagrees with the recorded checks."],
+    }
 
 
 def test_assessment_counts_are_independent_of_the_benchmark(tmp_path):

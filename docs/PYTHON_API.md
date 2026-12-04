@@ -189,9 +189,11 @@ with TemporaryDirectory() as work:
 
 Choose the family size and decision requirements before reviewing the
 held-out outcomes. Keep the assessment, referenced benchmark, and original
-split files for each prespecified slice. The verification function returns
-a sorted list of differing fields. An empty list means the saved assessment
-reproduced with the settings it records.
+split files for each prespecified slice. With `jsonschema` installed,
+`textforensics.schema.validate(assessment, "native-operating-point-assessment")`
+checks internal consistency from the assessment alone. The verification
+function also uses the original benchmark and split files, and returns a
+sorted list of differing fields. An empty list means the assessment reproduced.
 [Operating-point guide](CALIBRATION.md#checking-a-predeclared-operating-point)
 
 ## Compare two drift snapshots

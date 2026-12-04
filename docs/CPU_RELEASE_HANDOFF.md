@@ -1878,7 +1878,9 @@ records the current gaps in qualified sample counts and confidence intervals.
    --rerun-native` for the installed built-in adapter. Run `assess-native`
    with the prespecified targets and total slice count. Archive the
    assessment, benchmark, and split files together with the package
-   revision and runtime environment. From the archived inputs run
+   revision and runtime environment. Check each report with
+   `schema validate --type native-operating-point-assessment ASSESSMENT`.
+   From the archived inputs run
    `verify-native-assessment ASSESSMENT RESULT --native-split DEV EVAL`.
    Save its result and compare the recorded targets and family size to the
    original study plan. Preserve every outcome and any reasons for

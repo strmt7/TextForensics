@@ -14,6 +14,7 @@ regenerate.
 """
 
 import unittest
+from importlib.resources import files
 
 from w2_f_kill_helpers import probe_schema_completeness, probe_schema_dimensions, probe_schema_load
 
@@ -195,6 +196,16 @@ EXPECTED_PROBE_SCHEMA_DIMENSIONS = [
 ]
 
 
+# Derive the available-name diagnostic from packaged files independently
+# of the schema registry and loader under test.
+PACKAGED_SCHEMA_NAMES = ", ".join(
+    sorted(
+        path.name.removesuffix(".schema.json")
+        for path in files("textforensics").joinpath("schemas").iterdir()
+        if path.name.endswith(".schema.json")
+    )
+)
+
 EXPECTED_PROBE_SCHEMA_LOAD = [
     ("maxsize", ("ok", "16")),
     (
@@ -202,12 +213,7 @@ EXPECTED_PROBE_SCHEMA_LOAD = [
         (
             "raise",
             "ValueError",
-            "Unknown schema 'no-such-schema'. Available: candidate-manifest, case-file, "
-            "detector-result, enterprise-policy, evidence-manifest, evidence-record, "
-            "evidence-registry, forensic-bundle, input-conditions, mixed-origin-report, "
-            "paired-probe-diagnostic, probe-run, run-artifact, runtime-evidence-registry, "
-            "sealed-bundle-manifest, segment-anomaly-assessment, sentence-boundary-map, "
-            "trust-map, validation-registry",
+            f"Unknown schema 'no-such-schema'. Available: {PACKAGED_SCHEMA_NAMES}",
         ),
     ),
     (

@@ -8,12 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from .benchmark import (
+    SOURCE_GROUP_FIELDS,
     DatasetFormatError,
     _normalize_text_for_group,
     _source_identifier,
     _split_text_and_groups,
     _visit_labelled_text,
 )
+from .probe_metrics import reject_nonfinite_value
 from .validation import canonical_json_bytes
 from .verify import verify_benchmark
 
@@ -154,6 +156,61 @@ def _check_distinct_pairs(evaluation: Path, field: str, digest: str) -> None:
         )
 
 
+def _per_check_alpha(alpha: float, family_slices: int) -> float:
+    """Allocate the familywise error allowance across four checks per slice.
+
+    Args:
+        alpha: Familywise error allowance strictly between zero and one.
+        family_slices: Positive number of prespecified slices.
+
+    Returns:
+        Positive, representable significance level for each check.
+
+    Raises:
+        ValueError: The per-check level is too small to represent.
+    """
+    try:
+        level = (alpha / 4) / family_slices
+    except OverflowError as exc:
+        raise ValueError("The significance level per check is too small to represent.") from exc
+    if level == 0:
+        raise ValueError("The significance level per check is too small to represent.")
+    return level
+
+
+def _check_events(counts: dict[str, dict[str, int]]) -> tuple[tuple[str, int, str], ...]:
+    """Derive check numerators from categorical outcomes.
+
+    Args:
+        counts: Human and AI outcome counts keyed by reference class.
+
+    Returns:
+        Check names, event counts, and target types in report order.
+    """
+    human, ai = counts["human"], counts["ai"]
+    return (
+        ("human_false_positive_rate", human["ai_like"], "ceiling"),
+        ("ai_recall", ai["ai_like"], "floor"),
+        ("human_decision_coverage", human["ai_like"] + human["human_like"], "floor"),
+        ("ai_decision_coverage", ai["ai_like"] + ai["human_like"], "floor"),
+    )
+
+
+def _assessment_outcome(checks: dict[str, Any], complete: bool) -> str:
+    """Summarize the four operating-point checks.
+
+    Args:
+        checks: Individual check results with their pass flags.
+        complete: Whether both reference classes have observations for every source.
+
+    Returns:
+        The overall outcome, including incomplete observations.
+    """
+    if not complete:
+        return "incomplete"
+    return "passed" if all(check["passed"] for check in checks.values()) else "criteria_not_met"
+
+
 def assess_native_operating_point(
     benchmark: dict[str, Any],
     native_split: tuple[str | Path, str | Path],
@@ -207,14 +264,7 @@ def assess_native_operating_point(
         raise ValueError("alpha must be a number strictly between 0 and 1.")
     if type(family_slices) is not int or family_slices < 1:
         raise ValueError("family_slices must be a positive integer.")
-    # Calculate as separate divisions so an integer count beyond the range of
-    # floats can be rejected without raising an OverflowError in the CLI.
-    try:
-        per_check_alpha = (alpha / 4) / family_slices
-    except OverflowError as exc:
-        raise ValueError("The significance level per check is too small to represent.") from exc
-    if per_check_alpha == 0:
-        raise ValueError("The significance level per check is too small to represent.")
+    per_check_alpha = _per_check_alpha(alpha, family_slices)
     if not isinstance(benchmark, dict) or benchmark.get("schema") != (
         "textforensics.paired-native-verdict-benchmark/v1"
     ):
@@ -229,30 +279,21 @@ def assess_native_operating_point(
     pair_count = benchmark["pair_count"]
     _check_distinct_pairs(Path(native_split[1]), benchmark["pair_by"], base["dataset_sha256"])
     counts = {label: outcomes.copy() for label, outcomes in base["counts"].items()}
-    human, ai = counts["human"], counts["ai"]
-    complete = not (human["failed"] or ai["failed"])
+    complete = not any(row["failed"] for row in counts.values())
+    targets = {
+        "human_false_positive_rate": human_fpr_ceiling,
+        "ai_recall": minimum_ai_recall,
+        "human_decision_coverage": minimum_decision_coverage,
+        "ai_decision_coverage": minimum_decision_coverage,
+    }
     checks = {}
-    for name, events, threshold, upper in (
-        ("human_false_positive_rate", human["ai_like"], human_fpr_ceiling, True),
-        ("ai_recall", ai["ai_like"], minimum_ai_recall, False),
-        (
-            "human_decision_coverage",
-            human["ai_like"] + human["human_like"],
-            minimum_decision_coverage,
-            False,
-        ),
-        (
-            "ai_decision_coverage",
-            ai["ai_like"] + ai["human_like"],
-            minimum_decision_coverage,
-            False,
-        ),
-    ):
+    for name, events, target_type in _check_events(counts):
+        threshold = targets[name]
         p_value = None
         if complete:
             p_value = (
                 _binomial_lower_tail(events, pair_count, threshold)
-                if upper
+                if target_type == "ceiling"
                 else _binomial_upper_tail(events, pair_count, threshold)
             )
         checks[name] = {
@@ -260,7 +301,7 @@ def assess_native_operating_point(
             "denominator": pair_count,
             "value": events / pair_count if complete else None,
             "target": threshold,
-            "target_type": "ceiling" if upper else "floor",
+            "target_type": target_type,
             "p_value": p_value,
             "passed": None if p_value is None else p_value <= per_check_alpha,
         }
@@ -287,14 +328,75 @@ def assess_native_operating_point(
         ],
         "counts": counts,
         "checks": checks,
-        "outcome": (
-            "incomplete"
-            if not complete
-            else "passed"
-            if all(check["passed"] for check in checks.values())
-            else "criteria_not_met"
-        ),
+        "outcome": _assessment_outcome(checks, complete),
     }
+
+
+def _assessment_consistency_errors(assessment: dict[str, Any]) -> list[str]:
+    """Check the relationships among fields of a saved native assessment.
+
+    Args:
+        assessment: A report that passed the packaged structural schema.
+
+    Returns:
+        Field paths and messages for arithmetic or decision inconsistencies.
+        The decision checks use the recorded p-values. Source and p-value
+        replay require the original benchmark and split files.
+    """
+    try:
+        reject_nonfinite_value(assessment)
+        cutoff = _per_check_alpha(assessment["alpha"], int(assessment["family_slices"]))
+    except ValueError as exc:
+        return [str(exc)]
+
+    errors = []
+    if assessment["per_check_alpha"] != cutoff:
+        errors.append(
+            "per_check_alpha: expected the familywise allowance divided by four per slice."
+        )
+    if assessment["pair_by"] not in SOURCE_GROUP_FIELDS:
+        errors.append("pair_by: expected a supported source-group field.")
+    pair_count = int(assessment["pair_count"])
+    counts = {
+        label: {outcome: int(count) for outcome, count in row.items()}
+        for label, row in assessment["counts"].items()
+    }
+    count_errors = [
+        f"counts.{label}: outcomes must sum to pair_count."
+        for label, row in counts.items()
+        if sum(row.values()) != pair_count
+    ]
+    if count_errors:
+        return [*errors, *count_errors]
+
+    checks = assessment["checks"]
+    if checks["human_decision_coverage"]["target"] != checks["ai_decision_coverage"]["target"]:
+        errors.append(
+            "checks.ai_decision_coverage.target: expected the same floor for both classes."
+        )
+    complete = not any(row["failed"] for row in counts.values())
+    for name, events, target_type in _check_events(counts):
+        check = checks[name]
+        prefix = f"checks.{name}"
+        if check["numerator"] != events or check["denominator"] != pair_count:
+            errors.append(f"{prefix}: numerator or denominator disagrees with the counts.")
+        if check["target_type"] != target_type:
+            errors.append(f"{prefix}.target_type: expected {target_type}.")
+        if check["value"] != (events / pair_count if complete else None):
+            errors.append(f"{prefix}.value: value disagrees with the counts or observation status.")
+        p_value = check["p_value"]
+        if complete != (p_value is not None):
+            errors.append(
+                f"{prefix}.p_value: p-value availability disagrees with the observations."
+            )
+        expected_pass = p_value <= cutoff if complete and p_value is not None else None
+        if check["passed"] is not expected_pass:
+            errors.append(
+                f"{prefix}.passed: flag disagrees with the p-value or observation status."
+            )
+    if assessment["outcome"] != _assessment_outcome(checks, complete):
+        errors.append("outcome: overall outcome disagrees with the recorded checks.")
+    return errors
 
 
 def verify_native_operating_point(

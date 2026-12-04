@@ -391,6 +391,22 @@ Use the statistical assessment with the provenance, scope and sample
 requirements of the validation registry for any Trust Map claim.
 [NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
 
+With `jsonschema` installed, you can inspect a saved assessment before
+obtaining the source files.
+
+```bash
+textforensics schema validate --type native-operating-point-assessment assessment.json
+```
+
+The named validator checks the report shape, finite probabilities,
+categorical totals, rates, familywise error allowance, and whether
+the decisions follow from the recorded p-values. It accepts internally
+consistent reports for all three assessment outcomes. Exit code 0 means
+the report is consistent. Exit code 2 means validation found errors.
+Use full replay to recalculate the p-values and check the original
+benchmark and split files.
+[Packaged assessment schema](../src/textforensics/schemas/native-operating-point-assessment.schema.json)
+
 To verify an archived assessment, supply its benchmark and the two
 original split files. The command uses the saved targets, family size,
 alpha, and observation check. It reruns the built-in CPU detector when

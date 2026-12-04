@@ -210,7 +210,9 @@ threshold result supplies an operating point for the detector's native score.
 Native categorical qualification starts with a paired verdict benchmark.
 It checks the source-group split, human false-positive rate, AI recall,
 and decision coverage for both classes against a predeclared family
-budget. A reviewer can replay the saved assessment with the original
+budget. The packaged assessment schema checks structural constraints.
+The named validator also checks the count totals, rates, and decisions.
+A reviewer can replay the saved assessment with the original
 benchmark, split files, and recorded observation check.
 [Native assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point)
 

@@ -79,33 +79,15 @@ class TestValidateSchemas:
         validated against the packaged schema but was rejected by the
         stale top-level copy.
         """
+        from textforensics.schema import list_schemas
+
         repo_root = Path(__file__).parent.parent
         assert not (repo_root / "schemas").exists(), (
             "top-level schemas/ must not exist; src/textforensics/schemas/ is the single source"
         )
         packaged = repo_root / "src" / "textforensics" / "schemas"
         names = sorted(p.name for p in packaged.glob("*.json"))
-        assert names == [
-            "candidate-manifest.schema.json",
-            "case-file.schema.json",
-            "detector-result.schema.json",
-            "enterprise-policy.schema.json",
-            "evidence-manifest.schema.json",
-            "evidence-record.schema.json",
-            "evidence-registry.schema.json",
-            "forensic-bundle.schema.json",
-            "input-conditions.schema.json",
-            "mixed-origin-report.schema.json",
-            "paired-probe-diagnostic.schema.json",
-            "probe-run.schema.json",
-            "run-artifact.schema.json",
-            "runtime-evidence-registry.schema.json",
-            "sealed-bundle-manifest.schema.json",
-            "segment-anomaly-assessment.schema.json",
-            "sentence-boundary-map.schema.json",
-            "trust-map.schema.json",
-            "validation-registry.schema.json",
-        ]
+        assert names == [f"{name}.schema.json" for name in list_schemas()]
 
 
 class TestValidateAgentsRules:
