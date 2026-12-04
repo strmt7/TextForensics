@@ -44,6 +44,85 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Distinct probe observation times and registry order
+
+Temporal support counts one clean full run per parsed UTC instant. The
+full archive still counts each saved run. When simultaneous runs are
+clean, the existing run-ID order chooses the representative. A Tier-1
+or Tier-2 alert or an incomplete full run still takes precedence at
+that instant. A watch remains active until two distinct clean observation
+times follow it. A Trust Map check on a matching synthetic validation
+record stays partial after simultaneous clean runs and becomes supported
+after the second distinct observation time.
+[Temporal support and interpretation](OBSERVATORY.md#trust-map-threading) · [NIST measurement process guidance](https://www.itl.nist.gov/div898/handbook/mpc/section2/mpc222.htm) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/5c4bf2eb271dc14c4c482b157cb50951db7a2578)
+
+Registry writes assess chronology under the registry writer lock. A
+clean complete full run can clear earlier demotions. A Tier-1 alert
+recorded at the same or a later instant prevents that clearing. An
+older Tier-1 alert remains in its run archive when a later complete
+full run had no Tier-1 alert. Its demotion result then identifies the
+later assessment. These checks use the same detector's records in the
+selected history directory. Registry clearing requires `full` scope.
+A simulated intervening publication verifies
+that a new alert saved during scoring is included in the decision.
+[Probe and registry behavior](OBSERVATORY.md#trust-map-threading)
+
+The preceding code counted duplicate observation times as temporal
+support and reproduced three unintended registry mutations. The focused
+probe, CLI, and mutation run passed 208 tests and 8,116 subtests. A
+separate cross-revision check created JSON and ZIP cases with the original
+simultaneous-run summary and rederived their Trust Maps using that saved
+summary and validation registry. Using the newly calculated summary
+produced the expected derivation mismatch. Keep original summary and
+registry files alongside cases that bind their identities.
+[Case replay procedure](OPERATIONS.md#replay-with-a-local-evidence-registry)
+
+The clean wheel on CPython 3.11–3.15 and source archive on 3.15 passed
+installed history, registry, and preceding evidence checks. Both archives
+reproduced at epochs 1704067200 and zero. All 24 packaged schemas matched
+the preceding wheel. Strict Sphinx and all 33 claims passed.
+
+The exact implementation passed 8,175 tests and 8,833 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,180 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 290,708 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `81d6d60`, Mutation Testing, Container,
+Reproducibility, Semver, Drift Observatory, wheel installation, the
+claims gate, the optional API and MCP jobs, and all six OS smoke cells
+passed. Core CI reported failures at pre-commit and the coverage upload
+across Python 3.11–3.15. Build Provenance passed and the separate
+release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47393016968) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47393016583) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47393016571)
+
+#### Reestablish baselines after detector and provider changes
+
+A complete run on version A, a full run on B, and a partial rollback
+to A currently leave the first A baseline active. Even the next full run
+on A retains the previous deployment's baseline. The same issue occurs
+when the provider changes while the adapter version stays fixed. The
+probe also overlooks the provider version in a validated response when
+it reads only the adapter declaration.
+
+1. Select the baseline from the contiguous observations for the active
+   detector and provider on the frozen corpus. A conflicting identity at
+   the same instant ends that observation group. Keep the latest earlier
+   record available for descriptive comparison and version-age evidence.
+2. Let a partial or incomplete run record the transition without carrying
+   an older baseline across the boundary. Set a new baseline on the next
+   eligible full or event-driven assessment. Preserve the reference to
+   the preceding deployment where available.
+3. Prefer the provider version in the validated response. Retain the
+   configured provider declaration as the fallback. Refuse mixed or
+   partially identified versions in one measurement before opening labels
+   or publishing an archive. Test rollback, shared instants, and provider
+   reporting through the installed package.
+4. Review the Python reference for public argument, return, and exception
+   descriptions in detector calibration, evidence, corpus analysis,
+   consensus, reporting, cache, and retry APIs. Compare executable Python
+   before and after the documentation edits and run strict Sphinx.
+
 ### Confidence limits and earlier probe history
 
 Probe alerts now preserve the calculated Wilson confidence interval for
@@ -102,28 +181,8 @@ release-signature check failed.
 
 #### Count clean probe observations at distinct times
 
-Two complete clean manifests with different run IDs and the same UTC
-instant currently satisfy the two-run stability rule. The separate IDs record two runs at one observation time. An older or
-simultaneous clean run can also erase a recorded Tier-1 demotion, and an
-older Tier-1 run can overwrite a later complete full assessment. The
-archives reproduce all three ordering problems.
-
-1. Count at most one clean full run for each parsed UTC instant. Keep the
-   documented order for alerts, incomplete runs and identity changes at
-   the same instant. Keep the total number of archived runs available.
-2. Test same-instant UTC spellings, deterministic representative selection,
-   two instants one microsecond apart, and a watch followed by simultaneous
-   clean runs. Exercise the archived history through the status command
-   and check that its resulting Trust Map cannot claim temporal support
-   until a second observation time exists.
-3. Check archive ordering while holding the registry writer lock. An
-   alert at a shared instant takes precedence. Retain the current
-   registry when an older decision is superseded, and record the reason
-   alongside the archived observations. Test a new run published during
-   scoring and both storage orders at the same instant.
-4. Compare current and earlier saved reports. Preserve replay of reports
-   whose original longitudinal summary is embedded. Keep the historical
-   run measurements available for independent inspection.
+The [probe observation order checkpoint](#distinct-probe-observation-times-and-registry-order)
+records the implementation and qualification.
 
 ### Score-shift precision and local HTTP startup
 
