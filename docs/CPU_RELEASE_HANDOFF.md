@@ -44,6 +44,61 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### DOCX tracked revision checkpoint
+
+At implementation commit `a20889c99338af9fd07d5a92c973b27c49c60c23`,
+`textforensics provenance docx-revisions` and
+`textforensics.docx_history.read_docx_revisions` inventory tracked change
+markup retained in a local DOCX main part. The importer resolves the
+main part through the package relationship and declared content type.
+It records the physical part name and both raw byte digests. The report
+keeps selected revision element names, document-declared dates and
+IDs in XML order. It retains a flag for recorded author values while
+leaving editor names and document wording in the source.
+[DOCX command and scope](OPERATIONS.md#collecting-retained-docx-revisions) · [Python contract](PYTHON_API.md#read-retained-docx-revisions) · [Implementation](https://github.com/strmt7/TextForensics/commit/a20889c99338af9fd07d5a92c973b27c49c60c23)
+
+Synthetic tests cover Strict and Transitional WordprocessingML, encoded
+and case-equivalent part names, default and override content types,
+malformed or ambiguous parts, and an empty inventory. Two public Open
+XML SDK documents were checked using an independent DOM comparison.
+One retained a formatting revision and the other had no matching
+main-part markup. Both package and main-part byte digests matched.
+[Package part rules](https://www.iso.org/standard/77818.html) · [Part name comparison in .NET](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/8.0/system-io-packaging-case-insensitive-uri) · [Open XML SDK fixtures](https://github.com/dotnet/Open-XML-SDK/tree/431ab05cf160248cc3885a4a766026d4f8243792/test/DocumentFormat.OpenXml.Tests.Assets/assets/TestDataStorage/v2FxTestFiles/wordprocessing)
+
+The wheel passed exact installed tests on Python 3.11–3.15 and the
+source distribution passed on 3.15. Both archives reproduced at
+epochs 1704067200 and zero. The earlier 25 schemas matched the
+preceding wheel. Strict Sphinx and all 33 claims passed.
+
+The exact implementation passed 8,213 tests and 8,842 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,218 tests across 257 files,
+with 5 expected skips. The source census compiled 418 tracked
+Python files and 292,601 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `2695315`, Mutation Testing, Container,
+Reproducibility, Semver, Drift Observatory, the wheel install, the
+claims gate, the optional API and MCP jobs, and all six OS smoke cells
+passed. Core CI reported pre-commit and coverage-upload failures on
+Python 3.11–3.15. Build Provenance passed and the separate
+release-signature check failed. Fuzz Testing was still running when
+this checkpoint was recorded.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47404526270) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47404526168) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47404526059)
+
+#### Assemble a portable process provenance report
+
+1. Read saved versioned Git and DOCX exports and validate each against
+   its importer schema. Retain the embedded metadata and calculate a
+   SHA-256 digest of each compact UTF-8 JSON object with sorted keys.
+2. Produce a single portable report that orders sources by digest and
+   includes equal source values once. Validate the nested schemas and
+   recalculate their digests from the report alone.
+3. Exercise malformed exports, modified payloads, duplicate sources,
+   the CLI and the installed package. Document reproducibility across
+   input order and formatting and explain the scope of the declarations
+   that reviewers can draw from each source.
+[Process evidence roadmap](IMPLEMENTATION_PLAN.md#p9--provenance-importers) · [W3C PROV data model](https://www.w3.org/TR/prov-dm/)
+
 ### Git file history checkpoint
 
 At implementation commit `598cab46fbc0eaeace0be7036ef3f01c2a2523de`,
@@ -84,18 +139,8 @@ checkpoint was recorded.
 
 #### Inventory retained tracked revisions from a local DOCX package
 
-1. Resolve the main Word document through the package's internal
-   relationship and declared content type. Record SHA-256 for the
-   package and the exact main-part bytes.
-2. Collect retained tracked change elements in XML order. Preserve
-   markup type, revision ID and declared date when present. Record
-   whether an author value is present without collecting the name
-   or document wording.
-3. Exercise Strict and Transitional WordprocessingML, non-default part
-   paths, clean documents, malformed packages and installed schema
-   validation. Explain the scope of the main-part inventory and the
-   limits of the date and author metadata.
-[Process evidence roadmap](IMPLEMENTATION_PLAN.md#p9--provenance-importers) · [Office Open XML](https://ecma-international.org/publications-and-standards/standards/ecma-376/) · [WordprocessingML structure](https://learn.microsoft.com/en-us/office/open-xml/general/structure-of-a-wordprocessingml-document)
+The [DOCX tracked revision checkpoint](#docx-tracked-revision-checkpoint)
+records the implementation and qualification.
 
 ### Shared tokenization and diagnostic Python contracts
 
