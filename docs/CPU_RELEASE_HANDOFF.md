@@ -44,6 +44,33 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Draft native evidence record comparison
+
+`verify-native-assessment --evidence-record RECORD SLICE` and
+`verify_native_evidence_record` replay the native assessment and compare
+the draft slice's detector identity, holdout digest, cohort counts,
+native false-positive rate, and AI recall. The check compares measured
+denominators with the independent pair count. Detector failures in the
+assessment leave the measurement incomplete. Review confidence intervals,
+the operating-point description, and scope before registering the record.
+Retain the complete study results and the dated plan for review.
+[Draft record comparison](CALIBRATION.md#recording-native-verdict-evidence) · [TOP 2025 update](https://doi.org/10.1186/s41073-026-00223-0)
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 matched two synthetic draft slices and rejected a changed native
+rate. On 3.15, the preceding and current wheels returned identical
+assessment replay reports when the flag was omitted. All 22 packaged
+schemas matched byte for byte. The wheel and source archive reproduced
+at the default epoch and at epoch zero. All 33 claims passed. Six
+individually introduced faults each failed a corresponding regression
+test. The source census compiled 413 Python files and 286,946 lines.
+The argument documentation check matched 584 sections to signatures.
+[Record comparison implementation](https://github.com/strmt7/TextForensics/commit/efcd6c488dfa220466338d8a36b9200fa6867881)
+
+The exact implementation passed 7,962 CPU tests and 8,721 subtests
+across 24 batches. It collected 7,967 items from 255 test files, with
+five expected Windows or optional-tool skips.
+
 ### Trust Map context in reports and comparisons
 
 Browser comparison rows preserve both reports' states, reasons, evidence
@@ -67,6 +94,11 @@ regression test. The source census compiled 413 Python files and
 The exact implementation passed 7,945 CPU tests and 8,721 subtests
 across 24 batches. It collected 7,950 items from 255 test files, with
 five expected Windows or optional-tool skips.
+
+On the report context handoff revision, the hosted container check and
+the Windows 3.11, Windows 3.15, and macOS 3.15 smoke jobs passed. The
+mutation workflow selected no changed modules for execution.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47311923486) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47311923409) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47311923418)
 
 ### Native study feasibility
 
