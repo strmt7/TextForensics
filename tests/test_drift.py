@@ -920,6 +920,59 @@ class SnapshotComparisonTests(unittest.TestCase):
         self.assertTrue(provider["missing_provider_version"])
         self.assertTrue(provider["changed_provider_version"])
 
+    def test_compare_configuration_changes_on_matched_probes_with_equal_value_sets(self):
+        obs = self._make_obs({"samples": self.corpus["samples"][:2]})
+        cases = [
+            ("provider_version", "provider-v2", "changed_provider_version"),
+            ("detector_version", "2.0.0", "changed_detector_version"),
+            ("execution", "local", "execution_mode_changed"),
+        ]
+        for field, other_value, finding in cases:
+            with self.subTest(field=field):
+                baseline = self._make_snap(obs, execution="remote", provider_version="provider-v1")
+                baseline["corpus_sha256"] = obs.corpus_sha256
+                baseline["records"][1][field] = other_value
+                current = deepcopy(baseline)
+                first, second = current["records"]
+                first[field], second[field] = second[field], first[field]
+                current["records"].reverse()
+
+                report = obs.compare_snapshots(baseline, current)
+                detector = report["detectors"][0]
+                self.assertEqual(detector["provider_metadata"]["paired_changes"][field], 2)
+                self.assertTrue(detector["configuration_drift_detected"])
+                self.assertFalse(detector["behavioral_drift_detected"])
+                self.assertEqual([entry["code"] for entry in detector["findings"]], [finding])
+                self.assertEqual(
+                    [alert.category for alert in generate_drift_alerts(report["detectors"])],
+                    ["configuration"],
+                )
+
+    def test_compare_provider_version_loss_requires_a_matched_previous_version(self):
+        obs = self._make_obs({"samples": self.corpus["samples"][:3]})
+        baseline = self._make_snap(obs, execution="remote", provider_version="provider-v1")
+        baseline["corpus_sha256"] = obs.corpus_sha256
+        local = baseline["records"][0]
+        local["execution"] = "local"
+        local.pop("provider_version")
+
+        identical = obs.compare_snapshots(baseline, deepcopy(baseline))
+        provider = identical["detectors"][0]["provider_metadata"]
+        self.assertFalse(provider["lost_provider_version"])
+        self.assertEqual(identical["overall"]["status"], "stable")
+
+        current = deepcopy(baseline)
+        current["records"][1].pop("provider_version")
+        report = obs.compare_snapshots(baseline, current)
+        detector = report["detectors"][0]
+        provider = detector["provider_metadata"]
+        self.assertEqual(
+            provider["baseline_provider_versions"], provider["current_provider_versions"]
+        )
+        self.assertEqual(provider["paired_changes"]["provider_version"], 1)
+        self.assertTrue(provider["lost_provider_version"])
+        self.assertIn("lost_provider_version", [entry["code"] for entry in detector["findings"]])
+
     def test_compare_supported_language_change(self):
         obs = self._make_obs()
         sample_ids = list(obs.samples.keys())

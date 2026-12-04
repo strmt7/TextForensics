@@ -58,6 +58,14 @@ rates unavailable while the score and verdict comparison can proceed.
 `unverified` means a snapshot predates the digest. The historical
 calculation remains available with the loaded corpus labels.
 
+`provider_metadata` reports the recorded version and execution-mode sets
+for each snapshot. Its `paired_changes` counts track changes on matched
+probes, so a version rollout can be visible even when the overall version
+sets agree. A lost provider version means a matched probe had a version
+in the baseline and lacks that version field in the current observation.
+Current remote observations without a version have their own finding.
+[Resource version conventions](https://opentelemetry.io/docs/specs/semconv/resource/#version-attributes)
+
 Python callers can pass the comparison's per-detector results to
 `generate_drift_alerts()`. A detector with sufficient evidence can
 produce an alert for a changed calibration artifact or supported input

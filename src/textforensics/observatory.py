@@ -751,50 +751,59 @@ def _compare_human_fpr(
 def _compare_provider_metadata(
     baseline_records: Sequence[Mapping[str, Any]],
     current_records: Sequence[Mapping[str, Any]],
+    *,
+    pairs: Sequence[tuple[Mapping[str, Any], Mapping[str, Any], str]] = (),
 ) -> dict[str, Any]:
-    baseline_provider = _unique_scalars(
-        record.get("provider_version") for record in baseline_records
-    )
-    current_provider = _unique_scalars(record.get("provider_version") for record in current_records)
-    baseline_detector_version = _unique_scalars(
-        record.get("detector_version") for record in baseline_records
-    )
-    current_detector_version = _unique_scalars(
-        record.get("detector_version") for record in current_records
-    )
-    baseline_execution = _unique_scalars(record.get("execution") for record in baseline_records)
-    current_execution = _unique_scalars(record.get("execution") for record in current_records)
+    """Compare provider and detector configuration across two snapshots.
 
+    Args:
+        baseline_records: All recorded baseline observations for a detector.
+        current_records: All recorded current observations for the same detector.
+        pairs: Baseline and current observations joined by sample ID.
+
+    Returns:
+        Recorded values, change counts on matched probes, and findings flags.
+        A lost provider version requires a matching current observation.
+    """
+    fields = ("provider_version", "detector_version", "execution")
+    baseline_values = {
+        key: _unique_scalars(record.get(key) for record in baseline_records) for key in fields
+    }
+    current_values = {
+        key: _unique_scalars(record.get(key) for record in current_records) for key in fields
+    }
+    paired_changes = {
+        key: sum(baseline.get(key) != current.get(key) for baseline, current, _ in pairs)
+        for key in fields
+    }
+    changed = {
+        key: baseline_values[key] != current_values[key] or paired_changes[key] > 0
+        for key in fields
+    }
     missing_provider_version = any(
         record.get("execution") == "remote" and record.get("provider_version") is None
         for record in current_records
     )
-    baseline_had_provider = any(value is not None for value in baseline_provider)
-    current_missing_provider = any(value is None for value in current_provider)
-    lost_provider_version = bool(baseline_had_provider and current_missing_provider)
-    changed_provider_version = baseline_provider != current_provider
-    changed_detector_version = baseline_detector_version != current_detector_version
-    execution_changed = baseline_execution != current_execution
-    provider_metadata_changed = bool(
-        changed_provider_version
-        or changed_detector_version
-        or execution_changed
-        or missing_provider_version
-        or lost_provider_version
+    lost_provider_version = any(
+        baseline.get("provider_version") is not None and current.get("provider_version") is None
+        for baseline, current, _ in pairs
     )
     return {
-        "baseline_provider_versions": baseline_provider,
-        "current_provider_versions": current_provider,
-        "baseline_detector_versions": baseline_detector_version,
-        "current_detector_versions": current_detector_version,
-        "baseline_executions": baseline_execution,
-        "current_executions": current_execution,
+        "baseline_provider_versions": baseline_values["provider_version"],
+        "current_provider_versions": current_values["provider_version"],
+        "baseline_detector_versions": baseline_values["detector_version"],
+        "current_detector_versions": current_values["detector_version"],
+        "baseline_executions": baseline_values["execution"],
+        "current_executions": current_values["execution"],
+        "paired_changes": paired_changes,
         "missing_provider_version": missing_provider_version,
         "lost_provider_version": lost_provider_version,
-        "changed_provider_version": changed_provider_version,
-        "changed_detector_version": changed_detector_version,
-        "execution_changed": execution_changed,
-        "provider_metadata_changed": provider_metadata_changed,
+        "changed_provider_version": changed["provider_version"],
+        "changed_detector_version": changed["detector_version"],
+        "execution_changed": changed["execution"],
+        "provider_metadata_changed": (
+            any(changed.values()) or missing_provider_version or lost_provider_version
+        ),
     }
 
 
@@ -1876,7 +1885,7 @@ class DriftObservatory:
             increase_threshold=self.human_fpr_increase_threshold,
             human_ids=human_ids,
         )
-        provider = _compare_provider_metadata(baseline_records, current_records)
+        provider = _compare_provider_metadata(baseline_records, current_records, pairs=pairs)
         regime = _compare_supported_regime(baseline_records, current_records)
         summary = {
             "detector_id": detector_id,
@@ -2008,7 +2017,7 @@ class DriftObservatory:
                 _finding(
                     "lost_provider_version",
                     "warning",
-                    "Provider version metadata present in the baseline snapshot is missing in the current snapshot.",
+                    "Provider version metadata from the baseline is missing on a matched current probe.",
                 )
             )
         if provider["changed_provider_version"]:
@@ -2016,7 +2025,9 @@ class DriftObservatory:
                 _finding(
                     "changed_provider_version",
                     "warning",
-                    f"Provider version metadata changed from {provider['baseline_provider_versions']} to {provider['current_provider_versions']}.",
+                    f"Provider versions were {provider['baseline_provider_versions']} in the baseline and "
+                    f"{provider['current_provider_versions']} in the current snapshot. "
+                    f"{provider['paired_changes']['provider_version']} matched probes changed provider version.",
                 )
             )
         if provider["changed_detector_version"]:
@@ -2024,7 +2035,9 @@ class DriftObservatory:
                 _finding(
                     "changed_detector_version",
                     "warning",
-                    f"Detector version changed from {provider['baseline_detector_versions']} to {provider['current_detector_versions']}.",
+                    f"Detector versions were {provider['baseline_detector_versions']} in the baseline and "
+                    f"{provider['current_detector_versions']} in the current snapshot. "
+                    f"{provider['paired_changes']['detector_version']} matched probes changed detector version.",
                 )
             )
         if provider["execution_changed"]:
@@ -2032,7 +2045,9 @@ class DriftObservatory:
                 _finding(
                     "execution_mode_changed",
                     "warning",
-                    f"Detector execution mode changed from {provider['baseline_executions']} to {provider['current_executions']}.",
+                    f"Execution modes were {provider['baseline_executions']} in the baseline and "
+                    f"{provider['current_executions']} in the current snapshot. "
+                    f"{provider['paired_changes']['execution']} matched probes changed mode.",
                 )
             )
         if regime["language_changed"]:

@@ -250,6 +250,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Snapshot comparisons report provider version, detector version, and
+  execution mode changes for matched probes, including changes within
+  otherwise identical sets of recorded values.
 - Snapshot false-positive alerts use the count difference over the
   matched human sample, preserving inclusive cutoff decisions.
 - Drift run manifests preserve the selected native ROC cutoff for the
