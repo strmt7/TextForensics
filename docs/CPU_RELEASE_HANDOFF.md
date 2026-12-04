@@ -44,6 +44,57 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Fit selection and held-out replay
+
+Reproduce the v2 selection and evaluation records with the installed
+built-in scorer and original datasets.
+
+```bash
+textforensics verify --calibration selection.json --threshold-fit fit.jsonl \
+  --benchmark evaluation.json --threshold-split fit.jsonl held-out.jsonl
+```
+
+Record `overall_valid`, `calibration.fit_file`,
+`calibration.fit_observations`, `benchmark.threshold_selection`, and the
+benchmark split and observation statuses. The fit replay checks the
+scored file fingerprint again after selection. The linked replay checks
+the fit fingerprint, scorer, and cutoff before the evaluation file is
+scored. Pass `threshold_fit` to `verify_calibration` for fit-only replay.
+Pass both threshold options to `verify_all` for linked Python replay.
+[Calibration guide](CALIBRATION.md#42-evaluation-result) · [Linked replay implementation](https://github.com/strmt7/TextForensics/commit/4124da85d5ad27e8421f196a35300f624a445fdd)
+
+The exact implementation passed 7,992 tests and 8,736 subtests in 24 CPU
+batches. It collected 7,997 tests across 255 files, with five expected skips.
+
+Clean Linux wheels on CPython 3.11–3.15 and a source install on 3.15
+passed linked replay, fit mismatch and cutoff mismatch checks. The wheel
+and source archives were reproducible at the default epoch and at epoch
+zero. All 22 packaged schemas matched the preceding build byte for byte.
+All 33 existing claims passed. The Python and operations examples ran
+against local synthetic records.
+
+Independent enumeration agreed on the cutoff and positive counts for 70
+fits across five false-positive targets, including tied scores. Nine introduced
+faults covering fit and linked replay each failed a corresponding test.
+The source census compiled 413 Python files and 287,927 lines. The
+argument documentation test matched 596 sections to their signatures.
+
+#### Add a CLI entry point for held-out threshold measurements
+
+1. Use a saved v2 selection, the original fit JSONL, and a distinct
+   evaluation JSONL. Reuse the fit verifier and grouped split proof to
+   bind the checked cutoff to the file identity and reject shared samples
+   or source groups before evaluation.
+2. Return the v2 evaluation from `evaluate_threshold` with its existing
+   scorer and proof checks. Write the result through the existing atomic
+   JSON output path. Check output aliases against both datasets and the
+   saved selection file.
+3. Exercise the workflow from selection and evaluation through linked
+   replay. Include a fit file change, an overlapping source, an
+   output alias, and an evaluation file with zero human rows. Keep exact
+   dataset bytes and the two result artifacts with the study record.
+   [Existing Python workflow](PYTHON_API.md#check-a-dataset-before-measuring-an-operating-point) · [Operational replay](OPERATIONS.md#32-calibration-replay)
+
 ### Held-out threshold evaluation replay
 
 Run the following command against the saved v2 result and the exact fit
@@ -77,22 +128,6 @@ Each of seven deliberately introduced replay faults failed a focused
 regression test. The source census compiled 413 Python files and 287,608
 lines. The argument documentation test matched 594 sections to their
 signatures.
-
-#### Verify threshold selection from the fit split
-
-1. Retain the v2 selection artifact alongside the v2 evaluation. Verify its
-   record digest, candidate policy, target, recorded counts and fit
-   fingerprint before re-scoring the fit file.
-2. Repeat selection using the recorded target and supported scorer
-   version. Compare the candidate cutoff, fit rates and raw counts, and
-   confirm the returned fit hash matches the original bytes. Exercise
-   tied scores, changed detector versions, skipped fit rows and a file
-   change during replay.
-3. When verifying the linked pair, require the selection and evaluation
-   records to agree on the scorer, fit fingerprint and cutoff. Run the
-   holdout replay after the fit record matches. Keep corpus rights,
-   coverage and statistical qualification in the study evidence.
-   [Selection artifact](CALIBRATION.md#41-calibration-artifact) · [Grouped cross-validation](https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-iterators-for-grouped-data)
 
 ### Calibration context in snapshot comparisons
 

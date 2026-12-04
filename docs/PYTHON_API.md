@@ -64,7 +64,7 @@ Use case verification to check the case itself. Use archive verification
 to check the package against the companion manifest or a separately
 supplied digest. Use replay to compare an earlier analysis with a new run
 under the recorded conditions.
-[Case and archive verification](VERIFICATION.md) · [Replay with evidence](OPERATIONS.md#replay-with-a-local-evidence-registry)
+[Current CPU verification](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps) · [Historical verification records](VERIFICATION.md) · [Replay with evidence](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
 ## Check a dataset before measuring an operating point
 
