@@ -205,8 +205,9 @@ EXPECTED_PROBE_SCHEMA_LOAD = [
             "Unknown schema 'no-such-schema'. Available: candidate-manifest, case-file, "
             "detector-result, enterprise-policy, evidence-manifest, evidence-record, "
             "evidence-registry, forensic-bundle, input-conditions, mixed-origin-report, "
-            "probe-run, run-artifact, runtime-evidence-registry, sealed-bundle-manifest, "
-            "segment-anomaly-assessment, sentence-boundary-map, trust-map, validation-registry",
+            "paired-probe-diagnostic, probe-run, run-artifact, runtime-evidence-registry, "
+            "sealed-bundle-manifest, segment-anomaly-assessment, sentence-boundary-map, "
+            "trust-map, validation-registry",
         ),
     ),
     (
