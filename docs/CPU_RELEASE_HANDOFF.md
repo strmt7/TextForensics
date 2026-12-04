@@ -44,6 +44,68 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Trust Map field validation
+
+The Python dimension, completeness, and bundle version-pair helpers
+report malformed inputs in their error lists. Version and state
+checks validate the supplied types before set and dictionary
+lookups. Coverage requires string keys and reports invalid counts
+in field order. The four allowed bundle and Trust Map pairs and the
+scope of legacy v1 completeness checks are preserved.
+[Python schema guide](PYTHON_API.md#inspect-and-validate-installed-artifact-schemas) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/89e2e594d014d35cef6c0f856bcec8ac4f4d1303)
+
+The focused suites passed 199 tests and 86 subtests. Forty-seven
+existing fixture decisions and diagnostics matched the previous
+implementation byte for byte. The regression tests caught seven
+deliberately introduced faults. Another 98 typed checks returned
+readable diagnostics across v2 and v3. All 26 schema mutation records
+revalidated against the source. The tracked-code census compiled
+414 Python files and 288,768 lines.
+
+The exact wheel passed the core and optional-dependency checks on
+CPython 3.11–3.15. A source install on 3.15 passed the same checks.
+Each install exercised malformed fields, v1 compatibility, and
+synthetic and archived case replay. The 24 packaged schema files
+match the preceding wheel. Both archives reproduced at epochs
+1704067200 and zero. The strict documentation build and all 33 claims
+passed.
+
+The exact implementation passed 8,057 tests and 8,764 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,062 tests across 255 files,
+with 5 expected skips. The build batch and the epoch-zero reproduction
+passed after moving their temporary outputs off the full workspace filesystem.
+
+The preceding hosted Container, Reproducibility, Semver, and
+Mutation Testing workflows passed. Core CI still reported failures
+at pre-commit and the coverage upload.
+[Hosted core workflow](https://github.com/strmt7/TextForensics/actions/runs/47348153962) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47348153689)
+
+#### Validate generation timestamps on new reports and Trust Maps
+
+The v2 Trust Map producer accepts arbitrary nonempty timestamp
+strings. A synthetic map with an invalid string passed both
+structural and completeness checks. The deterministic report
+builder also accepts date-only and timezone-free strings as
+`fixed_timestamp` and copies them into the report's generation
+time. These values omit part of the timestamp contract for a
+specific instant.
+[Python datetime parsing](https://docs.python.org/3/library/datetime.html#datetime.datetime.fromisoformat) · [RFC 3339 date and time format](https://www.rfc-editor.org/rfc/rfc3339#section-5.6)
+
+1. Document accepted input forms for the generation timestamp and
+   the deterministic report timestamp. Keep assessment time
+   parameters such as `evidence_as_of` on their existing contract.
+2. Check explicit producer values before detector execution. Cover
+   malformed strings, date-only values, missing offsets, and valid
+   timestamps with `Z`, fixed offsets, and fractional seconds.
+3. Preserve valid persisted spellings and exercise deterministic
+   output and replay with archived v1, v2, and v3 Trust Maps.
+   The v2 state replay currently passes the archived generation
+   string to the producer. Keep the re-derived state comparison
+   independent of that display field.
+4. Align Python docstrings and the operator guide with the enforced
+   producer contract. Verify the installed wheel and update any
+   line-sensitive mutation proofs.
+
 ### Trust Map stability and finite score ranges
 
 Trust Maps v2 and v3 now exclude numeric verdict stability ratios
@@ -89,24 +151,8 @@ pre-commit and the coverage upload.
 
 #### Return validation errors for malformed Trust Maps
 
-The Python structural validator reports invalid JSON field types,
-including arrays in the Trust Map version and dimension state
-fields. The semantic dimension and completeness helpers currently
-raise `TypeError` on those same inputs. Passing an array as one
-version to the separate bundle and Trust Map pair check also raises.
-[Python hashable types](https://docs.python.org/3/glossary.html#term-hashable)
-
-1. Reproduce the behavior with a valid synthetic map and single
-   field edits. Include wrong scalar types, lists, and objects.
-2. Check identifier and state types before mapping and set lookups.
-   Use the existing error list for invalid input. Keep the four
-   supported version pairs and the v1 handling of dimension coverage.
-3. Check that bad dimension states and coverage counts yield readable
-   field diagnostics in a stable order. Preserve existing messages
-   and outcomes for valid v1, v2, and v3 fixtures.
-4. Update the public input and result descriptions. Run the existing
-   structural and completeness suites, the Python guide examples,
-   and replay of valid archived cases with the installed wheel.
+The [field validation checkpoint](#trust-map-field-validation)
+records the implementation, compatibility fixtures, and installed replay.
 
 ### Python schema validation contracts
 
