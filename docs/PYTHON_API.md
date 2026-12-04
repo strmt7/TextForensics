@@ -852,6 +852,11 @@ save_stats_to_json(stats, "statistics.json")
 assert load_stats_from_json("statistics.json") == stats
 ```
 
+`load_stats_from_json` expects `document_lengths` to contain integers and
+`top_terms` to contain term and integer frequency pairs. An omitted
+collection defaults to an empty list. A malformed entry raises
+`ValueError` with its field and zero-based index.
+
 The length and vocabulary rules belong to the corpus profiler. Apply
 the same rules to all cohorts whose statistics you compare. Saved
 statistics require finite measurements, and a failed regular-file

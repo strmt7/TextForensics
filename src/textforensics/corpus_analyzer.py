@@ -84,15 +84,38 @@ class CorpusStats:
 
         Args:
             data: Field mapping from a saved statistics file. Omitted fields
-                use the corresponding zero or empty-list defaults.
+                use the corresponding zero or empty-list defaults. Lengths
+                are integers and top terms are string and integer pairs.
 
         Returns:
             Statistics with independent lists for lengths and top terms.
 
         Raises:
-            TypeError: A field has a type that cannot be converted.
-            ValueError: A number or top-term pair cannot be converted.
+            TypeError: A scalar field has a type that cannot be converted.
+            ValueError: A scalar value or an entry in a collection is invalid,
+                or a collection is not a list or tuple.
         """
+        lengths = data.get("document_lengths", [])
+        if not isinstance(lengths, (list, tuple)):
+            raise ValueError("document_lengths must be a list or tuple of integers.")
+        for index, length in enumerate(lengths):
+            if type(length) is not int:
+                raise ValueError(f"document_lengths[{index}] must be an integer.")
+
+        terms = data.get("top_terms", [])
+        if not isinstance(terms, (list, tuple)):
+            raise ValueError("top_terms must be a list or tuple of term and count pairs.")
+        top_terms = []
+        for index, entry in enumerate(terms):
+            if (
+                not isinstance(entry, (list, tuple))
+                or len(entry) != 2
+                or not isinstance(entry[0], str)
+                or type(entry[1]) is not int
+            ):
+                raise ValueError(f"top_terms[{index}] must be a pair of a string and an integer.")
+            top_terms.append((entry[0], entry[1]))
+
         return cls(
             total_documents=int(data.get("total_documents", 0)),
             total_words=int(data.get("total_words", 0)),
@@ -105,8 +128,8 @@ class CorpusStats:
             type_token_ratio=_finite_measurement(data.get("type_token_ratio", 0.0)),
             hapax_ratio=_finite_measurement(data.get("hapax_ratio", 0.0)),
             mean_sentence_length=_finite_measurement(data.get("mean_sentence_length", 0.0)),
-            document_lengths=list(data.get("document_lengths", [])),
-            top_terms=[(t, c) for t, c in data.get("top_terms", [])],
+            document_lengths=list(lengths),
+            top_terms=top_terms,
         )
 
 

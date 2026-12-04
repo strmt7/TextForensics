@@ -228,12 +228,45 @@ class TestCorpusStats:
         d = stats.to_dict()
 
         stats2 = CorpusStats.from_dict(d)
-        assert stats2.total_documents == stats.total_documents
-        assert stats2.total_words == stats.total_words
-        assert stats2.vocabulary_size == stats.vocabulary_size
+        assert stats2 == stats
+
+    def test_from_dict_accepts_tuples_and_retains_omitted_defaults(self):
+        stats = CorpusStats.from_dict(
+            {"total_documents": "2", "document_lengths": (3, 4), "top_terms": (("café", 2),)}
+        )
+
+        assert stats == CorpusStats(
+            total_documents=2, document_lengths=[3, 4], top_terms=[("café", 2)]
+        )
 
 
 class TestCorpusIO:
+    @pytest.mark.parametrize(
+        ("field", "value", "message"),
+        [
+            ("document_lengths", "123", "document_lengths must"),
+            ("document_lengths", {}, "document_lengths must"),
+            ("document_lengths", [True], r"document_lengths\[0\]"),
+            ("document_lengths", [2, "3"], r"document_lengths\[1\]"),
+            ("document_lengths", [2.0], r"document_lengths\[0\]"),
+            ("top_terms", "hi", "top_terms must"),
+            ("top_terms", {}, "top_terms must"),
+            ("top_terms", ["hi"], r"top_terms\[0\]"),
+            ("top_terms", [["word"]], r"top_terms\[0\]"),
+            ("top_terms", [["word", True]], r"top_terms\[0\]"),
+            ("top_terms", [["valid", 1], ["word", "2"]], r"top_terms\[1\]"),
+            ("top_terms", [[23, 2]], r"top_terms\[0\]"),
+        ],
+    )
+    def test_stats_load_rejects_malformed_collections(self, tmp_path, field, value, message):
+        path = tmp_path / "stats.json"
+        original = json.dumps({field: value}).encode()
+        path.write_bytes(original)
+
+        with pytest.raises(ValueError, match=message):
+            load_stats_from_json(str(path))
+        assert path.read_bytes() == original
+
     def test_invalid_stats_leave_the_previous_file_intact(self, tmp_path):
         path = tmp_path / "stats.json"
         stats = CorpusStats(total_documents=1, top_terms=[("café", 1)])
