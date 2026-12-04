@@ -1263,6 +1263,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--output", "-o", help="Write the paired diagnostic to this JSON file."
     )
 
+    paired_verify = drift_sub.add_parser(
+        "paired-verify", help="Replay a saved paired diagnostic and report differences."
+    )
+    paired_verify.add_argument("diagnostic", help="Saved paired diagnostic JSON.")
+    paired_verify.add_argument("reference", help="Recorded reference probe run JSON.")
+    paired_verify.add_argument("current", help="Recorded current probe run JSON.")
+    paired_verify.add_argument(
+        "--manifest", required=True, help="Recorded frozen probe-corpus manifest JSON."
+    )
+
     drift_run = drift_sub.add_parser(
         "run",
         help="Run one U3 probe run over the frozen probe corpus.",
@@ -2000,6 +2010,23 @@ def _drift_corpus_audit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _read_paired_json(path: str) -> tuple[Any, str]:
+    """Read a paired probe input and hash the exact parsed bytes.
+
+    Args:
+        path: Saved probe run or diagnostic file.
+
+    Returns:
+        Decoded JSON value and the file's SHA-256 digest.
+
+    Raises:
+        OSError: The file could not be read.
+        ValueError: The input is malformed.
+    """
+    data = Path(path).read_bytes()
+    return strict_json_loads(data.decode("utf-8")), hashlib.sha256(data).hexdigest()
+
+
 def _drift_paired_compare(args: argparse.Namespace) -> int:
     """Compute a paired diagnostic from saved run and corpus manifests.
 
@@ -2020,21 +2047,60 @@ def _drift_paired_compare(args: argparse.Namespace) -> int:
         args.output, args.reference, args.current, args.manifest, label="paired comparison"
     )
     _, manifest, manifest_digest = _read_frozen_probe_manifest(args.manifest)
-    reference = Path(args.reference).read_bytes()
-    current = Path(args.current).read_bytes()
+    reference, reference_digest = _read_paired_json(args.reference)
+    current, current_digest = _read_paired_json(args.current)
     report = compare_saved_probe_runs(
         manifest,
-        strict_json_loads(reference.decode("utf-8")),
-        strict_json_loads(current.decode("utf-8")),
+        reference,
+        current,
         manifest_sha256=manifest_digest,
         slices=args.slices,
         assignment_budget=args.assignment_budget,
         seed=args.seed,
     )
-    report["reference_run_sha256"] = hashlib.sha256(reference).hexdigest()
-    report["current_run_sha256"] = hashlib.sha256(current).hexdigest()
+    report["reference_run_sha256"] = reference_digest
+    report["current_run_sha256"] = current_digest
     _write_json(args.output, report)
     return EXIT_OK if report["status"] == "ok" else EXIT_INCOMPLETE
+
+
+def _drift_paired_verify(args: argparse.Namespace) -> int:
+    """Replay an archived paired diagnostic and write its verification result.
+
+    Args:
+        args: Diagnostic, reference run, current run, and manifest paths.
+
+    Returns:
+        Success for a reproduced diagnostic, or incomplete for differences.
+
+    Raises:
+        OSError: An input file could not be read.
+        ValueError: A report or replay input is malformed.
+    """
+    from .paired_probe import verify_saved_probe_diagnostic
+
+    diagnostic, diagnostic_digest = _read_paired_json(args.diagnostic)
+    _, manifest, manifest_digest = _read_frozen_probe_manifest(args.manifest)
+    reference, reference_digest = _read_paired_json(args.reference)
+    current, current_digest = _read_paired_json(args.current)
+    differences = verify_saved_probe_diagnostic(
+        diagnostic,
+        manifest,
+        reference,
+        current,
+        manifest_sha256=manifest_digest,
+        reference_run_sha256=reference_digest,
+        current_run_sha256=current_digest,
+    )
+    _write_json(
+        None,
+        {
+            "verified": not differences,
+            "diagnostic_sha256": diagnostic_digest,
+            "different_fields": differences,
+        },
+    )
+    return EXIT_INCOMPLETE if differences else EXIT_OK
 
 
 def _drift_run(args: argparse.Namespace) -> int:
@@ -2264,6 +2330,8 @@ def _run_drift(args: argparse.Namespace) -> int:
         return _drift_corpus_audit(args)
     elif args.drift_command == "paired-compare":
         return _drift_paired_compare(args)
+    elif args.drift_command == "paired-verify":
+        return _drift_paired_verify(args)
     else:
         _check_output_path(args.output, args.baseline, args.current, label="drift")
         observatory = _drift_observatory(args.corpus, output=args.output)

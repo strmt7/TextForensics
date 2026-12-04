@@ -11,7 +11,7 @@ from textforensics import probe_corpus as pc
 from textforensics.cli import _run, build_parser
 from textforensics.config import Settings
 from textforensics.constants import EXIT_INCOMPLETE, EXIT_OK
-from textforensics.paired_probe import compare_saved_probe_runs
+from textforensics.paired_probe import compare_saved_probe_runs, verify_saved_probe_diagnostic
 from textforensics.schema import validate
 
 
@@ -254,6 +254,85 @@ def test_saved_comparison_schema_cli_checks_family_adjustment(saved_pair, tmp_pa
     report = json.loads(capsys.readouterr().out)
     assert not report["valid"]
     assert "slices.human-native.p_value_holm_adjusted:" in report["errors"][0]
+
+
+def test_saved_comparison_replay_requires_both_recorded_run_digests(saved_pair):
+    _, manifest, digest, reference, current, _ = saved_pair
+    report = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
+    )
+    assert verify_saved_probe_diagnostic(
+        report,
+        manifest,
+        reference,
+        current,
+        manifest_sha256=digest,
+        reference_run_sha256="a" * 64,
+        current_run_sha256="b" * 64,
+    ) == ["current_run_sha256", "reference_run_sha256"]
+
+
+@pytest.mark.parametrize(
+    ("slice_name", "budget", "expected_status", "comparison_exit"),
+    [
+        ("human-native", 999, "ok", EXIT_OK),
+        ("human-native", 4, "ok", EXIT_OK),
+        ("human-short", 999, "unavailable", EXIT_INCOMPLETE),
+    ],
+)
+def test_paired_verify_replays_saved_report_and_reports_differences(
+    saved_pair, tmp_path, capsys, slice_name, budget, expected_status, comparison_exit
+):
+    manifest, _, _, reference, current, _ = saved_pair
+    before = tmp_path / "reference.json"
+    after = tmp_path / "current.json"
+    output = tmp_path / "diagnostic.json"
+    before.write_text(json.dumps(reference), encoding="utf-8")
+    after.write_text(json.dumps(current), encoding="utf-8")
+    parser = build_parser()
+    inputs = [str(before), str(after), "--manifest", str(manifest)]
+    compare = [
+        "drift",
+        "paired-compare",
+        *inputs,
+        "--slice",
+        slice_name,
+        "--assignment-budget",
+        str(budget),
+        "--seed",
+        "17",
+        "--output",
+        str(output),
+    ]
+    verify = ["drift", "paired-verify", str(output), *inputs]
+    assert _run(parser.parse_args(compare), Settings()) == comparison_exit
+    assert capsys.readouterr().out.strip() == str(output)
+    report = json.loads(output.read_bytes())
+    assert report["status"] == expected_status
+    output.write_text(json.dumps(report, sort_keys=True, indent=2), encoding="utf-8")
+    reordered = output.read_bytes()
+
+    assert _run(parser.parse_args(verify), Settings()) == EXIT_OK
+    assert json.loads(capsys.readouterr().out) == {
+        "verified": True,
+        "diagnostic_sha256": sha256(reordered).hexdigest(),
+        "different_fields": [],
+    }
+    assert output.read_bytes() == reordered
+
+    if slice_name == "human-native":
+        # A numeric 0 or 1 compares equal to a boolean in Python. Replay preserves
+        # the saved JSON field types as well as their values.
+        measurement = report["slices"][slice_name]["paired_ks"]
+        measurement["exact"] = int(measurement["exact"])
+        output.write_text(json.dumps(report), encoding="utf-8")
+        assert _run(parser.parse_args(verify), Settings()) == EXIT_INCOMPLETE
+        assert json.loads(capsys.readouterr().out)["different_fields"] == ["slices"]
+        output.write_bytes(reordered)
+
+    before.write_bytes(before.read_bytes() + b"\n")
+    assert _run(parser.parse_args(verify), Settings()) == EXIT_INCOMPLETE
+    assert json.loads(capsys.readouterr().out)["different_fields"] == ["reference_run_sha256"]
 
 
 def test_paired_compare_cli_uses_saved_files_and_retains_previous_output(saved_pair, tmp_path):

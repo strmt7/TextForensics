@@ -19,6 +19,8 @@ from .probe_metrics import holm_adjusted, normalize_score_direction, require_int
 from .probe_runs import _scoped_slices, validate_run_manifest
 
 _ScoreScale = tuple[str, tuple[float, ...] | None]
+_DIAGNOSTIC_SCHEMA = "textforensics.paired-probe-diagnostic/v1"
+_SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 
 def _score_scale(entry: Mapping[str, Any]) -> _ScoreScale:
@@ -182,7 +184,7 @@ def compare_saved_probe_runs(
     problems = verify_manifest(manifest)
     if problems:
         raise ValueError("Probe corpus validation failed.\n" + "\n".join(problems))
-    if not isinstance(manifest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", manifest_sha256):
+    if not isinstance(manifest_sha256, str) or not _SHA256_PATTERN.fullmatch(manifest_sha256):
         raise ValueError("manifest_sha256 must be a lowercase SHA-256 digest.")
     if isinstance(slices, str) or not isinstance(slices, Sequence) or not slices:
         raise ValueError(f"Select one or more corpus slices from {', '.join(SLICES)}.")
@@ -242,7 +244,7 @@ def compare_saved_probe_runs(
         if entry["paired_ks"] is not None:
             entry["p_value_holm_adjusted"] = adjusted
     return {
-        "schema": "textforensics.paired-probe-diagnostic/v1",
+        "schema": _DIAGNOSTIC_SCHEMA,
         "status": "ok"
         if any(entry["paired_ks"] is not None for entry in by_slice.values())
         else "unavailable",
@@ -316,3 +318,73 @@ def _diagnostic_consistency_errors(diagnostic: Mapping[str, Any]) -> list[str]:
         if entry["p_value_holm_adjusted"] != adjusted:
             errors.append(f"{prefix}.p_value_holm_adjusted: tail does not match the slice family.")
     return errors
+
+
+def verify_saved_probe_diagnostic(
+    diagnostic: Mapping[str, Any],
+    manifest: ProbeCorpusManifest,
+    reference: Mapping[str, Any],
+    current: Mapping[str, Any],
+    *,
+    manifest_sha256: str,
+    reference_run_sha256: str,
+    current_run_sha256: str,
+) -> list[str]:
+    """Replay a saved paired diagnostic from the original run and manifest files.
+
+    Args:
+        diagnostic: Saved v1 diagnostic with both recorded run-file digests.
+        manifest: Frozen corpus manifest parsed from the supplied file.
+        reference: Reference observation parsed from the supplied run file.
+        current: Current observation parsed from the supplied run file.
+        manifest_sha256: SHA-256 of the exact parsed manifest bytes.
+        reference_run_sha256: SHA-256 of the exact parsed reference run bytes.
+        current_run_sha256: SHA-256 of the exact parsed current run bytes.
+
+    Returns:
+        Sorted top-level fields that differ from the replay. An empty list
+        means the result reproduced, including an unavailable comparison.
+        A file-digest mismatch is reported before replay.
+
+    Raises:
+        ValueError: The diagnostic version, file digest, replay options,
+            corpus, or run inputs are invalid.
+    """
+    if not isinstance(diagnostic, Mapping):
+        raise ValueError("The paired diagnostic must be an object.")
+    if diagnostic.get("schema") != _DIAGNOSTIC_SCHEMA:
+        raise ValueError(f"Expected a {_DIAGNOSTIC_SCHEMA} report.")
+    digests = {
+        "corpus_manifest_sha256": manifest_sha256,
+        "reference_run_sha256": reference_run_sha256,
+        "current_run_sha256": current_run_sha256,
+    }
+    for field, digest in digests.items():
+        if not isinstance(digest, str) or not _SHA256_PATTERN.fullmatch(digest):
+            raise ValueError(f"{field} must be a lowercase SHA-256 digest.")
+    mismatches = sorted(
+        field for field, digest in digests.items() if diagnostic.get(field) != digest
+    )
+    if mismatches:
+        return mismatches
+
+    slices = diagnostic.get("slices")
+    if not isinstance(slices, Mapping):
+        raise ValueError("The diagnostic slices must be an object.")
+    replayed = compare_saved_probe_runs(
+        manifest,
+        reference,
+        current,
+        manifest_sha256=manifest_sha256,
+        slices=tuple(slices),
+        assignment_budget=diagnostic.get("assignment_budget"),
+        seed=diagnostic.get("seed"),
+    )
+    replayed.update(digests)
+    return [
+        field
+        for field in sorted(diagnostic.keys() | replayed.keys())
+        if field not in diagnostic
+        or field not in replayed
+        or canonical_json(diagnostic[field]) != canonical_json(replayed[field])
+    ]

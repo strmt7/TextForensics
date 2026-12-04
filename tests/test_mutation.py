@@ -1015,7 +1015,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "525c25fdfbe96c676a71074aa079c094c7e020e4a1b7831ec2991c1c9abf01ed",
+            "9c5612b4e7740851764cf4a19766f95826b346bd462fa0cbb4785653c020c312",
         ),
         "textforensics.consensus": (
             26,
@@ -1756,7 +1756,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 103,
                 105,
                 130,
-                150,
+                151,
                 192,
                 193,
                 210,
@@ -1808,6 +1808,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             "extracting report and checking input paths moved it to 140, "
             "extracting drift moved it to 145, and choosing its registry moved "
             "it to 148. Source-group and paired diagnostic dispatch moved it to 150. "
+            "Paired diagnostic replay moved it to 151. "
             "Reusing the build identity "
             "in probe runs moved the abstention sites from 80/81 to 76/77.)",
         )

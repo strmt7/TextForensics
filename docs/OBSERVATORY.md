@@ -150,6 +150,24 @@ textforensics schema validate --type paired-probe-diagnostic paired-diagnostic.j
 
 [Paired diagnostic schema](../src/textforensics/schemas/paired-probe-diagnostic.schema.json)
 
+### Replay a paired diagnostic
+
+Use the saved diagnostic with the same manifest and run files. The
+command checks the recorded file digests and computes the comparison
+with the saved slice family, assignment budget, and seed. Replay works
+with the base installation.
+
+```sh
+textforensics drift paired-verify paired-diagnostic.json reference-run.json current-run.json \
+  --manifest "$HOME/.cache/textforensics/probe-corpus/2.0.0/manifest.json"
+```
+
+The JSON result records the diagnostic file digest and lists any
+differing top-level fields. Exit status `0` means the diagnostic
+reproduced, including when its saved comparison was unavailable.
+Status `2` reports differences. The command reads the stored run
+scores and manifest metadata.
+
 ## CLI reference
 
 Run these commands on a machine that has the verified files in its local

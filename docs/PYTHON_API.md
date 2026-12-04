@@ -534,6 +534,13 @@ and hashes all three files. Use
 check a stored result's structure and consistency. The validator checks
 the recorded pair counts, assignment settings, raw tails, and family
 adjustment. It returns an empty error list when the result passes.
+
+Use `verify_saved_probe_diagnostic` in `textforensics.paired_probe` to
+replay a diagnostic that includes the two run-file digests. Supply the
+original parsed runs and manifest and the SHA-256 values of their file
+bytes. The function uses the recorded comparison settings and returns
+the differing top-level fields. An empty list confirms reproduction.
+[Replay a paired diagnostic](OBSERVATORY.md#replay-a-paired-diagnostic)
 [Compare saved runs](OBSERVATORY.md#compare-paired-scores-from-saved-runs)
 
 ## Profile a local text corpus

@@ -25,6 +25,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   source-group paired diagnostics for selected slices. The
   `schema validate --type paired-probe-diagnostic` command checks
   the report structure, counts, assignment settings, and probabilities.
+- `drift paired-verify` replays a saved diagnostic from its recorded
+  manifest, run files, and comparison settings.
 
 - Local reports and cases accept an evidence registry, declared conditions,
   an assessment time and files for split and artifact checks. Replaying a

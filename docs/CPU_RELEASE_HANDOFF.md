@@ -44,6 +44,13 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+`drift paired-verify` reproduces a saved comparison using its original
+manifest and run files. It checks their three digests and compares all
+saved report fields with a new calculation using the recorded slice
+family, budget, and seed. The verification result lists differing fields.
+The exact, sampled, and unavailable cases have CLI regressions.
+[Saved diagnostic replay](OBSERVATORY.md#replay-a-paired-diagnostic)
+
 The exact paired-arithmetic revision passed 7,844 CPU tests and 8,704
 subtests across 24 batches. It collected 7,849 items from 254 files
 and recorded five Windows or optional-tool skips. Both package formats

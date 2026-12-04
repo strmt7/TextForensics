@@ -88,8 +88,10 @@ The saved-run comparator assembles and checks matched cohorts in
 `paired_shift`. The CLI computes the run-file digests and writes the
 aggregate diagnostic, which can be reproduced from two stored runs and
 the frozen manifest. The named validator checks the packaged shape and
-checks arithmetic using the recorded counts and settings. The run
-lifecycle applies the existing alert rule. The source graph at
+checks arithmetic using the recorded counts and settings.
+`drift paired-verify` checks the three recorded input digests and then
+repeats the comparison with the saved slice family and assignment
+settings. The run lifecycle applies the existing alert rule. The source graph at
 `9854993` has no module- or class-scope import cycles across 69 modules
 and 198 internal edges.
 [Saved-run diagnostic](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Graph checkpoint](https://github.com/strmt7/TextForensics/commit/98549939e1f03c72f534d208b649341a7dbddaa4)
