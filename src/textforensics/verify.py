@@ -733,6 +733,7 @@ def verify_benchmark(
     *,
     native_split: tuple[str | Path, str | Path] | None = None,
     rerun_native: bool = False,
+    threshold_split: tuple[str | Path, str | Path] | None = None,
 ) -> dict[str, Any]:
     """Recompute results from stored benchmark or evaluation counts.
 
@@ -747,10 +748,12 @@ def verify_benchmark(
             these files to verify its stored split proof and fingerprints.
         rerun_native: Repeat the recorded native benchmark with the exact
             built-in CPU adapter and supplied split.
+        threshold_split: Original fit and evaluation JSONL paths for replay
+            of a held-out v2 threshold evaluation.
 
     Returns:
         Overall validity, errors, and recomputed metrics. Native replay
-        includes the applicable checks and run comparison.
+        and threshold replay report their split checks and run comparisons.
     """
     errors: list[str] = []
     recomputed: dict[str, Any] = {}
@@ -763,6 +766,14 @@ def verify_benchmark(
         }
 
     schema = result.get("schema", "textforensics.benchmark-result/v1")
+    if threshold_split is not None:
+        if native_split is not None or rerun_native:
+            return {
+                "valid": False,
+                "errors": ["threshold replay cannot be combined with native benchmark replay"],
+                "recomputed_metrics": {},
+            }
+        return _replay_threshold_evaluation(result, threshold_split)
     if rerun_native:
         return _verify_native_observations(result, native_split)
     if schema == "textforensics.paired-native-verdict-benchmark/v1":
@@ -983,6 +994,8 @@ def _threshold_evaluation_errors(result: dict[str, Any]) -> list[str]:
     if mode not in ("diagnostic", "held_out"):
         errors.append("evaluation_mode must be diagnostic or held_out")
     elif mode == "held_out":
+        if result["evaluated"] == 0 or (type(skipped) is int and skipped > 0):
+            errors.append("held-out evaluation requires at least one row and a score for every row")
         fit_hash = result.get("calibration_dataset_hash")
         test_hash = result.get("test_dataset_hash")
         if (
@@ -1003,6 +1016,93 @@ def _threshold_evaluation_errors(result: dict[str, Any]) -> list[str]:
         ):
             errors.append("held-out evaluation requires recorded verified disjointness")
     return errors
+
+
+def _replay_threshold_evaluation(
+    result: dict[str, Any], threshold_split: tuple[str | Path, str | Path]
+) -> dict[str, Any]:
+    """Recheck a held-out split and repeat its recorded threshold evaluation.
+
+    Args:
+        result: Saved v2 held-out threshold evaluation.
+        threshold_split: Original fit and evaluation JSONL files, in order.
+
+    Returns:
+        Artifact arithmetic, split verification, and score replay results.
+        The comparison excludes the creation timestamp.
+    """
+    from .benchmark import prove_disjointness
+    from .calibration import (
+        EVALUATION_RESULT_V2_SCHEMA,
+        _builtin_operating_point,
+        evaluate_threshold,
+    )
+    from .detectors import BuiltinHeuristicDetector
+
+    if (
+        result.get("schema") != EVALUATION_RESULT_V2_SCHEMA
+        or result.get("evaluation_mode") != "held_out"
+    ):
+        return {
+            "valid": False,
+            "errors": ["threshold replay requires a held-out v2 threshold evaluation"],
+            "recomputed_metrics": {},
+            "split_files": "not_checked",
+            "threshold_observations": "not_checked",
+        }
+    report = _verify_benchmark_v2(result)
+    report.update(split_files="not_checked", threshold_observations="not_checked")
+    if not report["valid"]:
+        return report
+
+    expected_point = _builtin_operating_point(
+        BuiltinHeuristicDetector.detector_id, BuiltinHeuristicDetector.detector_version
+    )
+    if result["operating_point"] != expected_point:
+        report.update(valid=False, threshold_observations="unavailable")
+        report["errors"].append("operating_point does not match the available built-in scorer")
+        return report
+
+    proof = prove_disjointness(*threshold_split)
+    if proof.status != "verified":
+        report.update(valid=False, split_files="mismatch")
+        report["errors"].append(
+            "original fit and evaluation files must have verified sample and source-group disjointness"
+        )
+        return report
+    if (
+        proof.training_hash != result["calibration_dataset_hash"]
+        or proof.evaluation_hash != result["test_dataset_hash"]
+        or proof.evaluation_count != result["evaluated"]
+    ):
+        report.update(valid=False, split_files="mismatch")
+        report["errors"].append("original fit and evaluation file fingerprints or row count differ")
+        return report
+    report["split_files"] = "verified"
+
+    try:
+        replayed = evaluate_threshold(
+            threshold_split[1],
+            result["threshold"],
+            calibration_dataset_hash=proof.training_hash,
+            disjointness_proof=proof,
+        ).to_dict(result_version=2)
+    except (OSError, OverflowError, ValueError):
+        report.update(valid=False, threshold_observations="unavailable")
+        report["errors"].append("could not score the verified evaluation file again")
+        return report
+
+    differences = sorted(
+        name
+        for name, value in replayed.items()
+        if name != "created_at_utc" and (name not in result or result[name] != value)
+    )
+    if differences:
+        report.update(valid=False, threshold_observations="mismatch")
+        report["errors"].append("threshold replay differs in " + ", ".join(differences))
+    else:
+        report["threshold_observations"] = "reproduced"
+    return report
 
 
 # ---------------------------------------------------------------------------
@@ -1367,6 +1467,7 @@ def verify_all(
     *,
     native_split: tuple[str | Path, str | Path] | None = None,
     rerun_native: bool = False,
+    threshold_split: tuple[str | Path, str | Path] | None = None,
 ) -> VerificationReport:
     """Verify the supplied case, calibration, or benchmark artifacts.
 
@@ -1378,6 +1479,8 @@ def verify_all(
             checking a held-out native benchmark's split.
         rerun_native: Repeat the supplied native benchmark with the exact
             built-in CPU adapter.
+        threshold_split: Original fit and evaluation files for a held-out
+            v2 threshold evaluation.
 
     Returns:
         Per-artifact checks and a flag indicating whether all requested
@@ -1400,10 +1503,13 @@ def verify_all(
 
     if benchmark_result is not None:
         report.benchmark = verify_benchmark(
-            benchmark_result, native_split=native_split, rerun_native=rerun_native
+            benchmark_result,
+            native_split=native_split,
+            rerun_native=rerun_native,
+            threshold_split=threshold_split,
         )
         results.append(report.benchmark)
-    elif native_split is not None or rerun_native:
+    elif native_split is not None or rerun_native or threshold_split is not None:
         report.benchmark = {
             "valid": False,
             "errors": ["original split files require a benchmark result"],

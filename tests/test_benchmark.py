@@ -1,5 +1,7 @@
 import hashlib
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from dataclasses import replace
@@ -85,6 +87,160 @@ def test_benchmark_v2_reports_denominators(rows, counts, denominators, rates):
     )
     assert verify_benchmark(v1)["valid"]
     assert verify_benchmark(json.loads(json.dumps(v2)))["valid"]
+
+
+@pytest.fixture
+def held_out_threshold_result(tmp_path):
+    fit, evaluation = tmp_path / "fit.jsonl", tmp_path / "evaluation.jsonl"
+    fit.write_text(
+        json.dumps({"text": HUMAN, "label": "human", "source_document_id": "fit"}) + "\n",
+        encoding="utf-8",
+    )
+    evaluation.write_text(
+        json.dumps({"text": AI, "label": "ai", "source_document_id": "evaluation"}) + "\n",
+        encoding="utf-8",
+    )
+    proof = benchmark.prove_disjointness(fit, evaluation)
+    record = calibration.evaluate_threshold(
+        evaluation, 0.0, calibration_dataset_hash=proof.training_hash, disjointness_proof=proof
+    ).to_dict(result_version=2)
+    assert record["evaluation_mode"] == "held_out"
+    return record, (fit, evaluation)
+
+
+def test_threshold_replay_preserves_undefined_human_rate(held_out_threshold_result):
+    record, split = held_out_threshold_result
+    report = verify_benchmark(record, threshold_split=split)
+    assert report["valid"] is True
+    assert report["split_files"] == "verified"
+    assert report["threshold_observations"] == "reproduced"
+    assert record["denominators"]["human"] == 0
+    assert report["recomputed_metrics"]["false_positive_rate"] is None
+
+
+def test_held_out_threshold_result_requires_full_nonempty_observations(held_out_threshold_result):
+    record, _ = held_out_threshold_result
+    skipped = verify_benchmark({**record, "skipped": 1})
+    assert skipped["errors"] == [
+        "held-out evaluation requires at least one row and a score for every row"
+    ]
+    empty_metrics = {
+        **_metrics([], record["threshold"]),
+        "schema": "textforensics.benchmark-result/v1",
+        "dataset_sha256": record["test_dataset_hash"],
+    }
+    empty = benchmark_result_v2(empty_metrics)
+    empty.pop("dataset_sha256")
+    empty.pop("schema")
+    invalid = verify_benchmark({**record, **empty})
+    assert invalid["errors"] == skipped["errors"]
+
+
+def test_threshold_replay_detects_fabricated_consistent_counts(held_out_threshold_result):
+    record, (fit, evaluation) = held_out_threshold_result
+    proof = benchmark.prove_disjointness(fit, evaluation)
+    other_cutoff = calibration.evaluate_threshold(
+        evaluation, 2.0, calibration_dataset_hash=proof.training_hash, disjointness_proof=proof
+    ).to_dict(result_version=2)
+    changed = {**other_cutoff, "threshold": record["threshold"]}
+    assert verify_benchmark(changed)["valid"] is True
+    report = verify_benchmark(changed, threshold_split=(fit, evaluation))
+    assert report["valid"] is False
+    assert report["split_files"] == "verified"
+    assert report["threshold_observations"] == "mismatch"
+    assert "false_negative_rate" in report["errors"][0]
+
+
+def test_threshold_replay_handles_an_unrepresentable_cutoff(held_out_threshold_result):
+    record, split = held_out_threshold_result
+    result = verify_benchmark({**record, "threshold": 10**400}, threshold_split=split)
+    assert result["valid"] is False
+    assert result["split_files"] == "verified"
+    assert result["threshold_observations"] == "unavailable"
+    assert result["errors"] == ["could not score the verified evaluation file again"]
+
+
+@pytest.mark.parametrize("change", ["fingerprint", "group_overlap", "scorer", "row_count"])
+def test_threshold_replay_checks_identity_and_split_before_scoring(
+    held_out_threshold_result, monkeypatch, change
+):
+    record, (fit, evaluation) = held_out_threshold_result
+
+    def forbid_scoring(*_args, **_kwargs):
+        pytest.fail("A failed preflight must not rescore the evaluation file.")
+
+    monkeypatch.setattr(calibration, "evaluate_threshold", forbid_scoring)
+    if change == "fingerprint":
+        fit.write_bytes(fit.read_bytes() + b"\n")
+    elif change == "group_overlap":
+        data = json.loads(evaluation.read_text())
+        data["source_document_id"] = "fit"
+        evaluation.write_text(json.dumps(data) + "\n", encoding="utf-8")
+        record["test_dataset_hash"] = record["evaluation_hash"] = dataset_sha256(evaluation)
+    elif change == "scorer":
+        record["operating_point"]["detector_version"] = "unavailable"
+    else:
+        record["tp"] = record["evaluated"] = 2
+        record["denominators"] = {"decisions": 2, "ai": 2, "human": 0, "predicted_ai": 2}
+
+    report = verify_benchmark(record, threshold_split=(fit, evaluation))
+    assert report["valid"] is False
+    if change == "scorer":
+        assert report["split_files"] == "not_checked"
+        assert report["threshold_observations"] == "unavailable"
+        assert "operating_point" in report["errors"][0]
+    else:
+        assert report["split_files"] == "mismatch"
+        assert report["threshold_observations"] == "not_checked"
+        assert (
+            "disjointness" if change == "group_overlap" else "fingerprints or row count"
+        ) in report["errors"][0]
+
+
+def test_threshold_replay_rejects_file_changed_after_split_check(
+    held_out_threshold_result, monkeypatch
+):
+    record, (fit, evaluation) = held_out_threshold_result
+    measure = calibration.evaluate_threshold
+
+    def change_file(*args, **options):
+        evaluation.write_bytes(evaluation.read_bytes() + b"\n")
+        return measure(*args, **options)
+
+    monkeypatch.setattr(calibration, "evaluate_threshold", change_file)
+    report = verify_benchmark(record, threshold_split=(fit, evaluation))
+    assert report["valid"] is False
+    assert report["split_files"] == "verified"
+    assert report["threshold_observations"] == "unavailable"
+
+
+def test_threshold_replay_cli_preserves_standalone_verification(
+    held_out_threshold_result, tmp_path
+):
+    record, split = held_out_threshold_result
+    evaluation_path = tmp_path / "saved.json"
+    original = json.dumps(record).encode()
+    evaluation_path.write_bytes(original)
+    args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "verify",
+        "--benchmark",
+        str(evaluation_path),
+    ]
+    basic = subprocess.run(args, capture_output=True, check=True)
+    repeated = subprocess.run(
+        [*args, "--threshold-split", *map(str, split)], capture_output=True, check=True
+    )
+    basic_report = json.loads(basic.stdout)
+    replayed_report = json.loads(repeated.stdout)
+    assert replayed_report["benchmark"] == {
+        **basic_report["benchmark"],
+        "split_files": "verified",
+        "threshold_observations": "reproduced",
+    }
+    assert evaluation_path.read_bytes() == original
 
 
 def test_calibrate_prefers_lower_human_fpr_at_equal_recall(monkeypatch):

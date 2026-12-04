@@ -1006,8 +1006,27 @@ Path("evaluation.json").write_text(
 
 `textforensics verify --benchmark evaluation.json` recalculates the rates
 for either version. For v2 it also checks the stated operating point and
-the recorded split metadata for held-out results. Keep the referenced
-datasets and split proof to rerun the measurements or qualify a claim.
+the recorded split metadata for held-out results. V2 held-out results
+require at least one evaluated row and a score for every row.
+
+To reproduce a held-out v2 evaluation with the installed built-in scorer,
+pass the original files in fit and evaluation order.
+
+```bash
+textforensics verify --benchmark evaluation.json --threshold-split fit.jsonl held-out.jsonl
+```
+
+Replay checks both file fingerprints, the evaluation row count, sample
+and source-group separation, and the detector ID and version. It applies
+the recorded inclusive cutoff and compares the resulting confusion counts,
+denominators, and rates. A successful report sets `split_files` to
+`verified` and `threshold_observations` to `reproduced`. The creation
+timestamp is excluded from the comparison. Preserve the threshold
+selection artifact separately to review how that cutoff was chosen.
+
+The NIST GenAI Text Challenge uses separate development and test data.
+The scikit-learn guide also distinguishes selecting a decision cutoff
+from evaluating a fixed cutoff. [NIST data resources](https://ai-challenges.nist.gov/uassets/GenAI_Text2026_Evalplan.pdf#page=9) · [Decision threshold guide](https://scikit-learn.org/stable/modules/classification_threshold.html)
 
 ### 4.3 Artifact Loading and Validation
 

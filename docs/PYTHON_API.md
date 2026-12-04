@@ -99,12 +99,17 @@ evaluation = evaluate_threshold(
     disjointness_proof=proof,
 )
 assert evaluation.evaluation_mode == "held_out"
-verification = verify_benchmark(evaluation.to_dict())
+verification = verify_benchmark(
+    evaluation.to_dict(result_version=2),
+    threshold_split=(fit_path, evaluation_path),
+)
 assert verification["valid"], verification["errors"]
+assert verification["threshold_observations"] == "reproduced"
 ```
 
-Preserve the exact inputs, proof, and evaluation counts with the result.
-A held-out mode records how the split was checked. Performance claims
+Preserve the exact inputs, proof, evaluation counts, and threshold
+selection with the result. Replay checks the split and recomputes
+the measurements at the saved cutoff. Performance claims
 also need sufficient observations for the cases and regimes being reported.
 [Held-out threshold workflow](CALIBRATION.md) · [Dataset fingerprints](BENCHMARKING.md#dataset-fingerprints)
 
