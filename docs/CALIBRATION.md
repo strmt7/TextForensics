@@ -963,13 +963,18 @@ score and the next representable float above the largest score.
 
 ```bash
 textforensics select-threshold fit.jsonl --result-version 2 -o fit.json
-textforensics verify --calibration fit.json
+textforensics verify --calibration fit.json --threshold-fit fit.jsonl
 ```
 
-Verification checks the record digest, fit policy, scorer identity,
-operating point and rate arithmetic. Testing that this cutoff actually
-won the search requires rerunning selection on the identified fit data.
-Held-out performance uses a separate evaluation dataset.
+Artifact verification checks the record digest, fit policy, scorer
+identity, operating point and rate arithmetic. Fit replay also checks the
+original file fingerprint and repeats the search at the saved target FPR.
+It compares the selected cutoff, class and positive counts, skipped rows,
+and measured rates. A successful replay sets `fit_file` to `verified`
+and `fit_observations` to `reproduced` in the calibration report. The
+standalone check validates the digest of the original record, including
+its timestamp and warning. The replay comparison excludes those fields
+and the digest. Held-out performance uses a separate evaluation dataset.
 
 The `calibrate` CLI command emits the threshold artifact used by
 `benchmark --calibration`, with schema `textforensics.calibration/v1`.
@@ -1021,8 +1026,20 @@ and source-group separation, and the detector ID and version. It applies
 the recorded inclusive cutoff and compares the resulting confusion counts,
 denominators, and rates. A successful report sets `split_files` to
 `verified` and `threshold_observations` to `reproduced`. The creation
-timestamp is excluded from the comparison. Preserve the threshold
-selection artifact separately to review how that cutoff was chosen.
+timestamp is excluded from the comparison.
+
+To check that the saved evaluation cutoff matches the reproduced
+selection, replay both v2 artifacts together.
+
+```bash
+textforensics verify --calibration fit.json --threshold-fit fit.jsonl \
+  --benchmark evaluation.json --threshold-split fit.jsonl held-out.jsonl
+```
+
+The verifier requires agreement on the scorer, fit fingerprint and cutoff
+before replaying held-out observations. The benchmark report sets
+`threshold_selection` to `matched` when these records agree. Check
+`overall_valid` for the completed fit and evaluation outcome.
 
 The NIST GenAI Text Challenge uses separate development and test data.
 The scikit-learn guide also distinguishes selecting a decision cutoff

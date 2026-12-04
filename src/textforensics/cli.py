@@ -1282,6 +1282,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Repeat the built-in CPU detector's verdicts on the supplied native split files.",
     )
     verify_cmd.add_argument(
+        "--threshold-fit",
+        metavar="FIT",
+        help="Replay a v2 threshold selection on its original fit file.",
+    )
+    verify_cmd.add_argument(
         "--threshold-split",
         nargs=2,
         metavar=("FIT", "EVALUATION"),
@@ -3278,6 +3283,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             native_split=tuple(args.native_split) if args.native_split else None,
             rerun_native=args.rerun_native,
             threshold_split=tuple(args.threshold_split) if args.threshold_split else None,
+            threshold_fit=args.threshold_fit,
         )
         _write_json(None, report.to_dict())
         return EXIT_OK if report.overall_valid else EXIT_INCOMPLETE

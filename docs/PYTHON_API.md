@@ -82,7 +82,7 @@ and the split proof to the evaluation.
 ```python
 from pathlib import Path
 
-from textforensics import evaluate_threshold, prove_disjointness, select_threshold, verify_benchmark
+from textforensics import evaluate_threshold, prove_disjointness, select_threshold, verify_all
 
 fit_path = Path("data/fit.jsonl")
 evaluation_path = Path("data/evaluation.jsonl")
@@ -99,18 +99,23 @@ evaluation = evaluate_threshold(
     disjointness_proof=proof,
 )
 assert evaluation.evaluation_mode == "held_out"
-verification = verify_benchmark(
-    evaluation.to_dict(result_version=2),
+verification = verify_all(
+    calibration_artifact=selection.to_dict(result_version=2),
+    benchmark_result=evaluation.to_dict(result_version=2),
+    threshold_fit=fit_path,
     threshold_split=(fit_path, evaluation_path),
 )
-assert verification["valid"], verification["errors"]
-assert verification["threshold_observations"] == "reproduced"
+assert verification.overall_valid, verification.to_dict()
+assert verification.calibration["fit_observations"] == "reproduced"
+assert verification.benchmark["threshold_selection"] == "matched"
+assert verification.benchmark["threshold_observations"] == "reproduced"
 ```
 
-Preserve the exact inputs, proof, evaluation counts, and threshold
-selection with the result. Replay checks the split and recomputes
-the measurements at the saved cutoff. Performance claims
-also need sufficient observations for the cases and regimes being reported.
+Preserve the exact inputs and proof with the v2 selection and evaluation
+records. To replay just the threshold search, call `verify_calibration`
+with `threshold_fit`. To replay just the held-out measurements, call
+`verify_benchmark` with `threshold_split`. Performance claims also need
+sufficient observations for the cases and regimes being reported.
 [Held-out threshold workflow](CALIBRATION.md) · [Dataset fingerprints](BENCHMARKING.md#dataset-fingerprints)
 
 ## Measure a fixed score threshold

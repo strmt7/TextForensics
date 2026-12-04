@@ -627,15 +627,20 @@ def _selection_checks(artifact: dict[str, Any]) -> dict[str, bool]:
     return checks
 
 
-def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
+def verify_calibration(
+    artifact: dict[str, Any], *, threshold_fit: str | Path | None = None
+) -> dict[str, Any]:
     """Recheck a calibration or threshold selection artifact.
 
     Args:
         artifact: Parsed JSON object containing the saved artifact.
+        threshold_fit: Original fit JSONL file for replay of a v2
+            threshold selection.
 
     Returns:
         Overall validity, errors, and the individual check results for
-        detector identity, fit data and reported metrics.
+        detector identity, fit data and reported metrics. Replay also
+        reports file verification and whether it reproduced the selection.
     """
     errors: list[str] = []
     checks: dict[str, bool] = {}
@@ -716,11 +721,83 @@ def verify_calibration(artifact: dict[str, Any]) -> dict[str, Any]:
         fit_checks = _selection_checks(artifact)
         checks.update(fit_checks)
         errors.extend(f"invalid {name}" for name, valid in fit_checks.items() if not valid)
-    return {
+    report = {
         "valid": not errors,
         "errors": errors,
         "checks": checks,
     }
+    if threshold_fit is not None:
+        _replay_threshold_selection(artifact, threshold_fit, report)
+    return report
+
+
+def _replay_threshold_selection(
+    artifact: dict[str, Any], threshold_fit: str | Path, report: dict[str, Any]
+) -> None:
+    """Reproduce a v2 threshold selection from the original fit bytes.
+
+    Args:
+        artifact: Saved selection artifact under verification.
+        threshold_fit: Fit JSONL file supplied for replay.
+        report: Standalone verification result to update in place.
+    """
+    from .benchmark import dataset_sha256
+    from .calibration import THRESHOLD_SELECTION_V2_SCHEMA, select_threshold
+    from .detectors import BuiltinHeuristicDetector
+
+    report.update(fit_file="not_checked", fit_observations="not_checked")
+    if not report["valid"]:
+        return
+    if artifact["schema"] != THRESHOLD_SELECTION_V2_SCHEMA:
+        report["valid"] = False
+        report["errors"].append("threshold fit replay requires a v2 threshold selection")
+        return
+    if artifact["detector_version"] != BuiltinHeuristicDetector.detector_version:
+        report.update(valid=False, fit_observations="unavailable")
+        report["errors"].append("selection version does not match the available built-in scorer")
+        return
+
+    expected_hash = artifact["calibration_dataset_hash"]
+    try:
+        matches = dataset_sha256(threshold_fit) == expected_hash
+    except OSError:
+        report.update(valid=False, fit_file="unavailable")
+        report["errors"].append("could not read the original threshold fit file")
+        return
+    if not matches:
+        report.update(valid=False, fit_file="mismatch")
+        report["errors"].append("original threshold fit file fingerprint differs")
+        return
+    report["fit_file"] = "verified"
+
+    try:
+        replayed = select_threshold(
+            threshold_fit,
+            target_fpr=artifact["target_false_positive_rate"],
+            strict=artifact["skipped"] == 0,
+            detector_id=artifact["detector_id"],
+            detector_version=artifact["detector_version"],
+        ).to_dict(result_version=2)
+    except (OSError, RuntimeError, ValueError):
+        report.update(valid=False, fit_observations="unavailable")
+        report["errors"].append("could not repeat threshold selection on the verified fit file")
+        return
+    if replayed["calibration_dataset_hash"] != expected_hash:
+        report.update(valid=False, fit_file="mismatch", fit_observations="not_checked")
+        report["errors"].append("threshold fit file changed between verification and selection")
+        return
+
+    differences = sorted(
+        name
+        for name, value in replayed.items()
+        if name not in ("created_at_utc", "calibration_record_hash", "warning")
+        and (name not in artifact or artifact[name] != value)
+    )
+    if differences:
+        report.update(valid=False, fit_observations="mismatch")
+        report["errors"].append("threshold fit replay differs in " + ", ".join(differences))
+    else:
+        report["fit_observations"] = "reproduced"
 
 
 # ---------------------------------------------------------------------------
@@ -1468,6 +1545,7 @@ def verify_all(
     native_split: tuple[str | Path, str | Path] | None = None,
     rerun_native: bool = False,
     threshold_split: tuple[str | Path, str | Path] | None = None,
+    threshold_fit: str | Path | None = None,
 ) -> VerificationReport:
     """Verify the supplied case, calibration, or benchmark artifacts.
 
@@ -1481,6 +1559,9 @@ def verify_all(
             built-in CPU adapter.
         threshold_split: Original fit and evaluation files for a held-out
             v2 threshold evaluation.
+        threshold_fit: Original fit file for a v2 threshold selection.
+            When both threshold replay options are supplied, the selection
+            and evaluation must describe the same scorer, fit file and cutoff.
 
     Returns:
         Per-artifact checks and a flag indicating whether all requested
@@ -1498,16 +1579,41 @@ def verify_all(
         results.append(report.case_file)
 
     if calibration_artifact is not None:
-        report.calibration = verify_calibration(calibration_artifact)
+        report.calibration = verify_calibration(calibration_artifact, threshold_fit=threshold_fit)
+        results.append(report.calibration)
+    elif threshold_fit is not None:
+        report.calibration = {
+            "valid": False,
+            "errors": ["original fit file requires a calibration artifact"],
+            "checks": {},
+        }
         results.append(report.calibration)
 
     if benchmark_result is not None:
-        report.benchmark = verify_benchmark(
-            benchmark_result,
-            native_split=native_split,
-            rerun_native=rerun_native,
-            threshold_split=threshold_split,
-        )
+        link_requested = threshold_fit is not None and threshold_split is not None
+        link_error = None
+        if link_requested:
+            link_error = _threshold_link_error(
+                calibration_artifact, report.calibration, benchmark_result
+            )
+        if link_error:
+            report.benchmark = {
+                "valid": False,
+                "errors": [link_error],
+                "recomputed_metrics": {},
+                "threshold_selection": "unverified",
+                "split_files": "not_checked",
+                "threshold_observations": "not_checked",
+            }
+        else:
+            report.benchmark = verify_benchmark(
+                benchmark_result,
+                native_split=native_split,
+                rerun_native=rerun_native,
+                threshold_split=threshold_split,
+            )
+            if link_requested:
+                report.benchmark["threshold_selection"] = "matched"
         results.append(report.benchmark)
     elif native_split is not None or rerun_native or threshold_split is not None:
         report.benchmark = {
@@ -1519,6 +1625,42 @@ def verify_all(
 
     report.overall_valid = all(r.get("valid", False) for r in results)
     return report
+
+
+def _threshold_link_error(
+    selection: dict[str, Any] | None,
+    selection_report: dict[str, Any] | None,
+    evaluation: dict[str, Any],
+) -> str | None:
+    """Check that the reproduced selection belongs to the held-out result.
+
+    Args:
+        selection: Original threshold selection artifact.
+        selection_report: Result of replaying the selection.
+        evaluation: Held-out threshold result under verification.
+
+    Returns:
+        An explanation if the artifacts cannot be linked, otherwise None.
+    """
+    from .calibration import EVALUATION_RESULT_V2_SCHEMA
+
+    if (
+        selection is None
+        or not selection_report
+        or selection_report.get("fit_observations") != "reproduced"
+    ):
+        return "linked threshold replay requires a reproduced threshold selection"
+    if (
+        not isinstance(evaluation, dict)
+        or evaluation.get("schema") != EVALUATION_RESULT_V2_SCHEMA
+        or evaluation.get("evaluation_mode") != "held_out"
+    ):
+        return "linked threshold replay requires a held-out v2 threshold evaluation"
+    fields = ("calibration_dataset_hash", "operating_point", "threshold")
+    differences = [field for field in fields if evaluation.get(field) != selection[field]]
+    if differences:
+        return "selection and held-out evaluation differ in " + ", ".join(differences)
+    return None
 
 
 def verify_case_file_path(path: str | Path) -> VerificationReport:

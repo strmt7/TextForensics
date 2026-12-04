@@ -2,10 +2,16 @@
 
 import hashlib
 import json
+import math
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
+from textforensics import calibration
 from textforensics.benchmark import (
     benchmark_jsonl,
     calibrate_threshold_jsonl,
@@ -46,6 +52,171 @@ def write_dataset(path: Path, human_suffix: str = "", ai_suffix: str = "") -> No
         "".join(json.dumps(row) + "\n" for row in rows),
         encoding="utf-8",
     )
+
+
+@pytest.fixture
+def threshold_study(tmp_path):
+    fit, held_out = tmp_path / "fit.jsonl", tmp_path / "held-out.jsonl"
+    write_dataset(fit)
+    write_dataset(held_out, human_suffix=" She agreed.", ai_suffix=" More work is warranted.")
+    artifacts = calibration.run_calibration_evaluation(
+        fit, held_out, target_fpr=1.0, selection_version=2, result_version=2
+    )
+    return fit, held_out, artifacts["calibration_result"], artifacts["evaluation_result"]
+
+
+def _update_selection(selection, **changes):
+    record = {**selection, **changes}
+    del record["calibration_record_hash"]
+    record["calibration_record_hash"] = calibration._compute_content_hash(record)
+    return record
+
+
+def test_threshold_fit_replay_preserves_lenient_fit_observations(threshold_study):
+    fit, _, _, _ = threshold_study
+    fit.write_bytes(fit.read_bytes() + b"invalid JSON\n")
+    selection = calibration.select_threshold(fit, strict=False).to_dict(result_version=2)
+    assert selection["skipped"] == 1
+    report = verify_calibration(selection, threshold_fit=fit)
+    assert report["valid"]
+    assert report["fit_file"] == "verified"
+    assert report["fit_observations"] == "reproduced"
+
+
+def test_threshold_fit_replay_detects_fabricated_cutoff(threshold_study):
+    fit, _, selection, _ = threshold_study
+    fabricated = _update_selection(selection, threshold=math.nextafter(1.0, math.inf))
+    assert verify_calibration(fabricated)["valid"]
+    report = verify_calibration(fabricated, threshold_fit=fit)
+    assert report["valid"] is False
+    assert report["fit_file"] == "verified"
+    assert report["fit_observations"] == "mismatch"
+    assert report["errors"] == ["threshold fit replay differs in threshold"]
+
+
+@pytest.mark.parametrize("change", ["fingerprint", "version", "legacy", "digest"])
+def test_threshold_fit_replay_checks_identity_before_scoring(threshold_study, monkeypatch, change):
+    fit, _, selection, _ = threshold_study
+    if change == "fingerprint":
+        fit.write_bytes(fit.read_bytes() + b"\n")
+    elif change == "version":
+        version = "unavailable"
+        selection = _update_selection(
+            selection,
+            detector_version=version,
+            operating_point={**selection["operating_point"], "detector_version": version},
+        )
+    elif change == "legacy":
+        selection = calibration.select_threshold(fit).to_dict()
+    else:
+        selection["calibration_record_hash"] = "0" * 64
+
+    def forbid_scoring(*_args, **_kwargs):
+        pytest.fail("A failed preflight must not rescore the fit file.")
+
+    monkeypatch.setattr(calibration, "select_threshold", forbid_scoring)
+    report = verify_calibration(selection, threshold_fit=fit)
+    assert report["valid"] is False
+    assert report["fit_file"] == ("mismatch" if change == "fingerprint" else "not_checked")
+    assert report["fit_observations"] == ("unavailable" if change == "version" else "not_checked")
+
+
+def test_threshold_fit_replay_detects_file_changed_during_verification(
+    threshold_study, monkeypatch
+):
+    fit, _, selection, _ = threshold_study
+    select = calibration.select_threshold
+
+    def change_file(*args, **kwargs):
+        fit.write_bytes(fit.read_bytes() + b"\n")
+        return select(*args, **kwargs)
+
+    monkeypatch.setattr(calibration, "select_threshold", change_file)
+    report = verify_calibration(selection, threshold_fit=fit)
+    assert report["valid"] is False
+    assert report["fit_file"] == "mismatch"
+    assert "changed between verification and selection" in report["errors"][0]
+
+
+@pytest.mark.parametrize("change", ["threshold", "calibration_dataset_hash", "operating_point"])
+def test_linked_threshold_replay_rejects_mismatched_selection(threshold_study, monkeypatch, change):
+    fit, held_out, selection, evaluation = threshold_study
+    if change == "threshold":
+        evaluation[change] = math.nextafter(selection["threshold"], math.inf)
+    elif change == "calibration_dataset_hash":
+        evaluation[change] = evaluation["training_hash"] = "f" * 64
+    else:
+        evaluation[change]["detector_version"] = "unavailable"
+    assert verify_benchmark(evaluation)["valid"]
+
+    def forbid_scoring(*_args, **_kwargs):
+        pytest.fail("A failed link must not rescore the evaluation file.")
+
+    monkeypatch.setattr(calibration, "evaluate_threshold", forbid_scoring)
+    report = verify_all(
+        calibration_artifact=selection,
+        benchmark_result=evaluation,
+        threshold_fit=fit,
+        threshold_split=(fit, held_out),
+    )
+    assert report.calibration["fit_observations"] == "reproduced"
+    assert report.overall_valid is False
+    assert report.benchmark["errors"] == [f"selection and held-out evaluation differ in {change}"]
+    assert report.benchmark["threshold_selection"] == "unverified"
+    assert report.benchmark["split_files"] == "not_checked"
+
+
+def test_fit_replay_requires_calibration_artifact(threshold_study):
+    fit, _, _, evaluation = threshold_study
+    report = verify_all(benchmark_result=evaluation, threshold_fit=fit)
+    assert report.benchmark["valid"]
+    assert report.overall_valid is False
+    assert report.calibration["errors"] == ["original fit file requires a calibration artifact"]
+
+
+def test_linked_threshold_replay_requires_reproduced_fit(threshold_study, monkeypatch):
+    fit, held_out, selection, evaluation = threshold_study
+    selection = _update_selection(selection, true_positives=0, observed_true_positive_rate=0.0)
+    assert verify_calibration(selection)["valid"]
+
+    def forbid_scoring(*_args, **_kwargs):
+        pytest.fail("A failed fit replay must not rescore the evaluation file.")
+
+    monkeypatch.setattr(calibration, "evaluate_threshold", forbid_scoring)
+    report = verify_all(
+        calibration_artifact=selection,
+        benchmark_result=evaluation,
+        threshold_fit=fit,
+        threshold_split=(fit, held_out),
+    )
+    assert report.calibration["fit_observations"] == "mismatch"
+    assert report.overall_valid is False
+    assert report.benchmark["errors"] == [
+        "linked threshold replay requires a reproduced threshold selection"
+    ]
+
+
+def test_linked_threshold_replay_cli(threshold_study, tmp_path):
+    fit, held_out, selection, evaluation = threshold_study
+    selection_path, evaluation_path = tmp_path / "selection.json", tmp_path / "evaluation.json"
+    selection_path.write_text(json.dumps(selection), encoding="utf-8")
+    evaluation_path.write_text(json.dumps(evaluation), encoding="utf-8")
+    cli = [sys.executable, "-m", "textforensics.cli", "verify"]
+    fitting = ["--calibration", str(selection_path), "--threshold-fit", str(fit)]
+    evaluation_args = [
+        "--benchmark",
+        str(evaluation_path),
+        "--threshold-split",
+        str(fit),
+        str(held_out),
+    ]
+    verified = subprocess.run([*cli, *fitting], capture_output=True, check=True)
+    assert json.loads(verified.stdout)["calibration"]["fit_observations"] == "reproduced"
+    verified = subprocess.run([*cli, *fitting, *evaluation_args], capture_output=True, check=True)
+    report = json.loads(verified.stdout)
+    assert report["overall_valid"]
+    assert report["benchmark"]["threshold_selection"] == "matched"
+    assert report["benchmark"]["threshold_observations"] == "reproduced"
 
 
 class VerifyCaseFileTests(unittest.TestCase):

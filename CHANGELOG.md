@@ -8,6 +8,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `verify --calibration RESULT --threshold-fit FIT` reproduces v2
+  threshold selection from the original fit data. Combine it with
+  held-out threshold replay to check the scorer, fit fingerprint, and
+  cutoff shared by both records.
 - `verify --benchmark RESULT --threshold-split FIT EVAL` replays v2
   held-out threshold evaluations using the original datasets and built-in
   scorer. It checks split fingerprints, sample and source-group separation,

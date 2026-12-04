@@ -887,6 +887,21 @@ Check that `benchmark.split_files` is `verified` and
 `benchmark.threshold_observations` is `reproduced`. A successful replay
 can report a `null` false-positive rate if the evaluation has zero human rows.
 
+When both v2 artifacts are available, verify their relationship and
+replay the threshold search on the original fit file.
+
+```bash
+textforensics verify \
+  --calibration artifacts/calibration/en_builtin_heuristic_v0_1_0.json \
+  --threshold-fit data/calibration/en.jsonl \
+  --benchmark artifacts/calibration/held-out-evaluation.json \
+  --threshold-split data/calibration/en.jsonl data/evaluation/en.jsonl
+```
+
+Check `overall_valid` and the fit and evaluation replay statuses. The
+benchmark report also records `threshold_selection=matched` when the
+scorer, fit fingerprint, and cutoff agree.
+
 To repeat threshold selection, run `select-threshold` on the original
 calibration split with the recorded target FPR. The new record has its own
 creation timestamp and digest.
