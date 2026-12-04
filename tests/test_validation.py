@@ -12,7 +12,7 @@ import importlib.util
 import json
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from textforensics.benchmark import DatasetFingerprint, check_disjointness, fingerprint_dataset
@@ -394,6 +394,21 @@ class SignatureTests(unittest.TestCase):
 
 
 class StalenessTests(unittest.TestCase):
+    def test_unusable_assessment_clock_is_stale(self):
+        record = ValidationRecord.from_dict(make_record_dict())
+        for now in (
+            False,
+            [],
+            "last Thursday",
+            "0001-01-01T00:00:00+00:01",
+            "9999-12-31T23:59:00-00:01",
+            datetime(9999, 12, 31, 23, 59, tzinfo=timezone(-timedelta(hours=1))),
+        ):
+            with self.subTest(now=now):
+                self.assertEqual(
+                    effective_status(record, detector_version="0.1.0", now=now), "stale"
+                )
+
     def test_version_mismatch_is_stale(self):
         record = make_record_dict()
         self.assertEqual(

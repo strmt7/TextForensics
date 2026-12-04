@@ -557,10 +557,7 @@ def build_forensic_bundle(
             raise ValueError("evidence_as_of requires an evidence registry.")
         if isinstance(evidence_as_of, datetime):
             evidence_as_of = evidence_as_of.isoformat()
-        try:
-            evidence_as_of = _parse_iso8601(evidence_as_of, "evidence_as_of").isoformat()
-        except OverflowError as exc:
-            raise ValueError("evidence_as_of must represent a UTC timestamp.") from exc
+        evidence_as_of = _parse_iso8601(evidence_as_of, "evidence_as_of").isoformat()
     if validation_registry is None and (
         trust_max_age_days is not None or trust_fpr_ceiling is not None
     ):

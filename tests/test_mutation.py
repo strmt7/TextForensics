@@ -1013,7 +1013,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.casefile": (
             96,
-            "6649750746206fb7a03d5b3d17c363fcda6f1c51d874019e6c9adcb4005775e4",
+            "e58874c4d316fc6ae616b380fc31924a79aa5de2b3070a58442f4fe21b6cadb6",
         ),
         "textforensics.cli": (
             10,
@@ -1057,7 +1057,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.evidence": (
             71,
-            "bc9d5a922f76db39cbab1876931211ad1f3e2dc284206c52988f8a10487dddef",
+            "edd541d43ac79314b05c48ac2949199d158ae60c10beb42b303f5c90920ed9e5",
         ),
         "textforensics.execution_policy": (
             24,
@@ -1101,7 +1101,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "d9c8a2411e8d35ae4879e53f96c71a2fa8d850fb308ecea23d415cf99979ccc6",
+            "ab394ed718dc44641de5293ff40b68d3105797cb18926091fe86ed4c69280d50",
         ),
         "textforensics.result_codec": (
             24,
@@ -1141,7 +1141,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.validation": (
             27,
-            "dae5588d337703d4b87fd558917e04c2bca96032908804bbe0dc501cb4ae9e37",
+            "68a82d12178592c4314c2ddc531f2f8d5dfa95d7b03d23dfaecd96209b7bd7e3",
         ),
         "textforensics.verify": (
             32,
@@ -2040,7 +2040,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         self.assertEqual(
             {tuple(e["start_pos"]) for e in casefile_unobs},
-            {(1870, 73), (1945, 24), (2721, 16), (2723, 63)},
+            {(1896, 73), (1971, 24), (2747, 16), (2749, 63)},
         )
         self.assertEqual(
             {e["source_text"] for e in casefile_unobs},

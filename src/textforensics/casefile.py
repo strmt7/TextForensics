@@ -682,6 +682,16 @@ def build_detector_observations(
     on ``failed`` / ``plugin_health`` items it is optional in the
     schema (absent means unknown), but the sealer always writes it so
     a sealed file is self-describing.
+
+    Args:
+        bundle: Serialized forensic bundle with results, failures, and
+            plugin health records.
+        dispositions: Optional review decisions keyed by detector ID.
+            Each entry may supply a disposition and its reason.
+
+    Returns:
+        Observation rows with the successful results first, followed by
+        detector failures and plugin health records.
     """
     observations: list[dict[str, Any]] = []
     for result in bundle.get("detector_results", []):
@@ -836,16 +846,22 @@ def build_validation_refs(
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Build the v3 ``validation_refs`` pointers into the U1 registry.
 
-    Returns ``(refs, gaps)``.  Per observed detector, the records whose
-    declared regime covers the sealed input conditions (via the
-    registry's public ``matching`` API) are listed with their stored
-    and effective statuses plus the nearest-slice human FPR.  The
-    registry digest is the registry id itself: the id *is* the SHA-256
-    of the canonical registry payload (see
-    ``validation.ValidationRegistry._compute_registry_id``), so the two
-    fields are identical by construction and are recorded as such.
-    A verifier holding the registry can check every pointer without
-    trusting the sealer's word for it.
+    For each observed detector, the references list matching records
+    with their stored and effective statuses and nearest-slice human
+    false-positive rates. Each reference records the registry ID as
+    its digest so a verifier can resolve the pointer against the same
+    registry.
+
+    Args:
+        bundle: Serialized forensic bundle with input conditions and
+            observed detector identities.
+        registry: Validation registry that supplies matching records.
+            A value of ``None`` records a missing registry as a gap.
+        now: ISO-8601 assessment time for effective record statuses.
+            When omitted, status checks use the current UTC time.
+
+    Returns:
+        The validation references and any gaps in producing them.
     """
     if registry is None:
         return [], [
@@ -942,8 +958,18 @@ def build_limitations(
     """Build the v3 ``limitations`` section (D6 disclosure + D8).
 
     The human-FPR sentence names the nearest matching record when the
-    validation refs carry one; otherwise it discloses honestly that no
+    validation refs carry one. Otherwise, it discloses that no
     human false-positive evidence is available for this regime.
+
+    Args:
+        bundle: Serialized forensic bundle with its limitations.
+        validation_refs: References produced by ``build_validation_refs``.
+        counterfactuals: Optional list of counterfactual descriptions.
+            Defaults to the standard descriptions for a case.
+
+    Returns:
+        A case limitations object with plain-language disclosures,
+        counterfactuals, and the original bundle limitations.
     """
     fpr_text = (
         "No human false-positive evidence is available for this input "
@@ -2151,7 +2177,7 @@ def _replay_trust_map_v3(
             as_of = _parse_iso8601(summary["assessed_at_utc"], "assessed_at_utc")
         else:
             as_of = _parse_iso8601(sealed_trust.get("generated_at_utc"), "generated_at_utc")
-    except (ValidationError, OverflowError):
+    except ValidationError:
         if has_assessment_time:
             return not_rederived(
                 "invalid_validation_assessment_time", detail="invalid_assessment_time"

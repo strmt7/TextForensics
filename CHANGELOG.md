@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Out-of-range UTC timestamps in archived v2 assessments produce a replay
+  diagnostic. Validation record freshness handles unusable assessment times
+  with the existing stale status.
 - Direct Trust Map v2 and detector coverage calls validate evidence settings
   before using observations. Predictions in one batch share an assessment
   time. Both registries interpret naive Python datetimes as UTC even when

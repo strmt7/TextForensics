@@ -154,6 +154,10 @@ the original registry, `--evidence-max-age-days` must be positive and
 `--evidence-fpr-ceiling` must be greater than zero and at most one.
 A validation registry also accepts a zero ceiling.
 
+For Trust Map v2, replay reports `invalid_evidence_assessment` if a
+recorded assessment time falls outside the representable UTC range.
+Artifact verification can still report a valid case.
+
 For Trust Map v3, replay uses the recorded assessment time when present.
 Older cases may use the Trust Map generation time. If the case contains
 only a display label without a usable time, artifact verification and

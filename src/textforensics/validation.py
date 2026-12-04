@@ -164,10 +164,11 @@ def _parse_date(value: Any, field_name: str) -> date:
 def _parse_iso8601(value: Any, field_name: str) -> datetime:
     text = _require_nonempty_string(value, field_name)
     try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return _as_utc(datetime.fromisoformat(text.replace("Z", "+00:00")))
     except ValueError as exc:
         raise ValidationError(f"{field_name} must be an ISO-8601 timestamp.") from exc
-    return _as_utc(parsed)
+    except OverflowError as exc:
+        raise ValidationError(f"{field_name} must represent a UTC timestamp.") from exc
 
 
 def _now_utc() -> datetime:
@@ -179,7 +180,12 @@ def _coerce_now(now: datetime | str | None) -> datetime:
         return _now_utc()
     if isinstance(now, str):
         return _parse_iso8601(now, "now")
-    return _as_utc(now)
+    if not isinstance(now, datetime):
+        raise ValidationError("now must be an ISO-8601 datetime string or a datetime.")
+    try:
+        return _as_utc(now)
+    except OverflowError as exc:
+        raise ValidationError("now must represent a UTC timestamp.") from exc
 
 
 def _safe_relative_path(value: Any, field_name: str) -> str:
@@ -1816,9 +1822,9 @@ def effective_status(
 
     Returns:
         The effective status at the assessment time. Expired, demoted,
-        or version-mismatched records are stale. Incomplete supported
-        records are capped at partial. Records dated after the assessment
-        are unknown.
+        or version-mismatched records are stale. An unusable assessment
+        time also yields stale. Incomplete supported records are capped
+        at partial. Records dated after the assessment are unknown.
     """
     payload = record.to_dict() if isinstance(record, ValidationRecord) else record
     if not isinstance(payload, Mapping):
@@ -1907,7 +1913,9 @@ class ValidationRegistry:
         ids = [record.record_id for record in self._records]
         if len(set(ids)) != len(ids):
             raise ValidationError("record_id values must be unique within a registry.")
-        self._created_at_utc = created_at_utc or _now_utc().isoformat()
+        if created_at_utc is None or created_at_utc == "":
+            created_at_utc = _now_utc().isoformat()
+        self._created_at_utc = created_at_utc
         _parse_iso8601(self._created_at_utc, "created_at_utc")
         self._registry_id = self._compute_registry_id()
 
@@ -3045,10 +3053,7 @@ def derive_trust_map(
     if now is not None:
         if not isinstance(now, (datetime, str)):
             raise TypeError("now must be an ISO-8601 datetime string or a datetime.")
-        try:
-            assessment_time = _coerce_now(now)
-        except OverflowError as exc:
-            raise ValidationError("now must represent a UTC timestamp.") from exc
+        assessment_time = _coerce_now(now)
     prediction_list = list(predictions)
     robustness_list = list(robustness)
 

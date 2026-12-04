@@ -26,6 +26,7 @@ from textforensics.evidence import (
     ASSESSMENT_V2,
     DISJOINTNESS_PROOF_V1,
     DisjointnessProof,
+    EvidenceAssessment,
     EvidenceError,
     EvidenceRegistry,
     InferenceIdentity,
@@ -38,7 +39,7 @@ from textforensics.report import build_forensic_bundle
 from textforensics.schema import load_schema, validate, validate_forensic_bundle
 from textforensics.sealed_bundle import pack_sealed_bundle, verify_sealed_bundle
 from textforensics.trust import assess_trust_map, build_trust_map
-from textforensics.validation import ValidationRegistry, derive_trust_map
+from textforensics.validation import ValidationError, ValidationRegistry, derive_trust_map
 
 TEXT = "We counted the samples again before writing the measurements in the station notebook. " * 12
 WHEN = "2026-11-06T00:00:00+00:00"
@@ -601,6 +602,46 @@ def test_assessment_clock_uses_utc_when_timezone_metadata_has_no_offset():
     )
     assert len(rows) == 1
     assert trust_map.generated_at_utc == "2026-11-06T12:15:00+00:00"
+
+
+@pytest.mark.parametrize("timestamp", ["0001-01-01T00:00:00+00:01", "9999-12-31T23:59:00-00:01"])
+def test_v2_replay_returns_an_error_for_out_of_range_archived_assessment_time(timestamp):
+    registry = empty_registry()
+    bundle = build_forensic_bundle(TEXT, deterministic=True, registry=registry).to_dict()
+    bundle["evidence_registry"]["assessment"]["assessed_at_utc"] = timestamp
+    case = seal_case_file(bundle)
+    result = replay_case_file(case, text=TEXT, registry=registry, replay_local=True)
+    assert result["scope"]["artifact"] == "valid"
+    assert result["scope"]["compared_observations"] == 1
+    assert result["replay_outcome"] == "failed"
+    assert "invalid_evidence_assessment" in result["errors"]
+
+
+@pytest.mark.parametrize(
+    ("timestamp", "utc"),
+    [
+        ("0001-01-01T00:01:00+00:01", "0001-01-01T00:00:00+00:00"),
+        ("9999-12-31T23:58:00-00:01", "9999-12-31T23:59:00+00:00"),
+    ],
+)
+def test_valid_assessment_range_edges_preserve_the_utc_instant(timestamp, utc):
+    assert EvidenceAssessment(timestamp, 1, 0.05, False, None).assessed_at_utc == utc
+
+
+@pytest.mark.parametrize(
+    ("registry_type", "error"),
+    [(EvidenceRegistry, EvidenceError), (ValidationRegistry, ValidationError)],
+)
+@pytest.mark.parametrize("timestamp", [False, "0001-01-01T00:00:00+00:01"])
+def test_registry_creation_rejects_an_invalid_explicit_time(registry_type, error, timestamp):
+    with pytest.raises(error, match="created_at_utc"):
+        registry_type(created_at_utc=timestamp)
+
+
+def test_validation_registry_blank_creation_time_uses_the_current_utc_time():
+    current = datetime.fromisoformat(WHEN)
+    with patch("textforensics.validation._now_utc", return_value=current):
+        assert ValidationRegistry(created_at_utc="").created_at_utc == WHEN
 
 
 @pytest.mark.parametrize(

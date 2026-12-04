@@ -208,10 +208,11 @@ def _as_utc(value: datetime) -> datetime:
 def _parse_iso8601(value: Any, field_name: str) -> datetime:
     text = _require_nonempty_string(value, field_name)
     try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return _as_utc(datetime.fromisoformat(text.replace("Z", "+00:00")))
     except ValueError as exc:
         raise EvidenceError(f"{field_name} must be an ISO-8601 timestamp.") from exc
-    return _as_utc(parsed)
+    except OverflowError as exc:
+        raise EvidenceError(f"{field_name} must represent a UTC timestamp.") from exc
 
 
 def _now_utc() -> datetime:
@@ -221,11 +222,11 @@ def _now_utc() -> datetime:
 def _coerce_now(now: datetime | str | None) -> datetime:
     if now is None:
         return _now_utc()
-    if not isinstance(now, (datetime, str)):
+    if isinstance(now, str):
+        return _parse_iso8601(now, "now")
+    if not isinstance(now, datetime):
         raise EvidenceError("now must be an ISO-8601 datetime string or a datetime.")
     try:
-        if isinstance(now, str):
-            return _parse_iso8601(now, "now")
         return _as_utc(now)
     except OverflowError as exc:
         raise EvidenceError("now must represent a UTC timestamp.") from exc
