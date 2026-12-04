@@ -250,6 +250,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Snapshot false-positive alerts use the count difference over the
+  matched human sample, preserving inclusive cutoff decisions.
 - Drift run manifests preserve the selected native ROC cutoff for the
   edited-AI recall diagnostic. When the no-positive point lies beyond
   the finite score scale, the manifest records a null cutoff and zero rates.

@@ -362,6 +362,13 @@ observatory. Retain the saved evidence for each decision.
 
 ### Interpret human false-positive rates
 
+When comparing snapshots, the human false-positive increase is the
+difference in false-positive counts divided by the shared matched human
+sample count. A positive change at the configured cutoff qualifies for
+an alert when the sample floors are met. Calculating the ratio once
+avoids cancellation in separate rate approximations.
+[Python floating-point arithmetic](https://docs.python.org/3.15/tutorial/floatingpoint.html)
+
 The 100-observation floor controls eligibility for the observatory's
 human-FPR demotion rule. The denominator counts present human-labeled
 observations, including recorded abstentions. The rule compares the

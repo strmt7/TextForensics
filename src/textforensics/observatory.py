@@ -724,7 +724,7 @@ def _compare_human_fpr(
     current_decided = sum(1 for _, current, _ in human_pairs if current.get("verdict") != "abstain")
     baseline_fpr = baseline_fp / count
     current_fpr = current_fp / count
-    delta = current_fpr - baseline_fpr
+    delta = (current_fp - baseline_fp) / count
     slice_claim_allowed = bool(claim_allowed and count >= min_slice_samples)
     significant_increase = bool(slice_claim_allowed and delta > 0.0 and delta >= increase_threshold)
     return {

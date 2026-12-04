@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import tempfile
@@ -1013,6 +1014,38 @@ class SnapshotComparisonTests(unittest.TestCase):
         self.assertGreater(human_fpr["human_sample_count"], 0)
         self.assertEqual(human_fpr["baseline_fpr"], 0.0)
         self.assertEqual(human_fpr["current_fpr"], 1.0)
+
+    def test_human_fpr_increase_compares_the_shared_denominator_at_the_cutoff(self):
+        corpus = {
+            "samples": [
+                {"id": f"h{i}", "text": f"Human probe {i}.", "metadata": {"label": "human"}}
+                for i in range(20)
+            ]
+        }
+        cases = [(2, 3, 0.05, True), (3, 4, math.nextafter(0.05, math.inf), False)]
+        for first, last, limit, expected_alert in cases:
+            with self.subTest(first=first, last=last, limit=limit):
+                obs = DriftObservatory(corpus=corpus, human_fpr_increase_threshold=limit)
+                snapshots = []
+                for count in (first, last):
+                    records = _make_snapshot(list(obs.samples), verdict="human_like")["records"]
+                    for record in records[:count]:
+                        record["verdict"] = "ai_like"
+                    snapshots.append(obs.snapshot_from_observations(records))
+
+                report = obs.compare_snapshots(*snapshots)
+                detector = report["detectors"][0]
+                metric = detector["human_slice_fpr"]
+                self.assertEqual(report["human_reference"]["status"], "matched")
+                self.assertEqual(metric["human_sample_count"], 20)
+                self.assertEqual(metric["baseline_false_positives"], first)
+                self.assertEqual(metric["current_false_positives"], last)
+                self.assertEqual(metric["delta"], 0.05)
+                self.assertEqual(metric["significant_increase"], expected_alert)
+                self.assertEqual(
+                    [alert.category for alert in generate_drift_alerts(report["detectors"])],
+                    ["human_fpr"] if expected_alert else [],
+                )
 
     def test_human_reference_binding_uses_effective_labels_and_survives_reload(self):
         obs = self._make_obs()
