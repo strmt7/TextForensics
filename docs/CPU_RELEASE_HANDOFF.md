@@ -4535,7 +4535,7 @@ See [installation profiles](INSTALLATION.md) and
 | Scope | Continuation |
 |---|---|
 | P8 external observations | Keep provider consent and credentials with the owner. Verify the provider version and output semantics with permitted local fixtures before qualifying any authorized live service. |
-| P9 process provenance | Inventory the provenance already stored with ledgers and bundles. Add an importer only for a format with verifiable revision data and document the time and identity claims it can support. |
+| P9 process provenance | The local Git and DOCX importers and portable report are implemented. The owner can decide whether to qualify optional timestamp integration with a trusted source. [Current P9 scope](IMPLEMENTATION_PLAN.md#p9--provenance-importers) |
 | P10 writing review | Continue clarity, specificity, voice, and semantic fidelity diagnostics. Keep their outputs separate from authorship inference and detector outcomes. |
 | Corpus evidence | The owner decides which licensed data and registrations apply. Save the dataset provenance, role, split policy and sample counts before publishing a performance claim. |
 | Release scope | The owner approves the version, claim scope, and publication. The staged plan assigns multivariate detector validation and broader provenance to later milestones. |

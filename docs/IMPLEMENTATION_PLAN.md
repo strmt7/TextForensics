@@ -256,10 +256,11 @@ Two local importers produce versioned JSON process evidence.
 - DOCX revisions inventory retained main-part tracked change metadata
   tied to the saved package and part digests. [DOCX revisions](OPERATIONS.md#collecting-retained-docx-revisions)
 
-The remaining P9 work is a portable report referencing the local exports
-and optional trusted timestamp integration. Report dates and hashes
-describe the supplied artifacts. A trusted timestamp would supply a
-separate claim about when a specific digest existed.
+The portable report embeds and validates source exports. It binds their
+JSON values to reproducible digests. Optional trusted timestamp
+integration remains a separate milestone. A trusted timestamp would
+supply a claim about when a specific digest existed.
+[Portable process provenance](OPERATIONS.md#assembling-a-portable-process-provenance-report)
 
 ## P10 — writing review
 

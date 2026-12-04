@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -17,6 +18,7 @@ from textforensics import calibration, cli
 from textforensics import schema as schema_module
 from textforensics.casefile import seal_case_file
 from textforensics.constants import EXIT_ERROR
+from textforensics.evidence import canonical_json_bytes
 from textforensics.report import build_forensic_bundle
 from textforensics.schema import (
     _SCHEMA_NAMES,
@@ -684,8 +686,26 @@ def _valid_payloads() -> dict[str, dict]:
         "corpus_fingerprint": manifest.items_sha256,
         "corpus_manifest_sha256": digest,
     }
+    docx_revisions = {
+        "schema": "textforensics.docx-revisions/v1",
+        "document_sha256": digest,
+        "main_part": "word/document.xml",
+        "main_part_sha256": digest,
+        "revisions": [],
+    }
     return {
         **threshold_artifacts,
+        "process-provenance": {
+            "schema": "textforensics.process-provenance/v1",
+            "sources": [
+                {
+                    "payload_sha256": hashlib.sha256(
+                        canonical_json_bytes(docx_revisions)
+                    ).hexdigest(),
+                    "payload": docx_revisions,
+                }
+            ],
+        },
         "input-conditions": extract_conditions("One sentence.").to_dict(),
         "segment-anomaly-assessment": assess_segment_anomalies("One sentence.", threshold=0),
         "sentence-boundary-map": build_sentence_boundary_map("One sentence."),
@@ -755,13 +775,7 @@ def _valid_payloads() -> dict[str, dict]:
             },
             "recorded_at_utc": "2026-11-06T00:00:00+00:00",
         },
-        "docx-revisions": {
-            "schema": "textforensics.docx-revisions/v1",
-            "document_sha256": digest,
-            "main_part": "word/document.xml",
-            "main_part_sha256": digest,
-            "revisions": [],
-        },
+        "docx-revisions": docx_revisions,
         "git-file-history": {
             "schema": "textforensics.git-file-history/v1",
             "path": "draft.txt",

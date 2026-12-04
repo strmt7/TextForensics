@@ -97,6 +97,22 @@ Revision dates and IDs come from attributes in the saved file. The
 author flag only records whether the attribute has a value.
 [DOCX command and scope](OPERATIONS.md#collecting-retained-docx-revisions) · [WordprocessingML structure](https://learn.microsoft.com/en-us/office/open-xml/general/structure-of-a-wordprocessingml-document)
 
+## Assemble a portable process provenance report
+
+`textforensics.process_provenance.build_process_provenance(paths)` reads
+one or more saved importer exports and returns a plain dictionary.
+Each row contains a validated source object and its deterministic JSON
+digest. Rows are ordered by digest, with duplicate source values included
+once. The function uses the optional `jsonschema` validator.
+
+To validate a stored portable report, pass its decoded dictionary to
+`textforensics.schema.validate(report, "process-provenance")`. Validation
+checks the embedded export schemas, digest order and values. The return
+value is a list of validation errors. The portable report can be read
+with only its JSON file. Repeating the original import uses the original
+Git objects or saved DOCX package.
+[Process evidence commands](OPERATIONS.md#assembling-a-portable-process-provenance-report)
+
 ## Check a dataset before measuring an operating point
 
 Call `prove_disjointness` with the paths to the fit and evaluation JSONL

@@ -1530,6 +1530,12 @@ def build_parser() -> argparse.ArgumentParser:
         "docx-revisions", help="Collect retained tracked revision metadata from a local DOCX file."
     )
     docx_revisions.add_argument("path", type=Path, help="Local DOCX file.")
+    process_report = provenance_sub.add_parser(
+        "report", help="Combine saved local revision reports into portable JSON."
+    )
+    process_report.add_argument(
+        "sources", nargs="+", type=Path, help="Saved Git file history or DOCX revisions exports."
+    )
 
     cap = sub.add_parser(
         "capability",
@@ -3321,10 +3327,14 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             report = read_git_file_history(
                 args.repository, args.path, revision=args.revision, limit=args.limit
             ).to_dict()
-        else:
+        elif args.provenance_command == "docx-revisions":
             from .docx_history import read_docx_revisions
 
             report = read_docx_revisions(args.path).to_dict()
+        else:
+            from .process_provenance import build_process_provenance
+
+            report = build_process_provenance(args.sources)
         _write_json(None, report)
         return EXIT_OK
     elif args.command == "drift":

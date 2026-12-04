@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `provenance report` combines saved Git and DOCX revision exports in a
+  portable document. Named `process-provenance` validation checks the
+  embedded exports and their deterministic JSON digests.
 - `provenance docx-revisions` and the Python API inventory retained
   tracked changes in a local DOCX document's main part. The
   `docx-revisions` schema records file and part digests alongside

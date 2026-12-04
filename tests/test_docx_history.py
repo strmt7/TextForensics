@@ -110,14 +110,15 @@ def test_docx_reports_metadata_without_text_or_author(tmp_path, namespace, relat
     assert validate(report, "docx-revisions") == []
 
 
-def test_docx_replays_encoded_main_part_and_default_type(tmp_path):
+@pytest.mark.parametrize("target", ["/draft/Résumé.xml", "./word/../draft/Résumé.xml"])
+def test_docx_replays_encoded_main_part_and_default_type(tmp_path, target):
     path = tmp_path / "Draft.docx"
     xml = _document("<w:p><w:r><w:t>No tracked revisions.</w:t></w:r></w:p>")
     _package(
         path,
         xml,
         member="Draft/R%C3%A9sum%C3%A9.xml",
-        relationships=_relationships("/draft/Résumé.xml"),
+        relationships=_relationships(target),
         content_types=_types(f'<Default Extension="XML" ContentType="{MEDIA}"/>'),
     )
     report = read_docx_revisions(str(path))

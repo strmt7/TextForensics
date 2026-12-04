@@ -159,7 +159,17 @@ def _scan_xml_part(
 
 
 def _main_document_part(archive: ZipFile) -> str:
-    """Resolve the local main document part from the package relationships."""
+    """Resolve the local main document part from the package relationships.
+
+    Args:
+        archive: Snapshot of the local DOCX package.
+
+    Returns:
+        Main part's encoded package path without its leading slash.
+
+    Raises:
+        DocxRevisionError: The package lacks a single declared Word main part.
+    """
     primary: list[dict[str, str]] = []
 
     def relationship(depth: int, name: str, attrs: dict[str, str]) -> None:
@@ -175,7 +185,7 @@ def _main_document_part(archive: ZipFile) -> str:
     )
     if len(primary) != 1 or primary[0].get("TargetMode", "Internal") != "Internal":
         raise DocxRevisionError("DOCX requires one internal main document relationship.")
-    target = _package_part_path(primary[0].get("Target", ""))
+    target = _package_part_path(primary[0].get("Target", ""), resolve_dots=True)
     overrides: list[str | None] = []
     defaults: list[str | None] = []
     _, _, extension = target.rsplit("/", 1)[-1].rpartition(".")
@@ -201,8 +211,19 @@ def _main_document_part(archive: ZipFile) -> str:
     return target
 
 
-def _package_part_path(value: str) -> str:
-    """Resolve a package-root URI to its encoded ZIP member name."""
+def _package_part_path(value: str, *, resolve_dots: bool = False) -> str:
+    """Resolve a package-root URI to its encoded ZIP member name.
+
+    Args:
+        value: Relationship target or content type override part name.
+        resolve_dots: Resolve dot segments in a relationship target.
+
+    Returns:
+        Encoded ZIP member name without its leading slash.
+
+    Raises:
+        DocxRevisionError: The target is external or has an invalid part path.
+    """
     try:
         target = urlsplit(value)
     except ValueError as exc:
@@ -210,9 +231,18 @@ def _package_part_path(value: str) -> str:
     if target.scheme or target.netloc or "?" in value or "#" in value:
         raise DocxRevisionError("DOCX requires an internal package part path.")
     path = target.path.removeprefix("/")
-    if any(segment in {"", ".", ".."} for segment in path.split("/")) or "\\" in path:
+    segments = path.split("/")
+    if not all(segments) or segments[-1] in {".", ".."} or "\\" in path:
         raise DocxRevisionError("DOCX package part path is invalid.")
-    return quote(path, safe="/!$&'()*+,;=:@%")
+    resolved: list[str] = []
+    for segment in segments:
+        if segment not in {".", ".."}:
+            resolved.append(segment)
+        elif not resolve_dots or (segment == ".." and not resolved):
+            raise DocxRevisionError("DOCX package part path is invalid.")
+        elif segment == "..":
+            resolved.pop()
+    return quote("/".join(resolved), safe="/!$&'()*+,;=:@%")
 
 
 def read_docx_revisions(path: str | Path) -> DocxRevisionReport:

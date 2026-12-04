@@ -521,7 +521,8 @@ textforensics schema validate --type docx-revisions docx-revisions.json
 ```
 
 The report records SHA-256 digests for the saved package and the main
-part. Its array follows XML order. It includes retained insertions,
+part. Package-relative targets are resolved from the package root.
+Its array follows XML order. It includes retained insertions,
 deletions, moves and selected formatting or table changes. Each entry
 contains its markup name, revision ID and declared date when available,
 and whether an author value was recorded. The export excludes author
@@ -530,6 +531,29 @@ outside the inventory. Accepting or rejecting changes can remove their
 markup, so an empty array describes the saved file's retained main-part
 markup. Dates are declarations from the file.
 [Python DOCX revisions](PYTHON_API.md#read-retained-docx-revisions) · [Office Open XML](https://ecma-international.org/publications-and-standards/standards/ecma-376/)
+
+### Assembling a portable process provenance report
+
+With `jsonschema` installed, pass saved Git and DOCX exports to
+`provenance report`. A report can contain either format or both.
+
+```bash
+textforensics provenance report git-file-history.json docx-revisions.json \
+  > process-provenance.json
+textforensics schema validate --type process-provenance process-provenance.json
+```
+
+The report embeds the source JSON objects and a SHA-256 digest of each
+object's compact UTF-8 JSON with sorted object keys. File names, input
+order and whitespace outside JSON string values have no effect on the
+report. Identical exports appear once. Validation reproduces each
+digest and checks its embedded object's schema. Keep this report
+alongside the case and use the originals to reproduce their imports.
+Each embedded export preserves the original byte digests available
+from its importer. The portable digest covers the normalized export.
+Interpret the declared dates, edit histories and detector observations
+within their respective scopes.
+[Python process provenance](PYTHON_API.md#assemble-a-portable-process-provenance-report) · [Process evidence roadmap](IMPLEMENTATION_PLAN.md#p9--provenance-importers)
 
 ### Saving cases and archives
 

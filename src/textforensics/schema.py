@@ -67,6 +67,7 @@ _SCHEMA_NAMES = {
     "native-study-plan": "native-study-plan.schema.json",
     "paired-probe-diagnostic": "paired-probe-diagnostic.schema.json",
     "probe-run": "probe-run.schema.json",
+    "process-provenance": "process-provenance.schema.json",
     "run-artifact": "run-artifact.schema.json",
     "runtime-evidence-registry": "runtime-evidence-registry.schema.json",
     "sealed-bundle-manifest": "sealed-bundle-manifest.schema.json",
@@ -486,6 +487,7 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
     family registrations must produce a representable per-check significance
     level. A registration also requires unique slice IDs and plan digests.
     Threshold selections and evaluations require finite JSON values.
+    Process provenance reports verify embedded exports and their digests.
 
     Args:
         bundle: Serialized object to validate.
@@ -508,6 +510,10 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
         record_validator = _get_validator(load_schema("evidence-record"))
         for index, record in enumerate(bundle["records"]):
             errors.extend(_schema_errors(record_validator, record, "records", index))
+    elif schema_name == "process-provenance" and not errors:
+        from .process_provenance import _process_provenance_errors
+
+        errors.extend(_process_provenance_errors(bundle))
     elif schema_name == "sentence-boundary-map" and not errors:
         length = bundle["input"]["char_count"]
         previous_end = 0

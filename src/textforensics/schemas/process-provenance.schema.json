@@ -1,0 +1,31 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/process-provenance.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics portable process provenance",
+  "description": "A collection of local revision reports individually bound to digests of their deterministic JSON values.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "sources"],
+  "properties": {
+    "schema": {"const": "textforensics.process-provenance/v1"},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["payload_sha256", "payload"],
+        "properties": {
+          "payload_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "payload": {
+            "type": "object",
+            "required": ["schema"],
+            "properties": {
+              "schema": {"enum": ["textforensics.docx-revisions/v1", "textforensics.git-file-history/v1"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}
