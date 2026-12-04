@@ -333,6 +333,14 @@ coverage and abstention counts still describe all recorded observations.
 | Provider and detector revision | Changes are recorded with their current and previous metadata and the elapsed measurement time. |
 | Coverage gaps | Each run records unavailable MMD and conformal coverage measurements. |
 
+The edited-AI diagnostic reports the ROC cutoff at its original native
+precision. With an inclusive comparison, even the next float beyond a
+tied score can change which items are flagged. When the no-positive ROC
+point lies beyond the finite score scale, `threshold` is `null` and
+`threshold_reason` explains the endpoint. Both rates are then zero.
+Use the recorded score direction when reproducing a finite cutoff.
+[ROC endpoints](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_curve.html) · [JSON numbers](https://www.rfc-editor.org/rfc/rfc8259.html#section-6)
+
 - **Tier 3 records a score shift.** PSI above `0.20`, or KS effect size at
   least `0.10` with Holm-adjusted `p < 0.05`, records a first breach for
   the pairwise comparison.

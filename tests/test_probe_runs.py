@@ -785,6 +785,31 @@ def test_compute_run_metrics_attacked_tpr_uses_human_reference(stub_primitives):
     assert metrics["slices"]["human-native"]["attacked_tpr"] is None
 
 
+@pytest.mark.parametrize(("direction", "sign"), [("higher_means_ai", 1), ("lower_means_ai", -1)])
+@pytest.mark.parametrize("score", [0.6, sys.float_info.max])
+def test_attacked_tpr_records_a_reproducible_threshold(direction, sign, score):
+    from textforensics.probe_metrics import is_ai_like, strict_json_dumps
+
+    records, labels, slices = _make_records(
+        seed=6, human_native=1, human_short=0, ai_current=0, ai_paraphrased=1
+    )
+    for record in records:
+        record["score"] = sign * score
+        record["native_score_direction"] = direction
+    metrics = compute_run_metrics(**_metrics_kwargs(records, labels, slices))
+    attacked = metrics["slices"]["ai-paraphrased"]["attacked_tpr"]
+    assert attacked["achieved_fpr"] == attacked["tpr_at_1pct_fpr"] == 0.0
+    assert attacked["score_direction"] == direction
+    strict_json_dumps(metrics)
+    if score == sys.float_info.max:
+        assert attacked["threshold"] is None
+        assert "beyond the finite score scale" in attacked["threshold_reason"]
+    else:
+        cutoff = attacked["threshold"]
+        assert cutoff == math.nextafter(sign * score, sign * math.inf)
+        assert not is_ai_like(sign * score, cutoff, direction=direction)
+
+
 def test_compute_run_metrics_abstention_rate(stub_primitives):
     records, labels, slices = _make_records(seed=7, abstain_every=10)
     metrics = compute_run_metrics(

@@ -70058,7 +70058,7 @@ end_pos = [1046, 18]
 function = "_slice_metrics"
 kind = "unobservable-value"
 source_text = "0"
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Unobservable-value mutant (_slice_metrics): the empty-verdicts abstention fallback dict `\"n\": 0` -> `1`. The dict's \"n\" key is never read: _slice_metrics only reads abstention[\"rate\"] and abstention[\"abstained\"] when building the return dict, so changing the unread \"n\" changes no observable behaviour."
 
 [[equivalent]]
@@ -70071,7 +70071,7 @@ end_pos = [1046, 18]
 function = "_slice_metrics"
 kind = "unobservable-value"
 source_text = "0"
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Unobservable-value mutant (_slice_metrics): the empty-verdicts abstention fallback dict `\"n\": 0` -> `-1`. Same unread-key argument as NumberReplacer:80."
 
 [[equivalent]]
@@ -73170,7 +73170,7 @@ end_pos = [737, 45]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `y == 1` -> `y >= 1` in the n_ai count. Item labels are 0/1/None by construction (see Eq_LtE:1); on {0, 1} the two comparisons coincide. A label above 1 is outside the label domain."
 
 [[equivalent]]
@@ -73183,7 +73183,7 @@ end_pos = [816, 51]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `_verdict(previous[item]) == \"human_like\"` -> `>= \"human_like\"` in the human->AI flip count. Verdicts are exactly abstain/ai_like/human_like, and \"human_like\" is the lexicographic maximum of the three, so `>=` coincides with `==` on the verdict domain."
 
 [[equivalent]]
@@ -73196,7 +73196,7 @@ end_pos = [891, 39]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "In _slice_metrics, matched_baseline contains keys from labelled. Its size cannot exceed len(labelled), so >= and == test the same full coverage."
 
 [[equivalent]]
@@ -73204,12 +73204,12 @@ id = "textforensics.probe_runs:core/ReplaceComparisonOperator_Eq_GtE:9"
 module = "textforensics.probe_runs"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 9
-start_pos = [998, 17]
-end_pos = [998, 19]
+start_pos = [994, 17]
+end_pos = [994, 19]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `y == 1` -> `y >= 1` in the attacked-slice machine-scores sum. Item labels are 0/1/None by construction (see Eq_LtE:1); on {0, 1} the two comparisons coincide."
 
 [[equivalent]]
@@ -73217,12 +73217,12 @@ id = "textforensics.probe_runs:core/ReplaceComparisonOperator_Eq_GtE:10"
 module = "textforensics.probe_runs"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 10
-start_pos = [1020, 56]
-end_pos = [1020, 58]
+start_pos = [1016, 56]
+end_pos = [1016, 58]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `score_direction == \"lower_means_ai\"` -> `>=` in the native-threshold mapping. The \"unknown\" / \"not_applicable\" directions are handled by the earlier branch (attacked_tpr unavailable), so only \"higher_means_ai\" and \"lower_means_ai\" reach this comparison, and \"lower_means_ai\" is the lexicographic maximum of the two; `>=` coincides with `==`."
 
 [[equivalent]]
@@ -73287,7 +73287,7 @@ end_pos = [736, 48]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `y == 0` -> `y <= 0` in the n_human count. Item labels are 0 (human), 1 (machine) or None by construction (perform_probe_run maps holdback labels 0/1/None, and _slice_metrics filters None out before this sum); on {0, 1} the two comparisons coincide. A negative label is outside the label domain."
 
 [[equivalent]]
@@ -73300,7 +73300,7 @@ end_pos = [968, 19]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `y == 0` -> `y <= 0` in the false-positives sum. Item labels are 0/1/None by construction (see Eq_LtE:1); on {0, 1} the two comparisons coincide. A negative label is outside the label domain. (The `>=` twin, Eq_GtE:7, is killable: it counts AI-labelled items as false positives.)"
 
 [[equivalent]]
@@ -73365,7 +73365,7 @@ end_pos = [964, 35]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = ">"
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `n_human > 0` -> `n_human != 0` in the human-FPR guard. n_human is a count and never negative, so `> 0` coincides with `!= 0`."
 
 [[equivalent]]
@@ -73443,7 +73443,7 @@ end_pos = [967, 65]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "True"
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `zip(labelled, item_labels, strict=True)` -> `strict=False` in the false-positives sum. item_labels is built from labelled by a list comprehension over the same list, so the two iterables always have the same length and the strict flag never fires."
 
 [[equivalent]]
@@ -73451,12 +73451,12 @@ id = "textforensics.probe_runs:core/ReplaceTrueWithFalse:4"
 module = "textforensics.probe_runs"
 operator = "core/ReplaceTrueWithFalse"
 occurrence = 4
-start_pos = [997, 61]
-end_pos = [997, 65]
+start_pos = [993, 61]
+end_pos = [993, 65]
 function = "_slice_metrics"
 kind = "domain-equivalent"
 source_text = "True"
-source_fingerprint = "2998e9d22380d975d69550a8ff33570750c530142c0a4e6d5688e6a4f2842591"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "3551a205a5965f437be4986102409dba3334bc8a1bfe29fe572c4068626b6353"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (_slice_metrics): `zip(labelled, item_labels, strict=True)` -> `strict=False` in the attacked-slice machine-scores sum. Same-length by construction as ReplaceTrueWithFalse:3."
 
 [[equivalent]]

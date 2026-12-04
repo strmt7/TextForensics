@@ -977,19 +977,15 @@ def _slice_metrics(
             "cap": FPR_CAP_DEFAULT,
         }
 
-    # Metric 5: attacked-slice TPR@1% FPR. The FPR axis needs human items,
-    # which an attacked slice does not contain, so the negative class is
-    # the human slices' scores (the detector's human population). The
-    # operating point is threshold-free (empirical ROC); the result is a
-    # measurement, not a fitted threshold.
+    # Metric 5: edited-AI recall at 1% empirical human FPR. The negative
+    # comparison group comes from the human reference slices.
     #
-    # S09: the ROC is oriented through the shared score-direction
-    # contract. The primitive is direction-agnostic (higher tail), so
-    # the combined native scores are oriented first
-    # (``oriented_scores``: negation for lower-means-AI, affine
-    # equivalent) and the returned threshold is mapped back to native
-    # score units. For unknown / not-applicable direction the metric
-    # is unavailable — never computed under a guessed orientation.
+    # The ROC scan uses an inclusive upper tail. Orient scores for the
+    # scan, then restore the selected cutoff in the detector's native
+    # units. The result describes the observed comparison cohort.
+    # Unknown or inapplicable direction leaves this metric unavailable.
+    # An inclusive comparison needs the full-precision cutoff.
+    # The no-positive endpoint still has zero rates with an infinite cutoff.
     attacked_tpr: dict[str, Any] | None = None
     if is_attacked_slice:
         machine_scores = [
@@ -1022,11 +1018,15 @@ def _slice_metrics(
             attacked_tpr = {
                 "tpr_at_1pct_fpr": _round(result["tpr"]),
                 "achieved_fpr": _round(result["achieved_fpr"]),
-                "threshold": _round(native_threshold),
+                "threshold": native_threshold if math.isfinite(native_threshold) else None,
                 "n_machine": len(machine_scores),
                 "n_human_reference": len(human_scores_all),
                 "score_direction": score_direction,
             }
+            if attacked_tpr["threshold"] is None:
+                attacked_tpr["threshold_reason"] = (
+                    "The no-positive ROC point lies beyond the finite score scale."
+                )
         else:
             attacked_tpr = {
                 "tpr_at_1pct_fpr": None,

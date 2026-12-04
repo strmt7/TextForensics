@@ -1097,7 +1097,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.probe_runs": (
             91,
-            "e3797b66a40e6434d69c35593714f11953009a92e306b5054542175ed33e1e32",
+            "8b80cec43fbf711a8e75fd51e60b22e68c477fbae5b3131f23e7f8fc363d0312",
         ),
         "textforensics.report": (
             18,

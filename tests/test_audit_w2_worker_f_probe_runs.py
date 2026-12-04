@@ -4231,7 +4231,7 @@ EXPECTED_PROBE_PR_SLICE_METRICS = [
                 "attacked_tpr": {
                     "tpr_at_1pct_fpr": 0.0,
                     "achieved_fpr": 0.0,
-                    "threshold": 0.3,
+                    "threshold": 0.30000000000000004,
                     "n_machine": 10,
                     "n_human_reference": 10,
                     "score_direction": "higher_means_ai",
@@ -4291,7 +4291,7 @@ EXPECTED_PROBE_PR_SLICE_METRICS = [
                 "attacked_tpr": {
                     "tpr_at_1pct_fpr": 0.0,
                     "achieved_fpr": 0.0,
-                    "threshold": 0.3,
+                    "threshold": 0.29999999999999993,
                     "n_machine": 10,
                     "n_human_reference": 10,
                     "score_direction": "lower_means_ai",
