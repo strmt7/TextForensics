@@ -88,6 +88,26 @@ the registration directly from the saved plans before measurement. They
 check each plan's contents, compare the shared alpha and family size,
 reject equivalent plans, and save the exact plan digests ordered by slice ID.
 
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 prepared and replayed the same two-slice registration. The packaged
+versions retained all 22 schema files byte for byte and reproduced their
+wheel and source archives at the default epoch and at epoch zero. All 33
+claims passed. Five individually introduced faults in a disposable package
+copy each failed a corresponding regression test. The source census
+compiled 412 Python files and 285,295 lines. The argument documentation
+test checked 570 structured sections.
+[Preparation implementation](https://github.com/strmt7/TextForensics/commit/cd6fbff072c3fd4af8f9815397c629f18f30b9b2)
+
+The exact preparation implementation passed 7,907 CPU tests and 8,721
+subtests across 24 batches, with five expected Windows or optional-tool
+skips. It collected 7,912 items from 255 test files.
+
+For planned measurement, extend `benchmark-native` to apply the plan's
+detector, input profile, and pairing field. Reuse the split proof to check
+the planned digests before running the detector. Verify that a mismatch
+stops before measurement and that equivalent manual and planned commands
+produce the same paired benchmark artifact.
+
 `verify-native-study-family` and `verify_native_study_family` compare
 every supplied slice with a frozen registration. They check the raw
 plan digest, registered family policy, and assessment replay. The report
@@ -114,10 +134,10 @@ skips. It collected 7,905 items from 255 test files. One unchanged
 standalone timestamp test failed on the first attempt and passed with the
 rest of its batch on retry. Both attempt logs were retained.
 
-The preceding CPU checkpoint passed hosted container, reproducibility,
-and semver checks. Hosted Core passed Ruff lint and formatting and stopped
-at the deferred secret-scanning check.
-[Container](https://github.com/strmt7/TextForensics/actions/runs/47288818834) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47288817888) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47288818301)
+The family verification checkpoint passed hosted container,
+reproducibility, and semver checks. Hosted Core passed Ruff lint and
+formatting and stopped at the deferred secret-scanning check.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47291427108) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47291427036) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47291427018)
 
 `verify-native-assessment --study-plan` checks the saved detector and split
 identities, pairing field, and qualification settings against an earlier
