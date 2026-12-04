@@ -44,6 +44,57 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Portable process provenance checkpoint
+
+At implementation commit `78df33c949761143848cbd36b58beb9cb8b496b3`,
+`textforensics provenance report` and
+`textforensics.process_provenance.build_process_provenance` combine saved
+Git and DOCX exports into one JSON document. The report embeds the
+validated objects with SHA-256 digests of their deterministic JSON.
+It orders sources by digest and includes equal source values once.
+Validation reproduces each digest and checks the nested schemas.
+DOCX import also resolves relative relationship paths from the package
+root, including paths that refer to a sibling part through dot segments.
+[Process evidence commands](OPERATIONS.md#assembling-a-portable-process-provenance-report) · [Python contract](PYTHON_API.md#assemble-a-portable-process-provenance-report) · [Implementation](https://github.com/strmt7/TextForensics/commit/78df33c949761143848cbd36b58beb9cb8b496b3) · [Open Packaging Conventions target resolution](https://learn.microsoft.com/en-us/dotnet/api/system.io.packaging.packagerelationship.targeturi)
+
+The installed smoke test reproduced both source imports and their
+portable report, detected a modified digest, and verified the command's
+diagnostic when the optional validator is absent. The wheel passed
+on Python 3.11–3.15 and the source distribution passed on 3.15.
+Both archives reproduced at epochs 1704067200 and zero. The earlier
+26 schemas matched the preceding wheel. Strict Sphinx and all 33
+claims passed.
+
+The exact implementation passed 8,225 tests and 8,846 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,230 tests across 258 files,
+with 5 expected skips. The source census compiled 420 tracked
+Python files and 292,919 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `9932024`, Mutation Testing, Container,
+Reproducibility, Semver, and Drift Observatory passed. Build Provenance
+passed and the separate release-signature check failed. Core CI was
+queued and Fuzz Testing was still running when this checkpoint was
+recorded. A separate local Core coverage run uses the repository's
+hash-pinned development dependencies at the exact portable report
+commit.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47406729042) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47406729011) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47406729009)
+
+#### Report malformed case metadata through both verification paths
+
+1. Use structured diagnostics for non-string version identifiers and
+   malformed tool, detector and Trust Map metadata in decoded and saved
+   cases. Exercise the primary and independent paths and retain their
+   individual verification results.
+2. Document the root Python case assembly and verification function
+   arguments and return values in the contributor format. Preserve the
+   serialized case format and the established verdicts for valid inputs.
+3. Re-run the archived case, the file path and CLI format checks, both
+   verification paths, current mutation proofs and the CPU package
+   matrix. Compare local core coverage against the existing gate using
+   the hash-pinned development environment.
+[Case commands and replay](OPERATIONS.md#saving-cases-and-archives) · [Python guide](PYTHON_API.md)
+
 ### DOCX tracked revision checkpoint
 
 At implementation commit `a20889c99338af9fd07d5a92c973b27c49c60c23`,
@@ -87,17 +138,8 @@ this checkpoint was recorded.
 
 #### Assemble a portable process provenance report
 
-1. Read saved versioned Git and DOCX exports and validate each against
-   its importer schema. Retain the embedded metadata and calculate a
-   SHA-256 digest of each compact UTF-8 JSON object with sorted keys.
-2. Produce a single portable report that orders sources by digest and
-   includes equal source values once. Validate the nested schemas and
-   recalculate their digests from the report alone.
-3. Exercise malformed exports, modified payloads, duplicate sources,
-   the CLI and the installed package. Document reproducibility across
-   input order and formatting and explain the scope of the declarations
-   that reviewers can draw from each source.
-[Process evidence roadmap](IMPLEMENTATION_PLAN.md#p9--provenance-importers) · [W3C PROV data model](https://www.w3.org/TR/prov-dm/)
+The [Portable process provenance checkpoint](#portable-process-provenance-checkpoint)
+records the implementation and qualification.
 
 ### Git file history checkpoint
 
