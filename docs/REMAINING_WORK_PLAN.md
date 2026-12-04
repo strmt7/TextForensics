@@ -17,8 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint adds an installed corpus preflight and unifies
-the built-in detector identity used for output and calibration. The
+The current checkpoint preserves native ROC cutoffs in drift manifests,
+adds an installed corpus preflight, and unifies the built-in detector
+identity used for output and calibration. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 

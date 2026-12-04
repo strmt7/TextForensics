@@ -44,6 +44,42 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Exact drift ROC cutoffs
+
+Implementation `16df876` preserves the native cutoff for the edited-AI
+recall diagnostic. In the reproduced case, rounding the next float above
+`0.6` to `0.6` made the serialized inclusive cutoff flag a tied score
+even though the selected ROC point flagged zero observations. With the
+largest finite float, the corresponding endpoint previously prevented
+JSON serialization. The manifest now records a null cutoff, a reason,
+and zero rates for that endpoint.
+[Diagnostic contract](OBSERVATORY.md#read-the-measurements-and-alerts) · [Implementation](https://github.com/strmt7/TextForensics/commit/16df8761206ca521296852eb27235bb130276db2)
+
+Clean wheel installs on Python 3.11–3.15 and a source install on 3.15
+checked both directions across 100 synthetic comparison cohorts each.
+An independent count at each candidate cutoff reproduced the selected
+point. The rates and other measured fields matched the preceding wheel.
+Both finite-limit endpoints and precise finite cutoffs saved and loaded
+through the history API. Previously saved rounded cutoffs still loaded
+with their original recorded values. Both distributions reproduced at
+epochs 1704067200 and zero, and all 27 packaged schemas matched the prior
+wheel. The source census compiled 420 tracked Python files and checked
+argument descriptions for 70 public function definitions and their
+export aliases. All 6,977 mutation proofs were retained, and the 12
+affected proof records were revalidated at their live source sites.
+The two affected audit snapshots now expect the adjacent floating-point
+cutoffs for both score directions. Every other field in the audit output
+matched its existing expectation.
+
+The exact hash-pinned Core run on CPython 3.12.14 passed 8,241 tests and
+8,868 subtests with seven expected skips. Combined coverage reached
+87.89% against the 75% gate. The golden case matched its fixture.
+
+Published checkpoint `378ea58` passed the wheel, claims, optional API
+and MCP checks, and all six OS smoke jobs. All five hosted Core jobs
+stopped at pre-commit and skipped their coverage uploads.
+[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47425525271)
+
 ### Frozen corpus preflight and built-in detector identity
 
 Implementation `e5fc7b6` adds `drift corpus-check` to the installed CLI.
