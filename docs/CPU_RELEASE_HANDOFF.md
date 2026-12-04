@@ -44,6 +44,36 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Calibration context in snapshot comparisons
+
+The observatory compares calibrated probabilities on paired observations
+with matching recorded calibration ID, detector version and family,
+execution mode, and native score contract. Remote pairs also require
+matching provider versions. Excluded numeric pairs have their own count.
+An artifact change retains its configuration finding. The probability
+shift alert uses the compatible pairs and the existing sample minimum.
+[Snapshot comparison guide](OBSERVATORY.md#compare-two-snapshots) · [Probability calibration](https://scikit-learn.org/stable/modules/calibration)
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 exercised configuration changes, compatible shifts, and mixed
+coverage in the API, CLI, and Rich summary. On 3.15, compatible comparison
+fields matched the preceding wheel after omitting the generation timestamp
+and new exclusion count. An independent check agreed on 4,096 context
+comparisons. Six individually introduced faults each failed a corresponding
+regression test. All 22 packaged schemas matched byte for byte. All 33
+claims passed. The source census compiled 413 Python files and 287,339
+lines. The argument documentation check matched 593 sections to signatures.
+[Calibration context implementation](https://github.com/strmt7/TextForensics/commit/c7023fdcb2d5830e8a32cb4dfff14a70ede5c020)
+
+The first package build exhausted scratch space. After removing verified
+duplicate build copies, the same revision produced reproducible wheel
+and source archives at both the default epoch and epoch zero. Both
+attempt logs were retained.
+
+The exact implementation passed 7,969 CPU tests and 8,736 subtests
+across 24 batches. It collected 7,974 items from 255 test files, with
+five expected Windows or optional-tool skips.
+
 ### Human reference scope in drift snapshots
 
 New snapshots record a digest of the human-labeled probe IDs. A comparison
@@ -69,6 +99,9 @@ argument documentation check matched 591 sections to signatures.
 The exact implementation passed 7,967 CPU tests and 8,728 subtests
 across 24 batches. It collected 7,972 items from 255 test files, with
 five expected Windows or optional-tool skips.
+The hosted container, reproducibility, and semver checks passed on its
+handoff revision.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47320523694) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47320523669) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47320523735)
 
 ### Snapshot comparison coverage
 
