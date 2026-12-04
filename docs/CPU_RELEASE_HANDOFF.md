@@ -44,6 +44,36 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Native study feasibility
+
+`check-native-study-feasibility` and `check_native_study_feasibility` verify
+the original split and pair layout against a saved plan. They apply the
+assessment's four exact tests to the best possible outcomes before any
+detector calls. The diagnostic binds the plan and split digests to the
+pair count, adjusted cutoff, and each criterion's best-case p-value.
+Use it before measurement to identify targets the planned sample cannot
+meet even with perfect outcomes. Size the actual holdout using plausible
+rates and review its sampling assumptions.
+[Feasibility and power](CALIBRATION.md#checking-sample-feasibility-before-measurement)
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 reported both feasibility outcomes and preserved a prior report
+when the evaluation file changed. On 3.15, assessments and family replay
+reports matched the previous wheel byte for byte. All 22 packaged schema
+files matched. The wheel and source archive reproduced at the default
+epoch and at epoch zero. All 33 claims passed. Six deliberately introduced
+faults each failed a corresponding regression test. An independent
+high-precision calculation checked 1,080 best-case p-values. The source
+census compiled 413 Python files and 286,490 lines, and the argument
+documentation check matched 583 structured sections to their signatures.
+[Feasibility implementation](https://github.com/strmt7/TextForensics/commit/17c09d587509f3acf49bd988faf5e2c366f57198)
+
+The exact implementation passed 7,940 CPU tests and 8,721 subtests
+across 24 batches. It collected 7,945 items from 255 test files, with
+five expected Windows or optional-tool skips.
+
+### Study preparation, measurement, and replay checkpoints
+
 `assess-native --study-plan` and `assess_native_operating_point_from_plan`
 use the plan as the assessment's source of targets, family settings, and
 observation mode. They compare the six planned detector, profile, pairing,
@@ -165,6 +195,8 @@ test checked 578 structured sections.
 The exact dataset preflight implementation passed 7,922 CPU tests and
 8,721 subtests across 24 batches, with five expected Windows or
 optional-tool skips. It collected 7,927 items from 255 test files.
+The hosted container and semver checks passed on its handoff revision.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47303502551) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47303502512)
 
 `prepare-native-study-plan` and `prepare_native_study_plan` derive the
 detector identity and split digests from the selected local adapter and
@@ -3415,6 +3447,10 @@ analysis. [Planning examples](CALIBRATION.md#planning-for-nonzero-false-positive
    runner when a timing exceeds the limit. To repeat a mutation diff
    against a known earlier revision, run the Mutation Testing workflow
    on `main` with `mode=diff` and its full `base-sha`.
+
+Activate the project environment before running the verification commands.
+The CLI subprocess tests resolve `textforensics` from that environment's
+`PATH`.
 
 ```bash
 git status --short
