@@ -44,6 +44,85 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Score-shift precision and local HTTP startup
+
+Score-shift reports and alerts use the same statistical rule. A statistic
+retains its calculated precision when rounding would land on the alert
+cutoff. Holm adjustment uses the unrounded KS tails. The KS calculation
+uses an integer common denominator for the cumulative rank gap and
+converts to a float only at the end. An overall KS screening signal
+with an unadjusted tail is recorded as `screening_only`. A KS alert
+still uses the adjusted tail for a measured slice.
+[Measurement guide](OBSERVATORY.md#interpret-score-shift-and-verdict-intervals) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/45fdf1c45b7bb6022b59487d9be965bcf4a94be6)
+
+The synthetic PSI of `0.20000047773547416` now triggers its expected
+alert while the KS distance remains below `0.1`. Two raw KS tails of
+`0.02499984` produce Holm-adjusted tails of `0.04999968`, which keep the
+applicable slice alerts. A raw KS distance of `0.09999975` remains below
+the effect floor. An exact empirical tenth retains its value without
+subtraction of rounded proportions. Five regressions failed on the
+preceding revision. The focused run passed 433 tests and 8,116 subtests.
+All 820 affected probe metrics and probe-run mutation records retained
+their IDs and were checked at their active sites.
+
+The first CPU qualification reached the installed web tests with FastAPI
+0.165.1 and OpenTelemetry API 1.46.0. FastAPI's native request
+instrumentation raised a logger signature error before routing. The API
+and web app now share explicit FastAPI configuration that disables native
+instrumentation and automatic exporter setup. Both apps served requests
+with FastAPI 0.165.1 and 0.115.0. The installed wheel at the checked
+revision also served both health endpoints and the browser home route
+with FastAPI 0.165.1 and OpenTelemetry API 1.46.0. The focused service
+and installed tests passed 160 tests and 1,043 subtests. The 116 affected
+web mutation records retained their IDs and were checked at their active
+sites.
+[Installation guide](INSTALLATION.md#browser-ui-bare-server--vm) · [FastAPI instrumentation configuration](https://fastapi.tiangolo.com/advanced/opentelemetry/) · [Combined qualification revision](https://github.com/strmt7/TextForensics/commit/7ddc89ac261fa59875ebc464f485d8fc933aa1bf)
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+exact alert-boundary checks, screening status, and the preceding
+archive and report replay checks. All 24 packaged schemas matched the
+preceding wheel. Both archives reproduced at epochs 1704067200 and
+zero. Strict Sphinx and all 33 claims passed.
+
+The exact implementation passed 8,151 tests and 8,833 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,156 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 290,172 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Mutation Testing, Container,
+Reproducibility, Semver, wheel installation, the claims gate, the optional
+API and MCP jobs, and all six OS smoke cells passed. Core CI reported
+failures at pre-commit and the coverage upload across Python 3.11–3.15.
+Build Provenance passed and the separate release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47385558623) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47385558524) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47385558563)
+
+#### Preserve precision in calibration and false-positive decisions
+
+Fifty matched labeled items with ECE rising from `0.25` to `0.3000004`
+produced no calibration alert when the report rounded the two values
+before subtracting. A separate fixture with 19 false positives among 246
+human observations had a Wilson lower bound of `0.05000021799327898`.
+Rounding it to the `0.05` cap suppressed the expected demotion. A paired
+verdict change fraction just over 1% also rounded to the Tier 2 cutoff.
+[Calibration and FPR rules](OBSERVATORY.md#read-the-measurements-and-alerts) · [Wilson interval method](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
+
+1. Calculate the paired ECE change at full precision before producing
+   the two display values. Record the change only when the calibrated
+   cohort meets the existing pairing conditions. Keep the legacy
+   difference calculation for older metrics without a recorded change.
+2. Retain the calculated human-FPR Wilson bounds in the measurements.
+   Compare the lower bound against the supplied finite ceiling and use
+   the same bounds for the worst-slice summary. Reject invalid ceilings
+   before applying alert rules.
+3. Preserve a measured verdict flip rate when rounding would move it
+   onto the cutoff. Keep the paired denominator, interval evidence, and
+   directional escalation rules. Test exactly at the boundary and just
+   above it, including a nondefault FPR ceiling.
+4. Verify the three reproduced numerical boundaries, older metrics,
+   archived replay, and the installed artifacts. Follow up with the
+   owner-defined held-out qualification plan for scientific claims.
+
 ### Compatible native scales in probe comparisons
 
 The operational and source-group comparisons now share a check for
@@ -87,28 +166,8 @@ Build Provenance passed and the separate release-signature check failed.
 
 #### Preserve numerical decisions at the score-shift cutoffs
 
-A synthetic slice with 15,127 paired scores produced raw PSI
-`0.20000047773547416`. The report rounded it to the `0.2` cutoff before
-applying the strict `>` comparison. No alert was recorded. The KS effect
-for the same fixture was approximately `0.034177`, below its separate
-threshold. In other cases, rounding a raw KS p-value before Holm
-adjustment can move the adjusted tail to the cutoff and change the alert.
-[Score-shift interpretation](OBSERVATORY.md#interpret-score-shift-and-verdict-intervals)
-
-1. Carry raw KS tails into Holm adjustment. Preserve enough precision
-   at the PSI, KS effect, and adjusted-p thresholds for the report and
-   alert to agree. Keep the existing display precision away from the
-   cutoffs.
-2. Compute the KS distance from integer rank counts before dividing.
-   Verify the exact `0.1` boundary and tied-score handling. Separately
-   test a distance genuinely below the cutoff.
-3. Share breach conditions across the report and alert engine. Give an
-   unadjusted overall KS signal an explicit screening status. A reviewed
-   slice can still produce an eligible alert using its adjusted result.
-4. Check the real PSI boundary, a Holm boundary, and preserved ordinary
-   fixtures. Verify the exact archived report and installed Python behavior.
-   The same precision review can then extend to calibration changes and
-   confidence-bound comparisons.
+The [score-shift and HTTP checkpoint](#score-shift-precision-and-local-http-startup)
+records the implementation and qualification.
 
 ### UTC probe clocks and scoreless run history
 
