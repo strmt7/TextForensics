@@ -10,7 +10,7 @@ from typing import Any
 from textforensics import probe_corpus as pc
 from textforensics.paired_probe import compare_saved_probe_runs
 from textforensics.paired_shift import _gap_count, _score_events
-from textforensics.probe_metrics import ks_pvalue
+from textforensics.probe_metrics import ks_pvalue, require_integer
 from textforensics.probe_runs import build_run_manifest
 
 
@@ -191,16 +191,27 @@ def _family_run(
     )
 
 
-def reproduce_family() -> dict[str, Any]:
+def reproduce_family(*, group_count: int = 8, assignment_budget: int = 256) -> dict[str, Any]:
     """Measure per-family rejection counts in a shared-source simulation.
+
+    Args:
+        group_count: Number of distinct source groups per slice, from one
+            through the number of items in each slice.
+        assignment_budget: Maximum assignments to evaluate per comparison.
+            Exact enumeration uses every active-group exchange when it
+            fits. Sampled comparisons use seed zero.
 
     Returns:
         The simulation design and raw and Holm-adjusted rejection counts
         for stationary scores and a fixed shift in one slice.
+
+    Raises:
+        ValueError: A group count or assignment budget is invalid.
     """
+    require_integer(group_count, "group count", minimum=1, maximum=pc.MIN_SLICE_N)
+    require_integer(assignment_budget, "assignment budget", minimum=1)
     data_seed = 634205
     replicates = 200
-    group_count = 8
     alpha = 0.05
     slices = ("human-native", "human-short", "ai-current-generator")
     shifted_slice = "ai-current-generator"
@@ -241,7 +252,8 @@ def reproduce_family() -> dict[str, Any]:
                 _family_run(manifest, digest, "current", shifted),
                 manifest_sha256=digest,
                 slices=slices,
-                assignment_budget=2**group_count,
+                assignment_budget=assignment_budget,
+                seed=0,
             )
             results = report["slices"]
             raw = {name: result["paired_ks"]["p_value"] < alpha for name, result in results.items()}
@@ -260,7 +272,7 @@ def reproduce_family() -> dict[str, Any]:
         "items_per_slice": pc.MIN_SLICE_N,
         "slices": list(slices),
         "shifted_slice": shifted_slice,
-        "assignment_budget": 2**group_count,
+        "assignment_budget": assignment_budget,
         "alpha": alpha,
         "scenarios": scenarios,
     }
@@ -271,7 +283,26 @@ if __name__ == "__main__":
     parser.add_argument(
         "--family", action="store_true", help="Run the saved multi-slice simulation."
     )
-    if parser.parse_args().family:
-        print(json.dumps(reproduce_family(), indent=2))
+    parser.add_argument(
+        "--group-count",
+        type=int,
+        default=argparse.SUPPRESS,
+        help="Independent source groups per slice in the family simulation.",
+    )
+    parser.add_argument(
+        "--assignment-budget",
+        type=int,
+        default=argparse.SUPPRESS,
+        help="Maximum exchanges per slice in the family simulation.",
+    )
+    options = vars(parser.parse_args())
+    if options.pop("family"):
+        try:
+            result = reproduce_family(**options)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+    elif options:
+        parser.error("--group-count and --assignment-budget require --family.")
     else:
         main()

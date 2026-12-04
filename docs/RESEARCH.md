@@ -201,6 +201,33 @@ python scripts/reproduce_paired_score_shift.py --family
 
 [Saved-run paired comparison](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Study source](../scripts/reproduce_paired_score_shift.py)
 
+#### Varying the number of independent sources
+
+A follow-up keeps 50 items in each slice and distributes them as evenly
+as possible across eight, sixteen, or thirty-two groups. Both scenarios
+share the score draws within each design. Each comparison has a budget
+of 999 assignments. The eight-group design uses exact enumeration.
+The larger designs use sampled assignments with seed zero.
+
+| Source groups | Stationary family rejections, Holm | Shifted slice rejections, raw | Shifted slice rejections, Holm |
+| ---: | ---: | ---: | ---: |
+| 8 | 0 of 200 | 22 of 200 | 3 of 200 |
+| 16 | 4 of 200 | 123 of 200 | 75 of 200 |
+| 32 | 10 of 200 | 166 of 200 | 143 of 200 |
+
+Increasing the number of independent sources raised the observed
+sensitivity to the fixed shift in this model. The contrast also changes
+the group-size profile and, after eight groups, the tail computation.
+For a qualification study, use the audited group-size profile and
+prespecify both a false-alert tolerance and a sensitivity target.
+
+```sh
+for groups in 8 16 32; do
+  python scripts/reproduce_paired_score_shift.py --family \
+    --group-count "$groups" --assignment-budget 999
+done
+```
+
 #### Source grouping in the frozen v1.0.0 manifest
 
 The December 3 metadata audit found 400 item hashes and 400 distinct

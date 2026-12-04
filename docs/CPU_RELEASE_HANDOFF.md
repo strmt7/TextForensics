@@ -44,6 +44,23 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+The packaged `paired-probe-diagnostic` v1 schema accepts exact, sampled,
+and unavailable results from the Python and CLI paths. It checks that
+both run-file digests appear together when present and that unavailable
+slices carry a reason and null measurements. The schema validation
+interface also rejects nonfinite measurements, including score bounds
+that overflow during JSON parsing.
+[Paired diagnostic format](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Packaged schema](../src/textforensics/schemas/paired-probe-diagnostic.schema.json)
+
+The source-count sensitivity study holds the item count at 50 per
+slice. With eight, sixteen, and thirty-two source groups, the shifted
+slice cleared the Holm threshold in 3, 75, and 143 of 200 trials.
+Stationary family rejections were 0, 4, and 10 of 200. The three group
+designs reproduced byte for byte on CPython 3.12 and 3.15. Use the
+licensed cohort audit to choose source-group sizes and sensitivity
+targets for qualification.
+[Source-count sensitivity study](RESEARCH.md#varying-the-number-of-independent-sources)
+
 The saved-run paired comparison checks the frozen corpus and run
 identities, joins native scores by item ID, and reports eligibility
 and exclusions by requested slice. It emits paired KS tails, adjustment
