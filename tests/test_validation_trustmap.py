@@ -8,6 +8,7 @@ numbers appear in these tests.
 from __future__ import annotations
 
 import importlib.util
+import json
 import unittest
 
 from textforensics.conditions import InputConditions, length_band
@@ -865,6 +866,19 @@ class LiveDimensionTests(unittest.TestCase):
             ],
         )
         self.assertEqual(trust_map.dimension("benign_stability").state, "partial")
+
+    def test_live_stability_uses_serializable_evidence(self):
+        trust_map = derive(
+            make_conditions(),
+            registry_of(make_record_dict()),
+            robustness=[
+                {"detector_id": "d1", "verdict_stability": 1.0, "native_score_range": float("nan")},
+            ],
+        )
+        dimension = trust_map.dimension("benign_stability")
+        self.assertEqual(dimension.state, "partial")
+        self.assertIsNone(dimension.observed["detectors"][0]["native_score_range"])
+        json.dumps(trust_map.to_dict(), allow_nan=False)
 
 
 class OverallStateTests(unittest.TestCase):

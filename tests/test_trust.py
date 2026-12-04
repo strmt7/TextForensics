@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import unittest
 
 from textforensics.conditions import InputConditions
@@ -787,6 +788,11 @@ class TrustMutationKillTests(unittest.TestCase):
                 max_native_drift=-0.5,
             )
 
+    def test_assess_rejects_unrepresentable_max_native_drift(self):
+        for bound in (float("nan"), float("inf"), True, 10**400):
+            with self.subTest(bound=bound), self.assertRaisesRegex(ValueError, "finite"):
+                assess_trust_map(_declared_conditions(), [], max_native_drift=bound)
+
     def test_assess_rejects_negative_failure_count(self):
         # Mutant [35] changes `< 0` to `< -1` so -1 passes validation.
         with self.assertRaisesRegex(ValueError, "non-negative"):
@@ -1178,11 +1184,37 @@ class TrustW1FollowUpMutationKillTests(unittest.TestCase):
         ]
         self.assertEqual(_stability_dimension(rows2, max_native_drift=0.5).state, "partial")
 
-    def test_stability_floor_above_one_is_supported(self):
-        # TR-07 (tier 2): 1 mutant (verdict_floor >= 1.0 -> == 1.0).
-        rows = [{"detector_id": "d", "verdict_stability": 1.5, "native_score_range": 0.1}]
-        dim = _stability_dimension(rows, max_native_drift=None)
-        self.assertEqual(dim.state, "supported")  # floor 1.5 >= 1.0
+    def test_invalid_stability_ratios_cannot_support_the_dimension(self):
+        valid = {"detector_id": "valid", "verdict_stability": 1.0, "native_score_range": 0.1}
+        for ratio in (-0.1, 1.5, float("nan"), float("inf")):
+            invalid = {**valid, "detector_id": "invalid", "verdict_stability": ratio}
+            for rows, state in (
+                ([invalid], "unknown"),
+                ([invalid, valid], "partial"),
+                ([valid, invalid], "partial"),
+            ):
+                with self.subTest(ratio=ratio, rows=rows):
+                    dim = _stability_dimension(rows, max_native_drift=None)
+                    self.assertEqual(dim.state, state)
+                    self.assertEqual(dim.observed["invalid_verdict_stability_count"], 1)
+                    json.dumps(dim.to_dict(), allow_nan=False)
+
+    def test_invalid_native_ranges_are_unknown_in_serialized_observations(self):
+        valid = {"detector_id": "valid", "verdict_stability": 1.0, "native_score_range": 0.0}
+        for score_range in (-0.1, float("nan"), float("inf"), 10**400):
+            rows = [{**valid, "detector_id": "invalid", "native_score_range": score_range}, valid]
+            with self.subTest(score_range=score_range):
+                trust_map = assess_trust_map(_declared_conditions(), [], robustness=rows)
+                dim = trust_map.dimension("benign_stability")
+                self.assertEqual(dim.state, "partial")
+                self.assertEqual(
+                    dim.observed["detectors"],
+                    [
+                        {"detector_id": "invalid", "native_score_range": None},
+                        {"detector_id": "valid", "native_score_range": 0.0},
+                    ],
+                )
+                json.dumps(trust_map.to_dict(), allow_nan=False)
 
 
 if __name__ == "__main__":

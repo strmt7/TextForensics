@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Trust Map stability excludes invalid numeric verdict ratios and
+  represents invalid native-score ranges as unknown. Report probes
+  preserve their finite scores when the computed range overflows.
 - Schema validation reports how to install or repair an unavailable
   optional validator. Schema listing and export load only the packaged
   definitions.

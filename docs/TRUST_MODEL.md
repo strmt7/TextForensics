@@ -61,6 +61,21 @@ length. A declaration by itself supplies at most partial evidence
 coverage. If a length or language is out of scope, review that limitation
 before drawing a conclusion from the detector output.
 
+### Benign stability
+
+The stability assessment uses verdict ratios in the closed interval
+from zero to one and finite, nonnegative native-score ranges. Numeric
+ratios outside the interval are counted in
+`observed.invalid_verdict_stability_count`. The dimension is unknown
+if no usable ratio remains. Otherwise an invalid numeric ratio caps
+it at partial. Missing or invalid native-score ranges are recorded as
+`null` and also limit usable evidence to partial.
+
+Scores stay in each detector's native units. A report preserves finite
+per-probe scores when their difference is too large to represent and
+records a `null` range. The Python v2 assessment accepts a finite,
+nonnegative `max_native_drift` or `None` to omit the limit.
+
 ## Evidence and schema versions
 
 - **Trust Map v3** uses a validation registry for a specific detector

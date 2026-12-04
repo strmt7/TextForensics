@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
 from textforensics.detectors import BuiltinHeuristicDetector
@@ -195,6 +197,26 @@ class RobustnessProbeTests(unittest.TestCase):
         self.assertIn("probes", row)
         self.assertIn("failures", row)
         self.assertGreaterEqual(len(row["probes"]), 1)
+
+    def test_report_preserves_finite_probe_scores_when_the_range_overflows(self):
+        text = TEXT.replace("device twice", "device  twice")
+
+        class WideRangeDetector(BuiltinHeuristicDetector):
+            def detect(self, variant):
+                prediction = super().detect(variant)
+                score = 1e308 if variant == text else -1e308
+                return replace(prediction, score=score, score_range=None, verdict="human_like")
+
+        bundle = build_forensic_bundle(text, detectors=[WideRangeDetector()], deterministic=True)
+        payload = bundle.to_dict()
+        (row,) = payload["robustness"]["detectors"]
+        self.assertEqual(row["probes"]["original"]["score"], 1e308)
+        self.assertEqual(row["probes"]["normalized_whitespace"]["score"], -1e308)
+        self.assertEqual(row["verdict_stability"], 1.0)
+        self.assertIsNone(row["native_score_range"])
+        dimensions = {dim["dimension"]: dim for dim in payload["trust_map"]["dimensions"]}
+        self.assertEqual(dimensions["benign_stability"]["state"], "partial")
+        json.dumps(payload, allow_nan=False)
 
     def test_robustness_records_probe_failures(self):
         class Flaky:

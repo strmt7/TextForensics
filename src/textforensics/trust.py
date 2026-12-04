@@ -56,6 +56,7 @@ from .evidence import (
     coverage_for_predictions,
 )
 from .execution_policy import CompletenessAccounting
+from .probe_metrics import require_finite_number
 
 TRUST_STATES = ("supported", "partial", "unknown", "out_of_scope")
 TRUST_STATES_V3 = TRUST_STATES + ("stale",)
@@ -232,22 +233,24 @@ def _stability_dimension(
     *,
     max_native_drift: float | None,
 ) -> TrustDimension:
-    """Benign-transformation stability dimension (W1: CORE-07).
+    """Assess stability from usable benign-variant measurements.
 
-    A row is usable for support only when its ``verdict_stability`` is
-    numeric AND — when it carries a completeness record — that record
-    is :attr:`CompletenessAccounting.support_eligible` (the complete
-    probe set ran with every probe succeeding).  An incomplete or
-    failed probe set can therefore never yield ``supported``: its
-    survivor-only value is excluded from the floor, and its counts
-    stay visible in ``observed["completeness"]`` with their
-    denominators.  Adding failures can never increase support.
-    Legacy rows without a completeness record keep their prior
-    contract (see :func:`_parse_row_completeness`).
+    The verdict stability ratio must be within [0, 1]. When supplied,
+    completeness counts must show that every probe succeeded. Keep
+    the counts for incomplete sets visible. A native-score range
+    qualifies as evidence when it is finite and nonnegative.
+
+    Args:
+        robustness: Probe rows with verdict ratios and native-score ranges.
+        max_native_drift: Validated score-range limit, or ``None`` to omit it.
+
+    Returns:
+        Stability state, reason, and the measurements used for it.
     """
     usable: list[Mapping[str, Any]] = []
     completeness_records: list[dict[str, Any]] = []
     excluded_incomplete = 0
+    invalid_ratios = 0
     for row in robustness:
         if not isinstance(row, Mapping):
             continue
@@ -266,6 +269,9 @@ def _stability_dimension(
         if accounting is not None and not accounting.support_eligible:
             excluded_incomplete += 1
             continue
+        if not 0 <= value <= 1:
+            invalid_ratios += 1
+            continue
         usable.append(row)
 
     observed: dict[str, Any] = {}
@@ -273,6 +279,8 @@ def _stability_dimension(
         observed["completeness"] = completeness_records
     if excluded_incomplete:
         observed["incomplete_probe_sets_excluded"] = excluded_incomplete
+    if invalid_ratios:
+        observed["invalid_verdict_stability_count"] = invalid_ratios
 
     if not usable:
         reason = "No usable benign-transformation stability evidence is available."
@@ -298,18 +306,24 @@ def _stability_dimension(
     drift_known = True
     drift_ok = True
     for row in usable:
-        native_range = row.get("native_score_range")
-        known = isinstance(native_range, (int, float)) and not isinstance(native_range, bool)
-        if not known:
+        try:
+            value = require_finite_number(row.get("native_score_range"), "native_score_range")
+        except (ValueError, OverflowError):
+            value = None
+        if value is None or value < 0:
             drift_known = False
             drift_rows.append({"detector_id": row.get("detector_id"), "native_score_range": None})
             continue
-        value = float(native_range)
         drift_rows.append({"detector_id": row.get("detector_id"), "native_score_range": value})
         if max_native_drift is not None and value > max_native_drift:
             drift_ok = False
 
-    if verdict_floor >= 1.0 and drift_known and drift_ok:
+    if invalid_ratios:
+        state = "partial"
+        reason = (
+            "At least one numeric verdict stability ratio was outside the finite interval [0, 1]."
+        )
+    elif verdict_floor == 1.0 and drift_known and drift_ok:
         state = "supported"
         reason = (
             "Every usable detector kept its categorical verdict and native-score "
@@ -468,8 +482,8 @@ def assess_trust_map(
         now: Date-time used to assess evidence ages.
         max_age_days: Maximum age of qualifying evidence, in days.
         fpr_ceiling: Human false-positive upper bound required for support.
-        max_native_drift: Maximum accepted native score change for the
-            stability assessment, or ``None`` to omit that bound.
+        max_native_drift: Finite, nonnegative maximum native score change,
+            or ``None`` to omit the bound.
         generated_at_utc: Optional timestamp recorded in the Trust Map.
         disjointness: Dataset split proof or proofs for the evidence records.
         artifact_verification: Artifact check results for the same records.
@@ -492,8 +506,13 @@ def assess_trust_map(
         raise TypeError("failure_count must be an integer.")
     if failure_count < 0:
         raise ValueError("failure_count must be non-negative.")
-    if max_native_drift is not None and max_native_drift < 0:
-        raise ValueError("max_native_drift must be non-negative or None.")
+    if max_native_drift is not None:
+        try:
+            bound = require_finite_number(max_native_drift, "max_native_drift")
+        except OverflowError as exc:
+            raise ValueError("max_native_drift must be a finite number or None.") from exc
+        if bound < 0:
+            raise ValueError("max_native_drift must be non-negative or None.")
 
     rows = coverage_for_predictions(
         prediction_list,
@@ -590,8 +609,8 @@ def build_trust_map(
         now: Date-time used to assess evidence ages.
         max_age_days: Maximum age of qualifying evidence, in days.
         fpr_ceiling: Human false-positive upper bound required for support.
-        max_native_drift: Maximum accepted native score change for the
-            stability assessment, or ``None`` to omit that bound.
+        max_native_drift: Finite, nonnegative maximum native score change,
+            or ``None`` to omit the bound.
         generated_at_utc: Optional timestamp recorded in the Trust Map.
         disjointness: Dataset split proof or proofs for the evidence records.
         artifact_verification: Artifact check results for the same records.

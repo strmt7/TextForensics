@@ -1101,7 +1101,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.report": (
             18,
-            "9dd3541b989d641fbee3d1e2f1be752befdaf0692c8d756f0ba504db5452e288",
+            "5b0ad87f483b6081ce6cdf37ffbbe6cedf2cb193a8e59d17a15c960c75477c1c",
         ),
         "textforensics.result_codec": (
             24,
@@ -1137,7 +1137,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.trust": (
             38,
-            "87ef6a51a8adf66a137058e0d92ed8b079aec14bb258953b3b35124bee1341c5",
+            "2a41b3d20db339794cc4e3393a4db68d9a7942e33b051c47454301f46c7a8be1",
         ),
         "textforensics.validation": (
             27,
@@ -1660,7 +1660,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         by_id = {e["id"]: e for e in runtime}
         self.assertEqual(
             {e["occurrence"] for e in unreachable},
-            {0, 1, 2, 3, 4, 6, 7, 13, 14, 15, 16, 45},
+            {0, 1, 2, 3, 4, 6, 7, 13, 14, 15, 16, 55},
             "occurrences must match the W2 refresh plus the W3 sealing "
             "platform-gated entries (the W1 set was {12, 45, 48, 50, 51, "
             "95}; the trust entries 48/50/51 were DROPPED in the W2 "
@@ -2730,7 +2730,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(trust_domain), 19)
         self.assertEqual(
             {e["occurrence"] for e in trust_domain},
-            {0, 1, 2, 6, 8, 9, 10, 11, 12, 13, 17, 18, 19},
+            {0, 1, 2, 7, 8, 10, 11, 12, 13, 14, 18, 19, 20},
         )
         self.assertEqual(
             {e["function"] for e in trust_domain},
@@ -2745,23 +2745,23 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {tuple(e["start_pos"]) for e in trust_domain},
             {
-                (232, 4),
-                (400, 24),
-                (411, 20),
-                (411, 67),
-                (415, 17),
-                (415, 34),
-                (417, 17),
-                (440, 4),
-                (523, 25),
-                (541, 37),
-                (543, 37),
-                (562, 4),
-                (700, 32),
-                (703, 32),
-                (730, 39),
-                (731, 44),
-                (732, 39),
+                (233, 4),
+                (414, 24),
+                (425, 20),
+                (425, 67),
+                (429, 17),
+                (429, 34),
+                (431, 17),
+                (454, 4),
+                (542, 25),
+                (560, 37),
+                (562, 37),
+                (581, 4),
+                (719, 32),
+                (722, 32),
+                (749, 39),
+                (750, 44),
+                (751, 39),
             },
         )
         self.assertEqual({e["source_text"] for e in trust_domain}, {"*", "==", "is"})

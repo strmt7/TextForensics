@@ -18,6 +18,7 @@ from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from math import isfinite
 from typing import TYPE_CHECKING, Any
 
 from .analysis_input import AnalysisProfile, prepare_analysis_text
@@ -144,16 +145,24 @@ def _robustness_for_detector(
     policy: ExecutionPolicy | None = None,
     cancellation: CancellationToken | None = None,
 ) -> dict[str, Any]:
-    """Run the benign-variant probes for one detector (CORE-07).
+    """Run the benign-variant probes for one detector.
 
-    Tracks the prescribed probe set with :class:`CompletenessAccounting`
-    (``selected`` / ``attempted`` / ``succeeded`` / ``abstained`` /
-    ``failed``). ``verdict_stability`` is populated ONLY when the
-    complete set ran with every probe succeeding; otherwise it is
-    ``None`` and the survivor-only value stays visible under
-    ``verdict_stability_survivors`` with its denominators in
-    ``completeness``. Adding failures can therefore never increase
-    support: a partial measurement is visible, never promoted.
+    Record verdict stability when every selected probe succeeds.
+    Preserve the survivor-only ratio and its denominators for partial
+    measurements. Preserve finite individual scores when their
+    difference exceeds the numeric range and report the score range
+    as unavailable.
+
+    Args:
+        detector: Adapter used for each variant.
+        text: Input text used to derive variants when omitted.
+        original_prediction: Existing observation for the original text.
+        variants: Optional ordered mapping of probe names to input text.
+        policy: Optional detector execution policy.
+        cancellation: Optional cancellation token for the probe run.
+
+    Returns:
+        Per-probe measurements, failures, completeness counts, and ranges.
     """
     effective_policy = policy or ExecutionPolicy.default_local_only()
     if variants is None:
@@ -206,6 +215,8 @@ def _robustness_for_detector(
     native_score_range = None
     if len(scores) >= 2:
         native_score_range = max(scores) - min(scores)
+        if not isfinite(native_score_range):
+            native_score_range = None
 
     verdict_stability_survivors = None
     if labels:
