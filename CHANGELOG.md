@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Schema validation reports how to install or repair an unavailable
+  optional validator. Schema listing and export load only the packaged
+  definitions.
 - `ResultCodec` rejects nonfinite values introduced by migration
   callbacks in both schema-validation modes. Malformed declared
   versions raise `VersionMigrationError` during encoding and decoding.

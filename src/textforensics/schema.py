@@ -46,11 +46,6 @@ from functools import lru_cache
 from importlib.resources import files
 from typing import Any
 
-try:
-    import jsonschema
-except ImportError:
-    jsonschema = None  # type: ignore[assignment]
-
 from .probe_metrics import reject_nonfinite_value
 from .trust import TRUST_DIMENSIONS, TRUST_STATES, TRUST_STATES_V3
 
@@ -157,14 +152,31 @@ def supported_versions(name: str) -> frozenset[str]:
     return frozenset()
 
 
+_VALIDATOR_REQUIRED = (
+    "jsonschema is required for validation. "
+    "Install or repair jsonschema (>=4.23,<5), or use the 'dev' extra."
+)
+
+
 def _get_validator(schema: dict[str, Any]):
-    """Create a jsonschema validator for the given schema."""
-    if jsonschema is None:
-        raise RuntimeError(
-            "jsonschema is required for validation. "
-            "Install with 'pip install jsonschema' or use the 'dev' extra."
-        )
-    return jsonschema.Draft202012Validator(schema)
+    """Create a Draft 2020-12 validator on demand.
+
+    Args:
+        schema: Parsed JSON Schema document.
+
+    Returns:
+        The validator configured for the supplied schema.
+
+    Raises:
+        RuntimeError: The optional validator could not be loaded.
+    """
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError as exc:
+        raise RuntimeError(_VALIDATOR_REQUIRED) from exc
+    if not callable(Draft202012Validator):
+        raise RuntimeError(_VALIDATOR_REQUIRED)
+    return Draft202012Validator(schema)
 
 
 def _schema_errors(validator, payload: Any, *path: str | int) -> list[str]:

@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
-from textforensics import calibration
+from textforensics import calibration, cli
 from textforensics import schema as schema_module
 from textforensics.casefile import seal_case_file
+from textforensics.constants import EXIT_ERROR
 from textforensics.report import build_forensic_bundle
 from textforensics.schema import (
     _SCHEMA_NAMES,
@@ -597,6 +601,65 @@ def test_archived_v1_threshold_artifacts_remain_verifiable(tmp_path):
     assert verify_benchmark(artifacts["evaluation-result"])["valid"]
     for name, artifact in artifacts.items():
         assert any("unsupported schema version" in error for error in validate(artifact, name))
+
+
+@pytest.mark.parametrize("schema_name", ["evaluation-result", "enterprise-policy"])
+@pytest.mark.parametrize("installation", ["absent", "incomplete", "noncallable"])
+def test_schema_cli_reports_unusable_optional_validator(
+    schema_name, installation, tmp_path, monkeypatch, capsys
+):
+    artifact = tmp_path / "artifact.json"
+    artifact.write_text("{}", encoding="utf-8")
+    backend = ModuleType("jsonschema")
+    if installation == "noncallable":
+        backend.Draft202012Validator = None
+        errors = ModuleType("jsonschema.exceptions")
+
+        class FixtureSchemaError(Exception):
+            pass
+
+        errors.SchemaError = FixtureSchemaError
+        monkeypatch.setitem(sys.modules, "jsonschema.exceptions", errors)
+    else:
+        monkeypatch.delitem(sys.modules, "jsonschema.exceptions", raising=False)
+    monkeypatch.setitem(sys.modules, "jsonschema", None if installation == "absent" else backend)
+    monkeypatch.setattr(
+        sys, "argv", ["textforensics", "schema", "validate", str(artifact), "--type", schema_name]
+    )
+    assert cli.main() == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("error: jsonschema is required")
+    assert ">=4.23,<5" in captured.err
+    assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize("command", [("list",), ("show", "evaluation-result")])
+def test_schema_cli_discovery_leaves_optional_validator_unloaded(command):
+    script = """
+import builtins
+import sys
+
+original_import = builtins.__import__
+
+def refuse_validator(name, *args, **kwargs):
+    if name == "jsonschema" or name.startswith("jsonschema."):
+        raise AssertionError("Schema discovery tried to import its optional validator.")
+    return original_import(name, *args, **kwargs)
+
+builtins.__import__ = refuse_validator
+from textforensics.cli import main
+sys.argv = ["textforensics", "schema", *sys.argv[1:]]
+raise SystemExit(main())
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, *command], capture_output=True, text=True, check=True
+    )
+    payload = json.loads(result.stdout)
+    if command[0] == "list":
+        assert "evaluation-result" in payload["schemas"]
+    else:
+        assert payload["properties"]["schema"]["const"] == "textforensics.evaluation-result/v2"
 
 
 def _valid_payloads() -> dict[str, dict]:

@@ -1074,8 +1074,9 @@ retain this fit record and `result_version=2` for the evaluation record.
 
 The `threshold-selection` and `evaluation-result` catalog entries
 describe the v2 JSON records. Use `schema show` with either name to
-export its JSON Schema. With `jsonschema` installed, validate saved
-records using the CLI.
+export its JSON Schema. Listing and export load the packaged definitions
+directly. With a working `jsonschema` installation, validate saved records
+using the CLI.
 
 ```bash
 textforensics schema validate fit.json --type threshold-selection

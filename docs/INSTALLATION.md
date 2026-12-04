@@ -137,8 +137,11 @@ docker run --rm -i --read-only --network none \
 ```
 
 The base image installs the pinned API dependencies. Run `schema validate`
-in an installation with the optional `jsonschema` dependency, such as a
-local validation environment. [Threshold workflow](OPERATIONS.md#32-calibration-replay) · [Threshold artifact schemas](CALIBRATION.md#44-schema-catalog)
+in an installation with a working Draft 2020-12 validator, such as a local
+validation environment. If the CLI reports that `jsonschema` is required,
+install or repair `jsonschema>=4.23,<5` in the same Python environment.
+Schema listing and export use the packaged catalog directly.
+[Threshold workflow](OPERATIONS.md#32-calibration-replay) · [Threshold artifact schemas](CALIBRATION.md#44-schema-catalog)
 
 The image:
 - runs as an unprivileged numeric UID/GID;

@@ -1089,7 +1089,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.policy": (
             60,
-            "1110923a984da5d5f2b8107f99c6bd0e63f3adedb147fe9867bcf332aba1cd13",
+            "2b38224b0c600aebf60dcf716049aeab0352d85aa5a9de011f0ae229de782ce3",
         ),
         "textforensics.probe_metrics": (
             62,
@@ -1117,7 +1117,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.schema": (
             6,
-            "f9751d9f14e19e7650268bcd4fdf8e81fa9021e2129c8141e23ea1eb119a1dcb",
+            "bbc05cdc4dc3ee398f1c28033c6089148f2da36c9b963e47c2ed560147d6f288",
         ),
         "textforensics.sealed_bundle": (
             34,
@@ -2617,11 +2617,11 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (792, 49),
                 (795, 34),
                 (795, 53),
-                (1179, 29),
-                (1389, 40),
-                (1429, 29),
-                (1462, 32),
-                (1665, 15),
+                (1186, 29),
+                (1396, 40),
+                (1436, 29),
+                (1469, 32),
+                (1672, 15),
             },
         )
         self.assertEqual(

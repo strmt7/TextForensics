@@ -1028,19 +1028,26 @@ def _load_enterprise_policy_schema() -> dict[str, Any]:
 def validate_enterprise_policy(policy: dict[str, Any]) -> list[str]:
     """Validate a policy dictionary against the enterprise-policy JSON schema.
 
-    Returns a list of human-readable error messages (empty if valid).
+    Args:
+        policy: Serialized enterprise policy to validate.
+
+    Returns:
+        Validation errors, or an empty list for a valid policy.
+
+    Raises:
+        RuntimeError: The optional JSON Schema validator is unavailable.
     """
+    from .schema import _VALIDATOR_REQUIRED, _get_validator
+
     try:
-        import jsonschema
+        from jsonschema.exceptions import SchemaError
     except ImportError as exc:
-        raise RuntimeError(
-            "jsonschema is required for policy validation. Install with 'pip install jsonschema'."
-        ) from exc
+        raise RuntimeError(_VALIDATOR_REQUIRED) from exc
 
     schema = _load_enterprise_policy_schema()
     try:
-        validator = jsonschema.Draft202012Validator(schema)
-    except jsonschema.exceptions.SchemaError:
+        validator = _get_validator(schema)
+    except SchemaError:
         return ["The enterprise policy schema itself is invalid"]
 
     errors = sorted(validator.iter_errors(policy), key=lambda e: list(e.path))
