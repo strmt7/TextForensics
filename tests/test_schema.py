@@ -589,6 +589,11 @@ def _valid_payloads() -> dict[str, dict]:
             "recorded_at_utc": "2026-11-06T00:00:00+00:00",
         },
         "native-operating-point-assessment": assessment,
+        "native-study-family": {
+            "schema": "textforensics.native-study-family/v1",
+            "alpha": 0.05,
+            "slices": [{"slice_id": "synthetic", "study_plan_sha256": digest}],
+        },
         "native-study-plan": study_plan,
         "paired-probe-diagnostic": compare_saved_probe_runs(
             manifest,

@@ -72,6 +72,7 @@ _SCHEMA_NAMES = {
     "input-conditions": "input-conditions.schema.json",
     "mixed-origin-report": "mixed-origin-report.schema.json",
     "native-operating-point-assessment": "native-operating-point-assessment.schema.json",
+    "native-study-family": "native-study-family.schema.json",
     "native-study-plan": "native-study-plan.schema.json",
     "paired-probe-diagnostic": "paired-probe-diagnostic.schema.json",
     "probe-run": "probe-run.schema.json",
@@ -414,8 +415,9 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
     The same operation checks nested evidence records in a validation
     registry and ordered source ranges in a sentence-boundary map.
     Paired probe diagnostics and native operating-point assessments also
-    require finite and consistent measurements. Native study plans must
-    produce a representable per-check significance level.
+    require finite and consistent measurements. Native study plans and
+    family registrations must produce a representable per-check significance
+    level. A registration also requires unique slice IDs and plan digests.
 
     Args:
         bundle: The dictionary to validate.
@@ -463,6 +465,13 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
 
         try:
             _validate_study_plan(bundle)
+        except ValueError as exc:
+            errors.append(str(exc))
+    elif schema_name == "native-study-family" and not errors:
+        from .native_study import _registered_slices
+
+        try:
+            _registered_slices(bundle)
         except ValueError as exc:
             errors.append(str(exc))
     return errors

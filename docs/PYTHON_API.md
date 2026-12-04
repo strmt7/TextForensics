@@ -211,6 +211,16 @@ against the plan use `study_plan.*` field paths. An empty list means the
 assessment reproduced and matched any supplied plan.
 [Operating-point guide](CALIBRATION.md#checking-a-predeclared-operating-point)
 
+For a registered family, import `NativeStudySliceInputs` and
+`verify_native_study_family` from `textforensics.native_study`. Create one
+input with `slice_id`, `study_plan`, `assessment`, `benchmark`, and the
+original `(development, evaluation)` paths as `native_split`. Pass the
+registration file and an iterable of these inputs to
+`verify_native_study_family(registration, inputs)`. The report retains
+each registered slice and its replay status. Use `verified` to inspect
+reproduction and `outcome` for the recorded study result.
+[Family registration and replay](CALIBRATION.md#verifying-a-registered-study-family)
+
 ## Compare two drift snapshots
 
 The observatory compares repeated measurements on the same probe corpus.

@@ -1,0 +1,229 @@
+"""Verify paired native assessments against a registered family of study slices."""
+
+from __future__ import annotations
+
+import hashlib
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from .native_assessment import (
+    _SHA256,
+    _validate_family_policy,
+    _validate_study_plan,
+    verify_native_operating_point,
+)
+from .probe_metrics import strict_json_loads
+
+NATIVE_STUDY_FAMILY_SCHEMA = "textforensics.native-study-family/v1"
+NATIVE_STUDY_VERIFICATION_SCHEMA = "textforensics.native-study-family-verification/v1"
+
+
+@dataclass(frozen=True, slots=True)
+class NativeStudySliceInputs:
+    """Original files for one registered slice.
+
+    Attributes:
+        slice_id: Identifier listed in the family registration.
+        study_plan: Original v1 study plan JSON path.
+        assessment: Saved native assessment JSON path.
+        benchmark: Original paired native benchmark JSON path.
+        native_split: Original development and evaluation JSONL paths, in that order.
+    """
+
+    slice_id: str
+    study_plan: str | Path
+    assessment: str | Path
+    benchmark: str | Path
+    native_split: tuple[str | Path, str | Path]
+
+
+def _registered_slices(family: dict[str, Any]) -> dict[str, str]:
+    """Validate a registration and index its expected plan digests by slice ID.
+
+    Args:
+        family: Decoded native study family registration.
+
+    Returns:
+        A new mapping from registered slice IDs to exact plan file digests.
+
+    Raises:
+        ValueError: The registration lacks unique slice IDs or valid policy and digests.
+    """
+    if not isinstance(family, dict) or family.get("schema") != NATIVE_STUDY_FAMILY_SCHEMA:
+        raise ValueError(f"Expected a {NATIVE_STUDY_FAMILY_SCHEMA} registration.")
+    if family.keys() != {"schema", "alpha", "slices"}:
+        raise ValueError("The family registration must contain schema, alpha, and slices.")
+    slices = family["slices"]
+    if not isinstance(slices, list) or not slices:
+        raise ValueError("The family registration requires at least one slice.")
+    _validate_family_policy(family["alpha"], len(slices))
+
+    registered: dict[str, str] = {}
+    seen_digests: set[str] = set()
+    for row in slices:
+        if not isinstance(row, dict) or row.keys() != {"slice_id", "study_plan_sha256"}:
+            raise ValueError("Each registered slice requires slice_id and study_plan_sha256.")
+        slice_id, digest = row["slice_id"], row["study_plan_sha256"]
+        if not isinstance(slice_id, str) or not slice_id.strip() or slice_id in registered:
+            raise ValueError("Registered slice IDs must be unique nonblank strings.")
+        if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
+            raise ValueError("Each study_plan_sha256 must be a lowercase SHA-256 digest.")
+        if digest in seen_digests:
+            raise ValueError("Registered slices must have distinct study plan digests.")
+        registered[slice_id] = digest
+        seen_digests.add(digest)
+    return registered
+
+
+def _match_study_plan(
+    path: str | Path, record: dict[str, Any], *, alpha: float, family_slices: int
+) -> dict[str, Any] | None:
+    """Check a plan's exact bytes, format, and family policy before replay.
+
+    Args:
+        path: Plan file supplied for the registered slice.
+        record: Slice result to update with the digest or reason for rejection.
+        alpha: Registered familywise error allowance.
+        family_slices: Number of entries in the registration.
+
+    Returns:
+        The decoded validated plan, or ``None`` if it cannot be used.
+    """
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        record["status"] = "unreadable_study_plan"
+        return None
+
+    digest = hashlib.sha256(data).hexdigest()
+    record["study_plan_sha256"] = digest
+    if digest != record["expected_study_plan_sha256"]:
+        record["status"] = "study_plan_digest_mismatch"
+        return None
+    try:
+        plan = strict_json_loads(data)
+        _validate_study_plan(plan)
+    except ValueError:
+        record["status"] = "invalid_study_plan"
+        return None
+    differences = [
+        f"study_plan.{key}"
+        for key, expected in (("alpha", alpha), ("family_slices", family_slices))
+        if plan[key] != expected
+    ]
+    if differences:
+        record.update(status="study_plan_policy_mismatch", different_fields=differences)
+        return None
+    return plan
+
+
+def _replay_slice(
+    inputs: NativeStudySliceInputs, plan: dict[str, Any], record: dict[str, Any]
+) -> None:
+    """Record the outcome of independently replaying one eligible assessment.
+
+    Args:
+        inputs: Original files for a registered slice.
+        plan: Validated plan that matches the registration.
+        record: Slice result to update with replay status, digest, and outcome.
+    """
+    stage = "assessment"
+    try:
+        data = Path(inputs.assessment).read_bytes()
+        record["assessment_sha256"] = hashlib.sha256(data).hexdigest()
+        assessment = strict_json_loads(data)
+        stage = "benchmark"
+        benchmark = strict_json_loads(Path(inputs.benchmark).read_bytes())
+        stage = "replay"
+        differences = verify_native_operating_point(
+            assessment, benchmark, inputs.native_split, study_plan=plan
+        )
+    except (OSError, ValueError):
+        record.update(status="unreplayable", stage=stage)
+        return
+
+    if differences:
+        record.update(status="replay_mismatch", different_fields=differences)
+    else:
+        record.update(status="verified", outcome=assessment["outcome"])
+
+
+def verify_native_study_family(
+    registration: str | Path, inputs: Iterable[NativeStudySliceInputs]
+) -> dict[str, Any]:
+    """Verify each registered slice and summarize its reproduced outcome.
+
+    Registration binds exact plan bytes. Every supplied slice must match an
+    entry, use the registered family policy, and reproduce its assessment.
+    Repeated plan settings receive no additional credit under a second ID.
+
+    Args:
+        registration: Frozen native study family registration JSON path.
+        inputs: Local original files indexed by their registered slice IDs.
+
+    Returns:
+        Family verification with the exact registration digest, per-slice
+        statuses, and the overall outcome. Verification can succeed for a
+        family with unmet criteria or incomplete observations.
+
+    Raises:
+        ValueError: The registration cannot specify a valid family.
+        OSError: The registration file could not be read.
+    """
+    data = Path(registration).read_bytes()
+    family = strict_json_loads(data)
+    registered = _registered_slices(family)
+    family_slices = len(registered)
+    alpha = family["alpha"]
+    supplied: dict[str, list[NativeStudySliceInputs]] = defaultdict(list)
+    for entry in inputs:
+        supplied[entry.slice_id].append(entry)
+
+    results: dict[str, dict[str, Any]] = {}
+    plans_by_settings: dict[
+        tuple[tuple[str, Any], ...], list[tuple[NativeStudySliceInputs, dict[str, Any]]]
+    ] = defaultdict(list)
+    for slice_id, digest in sorted(registered.items()):
+        record: dict[str, Any] = {"expected_study_plan_sha256": digest}
+        results[slice_id] = record
+        entries = supplied.get(slice_id, [])
+        if len(entries) != 1:
+            record["status"] = "duplicate_input" if entries else "missing_input"
+            continue
+        plan = _match_study_plan(
+            entries[0].study_plan, record, alpha=alpha, family_slices=family_slices
+        )
+        if plan is not None:
+            plans_by_settings[tuple(sorted(plan.items()))].append((entries[0], plan))
+
+    for aliases in plans_by_settings.values():
+        if len(aliases) > 1:
+            matching_slices = [entry.slice_id for entry, _ in aliases]
+            for slice_id in matching_slices:
+                results[slice_id].update(
+                    status="duplicate_study_plan", matching_slices=matching_slices.copy()
+                )
+        else:
+            ((entry, plan),) = aliases
+            _replay_slice(entry, plan, results[entry.slice_id])
+
+    unregistered = sorted(supplied.keys() - registered.keys())
+    verified = not unregistered and all(row["status"] == "verified" for row in results.values())
+    outcomes = {row.get("outcome") for row in results.values()}
+    if not verified or "incomplete" in outcomes:
+        outcome = "incomplete"
+    else:
+        outcome = "passed" if outcomes == {"passed"} else "criteria_not_met"
+    return {
+        "schema": NATIVE_STUDY_VERIFICATION_SCHEMA,
+        "registration_sha256": hashlib.sha256(data).hexdigest(),
+        "alpha": alpha,
+        "family_slices": family_slices,
+        "verified": verified,
+        "outcome": outcome,
+        "unregistered_slices": unregistered,
+        "slices": results,
+    }

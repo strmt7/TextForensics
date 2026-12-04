@@ -36,6 +36,13 @@ record with the exact plan and assessment for each prespecified slice.
 OSF provides a preregistration template for studies using existing data.
 [TOP Guidelines](https://www.cos.io/initiatives/top-guidelines) · [OSF preregistration guidance](https://help.osf.io/article/330-registrations) · [Study plan and replay](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
+TOP's Results Transparency practice compares a study's reported results
+with the registered research practices to assess selective reporting.
+The family verifier retains every registered slice and records missing or
+unreproduced results alongside reproduced ones. Reviewers establish when
+the family was registered from the separately retained dated record.
+[TOP Results Transparency](https://www.cos.io/initiatives/top-guidelines) · [Family replay](CALIBRATION.md#verifying-a-registered-study-family)
+
 MLCommons' Croissant 1.1 uses W3C PROV-O to describe derivation at
 dataset, file and individual record level. The distinction matters for
 holdouts. A file digest identifies the bytes, while a common document ID

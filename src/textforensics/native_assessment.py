@@ -249,6 +249,22 @@ def _validate_targets(targets: dict[str, Any], alpha: Any, family_slices: Any) -
     for name, value in targets.items():
         if type(value) not in (int, float) or not 0 <= value <= 1:
             raise ValueError(f"{name} must be a number from 0 to 1.")
+    return _validate_family_policy(alpha, family_slices)
+
+
+def _validate_family_policy(alpha: Any, family_slices: Any) -> float:
+    """Validate the error allowance and slice count for a comparison family.
+
+    Args:
+        alpha: Familywise error allowance.
+        family_slices: Prespecified number of slices.
+
+    Returns:
+        The positive significance level for a single check.
+
+    Raises:
+        ValueError: The settings are invalid or the level is unrepresentable.
+    """
     if type(alpha) not in (int, float) or not 0 < alpha < 1:
         raise ValueError("alpha must be a number strictly between 0 and 1.")
     if type(family_slices) is not int or family_slices < 1:

@@ -1,0 +1,32 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/native-study-family.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics native study family registration",
+  "description": "The fixed comparison family and exact study plan file digests for a native operating-point study.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "textforensics.native-study-family/v1"},
+    "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+    "slices": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slice_id": {"type": "string", "pattern": "\\S"},
+          "study_plan_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": ["slice_id", "study_plan_sha256"]
+      }
+    }
+  },
+  "required": ["schema", "alpha", "slices"]
+}

@@ -503,6 +503,53 @@ can be matched to the reviewed copy. Keep the study registration or
 dated record alongside the file to establish when the policy was fixed.
 [OSF preregistration guidance](https://help.osf.io/article/330-registrations)
 
+#### Verifying a registered study family
+
+Before reviewing outcomes, archive a family registration with the dated
+study record and the plans it references. In `family.json`, give each
+prespecified slice a unique ID and the lowercase SHA-256 digest of its
+exact plan file bytes. Both plans in this two-slice example use `alpha`
+of 0.05 and `family_slices` of 2. Replace the illustrative digests with
+those of the frozen files.
+
+```json
+{
+  "schema": "textforensics.native-study-family/v1",
+  "alpha": 0.05,
+  "slices": [
+    {"slice_id": "articles", "study_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"slice_id": "reviews", "study_plan_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+  ]
+}
+```
+
+With `jsonschema` installed, `textforensics schema validate --type native-study-family family.json`
+checks the registration alone. To replay the family, pass the original
+files for every slice. Keep the report with the registration.
+
+```bash
+textforensics verify-native-study-family family.json \
+  --slice articles articles-plan.json articles-assessment.json articles-pairs.json articles-dev.jsonl articles-eval.jsonl \
+  --slice reviews reviews-plan.json reviews-assessment.json reviews-pairs.json reviews-dev.jsonl reviews-eval.jsonl \
+  > family-verification.json
+```
+
+The report includes the registration digest, any unregistered slice IDs,
+and a row for every registered slice. A row records missing or repeated
+inputs, a mismatched or invalid plan, a replay failure, or a reproduced
+outcome. Changing JSON whitespace changes a plan's file digest. Two
+registered plans with identical decoded settings count as a duplicate
+even when their file digests differ. Compare the returned registration
+digest to the independently preserved dated copy.
+
+Exit code 0 means every registered assessment reproduced with its planned
+settings. Its `outcome` is `passed` when all slices met their criteria,
+`criteria_not_met` when observations are complete and at least one slice
+missed a target, or `incomplete` when any slice has incomplete observations.
+Exit code 2 means the family did not verify, and its outcome is `incomplete`.
+An invalid or unreadable registration exits with code 3.
+[Family registration schema](../src/textforensics/schemas/native-study-family.schema.json) · [TOP results transparency](https://www.cos.io/initiatives/top-guidelines)
+
 #### Minimum sample sizes for the false-positive check
 
 At a ceiling of `p`, zero human flags among `n` independent sources have

@@ -1,0 +1,232 @@
+"""Family-level replay with synthetic paired holdouts."""
+
+import hashlib
+import json
+import subprocess
+import sys
+from dataclasses import replace
+
+import pytest
+
+from tests.test_native_assessment import _holdout, _measure, _study_plan
+from tests.test_native_verdict_benchmark import CategoricalFixture
+from textforensics.native_assessment import assess_native_operating_point_from_plan
+from textforensics.native_study import (
+    NATIVE_STUDY_FAMILY_SCHEMA,
+    NATIVE_STUDY_VERIFICATION_SCHEMA,
+    NativeStudySliceInputs,
+    verify_native_study_family,
+)
+from textforensics.schema import validate
+
+
+def _write(path, value):
+    path.write_text(json.dumps(value) + "\n", encoding="utf-8")
+    return path
+
+
+def _digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _slice(tmp_path, name, *, family_slices=2, alpha=0.05, human="human_like", fpr=0.99):
+    folder = tmp_path / name
+    folder.mkdir()
+    split = _holdout(folder, human=human)
+    benchmark = _measure(split, CategoricalFixture())
+    plan = _study_plan(benchmark)
+    plan.update(
+        alpha=alpha,
+        family_slices=family_slices,
+        human_fpr_ceiling=fpr,
+        minimum_ai_recall=0,
+        minimum_decision_coverage=0,
+    )
+    assessment = assess_native_operating_point_from_plan(benchmark, split, plan)
+    return NativeStudySliceInputs(
+        name,
+        _write(folder / "plan.json", plan),
+        _write(folder / "assessment.json", assessment),
+        _write(folder / "benchmark.json", benchmark),
+        split,
+    )
+
+
+def _family(*slices):
+    return {
+        "schema": NATIVE_STUDY_FAMILY_SCHEMA,
+        "alpha": 0.05,
+        "slices": [
+            {"slice_id": entry.slice_id, "study_plan_sha256": _digest(entry.study_plan)}
+            for entry in slices
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("human", "fpr", "outcome"),
+    [
+        ("human_like", 0.95, "passed"),
+        ("human_like", 0.01, "criteria_not_met"),
+        ("failed", 0.95, "incomplete"),
+    ],
+)
+def test_family_reproduces_each_scientific_outcome(tmp_path, human, fpr, outcome):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", human=human, fpr=fpr)
+    family = _family(second, first)
+    assert validate(family, "native-study-family") == []
+    path = _write(tmp_path / "family.json", family)
+
+    result = verify_native_study_family(path, [first, second])
+
+    assert result == verify_native_study_family(path, iter([second, first]))
+    assert result["schema"] == NATIVE_STUDY_VERIFICATION_SCHEMA
+    assert result["registration_sha256"] == _digest(path)
+    assert result["verified"] is True
+    assert result["outcome"] == outcome
+    assert result["family_slices"] == 2
+    assert result["unregistered_slices"] == []
+    assert list(result["slices"]) == ["first", "second"]
+    assert result["slices"]["first"]["outcome"] == "passed"
+    assert result["slices"]["second"] == {
+        "expected_study_plan_sha256": _digest(second.study_plan),
+        "study_plan_sha256": _digest(second.study_plan),
+        "assessment_sha256": _digest(second.assessment),
+        "status": "verified",
+        "outcome": outcome,
+    }
+
+
+def test_family_reports_missing_duplicate_and_unregistered_inputs(tmp_path):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", fpr=0.95)
+    path = _write(tmp_path / "family.json", _family(first, second))
+    missing = replace(first, study_plan=tmp_path / "unreadable.json")
+    unexpected = replace(missing, slice_id="unexpected")
+
+    result = verify_native_study_family(path, [missing, missing, unexpected])
+
+    assert result["verified"] is False
+    assert result["outcome"] == "incomplete"
+    assert result["unregistered_slices"] == ["unexpected"]
+    assert result["slices"]["first"]["status"] == "duplicate_input"
+    assert result["slices"]["second"]["status"] == "missing_input"
+
+    extra = verify_native_study_family(path, [first, second, unexpected])
+    assert extra["verified"] is False
+    assert extra["outcome"] == "incomplete"
+    assert all(row["status"] == "verified" for row in extra["slices"].values())
+
+
+def test_copied_plan_with_different_json_bytes_cannot_fill_a_second_slice(tmp_path):
+    first = _slice(tmp_path, "first")
+    alternate_path = tmp_path / "alternate.json"
+    alternate_path.write_text(first.study_plan.read_text().strip(), encoding="utf-8")
+    second = replace(first, slice_id="second", study_plan=alternate_path)
+    assert _digest(first.study_plan) != _digest(second.study_plan)
+    path = _write(tmp_path / "family.json", _family(first, second))
+
+    result = verify_native_study_family(path, [first, second])
+
+    assert result["verified"] is False
+    for row in result["slices"].values():
+        assert row["status"] == "duplicate_study_plan"
+        assert row["matching_slices"] == ["first", "second"]
+        assert "assessment_sha256" not in row
+
+
+def test_registration_checks_raw_plan_digest_and_family_policy_before_replay(tmp_path):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", family_slices=1, alpha=0.04)
+    family = _family(first, second)
+    path = _write(tmp_path / "family.json", family)
+    first.study_plan.write_bytes(first.study_plan.read_bytes() + b"\n")
+    missing = tmp_path / "missing.json"
+
+    result = verify_native_study_family(
+        path, [replace(first, assessment=missing), replace(second, assessment=missing)]
+    )
+
+    assert result["verified"] is False
+    first_row = result["slices"]["first"]
+    assert first_row["status"] == "study_plan_digest_mismatch"
+    assert first_row["expected_study_plan_sha256"] == family["slices"][0]["study_plan_sha256"]
+    assert first_row["study_plan_sha256"] == _digest(first.study_plan)
+    assert result["slices"]["second"]["status"] == "study_plan_policy_mismatch"
+    assert result["slices"]["second"]["different_fields"] == [
+        "study_plan.alpha",
+        "study_plan.family_slices",
+    ]
+
+
+def test_changed_and_unreadable_slice_artifacts_keep_individual_statuses(tmp_path):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", fpr=0.95)
+    path = _write(tmp_path / "family.json", _family(first, second))
+    altered = json.loads(first.assessment.read_bytes())
+    altered["pair_count"] += 1
+    _write(first.assessment, altered)
+    second.benchmark.unlink()
+
+    result = verify_native_study_family(path, [second, first])
+
+    assert result["verified"] is False
+    assert result["slices"]["first"]["status"] == "replay_mismatch"
+    assert result["slices"]["first"]["different_fields"] == ["pair_count"]
+    assert "outcome" not in result["slices"]["first"]
+    assert result["slices"]["second"]["status"] == "unreplayable"
+    assert result["slices"]["second"]["stage"] == "benchmark"
+
+
+def test_family_reports_malformed_registered_plan_and_missing_plan_file(tmp_path):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", fpr=0.95)
+    first.study_plan.write_text("null\n", encoding="utf-8")
+    path = _write(tmp_path / "family.json", _family(first, second))
+    second.study_plan.unlink()
+
+    result = verify_native_study_family(path, [first, second])
+
+    assert result["slices"]["first"]["status"] == "invalid_study_plan"
+    assert result["slices"]["second"]["status"] == "unreadable_study_plan"
+    assert result["verified"] is False
+
+
+@pytest.mark.parametrize("field", ["slice_id", "study_plan_sha256"])
+def test_registration_rejects_repeated_ids_or_raw_digests(tmp_path, field):
+    first = _slice(tmp_path, "first")
+    second = _slice(tmp_path, "second", fpr=0.95)
+    family = _family(first, second)
+    family["slices"][1][field] = family["slices"][0][field]
+    path = _write(tmp_path / "family.json", family)
+    assert validate(family, "native-study-family")
+    with pytest.raises(ValueError, match="unique|distinct"):
+        verify_native_study_family(path, ())
+
+
+def test_family_cli_checks_completion_and_reports_invalid_registration(tmp_path):
+    entry = _slice(tmp_path, "reference", family_slices=1, fpr=0.01)
+    path = _write(tmp_path / "family.json", _family(entry))
+    command = [sys.executable, "-m", "textforensics.cli", "verify-native-study-family", str(path)]
+    first = subprocess.run(command, capture_output=True, check=False)
+    assert first.returncode == 2, first.stderr.decode()
+    assert json.loads(first.stdout)["slices"]["reference"]["status"] == "missing_input"
+
+    with_slice = [
+        *command,
+        "--slice",
+        entry.slice_id,
+        str(entry.study_plan),
+        str(entry.assessment),
+        str(entry.benchmark),
+        *map(str, entry.native_split),
+    ]
+    replayed = subprocess.run(with_slice, capture_output=True, check=False)
+    assert replayed.returncode == 0, replayed.stderr.decode()
+    assert json.loads(replayed.stdout) == verify_native_study_family(path, [entry])
+
+    _write(path, {**_family(entry), "alpha": True})
+    invalid = subprocess.run(with_slice, capture_output=True, check=False)
+    assert invalid.returncode == 3
+    assert b"alpha must be a number" in invalid.stderr

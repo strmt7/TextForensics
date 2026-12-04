@@ -83,15 +83,19 @@ disposable package copy each failed a corresponding regression test.
 Those checks covered plan identity, alpha, family size, detector replay,
 conflicting arguments, plan-file preservation, and offline validation.
 
-The next automation target is review across a whole registered family.
-Start with a frozen list of slice identifiers and their exact plan file
-digests. Validate uniqueness and compare the list size and shared alpha
-with the plans. Associate each saved assessment with its benchmark and
-split inputs and reuse single-slice replay. Report missing, repeated,
-unreproducible, and incomplete slices alongside the results that met or
-missed their targets. Exercise a complete family and each of those
-outcomes with synthetic inputs before using the workflow on a licensed
-holdout.
+`verify-native-study-family` and `verify_native_study_family` compare
+every supplied slice with a frozen registration. They check the raw
+plan digest, registered family policy, and assessment replay. The report
+retains every registered slice, separates replay from meeting the targets,
+and records extra inputs and missing or repeated slices. Synthetic coverage
+includes a complete passing family, missed criteria, incomplete observations,
+changed inputs, and a duplicate plan with different file bytes.
+[Family registration and replay](CALIBRATION.md#verifying-a-registered-study-family)
+
+The preceding CPU checkpoint passed hosted container, reproducibility,
+and semver checks. Hosted Core passed Ruff lint and formatting and stopped
+at the deferred secret-scanning check.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47288818834) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47288817888) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47288818301)
 
 `verify-native-assessment --study-plan` checks the saved detector and split
 identities, pairing field, and qualification settings against an earlier
@@ -2071,10 +2075,11 @@ records the current gaps in qualified sample counts and confidence intervals.
    From the archived inputs run
    `verify-native-assessment ASSESSMENT RESULT --native-split DEV EVAL --study-plan PLAN`.
    Save the verification result with the original dated study record.
-   Reconcile the reports with the registered slice list and check the
-   shared family size and error allowance. Account for missing results
-   and preserve every observed outcome, including incomplete or unmet
-   criteria. A reviewed record can claim support only after
+   Run `verify-native-study-family FAMILY` with one `--slice` argument
+   per registered slice and archive the complete family report. Compare its
+   registration digest to the dated study record. Account for any missing
+   or unreproduced inputs and preserve each outcome, including incomplete
+   observations or unmet criteria. A reviewed record can claim support only after
    the result clears the decision, confidence, scope and provenance
    requirements.
    [Assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point) · [Study plan format](CALIBRATION.md#replaying-against-a-predeclared-study-plan)

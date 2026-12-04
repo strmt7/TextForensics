@@ -857,6 +857,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_native_assessment.add_argument("--study-plan", help="Predeclared v1 study plan JSON.")
 
+    verify_native_family = sub.add_parser(
+        "verify-native-study-family",
+        help="Replay every supplied slice against its registered study plan.",
+    )
+    verify_native_family.add_argument("registration", help="Frozen study family registration JSON.")
+    verify_native_family.add_argument(
+        "--slice",
+        action="append",
+        nargs=6,
+        metavar=("ID", "PLAN", "ASSESSMENT", "BENCHMARK", "DEV", "EVAL"),
+        help="Original files for one registered slice. Repeat for each slice.",
+    )
+
     # Original benchmark command (backward compatible)
     bench = sub.add_parser(
         "benchmark",
@@ -2673,6 +2686,17 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
     elif args.command == "assess-native":
         return _run_assess_native(args)
+
+    elif args.command == "verify-native-study-family":
+        from .native_study import NativeStudySliceInputs, verify_native_study_family
+
+        slices = (
+            NativeStudySliceInputs(slice_id, plan, assessment, benchmark, (dev, evaluation))
+            for slice_id, plan, assessment, benchmark, dev, evaluation in (args.slice or ())
+        )
+        result = verify_native_study_family(args.registration, slices)
+        _write_json(None, result)
+        return EXIT_OK if result["verified"] else EXIT_INCOMPLETE
 
     elif args.command == "verify-native-assessment":
         from .native_assessment import verify_native_operating_point
