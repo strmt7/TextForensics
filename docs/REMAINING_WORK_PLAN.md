@@ -13,39 +13,38 @@ checkpoint and the implementation sequence for the remaining design decisions.
 The 2026-11-17 verification figures in §1 and §8 are historical. Cloud
 work started on 2026-11-30 from `48d58ac`.
 
-### December 3 continuation and release gates
+<a id="december-3-continuation-and-release-gates"></a>
 
-Use the [current CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
-for exact commits, installed package evidence, and measured improvements.
-This checkpoint includes cohort-bound threshold verification, deterministic
-archive streaming and recovery, reader and codec fixes, probe publication,
-and runnable Python workflows. Approved GPU qualification and the release
-decision remain with the owner.
+### December 4 CPU status and release gates
 
-1. Check the exact candidate revision on hosted Linux, macOS, and Windows.
-   Re-run the wheel and source artifact verification on that revision.
-   In the filesystem checks, cover plain ZIP and tar.gz replacements,
-   competing writers, ordinary interruptions, and restart on the same
-   destination. Retain the distinct power-loss and OS qualification
-   results in the handoff.
-2. Exercise the observatory on a corpus host with permission to use its
-   datasets. Verify the three frozen inputs, run a dry preview and one
-   full cohort, then check the saved history and the job's own exported
-   manifest. Preserve corpus and detector identities with any reported
-   change in longitudinal support.
-3. For each additional benchmark claim, document corpus permissions,
-   detector version, class and source groups, the fit/evaluation proof,
-   and the operating point. Re-run the saved result independently and
-   retain counts, abstentions, and intervals for every supported slice.
-4. Extend the API pass outward from the published example workflows.
-   Review module helpers and older artifacts against their current callers.
-   Run runnable guides against a clean wheel and regenerate any moved
-   mutation proof coordinates before full verification.
-5. The owner selects hardware-dependent detector families and evidence
-   eligible for publication, then decides the candidate scope. Use the
-   documented release procedure after the remaining verification gates pass.
+The current checkpoint records local Git and DOCX revision evidence,
+portable process reports, case verification diagnostics, decision
+ledger persistence, and MCP capability results. The [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
+records the exact commits, package and coverage checks, and hosted results.
 
-[Verification steps](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Release procedure](RELEASE.md)
+1. Select the candidate source revision on `main`. On that exact revision,
+   verify the supported Python and OS matrix, the wheel and source
+   distribution, and the OCI smoke checks. Keep the candidate's hosted
+   workflow links with the local test and reproducibility records.
+2. On the corpus host, verify the three frozen observatory inputs and
+   dataset permissions. Run a dry preview and one full cohort. Check the
+   saved history and the job's exported manifest for the intended corpus
+   and detector identities.
+3. For each additional scientific claim, register the allowed corpus,
+   detector version, operating point, and independent source-group
+   fit and evaluation split. Reproduce the saved result and retain class
+   counts, abstentions, and intervals for qualified slices. The report
+   card still records worst-slice human false-positive evidence as
+   unknown for release qualification.
+4. Re-run the archived case and portable provenance examples from the
+   selected wheel. Check CLI, Python, HTTP and MCP output contracts on
+   the supported interfaces and record any runtime or evidence limits
+   in the release notes.
+5. The owner selects the hardware-dependent detector families, completes
+   GPU qualification, and chooses the evidence and version for publication.
+   The release checklist records the candidate and publication gates.
+
+[Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 
 - **R1 and R3.** The cache tests control their clock, memory tests sample
   fixed readings, and the policy properties use timing-independent

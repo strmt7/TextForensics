@@ -1,6 +1,6 @@
 # Architecture — TextForensics
 
-> Living document. Last major update: 2026-12-02.
+> Living document. Last major update: 2026-12-04.
 > See [AGENTS.md](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md) for the non-negotiable development contract.
 
 ---
@@ -43,19 +43,33 @@ Compilation emitted two existing warnings from test fixtures that
 deliberately compare string literal identity.
 [Native validation checkpoint](https://github.com/strmt7/TextForensics/commit/35e27f673b89df5e4c8919cf0b428e66f7e0313a)
 
-At `35e27f6`, the package's module- and class-scope import graph is acyclic
-and has 180 distinct internal edges, counting conditional imports. Adding
-imports inside functions gives 227 edges and one mutually reachable group of 11
-modules spanning analysis input, benchmarking, calibration, cases,
-detectors, the ledger, policy, schemas, trust, validation and verification.
-
 At `9ca94b8`, the source census covered 398 Python files and 273,059
-lines. The module- and class-scope import graph has 184 internal edges
-and is acyclic. The sentence boundary module supplies ranges to the
-mixed-origin report and the standalone inspection command.
+lines. The sentence boundary module supplies ranges to the mixed-origin
+report and the standalone inspection command.
 [Boundary map code revision](https://github.com/strmt7/TextForensics/commit/9ca94b8b5e58a25175b52a60a58fa518b44fb870)
-The CLI parser (896 lines), web app factory (804) and CLI dispatcher
-(577) are substantial user-facing entry points. Keep command inputs,
+
+The package import inventory resolves Python imports in tracked source.
+Module and class scope include conditional imports. The full graph also
+includes function-local imports. Module and class scope are acyclic in
+each recorded revision.
+
+| Source checkpoint | Modules | Module and class scope edges | All static edges | Modules in largest mutually reachable group |
+|---|---:|---:|---:|---:|
+| `35e27f6` | 65 | 180 | 227 | 11 |
+| `9ca94b8` | 66 | 184 | 231 | 11 |
+| `dda6788` | 74 | 215 | 274 | 20 |
+| Portable provenance validation update | 74 | 213 | 272 | 19 |
+
+The schema catalog owns nested validation for portable provenance.
+Composition uses the catalog and the shared evidence digest encoding.
+Report validation resolves registered Git and DOCX schema versions from
+the catalog. The two importers continue to own their artifact formats
+and documented observation limits.
+[Portable process report](OPERATIONS.md#assembling-a-portable-process-provenance-report)
+
+The CLI parser spans 1,145 lines, the web app factory spans 884,
+and CLI dispatch spans 598. These functions own substantial
+user-facing contracts. Keep command inputs,
 outputs and exit codes covered when extracting behavior from them.
 
 The clean CPython 3.12.3 coverage run at `ac02479` passed 7,533 tests

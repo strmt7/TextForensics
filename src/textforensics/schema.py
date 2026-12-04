@@ -240,6 +240,57 @@ def _validate_named(payload: dict[str, Any], name: str) -> list[str]:
     return errors
 
 
+def _process_source_errors(payload: Any) -> list[str]:
+    """Check that the value is a supported local revision export.
+
+    Args:
+        payload: Decoded JSON candidate for portable process evidence.
+
+    Returns:
+        Validation errors, or an empty list for a supported valid export.
+    """
+    version = payload.get("schema") if isinstance(payload, dict) else None
+    if isinstance(version, str):
+        for name in ("docx-revisions", "git-file-history"):
+            if version in supported_versions(name):
+                return _validate_named(payload, name)
+    return ["Expected a supported Git file history or DOCX revisions export."]
+
+
+def _process_provenance_errors(report: dict[str, Any]) -> list[str]:
+    """Check nested report schemas and reproduce their digests.
+
+    Args:
+        report: Portable report that has passed top-level schema validation.
+
+    Returns:
+        Nested validation, digest mismatch, or digest ordering errors.
+    """
+    from .evidence import _sha256_payload
+
+    errors: list[str] = []
+    previous = ""
+    for index, source in enumerate(report["sources"]):
+        prefix = f"sources.{index}"
+        claimed = source["payload_sha256"]
+        if claimed <= previous:
+            errors.append(f"{prefix}.payload_sha256: expected unique digests in ascending order.")
+        previous = claimed
+        payload = source["payload"]
+        source_errors = _process_source_errors(payload)
+        if source_errors:
+            errors.extend(f"{prefix}.payload: {error}" for error in source_errors)
+            continue
+        try:
+            actual = _sha256_payload(payload)
+        except ValueError as exc:
+            errors.append(f"{prefix}.payload: {exc}")
+        else:
+            if claimed != actual:
+                errors.append(f"{prefix}.payload_sha256: digest differs from the source report.")
+    return errors
+
+
 def validate_forensic_bundle(bundle: dict[str, Any]) -> list[str]:
     """Validate a forensic bundle against its schema.
 
@@ -511,8 +562,6 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
         for index, record in enumerate(bundle["records"]):
             errors.extend(_schema_errors(record_validator, record, "records", index))
     elif schema_name == "process-provenance" and not errors:
-        from .process_provenance import _process_provenance_errors
-
         errors.extend(_process_provenance_errors(bundle))
     elif schema_name == "sentence-boundary-map" and not errors:
         length = bundle["input"]["char_count"]

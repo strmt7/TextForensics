@@ -4813,7 +4813,7 @@ cases and 8,241 subtests. All 18 packaged schemas passed validation.
 All six clean installations ran the nine guide examples and checked the
 installed source identity.
 [Verified replay revision](https://github.com/strmt7/TextForensics/commit/060516f4f6b2899b12a9ebb919db385bf16387e1)
-[Executable report and case examples](PYTHON_API.md#build-a-report-and-package-a-case) · [Remaining work](REMAINING_WORK_PLAN.md#december-3-continuation-and-release-gates)
+[Executable report and case examples](PYTHON_API.md#build-a-report-and-package-a-case) · [Remaining work](REMAINING_WORK_PLAN.md#december-4-cpu-status-and-release-gates)
 
 The frozen-input pass documents nine corpus contracts and binds both
 consumed files to their manifest. Verification parses the same byte
