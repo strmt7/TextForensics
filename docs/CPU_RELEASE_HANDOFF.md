@@ -117,6 +117,28 @@ matches.
 [Registered measurement and assessment](CALIBRATION.md#verifying-a-registered-study-family)
 
 Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
+3.15 exercised both commands with the registration. A reformatted plan
+was rejected and both archived outputs were preserved. All 22 packaged
+schemas matched the previous wheel byte for byte. The wheel and source
+archive reproduced at the default epoch and at epoch zero. All 33 claims
+passed. Six individually introduced faults in a disposable package copy
+each failed a corresponding regression test. The source census compiled
+413 Python files and 285,675 lines. The argument documentation test
+checked 574 structured sections.
+[Registered slice implementation](https://github.com/strmt7/TextForensics/commit/c85e489df52dd4b68f53fa0863dce91a4bf1e3db)
+
+The exact registered-slice implementation passed 7,918 CPU tests and
+8,721 subtests across 24 batches, with five expected Windows or
+optional-tool skips. It collected 7,923 items from 255 test files.
+
+The preceding planned measurement checkpoint passed hosted container,
+reproducibility, and semver checks. The hosted benchmark mutation job
+caught 196 changes and validated four existing equivalents, with zero
+unexplained survivors. Hosted Core passed Ruff lint and formatting and
+stopped at the deferred secret-scanning check.
+[Container](https://github.com/strmt7/TextForensics/actions/runs/47296213305) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47296213313) · [Core CI](https://github.com/strmt7/TextForensics/actions/runs/47296213496) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47296213469)
+
+Clean Linux wheel installs on CPython 3.11–3.15 and a source install on
 3.15 prepared, measured, assessed, and replayed the same two-slice family.
 Measurements made with manual settings matched planned measurements byte
 for byte. A changed evaluation file left the archived measurement intact.
