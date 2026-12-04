@@ -150,7 +150,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from textforensics.benchmark import benchmark_native_jsonl
-from textforensics.native_assessment import assess_native_operating_point
+from textforensics.native_assessment import (
+    assess_native_operating_point,
+    verify_native_operating_point,
+)
 
 with TemporaryDirectory() as work:
     development = Path(work) / "development.jsonl"
@@ -181,11 +184,15 @@ with TemporaryDirectory() as work:
     assert assessment["native_observations"] == "reproduced"
     assert assessment["checks"]["human_false_positive_rate"]["denominator"] == 2
     assert assessment["outcome"] == "criteria_not_met"
+    assert verify_native_operating_point(assessment, measured, (development, evaluation)) == []
 ```
 
 Choose the family size and decision requirements before reviewing the
-held-out outcomes. Keep the assessment and referenced benchmark for each
-prespecified slice. [Operating-point guide](CALIBRATION.md#checking-a-predeclared-operating-point)
+held-out outcomes. Keep the assessment, referenced benchmark, and original
+split files for each prespecified slice. The verification function returns
+a sorted list of differing fields. An empty list means the saved assessment
+reproduced with the settings it records.
+[Operating-point guide](CALIBRATION.md#checking-a-predeclared-operating-point)
 
 ## Compare two drift snapshots
 

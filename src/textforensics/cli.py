@@ -834,6 +834,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     native_assessment.add_argument("--output", "-o")
 
+    verify_native_assessment = sub.add_parser(
+        "verify-native-assessment",
+        help="Replay a saved operating-point assessment using its original benchmark and split.",
+    )
+    verify_native_assessment.add_argument("assessment", help="Saved native assessment JSON.")
+    verify_native_assessment.add_argument(
+        "benchmark", help="Original paired native benchmark JSON."
+    )
+    verify_native_assessment.add_argument(
+        "--native-split", nargs=2, required=True, metavar=("DEV", "EVAL")
+    )
+
     # Original benchmark command (backward compatible)
     bench = sub.add_parser(
         "benchmark",
@@ -2010,11 +2022,11 @@ def _drift_corpus_audit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _read_paired_json(path: str) -> tuple[Any, str]:
-    """Read a paired probe input and hash the exact parsed bytes.
+def _read_hashed_json(path: str) -> tuple[Any, str]:
+    """Read a saved JSON artifact and hash the exact parsed bytes.
 
     Args:
-        path: Saved probe run or diagnostic file.
+        path: UTF-8 JSON artifact file.
 
     Returns:
         Decoded JSON value and the file's SHA-256 digest.
@@ -2047,8 +2059,8 @@ def _drift_paired_compare(args: argparse.Namespace) -> int:
         args.output, args.reference, args.current, args.manifest, label="paired comparison"
     )
     _, manifest, manifest_digest = _read_frozen_probe_manifest(args.manifest)
-    reference, reference_digest = _read_paired_json(args.reference)
-    current, current_digest = _read_paired_json(args.current)
+    reference, reference_digest = _read_hashed_json(args.reference)
+    current, current_digest = _read_hashed_json(args.current)
     report = compare_saved_probe_runs(
         manifest,
         reference,
@@ -2079,10 +2091,10 @@ def _drift_paired_verify(args: argparse.Namespace) -> int:
     """
     from .paired_probe import verify_saved_probe_diagnostic
 
-    diagnostic, diagnostic_digest = _read_paired_json(args.diagnostic)
+    diagnostic, diagnostic_digest = _read_hashed_json(args.diagnostic)
     _, manifest, manifest_digest = _read_frozen_probe_manifest(args.manifest)
-    reference, reference_digest = _read_paired_json(args.reference)
-    current, current_digest = _read_paired_json(args.current)
+    reference, reference_digest = _read_hashed_json(args.reference)
+    current, current_digest = _read_hashed_json(args.current)
     differences = verify_saved_probe_diagnostic(
         diagnostic,
         manifest,
@@ -2601,6 +2613,24 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         )
         _write_json(args.output, result)
         return EXIT_OK if result["outcome"] == "passed" else EXIT_INCOMPLETE
+
+    elif args.command == "verify-native-assessment":
+        from .native_assessment import verify_native_operating_point
+
+        assessment, digest = _read_hashed_json(args.assessment)
+        benchmark = bounded_json_loads(Path(args.benchmark).read_bytes())
+        differences = verify_native_operating_point(
+            assessment, benchmark, (args.native_split[0], args.native_split[1])
+        )
+        _write_json(
+            None,
+            {
+                "verified": not differences,
+                "assessment_sha256": digest,
+                "different_fields": differences,
+            },
+        )
+        return EXIT_INCOMPLETE if differences else EXIT_OK
 
     elif args.command == "benchmark":
         if args.calibration_dataset is not None:

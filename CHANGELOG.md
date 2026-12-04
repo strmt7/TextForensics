@@ -27,6 +27,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   the report structure, counts, assignment settings, and probabilities.
 - `drift paired-verify` replays a saved diagnostic from its recorded
   manifest, run files, and comparison settings.
+- `verify-native-assessment` checks a saved operating-point assessment
+  against its original paired benchmark and split using the recorded targets,
+  error allowance, and detector replay setting.
 
 - Local reports and cases accept an evidence registry, declared conditions,
   an assessment time and files for split and artifact checks. Replaying a

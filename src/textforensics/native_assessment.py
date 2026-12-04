@@ -20,7 +20,29 @@ from .verify import verify_benchmark
 NATIVE_ASSESSMENT_SCHEMA = "textforensics.native-operating-point-assessment/v1"
 
 
+def _benchmark_digest(benchmark: dict[str, Any]) -> str:
+    """Fingerprint the parsed benchmark.
+
+    Args:
+        benchmark: JSON-compatible native benchmark object.
+
+    Returns:
+        Lowercase SHA-256 of the canonical benchmark encoding.
+    """
+    return hashlib.sha256(canonical_json_bytes(benchmark)).hexdigest()
+
+
 def _binomial_mass(events: int, total: int, rate: float) -> float:
+    """Calculate the probability of exactly the given event count.
+
+    Args:
+        events: Event count between zero and the number of trials.
+        total: Number of independent trials.
+        rate: Probability of an event per trial, strictly between zero and one.
+
+    Returns:
+        Probability of exactly ``events`` events.
+    """
     return math.exp(
         math.lgamma(total + 1)
         - math.lgamma(events + 1)
@@ -31,7 +53,16 @@ def _binomial_mass(events: int, total: int, rate: float) -> float:
 
 
 def _binomial_lower_tail(events: int, total: int, rate: float) -> float:
-    """Return P(X <= events) for a binomial variable, including point masses."""
+    """Calculate the inclusive lower tail of a binomial distribution.
+
+    Args:
+        events: Largest event count included in the tail, from zero to ``total``.
+        total: Number of independent trials.
+        rate: Probability of an event per trial, from zero to one inclusive.
+
+    Returns:
+        Probability of at most ``events`` events.
+    """
     if events >= total or rate == 0:
         return 1.0
     if rate == 1:
@@ -55,7 +86,16 @@ def _binomial_lower_tail(events: int, total: int, rate: float) -> float:
 
 
 def _binomial_upper_tail(events: int, total: int, rate: float) -> float:
-    """Return P(X >= events) without losing a small positive null rate."""
+    """Calculate the inclusive upper tail of a binomial distribution.
+
+    Args:
+        events: Smallest event count included in the tail, from zero to ``total``.
+        total: Number of independent trials.
+        rate: Probability of an event per trial, from zero to one inclusive.
+
+    Returns:
+        Probability of at least ``events`` events.
+    """
     reflected = 1.0 - rate
     if 1.0 - reflected == rate:
         return _binomial_lower_tail(total - events, total, reflected)
@@ -81,7 +121,18 @@ def _binomial_upper_tail(events: int, total: int, rate: float) -> float:
 
 
 def _check_distinct_pairs(evaluation: Path, field: str, digest: str) -> None:
-    """Check every known source link within the held-out cohort."""
+    """Check every known source link within the held-out cohort.
+
+    Args:
+        evaluation: Held-out evaluation JSONL file.
+        field: Field identifying each source pair.
+        digest: SHA-256 of the previously verified evaluation file.
+
+    Raises:
+        DatasetFormatError: A row is invalid, pairs share a source link, or
+            the evaluation bytes changed after verification.
+        OSError: The evaluation file could not be read.
+    """
     owners: dict[str, str] = {}
 
     def claim(_label: str, row: dict[str, Any], line: int) -> None:
@@ -215,7 +266,7 @@ def assess_native_operating_point(
         }
     return {
         "schema": NATIVE_ASSESSMENT_SCHEMA,
-        "benchmark_sha256": hashlib.sha256(canonical_json_bytes(benchmark)).hexdigest(),
+        "benchmark_sha256": _benchmark_digest(benchmark),
         "detector_id": base["detector_id"],
         "detector_version": base["detector_version"],
         "analysis_profile": base["analysis_profile"],
@@ -244,3 +295,62 @@ def assess_native_operating_point(
             else "criteria_not_met"
         ),
     }
+
+
+def verify_native_operating_point(
+    assessment: dict[str, Any],
+    benchmark: dict[str, Any],
+    native_split: tuple[str | Path, str | Path],
+) -> list[str]:
+    """Replay a saved operating-point assessment with its original inputs.
+
+    Args:
+        assessment: Saved native operating-point assessment.
+        benchmark: Original paired native verdict benchmark.
+        native_split: Original development and evaluation JSONL paths,
+            in that order.
+
+    Returns:
+        Sorted top-level fields that differ from the replay. An empty list
+        confirms reproduction with the recorded targets and observation
+        check, including an assessment whose criteria were unmet.
+
+    Raises:
+        ValueError: An artifact, recorded setting, or source split is invalid.
+        OSError: An input file could not be read during verification.
+    """
+    if not isinstance(assessment, dict) or assessment.get("schema") != NATIVE_ASSESSMENT_SCHEMA:
+        raise ValueError(f"Expected a {NATIVE_ASSESSMENT_SCHEMA} assessment.")
+    if not isinstance(benchmark, dict):
+        raise ValueError("The original benchmark must be a JSON object.")
+    if assessment.get("benchmark_sha256") != _benchmark_digest(benchmark):
+        return ["benchmark_sha256"]
+
+    observations = assessment.get("native_observations")
+    if observations not in ("not_checked", "reproduced"):
+        raise ValueError("The assessment's native observation check is invalid.")
+    try:
+        checks = assessment["checks"]
+        human_fpr_ceiling = checks["human_false_positive_rate"]["target"]
+        minimum_ai_recall = checks["ai_recall"]["target"]
+        minimum_decision_coverage = checks["human_decision_coverage"]["target"]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("The assessment must record all operating-point targets.") from exc
+
+    replayed = assess_native_operating_point(
+        benchmark,
+        native_split,
+        human_fpr_ceiling=human_fpr_ceiling,
+        minimum_ai_recall=minimum_ai_recall,
+        minimum_decision_coverage=minimum_decision_coverage,
+        alpha=assessment.get("alpha"),
+        family_slices=assessment.get("family_slices"),
+        rerun_native=observations == "reproduced",
+    )
+    return [
+        field
+        for field in sorted(assessment.keys() | replayed.keys())
+        if field not in assessment
+        or field not in replayed
+        or canonical_json_bytes(assessment[field]) != canonical_json_bytes(replayed[field])
+    ]

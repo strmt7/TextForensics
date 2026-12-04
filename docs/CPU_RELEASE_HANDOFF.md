@@ -1835,10 +1835,16 @@ records the current gaps in qualified sample counts and confidence intervals.
 4. Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL
    --rerun-native` for the installed built-in adapter. Run `assess-native`
-   with the prespecified targets and total slice count. Preserve all
-   outcomes and the reasons for withholding support. A reviewed record
-   can claim support only after the result clears the decision,
-   confidence, scope and provenance requirements.
+   with the prespecified targets and total slice count. Archive the
+   assessment, benchmark, and split files together with the package
+   revision and runtime environment. From the archived inputs run
+   `verify-native-assessment ASSESSMENT RESULT --native-split DEV EVAL`.
+   Save its result and compare the recorded targets and family size to the
+   original study plan. Preserve every outcome and any reasons for
+   withholding support. A reviewed record can claim support only after
+   the result clears the decision, confidence, scope and provenance
+   requirements.
+   [Assessment and replay](CALIBRATION.md#checking-a-predeclared-operating-point)
 5. Run the resulting registry through `schema validate`, `report`, JSON
    case export, ZIP case export and replay. Use the same input conditions
    and evidence time across interfaces. The release claim should link the

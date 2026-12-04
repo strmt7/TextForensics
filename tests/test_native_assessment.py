@@ -1,5 +1,6 @@
 """CPU operating-point checks on independently grouped native outcomes."""
 
+import hashlib
 import json
 import math
 import subprocess
@@ -15,6 +16,7 @@ from textforensics.native_assessment import (
     _binomial_lower_tail,
     _binomial_upper_tail,
     assess_native_operating_point,
+    verify_native_operating_point,
 )
 
 
@@ -147,6 +149,46 @@ def test_assessment_counts_are_independent_of_the_benchmark(tmp_path):
     assert original["checks"]["ai_recall"]["numerator"] == 3
 
 
+def test_assessment_replay_uses_saved_policy_and_reports_changed_fields(tmp_path):
+    paths = _holdout(tmp_path)
+    benchmark = _measure(paths, CategoricalFixture())
+    assessment = _assess(benchmark, paths, alpha=0.03, family_slices=7)
+
+    assert assessment["outcome"] == "criteria_not_met"
+    assert verify_native_operating_point(assessment, benchmark, paths) == []
+
+    assessment["counts"]["human"]["ai_like"] = False
+    assessment["checks"]["ai_decision_coverage"]["target"] = 0.6
+    assessment["checks"]["human_false_positive_rate"]["p_value"] = 0.0
+    assessment.pop("outcome")
+    assessment["extra"] = None
+    assert verify_native_operating_point(assessment, benchmark, paths) == [
+        "checks",
+        "counts",
+        "extra",
+        "outcome",
+    ]
+
+
+def test_assessment_replay_rejects_invalid_saved_observation_check(tmp_path):
+    paths = _holdout(tmp_path)
+    benchmark = _measure(paths, CategoricalFixture())
+    assessment = _assess(benchmark, paths)
+    assessment["native_observations"] = "unavailable"
+    with pytest.raises(ValueError, match="observation check is invalid"):
+        verify_native_operating_point(assessment, benchmark, paths)
+
+
+def test_assessment_replay_checks_benchmark_identity_before_reading_the_split(tmp_path):
+    paths = _holdout(tmp_path)
+    benchmark = _measure(paths, CategoricalFixture())
+    assessment = _assess(benchmark, paths)
+    benchmark["pair_count"] += 1
+    assert verify_native_operating_point(
+        assessment, benchmark, (tmp_path / "missing-dev", tmp_path / "missing-eval")
+    ) == ["benchmark_sha256"]
+
+
 @pytest.mark.parametrize("link", ["declared id", "normalized text"])
 def test_pair_ids_get_no_independent_credit_for_a_shared_source_link(tmp_path, link):
     def related(rows):
@@ -187,7 +229,40 @@ def test_cli_reproduces_the_builtin_observations_before_assessment(tmp_path):
     assert assessment["native_observations"] == "reproduced"
     assert assessment["outcome"] == "criteria_not_met"
 
+    saved = tmp_path / "assessment.json"
+    saved.write_bytes(run.stdout)
+    result.write_text(json.dumps(json.loads(result.read_bytes()), indent=2), encoding="utf-8")
+    verify_args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "verify-native-assessment",
+        str(saved),
+        str(result),
+        "--native-split",
+        *map(str, paths),
+    ]
+    verified = subprocess.run(verify_args, capture_output=True, check=False)
+    assert verified.returncode == 0, verified.stderr.decode()
+    assert json.loads(verified.stdout) == {
+        "verified": True,
+        "assessment_sha256": hashlib.sha256(run.stdout).hexdigest(),
+        "different_fields": [],
+    }
+
+    assessment["checks"]["ai_recall"]["denominator"] += 1
+    saved.write_text(json.dumps(assessment), encoding="utf-8")
+    changed = subprocess.run(verify_args, capture_output=True, check=False)
+    assert changed.returncode == 2, changed.stderr.decode()
+    assert json.loads(changed.stdout)["different_fields"] == ["checks"]
+
     original = paths[1].read_bytes()
+    paths[1].write_bytes(original + b"\n")
+    invalid = subprocess.run(verify_args, capture_output=True, check=False)
+    assert invalid.returncode == 3
+    assert b"Native benchmark verification failed" in invalid.stderr
+
+    paths[1].write_bytes(original)
     refused = subprocess.run([*args, "-o", str(paths[1])], capture_output=True, check=False)
     assert refused.returncode == 3
     assert b"distinct from its input files" in refused.stderr

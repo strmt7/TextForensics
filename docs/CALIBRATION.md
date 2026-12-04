@@ -391,6 +391,31 @@ Use the statistical assessment with the provenance, scope and sample
 requirements of the validation registry for any Trust Map claim.
 [NIST exact binomial limits](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
 
+To verify an archived assessment, supply its benchmark and the two
+original split files. The command uses the saved targets, family size,
+alpha, and observation check. It reruns the built-in CPU detector when
+the saved assessment records reproduced observations. The benchmark
+identity uses the canonical JSON encoding, so changes to whitespace or
+object key order preserve that identity.
+
+```bash
+textforensics verify-native-assessment assessment.json pairs.json \
+  --native-split development.jsonl edits.jsonl
+```
+
+The result gives the exact assessment file digest and lists differing
+top-level fields. Exit code 0 means the assessment reproduced, including
+an assessment with unmet criteria or incomplete observations. Exit code 2
+means the benchmark digest or recorded result differs. Invalid artifacts
+or split inputs exit with code 3. Compare the saved settings with the
+prospective study design before using the result as evidence.
+
+Record the Python version, operating system, and package revision with
+the original run. Replay compares numeric fields exactly. If `checks`
+differs after an environment change, rerun in the original environment to
+check whether the difference comes from its floating-point math library.
+[Python math implementation](https://docs.python.org/3.15/library/math.html#module-math)
+
 #### Minimum sample sizes for the false-positive check
 
 At a ceiling of `p`, zero human flags among `n` independent sources have
