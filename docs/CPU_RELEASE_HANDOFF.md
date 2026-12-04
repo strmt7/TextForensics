@@ -44,6 +44,56 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Held-out threshold evaluation replay
+
+Run the following command against the saved v2 result and the exact fit
+and evaluation files. In Python, pass those paths as `threshold_split` to
+`verify_benchmark`.
+
+```bash
+textforensics verify --benchmark evaluation.json --threshold-split fit.jsonl held-out.jsonl
+```
+
+Record `split_files=verified` and `threshold_observations=reproduced` with
+the result. The command checks both file fingerprints, both kinds of
+overlap, the evaluation row count, the scorer and the confusion counts
+and rates at the saved inclusive cutoff. A reproduction can report an
+unknown false-positive rate when the evaluation contains zero human
+rows. Verification from the saved v2 JSON also requires a nonempty
+held-out scored set and rejects skipped rows.
+[Replay guide](CALIBRATION.md#42-evaluation-result) · [Threshold replay implementation](https://github.com/strmt7/TextForensics/commit/1ab700f7985896e87d6bf0f68df8a0ae45067916)
+
+The exact implementation passed 7,979 tests and 8,736 subtests in 24 CPU
+batches. It collected 7,984 tests across 255 files, with five expected
+skips. Clean wheel installs on CPython 3.11–3.15 and a source install on
+3.15 passed replay, count mismatch, and file mismatch checks. The wheel
+and source archives reproduced at the default epoch and epoch zero.
+All 22 packaged schemas matched the preceding build byte for byte.
+All 33 existing claims passed.
+
+An independent check agreed on confusion counts and false-positive rates
+in 176 evaluations at exact score ties and adjacent cutoffs.
+Each of seven deliberately introduced replay faults failed a focused
+regression test. The source census compiled 413 Python files and 287,608
+lines. The argument documentation test matched 594 sections to their
+signatures.
+
+#### Verify threshold selection from the fit split
+
+1. Retain the v2 selection artifact alongside the v2 evaluation. Verify its
+   record digest, candidate policy, target, recorded counts and fit
+   fingerprint before re-scoring the fit file.
+2. Repeat selection using the recorded target and supported scorer
+   version. Compare the candidate cutoff, fit rates and raw counts, and
+   confirm the returned fit hash matches the original bytes. Exercise
+   tied scores, changed detector versions, skipped fit rows and a file
+   change during replay.
+3. When verifying the linked pair, require the selection and evaluation
+   records to agree on the scorer, fit fingerprint and cutoff. Run the
+   holdout replay after the fit record matches. Keep corpus rights,
+   coverage and statistical qualification in the study evidence.
+   [Selection artifact](CALIBRATION.md#41-calibration-artifact) · [Grouped cross-validation](https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-iterators-for-grouped-data)
+
 ### Calibration context in snapshot comparisons
 
 The observatory compares calibrated probabilities on paired observations

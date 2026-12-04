@@ -875,17 +875,29 @@ print(f'Corpus hash: {obs.corpus_sha256}')
 
 ### 3.2 Calibration Replay
 
-Replay with the original datasets, detector version, and target FPR. To
-recreate a threshold-selection artifact, run `select-threshold` on the
-calibration split.
+Reproduce a saved v2 held-out evaluation with the original datasets and
+the recorded detector version.
 
 ```bash
-textforensics select-threshold data/calibration/en.jsonl --target-fpr 0.01 \
+textforensics verify --benchmark artifacts/calibration/held-out-evaluation.json \
+  --threshold-split data/calibration/en.jsonl data/evaluation/en.jsonl
+```
+
+Check that `benchmark.split_files` is `verified` and
+`benchmark.threshold_observations` is `reproduced`. A successful replay
+can report a `null` false-positive rate if the evaluation has zero human rows.
+
+To repeat threshold selection, run `select-threshold` on the original
+calibration split with the recorded target FPR. The new record has its own
+creation timestamp and digest.
+
+```bash
+textforensics select-threshold data/calibration/en.jsonl --target-fpr 0.01 --result-version 2 \
   -o artifacts/calibration/en_builtin_heuristic_v0_1_0.json
 ```
 
-Replay the held-out evaluation and compare the threshold and FPR against
-your saved results.
+To regenerate both results from the split, use the same target and
+choose v2 serialization for each record.
 
 ```python
 from textforensics.calibration import run_calibration_evaluation
@@ -894,11 +906,15 @@ result = run_calibration_evaluation(
     calibration_path="data/calibration/en.jsonl",
     evaluation_path="data/evaluation/en.jsonl",
     target_fpr=0.01,
+    selection_version=2,
+    result_version=2,
 )
 
 print("Threshold:", result["calibration_result"]["threshold"])
 print("Held-out FPR:", result["evaluation_result"]["false_positive_rate"])
 ```
+
+[Calibration artifact and evaluation formats](CALIBRATION.md#4-artifact-format)
 
 ### 3.3 Audit Anchor Recovery
 
