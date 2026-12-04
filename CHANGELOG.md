@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Saved-run score shift checks that paired scores share their declared native
+  direction and range. Reports retain the count of excluded pairs, and
+  incompatible scores cannot produce a shift alert.
 - Probe runs retain observed verdicts with unavailable native scores.
   The v2 archive represents those scores as null, and numeric-score
   runs continue to use v1. Paired diagnostics count scoreless outcomes

@@ -508,7 +508,90 @@ def _calibration_created_time(value: str, calibration_id: str) -> datetime:
         ) from exc
 
 
+_ScoreScale = tuple[str, tuple[float, float] | None]
+
+
+def _score_bounds(value: Any, context: str) -> tuple[float, float] | None:
+    """Normalize declared bounds to finite, ordered native scores.
+
+    Args:
+        value: Two bounds or None when the range is unrecorded.
+        context: Observation identity used in diagnostics.
+
+    Returns:
+        An ordered pair of finite bounds, or None. Bounds retain their recorded
+        numeric types for replay of paired diagnostics.
+
+    Raises:
+        ProbeRunError: The supplied range is invalid.
+    """
+    if value is None:
+        return None
+    message = f"{context} score_range must be [lo, hi] with lo < hi."
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        raise ProbeRunError(message)
+    low, high = value
+    try:
+        require_finite_number(low, "score_range minimum")
+        require_finite_number(high, "score_range maximum")
+    except (ValueError, OverflowError) as exc:
+        raise ProbeRunError(message) from exc
+    if low >= high:
+        raise ProbeRunError(message)
+    return low, high
+
+
+def _matched_score_scale(
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+    before_score: float,
+    after_score: float,
+) -> _ScoreScale | None:
+    """Identify the recorded scale when both scores can be compared on it.
+
+    Args:
+        before: Observation in the baseline run.
+        after: Observation in the current run.
+        before_score: Finite native score from the baseline observation.
+        after_score: Finite native score from the current observation.
+
+    Returns:
+        Shared direction and bounds. An incompatible pair returns None.
+
+    Raises:
+        ProbeRunError: An observation declares invalid score bounds.
+        ValueError: An observation declares an unknown score direction.
+    """
+    baseline_scale = (
+        normalize_score_direction(before.get("native_score_direction")),
+        _score_bounds(before.get("score_range"), "baseline observation"),
+    )
+    current_scale = (
+        normalize_score_direction(after.get("native_score_direction")),
+        _score_bounds(after.get("score_range"), "current observation"),
+    )
+    if baseline_scale != current_scale:
+        return None
+    bounds = baseline_scale[1]
+    if bounds is not None and (
+        min(before_score, after_score) < bounds[0] or max(before_score, after_score) > bounds[1]
+    ):
+        return None
+    return baseline_scale
+
+
 def _score(record: Mapping[str, Any]) -> float | None:
+    """Read an observation's native score without inferring an absent value.
+
+    Args:
+        record: Observation that can contain a native score.
+
+    Returns:
+        A finite score or None when the observation lacks a native score.
+
+    Raises:
+        ProbeRunError: The score is invalid or outside the supported numeric range.
+    """
     value = record.get("score")
     if value is None:
         return None
@@ -516,6 +599,8 @@ def _score(record: Mapping[str, Any]) -> float | None:
         raise ProbeRunError(f"snapshot record score must be a number, got {value!r}.")
     try:
         return require_finite_number(value, "snapshot record score")
+    except OverflowError as exc:
+        raise ProbeRunError("snapshot record score must be finite.") from exc
     except ValueError as exc:
         raise ProbeRunError(str(exc)) from exc
 
@@ -632,15 +717,29 @@ def _slice_metrics(
     if baseline is not None:
         baseline_scores: list[float] = []
         paired_current_scores: list[float] = []
+        scales: set[_ScoreScale] = set()
+        incompatible_pairs = 0
         for item, score in zip(present, scores, strict=True):
             if item not in baseline:
                 continue
-            baseline_score = _score(baseline[item])
+            baseline_record = baseline[item]
+            baseline_score = _score(baseline_record)
             if score is not None and baseline_score is not None:
+                scale = _matched_score_scale(baseline_record, current[item], baseline_score, score)
+                if scale is None:
+                    incompatible_pairs += 1
+                    continue
+                scales.add(scale)
                 baseline_scores.append(baseline_score)
                 paired_current_scores.append(score)
 
         n_paired = len(baseline_scores)
+        mixed_scales = len(scales) > 1
+        if mixed_scales:
+            incompatible_pairs += n_paired
+            n_paired = 0
+        if incompatible_pairs:
+            score_shift["n_incompatible_score_pairs"] = incompatible_pairs
         score_shift["n_paired"] = n_paired
         if n_paired:
             ks = primitives.ks_statistic(baseline_scores, paired_current_scores)
@@ -651,6 +750,10 @@ def _slice_metrics(
             )
             # The caller recomputes this status after the Holm family adjustment.
             score_shift["status"], score_shift["reason"] = _score_shift_status(score_shift)
+        elif mixed_scales:
+            score_shift["reason"] = "multiple native score scales among paired observations"
+        elif incompatible_pairs:
+            score_shift["reason"] = "no comparable native score scale against the baseline run"
         else:
             score_shift["reason"] = "no paired scores against the baseline run"
 
@@ -1045,8 +1148,8 @@ def compute_run_metrics(
 
     Returns:
         JSON-compatible per-slice and overall measurements with coverage.
-        Score shift uses items with native scores in both runs. Probability
-        metrics use the detector's calibrated values.
+        Score shift uses native scores on a shared recorded scale.
+        Probability metrics use the detector's calibrated values.
 
     Raises:
         ProbeRunError: Required identities or score contracts are invalid.
@@ -2451,11 +2554,27 @@ def _require_finite_json(value: Any, field_name: str) -> None:
 
 
 def _require_finite_number(value: Any, field_name: str) -> float:
+    """Validate a numeric field in a saved probe manifest.
+
+    Args:
+        value: Candidate numeric field value.
+        field_name: Manifest field name used in diagnostics.
+
+    Returns:
+        A finite floating-point representation of the value.
+
+    Raises:
+        ProbeRunError: The field is invalid or outside the supported numeric range.
+    """
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise ProbeRunError(f"run manifest {field_name} must be a number.")
-    if not math.isfinite(value):
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ProbeRunError(f"run manifest {field_name} must be finite.") from exc
+    if not math.isfinite(number):
         raise ProbeRunError(f"run manifest {field_name} must be finite.")
-    return float(value)
+    return number
 
 
 def _parse_run_at_utc(value: Any) -> datetime:
@@ -2642,21 +2761,7 @@ def validate_run_manifest(manifest: Mapping[str, Any]) -> None:
                         f"score_series entry for {item_id!r} has an unknown "
                         f"native_score_direction: {direction!r}."
                     ) from None
-            score_range = entry.get("score_range")
-            if score_range is not None and (
-                not isinstance(score_range, (list, tuple))
-                or len(score_range) != 2
-                or any(
-                    not isinstance(endpoint, (int, float))
-                    or isinstance(endpoint, bool)
-                    or not math.isfinite(endpoint)
-                    for endpoint in score_range
-                )
-                or not score_range[0] < score_range[1]
-            ):
-                raise ProbeRunError(
-                    f"score_series entry for {item_id!r} score_range must be [lo, hi] with lo < hi."
-                )
+            _score_bounds(entry.get("score_range"), f"score_series entry for {item_id!r}")
             for field in ("score", "verdict"):
                 if field not in entry:
                     raise ProbeRunError(f"score_series entry for {item_id!r} must carry {field}.")

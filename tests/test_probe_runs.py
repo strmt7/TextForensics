@@ -505,6 +505,74 @@ def test_score_shift_alert_floor_uses_the_measured_cohort(paired_count):
     assert shift["n_paired"] == paired_count
 
 
+@pytest.mark.parametrize(
+    "current_scale",
+    [
+        {"score_range": [0, 100], "score": 10.0},
+        {"native_score_direction": "lower_means_ai", "score": 0.9},
+    ],
+)
+def test_score_shift_withholds_incompatible_native_scales(current_scale):
+    records, labels, slices = _make_records(
+        seed=17, human_native=50, human_short=0, ai_current=0, ai_paraphrased=0
+    )
+    baseline = [dict(record, score=0.1, score_range=[0, 1]) for record in records]
+    current = [dict(record, **current_scale) for record in baseline]
+    metrics = compute_run_metrics(**_metrics_kwargs(current, labels, slices, baseline=baseline))
+    for result in (metrics["slices"]["human-native"], metrics["overall"]):
+        assert result["n"] == 50
+        shift = result["score_shift"]
+        assert shift["status"] == "unavailable"
+        assert shift["n_paired"] == 0
+        assert shift["n_incompatible_score_pairs"] == 50
+        assert shift["ks_statistic"] is shift["psi"] is None
+    assert not evaluate_tiers(metrics=metrics, detector_version="0.1.0")["alerts"]
+
+
+def test_score_shift_preserves_eligible_pairs_alongside_incompatible_ones():
+    records, labels, slices = _make_records(
+        seed=17, human_native=52, human_short=0, ai_current=0, ai_paraphrased=0
+    )
+    baseline = [dict(record, score=0.1, score_range=[0, 1]) for record in records]
+    current = [dict(record, score=0.9) for record in baseline]
+    current[-2].update(score=90.0, score_range=[0, 100])
+    current[-1]["score"] = 90.0
+    metrics = compute_run_metrics(**_metrics_kwargs(current, labels, slices, baseline=baseline))
+    shift = metrics["slices"]["human-native"]["score_shift"]
+    assert shift["n_paired"] == 50
+    assert shift["n_incompatible_score_pairs"] == 2
+    assert shift["status"] == "breach"
+    assert evaluate_tiers(metrics=metrics, detector_version="0.1.0")["alerts"]
+
+
+def test_score_shift_withholds_a_mixture_of_otherwise_matching_scales():
+    records, labels, slices = _make_records(
+        seed=17, human_native=2, human_short=0, ai_current=0, ai_paraphrased=0
+    )
+    first, second = records
+    baseline = [
+        dict(first, score=0.1, score_range=[0, 1]),
+        dict(second, score=10.0, score_range=[0, 100]),
+    ]
+    metrics = compute_run_metrics(**_metrics_kwargs(baseline, labels, slices, baseline=baseline))
+    shift = metrics["slices"]["human-native"]["score_shift"]
+    assert shift["status"] == "unavailable"
+    assert shift["n_paired"] == 0
+    assert shift["n_incompatible_score_pairs"] == 2
+    assert "multiple" in shift["reason"]
+
+
+@pytest.mark.parametrize("field", ["score", "score_range"])
+def test_probe_metrics_oversized_numeric_fields_raise_probe_error(field):
+    records, labels, slices = _make_records(
+        seed=17, human_native=1, human_short=0, ai_current=0, ai_paraphrased=0
+    )
+    baseline = [dict(records[0], score=0.1, score_range=[0, 1])]
+    current = [dict(baseline[0], **{field: 10**400 if field == "score" else [0, 10**400]})]
+    with pytest.raises(ProbeRunError, match=field):
+        compute_run_metrics(**_metrics_kwargs(current, labels, slices, baseline=baseline))
+
+
 def test_compute_run_metrics_drift_injection_shows_psi_breach(stub_primitives):
     baseline, labels, slices = _make_records(seed=3)
     current, _, _ = _make_records(seed=3, shift_paraphrased=0.25)
@@ -999,6 +1067,14 @@ def test_build_run_manifest_rejects_bad_scope():
 def test_build_run_manifest_rejects_bad_fingerprint():
     with pytest.raises(ProbeRunError, match="corpus_fingerprint"):
         _manifest(corpus_fingerprint="not-a-hash")
+
+
+@pytest.mark.parametrize("field", ["score", "score_range"])
+def test_probe_manifest_oversized_numeric_fields_raise_probe_error(field):
+    entry = {"score": 0.5, "verdict": "human_like", "score_range": [0, 1]}
+    entry[field] = 10**400 if field == "score" else [0, 10**400]
+    with pytest.raises(ProbeRunError, match=field):
+        _manifest(score_series={"one": entry})
 
 
 def test_run_manifest_round_trip(tmp_path):

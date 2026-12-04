@@ -289,8 +289,11 @@ before scoring or saving history.
 A probe contributes to score shift only when both the reference and the
 current observation have a native score for its ID. `score_shift.n_paired`
 counts those IDs. With a baseline and zero scored pairs, score shift is
-unavailable. The run's coverage and abstention counts still describe all
-recorded observations.
+unavailable. Each measured pair must share a recorded direction and
+range, when declared, and both scores must fit within that range. The
+optional `n_incompatible_score_pairs` field counts exclusions. A slice
+with several remaining score scales has no pooled score shift. The run's
+coverage and abstention counts still describe all recorded observations.
 
 | Measurement | What qualifies it |
 | --- | --- |

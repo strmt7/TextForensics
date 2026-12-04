@@ -4355,7 +4355,7 @@ def _pr_slice_inputs(n=10, flipped=0, direction="higher_means_ai", prev_verdicts
         item_id = f"h-{i:03d}"
         is_flipped = i < flipped
         prev_verdict = (prev_verdicts or {}).get(item_id, "human_like")
-        prev.append(D._rec(item_id, score=0.3, verdict=prev_verdict))
+        prev.append(D._rec(item_id, score=0.3, verdict=prev_verdict, direction=direction))
         curr.append(
             D._rec(
                 item_id,

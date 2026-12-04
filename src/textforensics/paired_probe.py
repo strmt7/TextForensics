@@ -15,26 +15,11 @@ from .probe_corpus import (
     content_sha256,
     verify_manifest,
 )
-from .probe_metrics import holm_adjusted, normalize_score_direction, require_integer
-from .probe_runs import _scoped_slices, validate_run_manifest
+from .probe_metrics import holm_adjusted, require_integer
+from .probe_runs import _matched_score_scale, _scoped_slices, _ScoreScale, validate_run_manifest
 
-_ScoreScale = tuple[str, tuple[float, ...] | None]
 _DIAGNOSTIC_SCHEMA = "textforensics.paired-probe-diagnostic/v1"
 _SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
-
-
-def _score_scale(entry: Mapping[str, Any]) -> _ScoreScale:
-    """Normalize the recorded native score scale of one observation.
-
-    Args:
-        entry: Validated score-series entry.
-
-    Returns:
-        Canonical score direction and the recorded bounds, if supplied.
-    """
-    direction = normalize_score_direction(entry.get("native_score_direction"))
-    bounds = entry.get("score_range")
-    return direction, tuple(bounds) if bounds is not None else None
 
 
 def _slice_diagnostic(
@@ -72,15 +57,9 @@ def _slice_diagnostic(
         if group is None:
             unknown += 1
             continue
-        scale = _score_scale(before)
         before_score, after_score = float(before["score"]), float(after["score"])
-        if scale[0] not in ("higher_means_ai", "lower_means_ai") or scale != _score_scale(after):
-            incompatible += 1
-            continue
-        bounds = scale[1]
-        if bounds is not None and (
-            min(before_score, after_score) < bounds[0] or max(before_score, after_score) > bounds[1]
-        ):
+        scale = _matched_score_scale(before, after, before_score, after_score)
+        if scale is None or scale[0] not in ("higher_means_ai", "lower_means_ai"):
             incompatible += 1
             continue
         scales.add(scale)

@@ -1096,8 +1096,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "123a54fa086037389564ada9fa4bbf441d4dc1d33631f6ee728938733cbaa7a4",
         ),
         "textforensics.probe_runs": (
-            92,
-            "d6a91fd477b06f946b6757060ad080f819e7ab579025ed8bc2e639602bdbc7c0",
+            91,
+            "17b68de30682d95829b341d843d0f36761b81d09c740e29fb11212bfe92f9c93",
         ),
         "textforensics.report": (
             18,
@@ -1224,8 +1224,8 @@ class EquivalentBaselineTests(unittest.TestCase):
         finally:
             Path(temp_path).unlink(missing_ok=True)
 
-    def test_baseline_file_loads_with_6978_entries(self):
-        """The baseline has exactly 6978 verified equivalent mutants.
+    def test_baseline_file_loads_with_6977_entries(self):
+        """The baseline has exactly 6977 verified equivalent mutants.
 
         69 annotation BitOr mutants + 4 unreachable-condition
         NumberReplacer mutants for trust (see the baseline file's header
@@ -1433,13 +1433,14 @@ class EquivalentBaselineTests(unittest.TestCase):
         The shared score histogram removes 23 sites from the two former histogram paths.
         Building health snapshots with the computed score removes two placeholder mutations.
         The result decoder checks migration output and retires its redundant pre-migration handler.
+        Sharing native score bounds retires one manifest-only equivalent range check.
         """
         self.assertEqual(self.baseline["version"], 1)
         self.assertEqual(self.baseline["source_run"], "42393966895")
         self.assertEqual(self.baseline["source_commit"], "153b5ab")
         entries = self.baseline["entries"]
-        self.assertEqual(len(entries), 6978)
-        self.assertEqual(len({e["id"] for e in entries}), 6978, "entry ids must be unique")
+        self.assertEqual(len(entries), 6977)
+        self.assertEqual(len({e["id"] for e in entries}), 6977, "entry ids must be unique")
         keys = {
             (
                 e["module"],
@@ -1450,7 +1451,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             )
             for e in entries
         }
-        self.assertEqual(len(keys), 6978, "match keys must be unique")
+        self.assertEqual(len(keys), 6977, "match keys must be unique")
         from collections import Counter
 
         self.assertEqual(
@@ -1561,7 +1562,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 "core/ReplaceComparisonOperator_NotEq_LtE": 4,
                 "core/ReplaceContinueWithBreak": 7,
                 "core/ReplaceFalseWithTrue": 21,
-                "core/ReplaceOrWithAnd": 12,
+                "core/ReplaceOrWithAnd": 11,
                 "core/ReplaceTrueWithFalse": 29,
                 "core/ReplaceUnaryOperator_Delete_Not": 2,
                 "core/ReplaceUnaryOperator_Delete_USub": 3,
@@ -1650,11 +1651,11 @@ class EquivalentBaselineTests(unittest.TestCase):
                 self.assertEqual(len(entry["source_fingerprint"]), 64)
 
     def test_runtime_entries(self):
-        """The 1042 runtime entries carry their equivalence proofs."""
+        """The 1041 runtime entries carry their equivalence proofs."""
         runtime = [
             e for e in self.baseline["entries"] if e["kind"] in self.runner.BASELINE_RUNTIME_KINDS
         ]
-        self.assertEqual(len(runtime), 1042)
+        self.assertEqual(len(runtime), 1041)
         unreachable = [e for e in runtime if e["kind"] == "unreachable-condition"]
         self.assertEqual(len(unreachable), 22)
         by_id = {e["id"]: e for e in runtime}
@@ -1751,9 +1752,8 @@ class EquivalentBaselineTests(unittest.TestCase):
                 64,
                 65,
                 73,
-                76,
-                77,
                 92,
+                93,
                 94,
                 95,
                 103,
@@ -1815,7 +1815,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "loading a registered slice to 162, and writing a held-out "
             "threshold evaluation moved it to 166. "
             "Reusing the build identity "
-            "in probe runs moved the abstention sites from 80/81 to 76/77.)",
+            "in probe runs moved the abstention sites from 80/81 to 76/77. "
+            "Sharing score scale validation moved them to 92/93.)",
         )
         self.assertEqual(
             {e["function"] for e in unobservable},
@@ -2115,7 +2116,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         # (W7: the F re-proof append added dsse 1 and ed25519 17
         # (new modules): 795 -> 813.)
         domain = [e for e in runtime if e["kind"] == "domain-equivalent"]
-        self.assertEqual(len(domain), 798)
+        self.assertEqual(len(domain), 797)
         self.assertEqual(
             {e["module"] for e in domain},
             {
@@ -2940,7 +2941,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertIn("1 unexplained", result.stdout)
         self.assertIn("textforensics.trust:124:19 (core/AddNot:8)", result.stdout)
         self.assertIn("Full mutation results in", result.stdout)
-        self.assertEqual(len(summary["equivalent_dormant_ids"]), 6978)
+        self.assertEqual(len(summary["equivalent_dormant_ids"]), 6977)
         self.assertNotIn(summary["equivalent_dormant_ids"][0], result.stdout)
 
     def test_summary_reports_excluded_count(self):
@@ -2960,7 +2961,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             "baseline_entries",
         ):
             self.assertIn(key, summary, f"summary is missing {key}")
-        self.assertEqual(summary["baseline_entries"], 6978)
+        self.assertEqual(summary["baseline_entries"], 6977)
         self.assertEqual(summary["equivalent"], 2)
         self.assertEqual(summary["equivalent_dormant"], len(self.baseline["entries"]) - 2)
         self.assertEqual(summary["equivalent_superseded"], 0)
@@ -3163,7 +3164,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         Regression test for the Core 3.11 CI stall (test 2562 exceeded
         10 minutes on CPython 3.11.18): ``validate_baseline_entry``
         used to re-read, re-parse and re-walk the module for every one
-        of the 6978 entries. The per-module context cache must parse
+        of the 6977 entries. The per-module context cache must parse
         each of the 46 modules once, and a second full classify must
         parse nothing. (The cache cap in scripts/run_mutation.py is
         64: at the W3 cap of 32 the 37-module W4 baseline evicted
@@ -3181,7 +3182,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         try:
             runner.ast.parse = counting_parse
             summary = runner.classify_baseline([], self.baseline, self.project_root)
-            self.assertEqual(summary["baseline_entries"], 6978)
+            self.assertEqual(summary["baseline_entries"], 6977)
             self.assertEqual(len(summary["stale_baseline_entries"]), 0)
             self.assertEqual(calls["n"], 46, "one parse per distinct module")
             # A second full classify hits the cache: no further parses,
@@ -3268,7 +3269,7 @@ class EquivalentBaselineTests(unittest.TestCase):
     def test_domain_equivalent_mutants_accepted(self):
         """Survivors matching re-validated domain-equivalent entries are accepted (exit 0)."""
         runtime = [e for e in self.baseline["entries"] if e["kind"] == "domain-equivalent"]
-        self.assertEqual(len(runtime), 798)
+        self.assertEqual(len(runtime), 797)
         self.assertEqual(
             {e["module"] for e in runtime},
             {
@@ -3319,9 +3320,9 @@ class EquivalentBaselineTests(unittest.TestCase):
         )
         records = [self._record_for_entry(e, "survived") for e in runtime]
         summary = self.runner.parse_results(records, self.baseline, self.project_root)
-        self.assertEqual(summary["total"], 798)
-        self.assertEqual(summary["surviving"], 798)
-        self.assertEqual(summary["equivalent"], 798)
+        self.assertEqual(summary["total"], 797)
+        self.assertEqual(summary["surviving"], 797)
+        self.assertEqual(summary["equivalent"], 797)
         self.assertEqual(summary["unexplained_surviving"], 0)
         self.assertEqual(summary["equivalent_mutants"], [e["id"] for e in runtime])
         result = self._check_summary(summary)
