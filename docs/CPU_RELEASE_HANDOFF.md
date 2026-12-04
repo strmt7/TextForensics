@@ -1906,6 +1906,10 @@ records the current gaps in qualified sample counts and confidence intervals.
    the file and source-group checks. Reserve genuinely unused sources
    from another corpus for transfer. The two OpAI-Bench samples are
    available for development decisions about the next rule.
+   Run `textforensics check DEV EVAL --source-groups` before measurement
+   to inspect the split. The MCP tool `prove_disjointness` and its Python
+   counterpart produce the same proof from the same files.
+   [Split verification](OPERATIONS.md#verify-a-dataset-split)
    Record the input representation and any formatting differences between
    reference classes. For a format sensitivity check, keep the detector rule
    fixed and reuse the original source IDs for each representation. Count

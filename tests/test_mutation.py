@@ -995,7 +995,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.benchmark": (
             44,
-            "2cd9e154e940ea83a43b513b60f3bf967190d7e3479182451637d287fe025257",
+            "b90b7c328bccdb337cde61062c1cb72cd18c7c0680a470a21d1ba2cb1713a553",
         ),
         "textforensics.bundle": (
             13,
@@ -1015,7 +1015,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "031533d3f371ecebef3a51dd6f79e0dd3bd9feb18a101c09e868944d97895c85",
+            "67cf2494af5a5fa1ad46f3c8be69a72f9bd1bdc3b0627e09e24170111c2aba86",
         ),
         "textforensics.consensus": (
             26,
@@ -1936,7 +1936,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual({e["occurrence"] for e in bench}, {0, 1, 2, 3, 9, 12, 13})
         self.assertEqual(
             {tuple(e["start_pos"]) for e in bench},
-            {(54, 46), (54, 53), (822, 18), (892, 30), (900, 30)},
+            {(54, 46), (54, 53), (869, 18), (939, 30), (947, 30)},
         )
         self.assertEqual({e["source_text"] for e in bench}, {"1024", "True"})
         self.assertEqual(len({e["source_fingerprint"] for e in bench}), 3)
@@ -2273,11 +2273,11 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (377, 35),
                 (378, 50),
                 (398, 35),
-                (525, 41),
-                (595, 4),
-                (685, 22),
-                (685, 47),
-                (1071, 44),
+                (550, 41),
+                (642, 4),
+                (732, 22),
+                (732, 47),
+                (1118, 44),
             },
         )
         # The six chunk-size Mul entries share one position and function
@@ -2288,7 +2288,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             e for e in bench_domain if e["operator"].startswith("core/ReplaceBinaryOperator_Mul_")
         ]
         self.assertEqual(len(mul), 6)
-        self.assertEqual({tuple(e["start_pos"]) for e in mul}, {(54, 51), (525, 41), (595, 4)})
+        self.assertEqual({tuple(e["start_pos"]) for e in mul}, {(54, 51), (550, 41), (642, 4)})
         self.assertEqual({e["source_text"] for e in mul}, {"*"})
         self.assertEqual(len({e["source_fingerprint"] for e in mul}), 3)
         # The ten _metrics denominator-guard entries (Add_LShift / Add_BitOr

@@ -583,10 +583,12 @@ The MCP server adapts the analysis, drift, dataset fingerprint, and result
 codec operations to the SDK. Drift, fingerprint, and codec tools accept a
 JSON-encoded `params` argument. Their standalone handlers exchange Python
 dictionaries, so callers can use and test them without an MCP session.
+The grouped split tool accepts the two dataset paths and strictness
+directly, then returns the v2 proof used in benchmark evaluation.
 A standard launch includes compact JSON text and the SDK's structured
 result field, following the protocol's guidance for clients that read
 text blocks. Those clients can use `--text-only` to receive one copy.
-[MCP artifact operations](OPERATIONS.md#inspect-artifacts-through-mcp) · [MCP result specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#structured-content)
+[MCP artifact operations](OPERATIONS.md#inspect-artifacts-through-mcp) · [Grouped split commands](OPERATIONS.md#verify-a-dataset-split) · [MCP result specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#structured-content)
 
 ### 5.5 Browser UI (`src/textforensics/web_ui/`)
 

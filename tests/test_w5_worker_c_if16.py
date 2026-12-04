@@ -4,7 +4,7 @@ Red-first tests, written from the audit's regression acceptance before
 the source fix:
 
 - Assert the EXACT intended tool names and schemas from the real
-  ``_server().list_tools()`` — 19 tools after registration.
+  ``_server().list_tools()``, including the tools added after this audit.
 - Invoke the newly public operations through MCP dispatch
   (``call_tool``), not through direct helper calls.
 - Compare structured results/error codes with the direct helper and
@@ -66,6 +66,7 @@ EXPECTED_TOOLS = {
     "drift_report",
     "fingerprint_dataset",
     "check_contamination",
+    "prove_disjointness",
     # IF-16: newly public tools (W5).
     "result_encode",
     "result_decode",
@@ -169,10 +170,9 @@ class IF16McpRegistrationTests(unittest.TestCase):
 
         return {tool.name: tool for tool in asyncio.run(_names())}
 
-    def test_exact_tool_inventory_is_19(self):
+    def test_exact_tool_inventory(self):
         tools = self._tool_map()
         self.assertEqual(set(tools), EXPECTED_TOOLS)
-        self.assertEqual(len(tools), 19)
 
     def test_new_tool_schemas_require_params_string(self):
         tools = self._tool_map()

@@ -44,6 +44,11 @@ Keep conceptually separate:
 
 Derivatives of the same source document must stay in the same partition. Record deterministic split rules and prevent source/near-duplicate leakage.
 
+Check the original development and evaluation JSONL files for exact sample
+matches and linked source groups before fitting or scoring. The same v2
+proof is available through the CLI, Python, and MCP.
+[Grouped split commands](OPERATIONS.md#verify-a-dataset-split)
+
 ## Dataset fingerprints
 
 Every serious run should record:

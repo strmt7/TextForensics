@@ -904,6 +904,11 @@ def build_parser() -> argparse.ArgumentParser:
     check_cmd.add_argument("calibration", help="Path to calibration dataset.")
     check_cmd.add_argument("evaluation", help="Path to evaluation dataset.")
     check_cmd.add_argument(
+        "--source-groups",
+        action="store_true",
+        help="Check samples and related-source groups and emit a v2 split proof.",
+    )
+    check_cmd.add_argument(
         "--output",
         "-o",
         help="Path to write check result JSON (default: stdout).",
@@ -2709,6 +2714,14 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
     elif args.command == "check":
         _check_output_path(args.output, args.calibration, args.evaluation, label="comparison")
+        if args.source_groups:
+            proof = prove_disjointness(args.calibration, args.evaluation)
+            _write_json(args.output, proof.to_dict())
+            return {
+                "verified": EXIT_OK,
+                "contaminated": EXIT_DOWNGRADED,
+                "unknown": EXIT_INCOMPLETE,
+            }[proof.status]
         calibration = fingerprint_dataset(args.calibration, name="calibration", split="calibration")
         evaluation = fingerprint_dataset(args.evaluation, name="evaluation", split="evaluation")
         result = _sample_overlap_result(

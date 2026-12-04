@@ -477,23 +477,48 @@ SOURCE_GROUP_FIELDS = ("source_document_id", "document_id", "source_id", "group_
 
 
 def _normalize_text_for_group(text: str) -> str:
-    """Canonical text form for near-duplicate grouping.
+    """Normalize case and whitespace for exact source-group matching.
 
-    Case and whitespace differences do not make two rows different
-    source material: ``"Alpha  plain"`` and ``"  alpha plain "`` share
-    a group.  This is exact matching on normalized text, not fuzzy
-    similarity — genuinely reworded text is a different group.
+    Args:
+        text: Text from a dataset row.
+
+    Returns:
+        Lowercase text with internal whitespace runs reduced to a single
+        space and leading and trailing whitespace removed.
     """
     return " ".join(str(text).lower().split())
 
 
 def _source_identifier(value: Any) -> str | None:
+    """Convert a declared identifier to its comparison form.
+
+    Args:
+        value: The value of a declared source field.
+
+    Returns:
+        The trimmed string or decimal integer form. Unsupported input
+        types yield ``None``. An empty string has no link.
+    """
     if type(value) is int:
         return str(value)
     return value.strip() if isinstance(value, str) else None
 
 
 def _split_text_and_groups(row: Any, line_number: int) -> tuple[str, list[str]]:
+    """Read the document text and every declared source link from a row.
+
+    Args:
+        row: A decoded JSONL value.
+        line_number: One-based line number for errors.
+
+    Returns:
+        The original text and the nonempty identifiers qualified by
+        their source field names.
+
+    Raises:
+        ValueError: The row is not an object, text is missing or blank,
+            or a source field has an unsupported type.
+    """
     if not isinstance(row, dict):
         raise ValueError(f"Line {line_number} must be a JSON object")
     text = row.get("text")
@@ -523,7 +548,20 @@ class _SplitSamples:
 
 
 def _sample_and_group_hashes(path: Path, *, strict: bool = True) -> _SplitSamples:
-    """Collect unique sample hashes and source links alongside row counts."""
+    """Collect unique sample hashes, normalized text hashes, and source links.
+
+    Args:
+        path: UTF-8 JSONL dataset.
+        strict: Stop at a malformed row. Lenient scans collect the row errors.
+
+    Returns:
+        Hashed samples and links, the accepted row count, any skipped-row
+        errors, and the digest of the complete file.
+
+    Raises:
+        ValueError: UTF-8 decoding fails or strict parsing rejects a row.
+        OSError: The input file could not be read.
+    """
     sample_hashes: set[bytes] = set()
     normalized_texts: set[bytes] = set()
     source_links: set[tuple[bytes, bytes]] = set()
@@ -564,7 +602,16 @@ def _sample_and_group_hashes(path: Path, *, strict: bool = True) -> _SplitSample
 
 
 def _shared_source_components(training: _SplitSamples, evaluation: _SplitSamples) -> int:
-    """Count connected source groups that contain text from both splits."""
+    """Count linked source groups that appear in both splits.
+
+    Args:
+        training: Sample and source links from the fit or development file.
+        evaluation: Sample and source links from the evaluation file.
+
+    Returns:
+        Number of connected groups spanning the two files. Each group
+        contributes once, including groups connected through several links.
+    """
     first_text: dict[bytes, bytes] = {}
     parents: dict[bytes, bytes] = {}
 
@@ -1205,7 +1252,18 @@ def _sample_overlap_result(
     training_hash: str,
     evaluation_hash: str,
 ) -> dict[str, Any]:
-    """Compare sample hashes taken from the inputs named by the file digests."""
+    """Compare exact sample hashes from two identified dataset files.
+
+    Args:
+        training_samples: Fit-side text hashes, including repeated samples.
+        evaluation_samples: Evaluation-side text hashes, including repeated samples.
+        training_hash: Digest of the complete fit-side file.
+        evaluation_hash: Digest of the complete evaluation-side file.
+
+    Returns:
+        The sorted distinct shared hashes, sample counts, and a v1
+        proof with the group overlap count set to unknown.
+    """
     shared = set(training_samples).intersection(evaluation_samples)
     proof = DisjointnessProof(
         status="contaminated" if shared else "verified",

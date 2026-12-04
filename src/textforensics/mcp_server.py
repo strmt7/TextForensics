@@ -55,6 +55,7 @@ def _server(*, text_only: bool = False):
     except ImportError as exc:  # pragma: no cover - optional dependency
         raise SystemExit("Install MCP support with: pip install 'textforensics[mcp]'") from exc
 
+    from .benchmark import prove_disjointness as _prove_disjointness
     from .engine import analyze_text, compare_texts
     from .evidence_context import service_evidence_options
     from .features import audit_naturalness
@@ -230,6 +231,20 @@ def _server(*, text_only: bool = False):
     def check_contamination(params: str) -> str:
         """Check for benchmark contamination."""
         return dumped(mcp_tools.check_contamination(bounded_json_loads(params)))
+
+    @tool
+    def prove_disjointness(training_path: str, evaluation_path: str, strict: bool = True) -> str:
+        """Check two local JSONL files for shared samples and source groups.
+
+        Args:
+            training_path: Development or fit file.
+            evaluation_path: Held-out evaluation file.
+            strict: Stop on a malformed row. Skipped rows leave a clean split unverified.
+
+        Returns:
+            JSON v2 split proof with its status, counts, and file digests.
+        """
+        return dumped(_prove_disjointness(training_path, evaluation_path, strict=strict).to_dict())
 
     # --- Result Codec tools (IF-16: registered as public tools in W5) ---
 

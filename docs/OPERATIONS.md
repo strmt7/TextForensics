@@ -407,15 +407,40 @@ Use the same corpus for both snapshots. `drift_report` validates the
 history and compares its first and last entries. `fingerprint_dataset`
 reads a JSONL file accessible to the server. `check_contamination` verifies
 the supplied fingerprints and compares sample hashes. Check the nested
-`verified` field for a completed fingerprint check. A held-out study also
-needs the source-group proof from `prove_disjointness`.
-[Python split guide](PYTHON_API.md#check-a-dataset-before-measuring-an-operating-point)
+`verified` field for a completed fingerprint check. For a held-out split,
+use the dedicated source-group operation below.
 
 `result_encode` and `result_decode` validate schemas by default. Use
 the same named schema at both ends, such as `detector-result`. The size in
 the encoded response counts UTF-8 bytes. The decoded response's `schema`
 is the schema marker found in the object, which can be null if absent.
 [Python result-codec guide](PYTHON_API.md#encode-and-inspect-an-interchange-artifact)
+
+## Verify a dataset split
+
+Run a grouped comparison before scoring the held-out file.
+
+```bash
+textforensics check development.jsonl evaluation.jsonl --source-groups -o split-proof.json
+```
+
+The command writes a v2 split proof with the original file digests,
+row counts, and exact-sample and source-group overlap counts. It joins
+rows through identifiers in the same source field or through identical
+normalized text. A connected group crossing the split counts once,
+including when several rows link two different identifiers. Exit code 0
+means verified separation, 1 means overlap, and 2 means the proof is
+unknown. Plain `check` returns the sample-overlap summary and records
+`group_overlap_count: -1` in its proof.
+
+The MCP tool `prove_disjointness` takes `training_path`,
+`evaluation_path`, and a `strict` flag that defaults to true. Supply these as
+individual tool arguments. It returns the same proof as the Python
+function and CLI. With `strict=false`, overlap among readable rows
+can establish contamination. A skipped row prevents verified separation.
+Use the proof with the study's collection and grouping record to judge
+independence.
+[Python split guide](PYTHON_API.md#check-a-dataset-before-measuring-an-operating-point)
 
 ## Saving reports and benchmark results
 

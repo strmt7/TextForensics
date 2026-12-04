@@ -4,6 +4,8 @@ import asyncio
 import importlib.util
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 HAS_MCP = importlib.util.find_spec("mcp") is not None
@@ -59,12 +61,42 @@ class McpServerTests(unittest.TestCase):
             "drift_report",
             "fingerprint_dataset",
             "check_contamination",
+            "prove_disjointness",
             # IF-16 (W5): the three codec/policy helpers are public tools.
             "result_encode",
             "result_decode",
             "capability_policy_evaluate",
         }
         self.assertEqual(set(names), expected)
+
+    def test_prove_disjointness_returns_the_core_group_proof(self):
+        from textforensics import prove_disjointness
+
+        with TemporaryDirectory() as tmp:
+            fit = Path(tmp) / "fit.jsonl"
+            evaluation = Path(tmp) / "evaluation.jsonl"
+            fit.write_text(
+                '{"text":"From the original record.","source_id":"shared-grid"}\n',
+                encoding="utf-8",
+            )
+            evaluation.write_text(
+                '{"text":"From a related revision.","source_id":"shared-grid"}\ninvalid JSON\n',
+                encoding="utf-8",
+            )
+            for strict, status in ((True, "unknown"), (False, "contaminated")):
+                with self.subTest(strict=strict):
+                    result = self._call(
+                        "prove_disjointness",
+                        training_path=str(fit),
+                        evaluation_path=str(evaluation),
+                        strict=strict,
+                    )
+                    proof = json.loads(self._text(result))
+                    self.assertEqual(proof["status"], status)
+                    self.assertEqual(
+                        proof, prove_disjointness(fit, evaluation, strict=strict).to_dict()
+                    )
+                    self.assertTrue(proof["errors"])
 
     def test_analyze_tool_returns_json(self):
         result = self._call(

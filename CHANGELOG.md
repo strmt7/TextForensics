@@ -11,6 +11,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - `benchmark-native` measures categorical outcomes and decision coverage
   for human and AI examples. The verifier checks the rates, denominators
   and Wilson intervals from the stored counts.
+- `check --source-groups` and the MCP tool `prove_disjointness` return
+  the grouped split proof used in held-out evaluation.
 - The Python API provides a paired KS diagnostic for matched scores
   and declared source groups. It reports exact or seeded sampled
   randomization results under the supplied exchangeability design.

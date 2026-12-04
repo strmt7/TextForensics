@@ -73,6 +73,8 @@ files. A verified proof records sample separation and related-source
 separation. Use the corpus's source identifiers to keep excerpts and
 revisions in one split. Store each manifest using `save_fingerprint` and
 the `DatasetFingerprint` returned by `fingerprint_dataset`.
+The CLI and MCP use the same Python function for source-group checks.
+[Grouped split commands](OPERATIONS.md#verify-a-dataset-split)
 
 Select a threshold on the fit split and pass its recorded fingerprint
 and the split proof to the evaluation.

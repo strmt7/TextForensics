@@ -39,6 +39,40 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, EXIT_OK)
         self.assertIn("textforensics", result.stdout.lower())
 
+    def test_check_source_groups_emits_reusable_proof_and_status(self):
+        from textforensics import prove_disjointness
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fit = Path(tmp) / "fit.jsonl"
+            evaluation = Path(tmp) / "evaluation.jsonl"
+            fit.write_text(
+                '{"text":"The original source.","label":"human","source_document_id":"original"}\n',
+                encoding="utf-8",
+            )
+            cases = (
+                ('{"text":"An independent source.","label":"human"}\n', EXIT_OK, "verified"),
+                (
+                    '{"text":"A revised source.","label":"human","source_document_id":"original"}\n',
+                    EXIT_DOWNGRADED,
+                    "contaminated",
+                ),
+                ("invalid JSON\n", EXIT_INCOMPLETE, "unknown"),
+            )
+            for data, exit_code, status in cases:
+                with self.subTest(status=status):
+                    evaluation.write_text(data, encoding="utf-8")
+                    result = self.run_cli("check", str(fit), str(evaluation), "--source-groups")
+                    self.assertEqual(result.returncode, exit_code, result.stderr)
+                    proof = json.loads(result.stdout)
+                    self.assertEqual(proof["status"], status)
+                    self.assertEqual(proof, prove_disjointness(fit, evaluation).to_dict())
+                    if status == "contaminated":
+                        self.assertEqual(proof["overlap_count"], 0)
+                        self.assertEqual(proof["group_overlap_count"], 1)
+                        sample_only = self.run_cli("check", str(fit), str(evaluation))
+                        self.assertEqual(sample_only.returncode, EXIT_OK, sample_only.stderr)
+                        self.assertTrue(json.loads(sample_only.stdout)["disjoint"])
+
     def test_mixed_origin_spans_bind_to_the_selected_source_across_transports(self):
         sentences = ["First 🪶 e\u0301 entry.", "Repeated line.", "Repeated line.", "Last line."]
         source = f"\u2003 {sentences[0]}\r\n{sentences[1]}\r{sentences[2]}\n\t{sentences[3]}\r\n"
