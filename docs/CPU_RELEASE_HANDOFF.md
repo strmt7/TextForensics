@@ -44,6 +44,87 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Confidence limits and earlier probe history
+
+Probe alerts now preserve the calculated Wilson confidence interval for
+human false positives and the paired ECE increase for matched calibrated
+observations. The decision uses the reported increase, and earlier reports
+without it still use the stored ECE values. Borderline verdict flip rates
+and their lower limits retain enough precision to apply the declared
+thresholds. A supplied human false-positive ceiling must be finite and
+between zero and one.
+[Measurement and alert rules](OBSERVATORY.md#read-the-measurements-and-alerts) · [Wilson interval method](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm) · [Confidence implementation](https://github.com/strmt7/TextForensics/commit/75c9292b2282e0e50459abd7163473d0c2e94aca)
+
+A paired ECE rise from `0.25` to `0.3000004` crossed the `0.05` alert
+cutoff. Nineteen false positives among 246 human observations produced a
+Wilson lower bound of `0.05000021799327898`, which exceeded the `0.05`
+ceiling. A verdict flip fraction of `201 / 20,099` crossed the 1% alert
+cutoff. Each fixture failed to trigger the expected decision on the
+preceding implementation. Cases at the exact cutoff and an FPR ceiling
+of `0.0500001` retain the declared comparison rules. The committed audit
+fixture changes only FPR confidence bounds and adds the measured ECE
+increase where prior calibrated observations exist.
+
+A probe selects its baseline and preceding record from strictly earlier
+observations of the same detector on the same frozen corpus. A dry run
+at an existing run's instant or at an earlier date uses only eligible
+observations. Reusing an item ID in another corpus cannot introduce a
+verdict change. Version and provider checks use the same elapsed UTC age.
+Exactly seven days stays inside the window. Seven days plus one second
+triggers the existing age rule, including for offset-aware timestamps
+paired with a naive UTC timestamp. Saved historical manifests remain
+readable and the installed history test compares them with the original
+results.
+[Probe run commands](OBSERVATORY.md#cli-reference) · [Combined qualification revision](https://github.com/strmt7/TextForensics/commit/e8210c22532bfcfdab44209d7f8885abc289c3c1)
+
+The focused confidence check passed 432 tests and 8,116 subtests. The
+combined focused probe and mutation check passed 197 tests and 8,116
+subtests. All 642 existing probe-run mutation entries retained their IDs
+and were checked at their active sites. The fresh wheel on CPython
+3.11–3.15 and source archive on 3.15 exercised both changes and the
+preceding replay checks. All 24 packaged schemas matched the preceding
+wheel. Both archives reproduced at epochs 1704067200 and zero. Strict
+Sphinx and all 33 claims passed.
+
+The exact implementation passed 8,167 tests and 8,833 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,172 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 290,422 lines and found no signature mismatches
+in existing `Args` sections.
+
+At the preceding hosted revision `6cd7913`, Mutation Testing, Container,
+Reproducibility, Semver, Drift Observatory, wheel installation, the
+claims gate, the optional API and MCP jobs, and all six OS smoke cells
+passed. Core CI reported failures at pre-commit and the coverage upload
+across Python 3.11–3.15. Build Provenance passed and the separate
+release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47390672363) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47390672153) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47390672289)
+
+#### Count clean probe observations at distinct times
+
+Two complete clean manifests with different run IDs and the same UTC
+instant currently satisfy the two-run stability rule. The separate IDs record two runs at one observation time. An older or
+simultaneous clean run can also erase a recorded Tier-1 demotion, and an
+older Tier-1 run can overwrite a later complete full assessment. The
+archives reproduce all three ordering problems.
+
+1. Count at most one clean full run for each parsed UTC instant. Keep the
+   documented order for alerts, incomplete runs and identity changes at
+   the same instant. Keep the total number of archived runs available.
+2. Test same-instant UTC spellings, deterministic representative selection,
+   two instants one microsecond apart, and a watch followed by simultaneous
+   clean runs. Exercise the archived history through the status command
+   and check that its resulting Trust Map cannot claim temporal support
+   until a second observation time exists.
+3. Check archive ordering while holding the registry writer lock. An
+   alert at a shared instant takes precedence. Retain the current
+   registry when an older decision is superseded, and record the reason
+   alongside the archived observations. Test a new run published during
+   scoring and both storage orders at the same instant.
+4. Compare current and earlier saved reports. Preserve replay of reports
+   whose original longitudinal summary is embedded. Keep the historical
+   run measurements available for independent inspection.
+
 ### Score-shift precision and local HTTP startup
 
 Score-shift reports and alerts use the same statistical rule. A statistic
@@ -99,29 +180,8 @@ Build Provenance passed and the separate release-signature check failed.
 
 #### Preserve precision in calibration and false-positive decisions
 
-Fifty matched labeled items with ECE rising from `0.25` to `0.3000004`
-produced no calibration alert when the report rounded the two values
-before subtracting. A separate fixture with 19 false positives among 246
-human observations had a Wilson lower bound of `0.05000021799327898`.
-Rounding it to the `0.05` cap suppressed the expected demotion. A paired
-verdict change fraction just over 1% also rounded to the Tier 2 cutoff.
-[Calibration and FPR rules](OBSERVATORY.md#read-the-measurements-and-alerts) · [Wilson interval method](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
-
-1. Calculate the paired ECE change at full precision before producing
-   the two display values. Record the change only when the calibrated
-   cohort meets the existing pairing conditions. Keep the legacy
-   difference calculation for older metrics without a recorded change.
-2. Retain the calculated human-FPR Wilson bounds in the measurements.
-   Compare the lower bound against the supplied finite ceiling and use
-   the same bounds for the worst-slice summary. Reject invalid ceilings
-   before applying alert rules.
-3. Preserve a measured verdict flip rate when rounding would move it
-   onto the cutoff. Keep the paired denominator, interval evidence, and
-   directional escalation rules. Test exactly at the boundary and just
-   above it, including a nondefault FPR ceiling.
-4. Verify the three reproduced numerical boundaries, older metrics,
-   archived replay, and the installed artifacts. Follow up with the
-   owner-defined held-out qualification plan for scientific claims.
+The [confidence and earlier-history checkpoint](#confidence-limits-and-earlier-probe-history)
+records the implementation and qualification.
 
 ### Compatible native scales in probe comparisons
 
