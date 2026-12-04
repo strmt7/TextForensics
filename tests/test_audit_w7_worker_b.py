@@ -415,6 +415,20 @@ def test_performance_benchmark_failure_exits_nonzero():
     assert "WARNING: Performance degraded" not in body
 
 
+def test_core_uploads_coverage_after_successful_xml_generation():
+    """Coverage publication depends on the earlier successful Core steps."""
+    steps = _load_workflows()["ci.yml"]["jobs"]["core"]["steps"]
+    by_name = {step["name"]: step for step in steps if "name" in step}
+    report = by_name["Coverage XML"]
+    upload = by_name["Upload coverage to Codecov"]
+
+    assert steps.index(report) < steps.index(upload)
+    assert "coverage xml -o coverage.xml" in _run_text(report)
+    assert upload.get("if", "success()") == "success()"
+    assert upload["with"]["files"] == "./coverage.xml"
+    assert upload["with"]["fail_ci_if_error"] is True
+
+
 def test_ci_api_job_runs_full_pytest_collection():
     """ENG-07: the CI api job used unittest discovery on one module.
     The release notes record 267 module-level pytest test functions
