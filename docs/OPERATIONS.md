@@ -426,6 +426,11 @@ fields because a completed comparison can be downgraded or incomplete.
 
 | Tool | Required payload keys | Result fields on completion |
 | --- | --- | --- |
+| `capability_register` | `detector_id`, `capability`, `tier` | `claim`, `issues` |
+| `capability_check` | `ledger`, `detector_id`, `capability` | `tier`, `is_validated`, downgrade reason when applicable |
+| `capability_list` | `ledger` | `claims` grouped by detector |
+| `capability_policy_evaluate` | `ledger`, `detector_id` | `results`, `all_passed` |
+| `verify_case_file` | `case_file` | `overall_valid`, `casefile_verify`, `nversion_replay`, `errors` |
 | `drift_snapshot` | `corpus`, `observations` | `snapshot` |
 | `drift_compare` | `corpus`, `baseline`, `current` | `report` |
 | `drift_report` | `corpus`, `snapshots` with two or more entries in comparison order | `report`, `snapshot_count`, `baseline_snapshot_id`, `current_snapshot_id` |
@@ -433,6 +438,12 @@ fields because a completed comparison can be downgraded or incomplete.
 | `check_contamination` | `dataset1_path`, `fingerprint1`, `dataset2_path`, `fingerprint2` | `contamination_check` |
 | `result_encode` | `data`, `schema` | `encoded`, `size_bytes` |
 | `result_decode` | `encoded`, `schema` | `decoded`, `schema` |
+
+`capability_register` prepares a claim and reports evidence issues.
+`capability_list` shows declared claims and their expiry dates.
+`capability_check` reports the effective tier and distinguishes missing
+claims from ineffective registrations. For `verify_case_file`, the
+`overall_valid` field combines the two verification results.
 
 Use the same corpus for both snapshots. `drift_report` validates the
 history and compares its first and last entries. `fingerprint_dataset`

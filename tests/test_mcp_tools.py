@@ -162,6 +162,43 @@ class TestCapabilityRegister(unittest.TestCase):
         self.assertEqual(result["exit_code"], constants.EXIT_ERROR)
 
 
+class TestMalformedCapabilityRequests(unittest.TestCase):
+    def test_registration_requires_an_evidence_array(self):
+        for evidence in (None, {}, "reference"):
+            with self.subTest(evidence=evidence):
+                result = capability_register(
+                    {
+                        "detector_id": "det_a",
+                        "capability": "language_coverage.en",
+                        "tier": "readable",
+                        "evidence": evidence,
+                    }
+                )
+                self.assertFalse(result["success"])
+                self.assertEqual(result["exit_code"], constants.EXIT_ERROR)
+
+    def test_check_and_list_report_malformed_ledger_objects(self):
+        ledgers = ({"claims": []}, {"claims": {"det_a": [{"tier": "readable"}]}})
+        for handler in (capability_check, capability_list):
+            for ledger in ledgers:
+                with self.subTest(handler=handler.__name__, ledger=ledger):
+                    result = handler({"ledger": ledger})
+                    self.assertFalse(result["success"])
+                    self.assertEqual(result["exit_code"], constants.EXIT_ERROR)
+
+    def test_detector_selection_fields_must_be_strings(self):
+        key = {"detector_id": ["det_a"], "capability": "language_coverage.en"}
+        for handler, parameters in (
+            (capability_register, {**key, "tier": "readable"}),
+            (capability_check, {**key, "ledger": {"claims": {}}}),
+            (capability_list, {**key, "ledger": {"claims": {}}}),
+        ):
+            with self.subTest(handler=handler.__name__):
+                result = handler(parameters)
+                self.assertFalse(result["success"])
+                self.assertEqual(result["exit_code"], constants.EXIT_ERROR)
+
+
 class TestCapabilityCheck(unittest.TestCase):
     def _make_ledger(self, tier: str, evidence: list[dict] | None = None) -> dict:
         capability_register(
@@ -235,6 +272,23 @@ class TestCapabilityCheck(unittest.TestCase):
         self.assertTrue(result["success"])
         self.assertFalse(result["is_validated"])
         self.assertEqual(result["reason"], "no claim registered")
+
+    def test_expired_claim_reports_ineffective_registration(self):
+        ledger = self._make_ledger(
+            "validated", [{"label": "executed", "tier": "validated", "artifact": "run-1"}]
+        )
+        ledger["claims"]["det_a"][0]["valid_until"] = "2000-01-01"
+        result = capability_check(
+            {
+                "ledger": ledger,
+                "detector_id": "det_a",
+                "capability": "language_coverage.en",
+            }
+        )
+        self.assertTrue(result["success"])
+        self.assertFalse(result["is_validated"])
+        self.assertEqual(result["reason"], "registered claim is ineffective")
+        self.assertEqual(result["exit_code"], constants.EXIT_DOWNGRADED)
 
     def test_invalid_ledger(self):
         result = capability_check(

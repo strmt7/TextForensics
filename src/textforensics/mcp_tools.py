@@ -56,14 +56,17 @@ def _ok_response(
 
 
 def capability_register(params: dict[str, Any]) -> dict[str, Any]:
-    """Register a capability claim.
+    """Prepare a capability claim and report evidence issues.
 
-    Expected input keys:
-        detector_id (str)
-        capability (str)
-        tier (str): one of "readable", "tool_backed", "validated"
-        evidence (list[dict], optional): each with label, tier, artifact, detail?
-        valid_until (str, optional): ISO date
+    Args:
+        params: Detector ID, capability name, and an evidence tier
+            (``readable``, ``tool_backed``, or ``validated``). Optional
+            fields provide evidence references or an ISO expiry date.
+            Each reference has a label, tier, artifact and optional detail.
+
+    Returns:
+        The serialized claim, validation issues and exit code, or a
+        structured input error.
     """
     try:
         detector_id = params["detector_id"]
@@ -72,9 +75,14 @@ def capability_register(params: dict[str, Any]) -> dict[str, Any]:
     except (KeyError, ValueError, TypeError) as exc:
         return _error_response(f"Invalid input: {exc}", constants.EXIT_ERROR)
 
-    # Build evidence list
+    if not isinstance(detector_id, str) or not isinstance(capability, str):
+        return _error_response("detector_id and capability must be strings", constants.EXIT_ERROR)
+
+    evidence_entries = params.get("evidence", [])
+    if not isinstance(evidence_entries, list):
+        return _error_response("evidence must be a list", constants.EXIT_ERROR)
     evidence = []
-    for e in params.get("evidence", []):
+    for e in evidence_entries:
         try:
             evidence.append(
                 EvidenceRef(
@@ -125,12 +133,15 @@ def capability_register(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def capability_check(params: dict[str, Any]) -> dict[str, Any]:
-    """Check if a capability is validated in a ledger.
+    """Check the current effective capability claim.
 
-    Expected input keys:
-        ledger (dict): serialized ledger from capability_register/to_dict
-        detector_id (str)
-        capability (str)
+    Args:
+        params: Serialized capability ledger, detector ID and capability
+            name.
+
+    Returns:
+        The effective tier and validation status. An absent effective
+        claim returns a downgraded result. Invalid input returns an error.
     """
     ledger_data = params.get("ledger")
     if not isinstance(ledger_data, dict):
@@ -138,21 +149,28 @@ def capability_check(params: dict[str, Any]) -> dict[str, Any]:
 
     try:
         ledger = CapabilityLedger.from_dict(ledger_data)
-    except (ValueError, TypeError) as exc:
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
         return _error_response(f"Invalid ledger: {exc}", constants.EXIT_ERROR)
 
     detector_id = params.get("detector_id", "")
     capability = params.get("capability", "")
+    if not isinstance(detector_id, str) or not isinstance(capability, str):
+        return _error_response("detector_id and capability must be strings", constants.EXIT_ERROR)
 
     claim = ledger.get(detector_id, capability)
     if claim is None:
+        registered = any(
+            item.capability == capability for item in ledger.claims().get(detector_id, ())
+        )
         return _ok_response(
             {
                 "detector_id": detector_id,
                 "capability": capability,
                 "is_validated": False,
                 "tier": None,
-                "reason": "no claim registered",
+                "reason": "registered claim is ineffective"
+                if registered
+                else "no claim registered",
             },
             constants.EXIT_DOWNGRADED,
         )
@@ -172,11 +190,14 @@ def capability_check(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def capability_list(params: dict[str, Any]) -> dict[str, Any]:
-    """List all registered capability claims.
+    """List claims present in a capability ledger.
 
-    Expected input keys:
-        ledger (dict): serialized ledger
-        detector_id (str, optional): filter to one detector
+    Args:
+        params: Serialized ledger and optional detector ID filter.
+
+    Returns:
+        Claims grouped by detector ID with their evidence counts and
+        declared expiry dates, or a structured input error.
     """
     ledger_data = params.get("ledger")
     if not isinstance(ledger_data, dict):
@@ -184,10 +205,12 @@ def capability_list(params: dict[str, Any]) -> dict[str, Any]:
 
     try:
         ledger = CapabilityLedger.from_dict(ledger_data)
-    except (ValueError, TypeError) as exc:
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
         return _error_response(f"Invalid ledger: {exc}", constants.EXIT_ERROR)
 
     detector_filter = params.get("detector_id")
+    if detector_filter is not None and not isinstance(detector_filter, str):
+        return _error_response("detector_id must be a string", constants.EXIT_ERROR)
 
     result = {}
     for det_id, claims in ledger.claims().items():
@@ -212,10 +235,14 @@ def capability_list(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def verify_case_file(params: dict[str, Any]) -> dict[str, Any]:
-    """Run combined case-file verification (N-version replay + seal check).
+    """Run both checks against a decoded case file.
 
-    Expected input keys:
-        case_file (dict): parsed case file JSON object
+    Args:
+        params: Object containing the parsed ``case_file`` JSON object.
+
+    Returns:
+        The independent replay and primary case results, combined
+        validity, and diagnostic errors.
     """
     try:
         case_payload = params["case_file"]
@@ -589,11 +616,15 @@ def result_decode(params: dict[str, Any]) -> dict[str, Any]:
 def capability_policy_evaluate(params: dict[str, Any]) -> dict[str, Any]:
     """Evaluate capability policies for a detector.
 
-    Expected input keys:
-        ledger (dict): capability ledger dict
-        detector_id (str): detector ID to evaluate
-        policy (str): policy bundle name - "production", "report", "calibration", "minimum"
-        custom_policy (list[dict], optional): custom policy rules
+    Args:
+        params: Serialized ledger and detector ID. Select a built-in
+            policy with ``policy`` or supply ``custom_policy`` rules.
+            The built-in bundles are production, report, calibration,
+            and minimum. Production is the default.
+
+    Returns:
+        Per-rule evaluation results and whether all matched rules passed,
+        or a structured input error.
     """
     try:
         ledger_data = params["ledger"]

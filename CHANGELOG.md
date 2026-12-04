@@ -247,6 +247,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- MCP capability handlers report malformed requests as input errors
+  and distinguish missing claims from ineffective registrations.
 - Decision ledger loaders report malformed records by line number.
   Failed appends preserve previous decisions, and successful appends
   keep the earlier file bytes while writing the new row with LF.
