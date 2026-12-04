@@ -52,6 +52,7 @@ _SCHEMA_NAMES = {
     "candidate-manifest": "candidate-manifest.schema.json",
     "case-file": "case-file.schema.json",
     "detector-result": "detector-result.schema.json",
+    "docx-revisions": "docx-revisions.schema.json",
     "enterprise-policy": "enterprise-policy.schema.json",
     "evaluation-result": "evaluation-result.schema.json",
     "evidence-manifest": "evidence-manifest.schema.json",

@@ -755,6 +755,13 @@ def _valid_payloads() -> dict[str, dict]:
             },
             "recorded_at_utc": "2026-11-06T00:00:00+00:00",
         },
+        "docx-revisions": {
+            "schema": "textforensics.docx-revisions/v1",
+            "document_sha256": digest,
+            "main_part": "word/document.xml",
+            "main_part_sha256": digest,
+            "revisions": [],
+        },
         "git-file-history": {
             "schema": "textforensics.git-file-history/v1",
             "path": "draft.txt",

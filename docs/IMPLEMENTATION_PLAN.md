@@ -249,13 +249,17 @@ Provider adapter contract:
 
 ## P9 — provenance importers
 
-Add:
-- Git history importer,
-- DOCX revision-history importer where the format actually contains useful history,
-- optional trusted timestamp integration,
-- portable provenance report.
+Two local importers produce versioned JSON process evidence.
 
-Do not imply that a local hash chain alone proves when content existed.
+- Git file history records selected committed path changes and stored
+  file digests. [Git file history](OPERATIONS.md#collecting-local-git-file-history)
+- DOCX revisions inventory retained main-part tracked change metadata
+  tied to the saved package and part digests. [DOCX revisions](OPERATIONS.md#collecting-retained-docx-revisions)
+
+The remaining P9 work is a portable report referencing the local exports
+and optional trusted timestamp integration. Report dates and hashes
+describe the supplied artifacts. A trusted timestamp would supply a
+separate claim about when a specific digest existed.
 
 ## P10 — writing review
 

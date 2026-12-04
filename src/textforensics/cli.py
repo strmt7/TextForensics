@@ -1526,6 +1526,10 @@ def build_parser() -> argparse.ArgumentParser:
     git_history.add_argument(
         "--limit", type=int, default=100, help="Maximum path changes to retain."
     )
+    docx_revisions = provenance_sub.add_parser(
+        "docx-revisions", help="Collect retained tracked revision metadata from a local DOCX file."
+    )
+    docx_revisions.add_argument("path", type=Path, help="Local DOCX file.")
 
     cap = sub.add_parser(
         "capability",
@@ -3311,12 +3315,17 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
         serve_api(active)
 
     elif args.command == "provenance":
-        from .git_history import read_git_file_history
+        if args.provenance_command == "git-history":
+            from .git_history import read_git_file_history
 
-        history = read_git_file_history(
-            args.repository, args.path, revision=args.revision, limit=args.limit
-        )
-        _write_json(None, history.to_dict())
+            report = read_git_file_history(
+                args.repository, args.path, revision=args.revision, limit=args.limit
+            ).to_dict()
+        else:
+            from .docx_history import read_docx_revisions
+
+            report = read_docx_revisions(args.path).to_dict()
+        _write_json(None, report)
         return EXIT_OK
     elif args.command == "drift":
         return _run_drift(args)

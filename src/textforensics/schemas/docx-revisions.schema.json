@@ -1,0 +1,30 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/docx-revisions.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics DOCX revision inventory",
+  "description": "Retained tracked revision metadata from selected WordprocessingML elements in a local DOCX main document part, in XML order.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "document_sha256", "main_part", "main_part_sha256", "revisions"],
+  "properties": {
+    "schema": {"const": "textforensics.docx-revisions/v1"},
+    "document_sha256": {"$ref": "#/$defs/digest"},
+    "main_part": {"type": "string", "minLength": 1},
+    "main_part_sha256": {"$ref": "#/$defs/digest"},
+    "revisions": {"type": "array", "items": {"$ref": "#/$defs/revision"}}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["element", "revision_id", "date", "author_recorded"],
+      "properties": {
+        "element": {"enum": ["ins", "del", "moveFrom", "moveTo", "pPrChange", "rPrChange", "sectPrChange", "tblPrChange", "tblGridChange", "trPrChange", "tcPrChange", "cellIns", "cellDel", "cellMerge"]},
+        "revision_id": {"type": ["string", "null"]},
+        "date": {"type": ["string", "null"], "description": "Literal date attribute declared by the document, when present."},
+        "author_recorded": {"type": "boolean"}
+      }
+    }
+  }
+}

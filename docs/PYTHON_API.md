@@ -82,6 +82,21 @@ across commits, so a rename can appear as an absence at the old path
 and a new entry at the new path. Git supplies the declared dates.
 [Git history traversal](https://git-scm.com/docs/git-log) · [Git tree entries](https://git-scm.com/docs/git-ls-tree)
 
+## Read retained DOCX revisions
+
+Pass a local file path to
+`textforensics.docx_history.read_docx_revisions(path)`. It returns an
+immutable `DocxRevisionReport` with the package digest, the physical main
+part name, the SHA-256 digest of that part's raw bytes, and a tuple of
+revision metadata in XML order. Call `to_dict()` for the
+`textforensics.docx-revisions/v1` document.
+
+A DOCX without retained main-part revisions gives an empty tuple. An
+unreadable package or invalid main part raises `DocxRevisionError`.
+Revision dates and IDs come from attributes in the saved file. The
+author flag only records whether the attribute has a value.
+[DOCX command and scope](OPERATIONS.md#collecting-retained-docx-revisions) · [WordprocessingML structure](https://learn.microsoft.com/en-us/office/open-xml/general/structure-of-a-wordprocessingml-document)
+
 ## Check a dataset before measuring an operating point
 
 Call `prove_disjointness` with the paths to the fit and evaluation JSONL

@@ -508,6 +508,29 @@ Use `shallow` and `truncated` to describe the history range available in
 the report. The history is newest first on the first-parent branch.
 [Python Git file history](PYTHON_API.md#read-local-git-file-history) · [Git object metadata](https://git-scm.com/docs/git-cat-file)
 
+### Collecting retained DOCX revisions
+
+Run the importer on a saved Word document to record tracked change
+metadata still present in its main document part. The command writes
+JSON to standard output. With `jsonschema` installed, validate it using
+the named schema.
+
+```bash
+textforensics provenance docx-revisions draft.docx > docx-revisions.json
+textforensics schema validate --type docx-revisions docx-revisions.json
+```
+
+The report records SHA-256 digests for the saved package and the main
+part. Its array follows XML order. It includes retained insertions,
+deletions, moves and selected formatting or table changes. Each entry
+contains its markup name, revision ID and declared date when available,
+and whether an author value was recorded. The export excludes author
+names and source wording. Headers, footers, comments and other parts are
+outside the inventory. Accepting or rejecting changes can remove their
+markup, so an empty array describes the saved file's retained main-part
+markup. Dates are declarations from the file.
+[Python DOCX revisions](PYTHON_API.md#read-retained-docx-revisions) · [Office Open XML](https://ecma-international.org/publications-and-standards/standards/ecma-376/)
+
 ### Saving cases and archives
 
 Save `case export` to a separate file. It protects the draft, ledger,

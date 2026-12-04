@@ -8,6 +8,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `provenance docx-revisions` and the Python API inventory retained
+  tracked changes in a local DOCX document's main part. The
+  `docx-revisions` schema records file and part digests alongside
+  declared markup metadata, without retaining editor names or text.
 - `provenance git-history` and the Python API record file changes and
   stored content digests from a local Git checkout. The schema catalog
   includes the `git-file-history` report.
