@@ -488,6 +488,26 @@ textforensics report --file draft.txt --output report.json
 textforensics benchmark-native evaluation.jsonl --development-dataset development.jsonl -o results.json
 ```
 
+### Collecting local Git file history
+
+Use a local Git checkout to record the selected draft path and its
+committed revisions. The command writes JSON to standard output.
+With `jsonschema` installed, validate it using the named schema.
+
+```bash
+textforensics provenance git-history drafts/review.txt \
+  --repository project --revision HEAD --limit 50 > git-file-history.json
+textforensics schema validate --type git-file-history git-file-history.json
+```
+
+Keep the report with the saved review. It contains commit and blob IDs,
+file byte counts, SHA-256 digests and Git's declared dates. To repeat the
+query, use the resolved `revision`, recorded path and recorded limit with
+the same Git objects.
+Use `shallow` and `truncated` to describe the history range available in
+the report. The history is newest first on the first-parent branch.
+[Python Git file history](PYTHON_API.md#read-local-git-file-history) · [Git object metadata](https://git-scm.com/docs/git-cat-file)
+
 ### Saving cases and archives
 
 Save `case export` to a separate file. It protects the draft, ledger,

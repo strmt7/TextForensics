@@ -66,6 +66,22 @@ supplied digest. Use replay to compare an earlier analysis with a new run
 under the recorded conditions.
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps) · [Historical verification records](VERIFICATION.md) · [Replay with evidence](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
+## Read local Git file history
+
+`textforensics.git_history.read_git_file_history` reads committed changes
+at one path from a local Git checkout. Supply the repository directory,
+file path, and optional revision and entry limit. The result records the
+resolved commit, its first-parent file history, and whether the
+repository is shallow or the entry limit truncated the result.
+`history.to_dict()` gives the portable `git-file-history/v1` object.
+
+Each regular file entry records its Git blob ID, byte count and SHA-256
+content digest. The history also reports when the path is absent or
+holds a different Git entry type. The history follows the selected path
+across commits, so a rename can appear as an absence at the old path
+and a new entry at the new path. Git supplies the declared dates.
+[Git history traversal](https://git-scm.com/docs/git-log) · [Git tree entries](https://git-scm.com/docs/git-ls-tree)
+
 ## Check a dataset before measuring an operating point
 
 Call `prove_disjointness` with the paths to the fit and evaluation JSONL

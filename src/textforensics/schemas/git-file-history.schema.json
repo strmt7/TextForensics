@@ -1,0 +1,55 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/git-file-history.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics Git file history",
+  "description": "First-parent path changes from a resolved local Git revision, with content digests for regular file blobs and declared Git dates.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "path", "revision", "object_format", "history_scope", "entries", "limit", "truncated", "shallow"],
+  "properties": {
+    "schema": {"const": "textforensics.git-file-history/v1"},
+    "path": {"type": "string", "minLength": 1},
+    "revision": {"$ref": "#/$defs/oid"},
+    "object_format": {"enum": ["sha1", "sha256"]},
+    "history_scope": {"const": "first-parent-path"},
+    "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+    "limit": {"type": "integer", "minimum": 1},
+    "truncated": {"type": "boolean"},
+    "shallow": {"type": "boolean"}
+  },
+  "$defs": {
+    "oid": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "nullable_oid": {"anyOf": [{"$ref": "#/$defs/oid"}, {"type": "null"}]},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit_id", "first_parent_id", "authored_at", "committed_at", "kind", "blob_id", "size_bytes", "content_sha256"],
+      "properties": {
+        "commit_id": {"$ref": "#/$defs/oid"},
+        "first_parent_id": {"$ref": "#/$defs/nullable_oid"},
+        "authored_at": {"type": "string", "format": "date-time"},
+        "committed_at": {"type": "string", "format": "date-time"},
+        "kind": {"enum": ["file", "absent", "non_regular"]},
+        "blob_id": {"$ref": "#/$defs/nullable_oid"},
+        "size_bytes": {"type": ["integer", "null"], "minimum": 0},
+        "content_sha256": {"anyOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]}
+      },
+      "if": {"properties": {"kind": {"const": "file"}}},
+      "then": {
+        "properties": {
+          "blob_id": {"$ref": "#/$defs/oid"},
+          "size_bytes": {"type": "integer", "minimum": 0},
+          "content_sha256": {"$ref": "#/$defs/digest"}
+        }
+      },
+      "else": {
+        "properties": {
+          "blob_id": {"type": "null"},
+          "size_bytes": {"type": "null"},
+          "content_sha256": {"type": "null"}
+        }
+      }
+    }
+  }
+}

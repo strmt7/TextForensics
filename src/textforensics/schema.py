@@ -58,6 +58,7 @@ _SCHEMA_NAMES = {
     "evidence-record": "evidence-record.schema.json",
     "evidence-registry": "evidence-registry.schema.json",
     "forensic-bundle": "forensic-bundle.schema.json",
+    "git-file-history": "git-file-history.schema.json",
     "input-conditions": "input-conditions.schema.json",
     "mixed-origin-report": "mixed-origin-report.schema.json",
     "native-operating-point-assessment": "native-operating-point-assessment.schema.json",

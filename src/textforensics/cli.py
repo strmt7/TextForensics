@@ -1511,6 +1511,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="U1 validation registry path. Supply the archived registry for historical demotions.",
     )
 
+    provenance = sub.add_parser("provenance", help="Collect local revision evidence.")
+    provenance_sub = provenance.add_subparsers(dest="provenance_command", required=True)
+    git_history = provenance_sub.add_parser(
+        "git-history", help="Collect first-parent file history from a local Git checkout."
+    )
+    git_history.add_argument("path", type=Path, help="File path relative to the repository root.")
+    git_history.add_argument(
+        "--repository", type=Path, default=Path("."), help="Local Git checkout."
+    )
+    git_history.add_argument(
+        "--revision", default="HEAD", help="Commit, tag, or branch to start from."
+    )
+    git_history.add_argument(
+        "--limit", type=int, default=100, help="Maximum path changes to retain."
+    )
+
     cap = sub.add_parser(
         "capability",
         help="Inspect detector capability claims in the capability ledger.",
@@ -3294,6 +3310,14 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
 
         serve_api(active)
 
+    elif args.command == "provenance":
+        from .git_history import read_git_file_history
+
+        history = read_git_file_history(
+            args.repository, args.path, revision=args.revision, limit=args.limit
+        )
+        _write_json(None, history.to_dict())
+        return EXIT_OK
     elif args.command == "drift":
         return _run_drift(args)
 

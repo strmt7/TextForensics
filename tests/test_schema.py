@@ -755,6 +755,17 @@ def _valid_payloads() -> dict[str, dict]:
             },
             "recorded_at_utc": "2026-11-06T00:00:00+00:00",
         },
+        "git-file-history": {
+            "schema": "textforensics.git-file-history/v1",
+            "path": "draft.txt",
+            "revision": "a" * 40,
+            "object_format": "sha1",
+            "history_scope": "first-parent-path",
+            "entries": [],
+            "limit": 100,
+            "truncated": False,
+            "shallow": False,
+        },
         "native-operating-point-assessment": assessment,
         "native-study-family": {
             "schema": "textforensics.native-study-family/v1",

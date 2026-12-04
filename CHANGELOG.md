@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `provenance git-history` and the Python API record file changes and
+  stored content digests from a local Git checkout. The schema catalog
+  includes the `git-file-history` report.
 - The schema catalog includes `threshold-selection` and
   `evaluation-result` for v2 threshold artifacts. Validation checks
   operating-point declarations, counts, nullable rates, and held-out
