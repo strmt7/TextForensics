@@ -44,6 +44,72 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Direct v2 assessment policy and shared UTC normalization
+
+The direct Trust Map and per-detector coverage calls now use the same
+positive-day and (0, 1] false-positive limits as a recorded v2
+assessment. They validate the assessment settings before reading
+observations, including when a batch is empty. The compatibility
+wrapper inherits these checks. All predictions in a batch use one
+UTC instant. A record becoming available during a batch can change
+the next batch's coverage, with consistent decisions within each batch.
+[Python API](PYTHON_API.md#load-and-inspect-evidence-registries) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/3eb7efbad347b8a43b297b2f1fc100e1b8fcd0f3)
+
+Both evidence registries use the datetime's UTC-offset result to identify
+naive values, including objects whose timezone provider returns `None`.
+Tests ran under UTC and a timezone five hours behind UTC. Generation
+timestamps remain independent of the v2 assessment instant.
+[Python timezone semantics](https://docs.python.org/3/library/datetime.html#determining-if-an-object-is-aware-or-naive)
+
+The 24 new regressions failed on the preceding revision. The focused run
+passed 572 tests and 86 subtests with the refactor. Seven deliberately
+introduced faults failed their regressions. All 887 affected mutation
+records revalidated with their original IDs. Four historical probe rows
+now expect the shared `EvidenceError` contract for invalid options.
+Valid deterministic v2 and v3 reports, case files, and replay results
+matched the preceding revision byte for byte.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+checks for direct coverage, malformed options, UTC handling, CLI report
+and case export, and archived replay. The 24 packaged schema files match
+the preceding wheel. Both archives reproduced at epochs 1704067200
+and zero. The strict documentation build and all 33 claims passed.
+
+The exact implementation passed 8,102 tests and 8,804 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,107 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 289,143 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Container, Reproducibility, Semver,
+the wheel install, the optional API and MCP jobs, and all six OS smoke
+cells passed. Core CI reported failures at pre-commit and the coverage
+upload across Python 3.11–3.15. The hosted diff mutation job passed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47362486013) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47362485798)
+
+#### Handle UTC range failures in saved assessments and record freshness
+
+A sealed v2 archive with an assessment timestamp whose offset pushes it
+outside the representable UTC range passes artifact verification. Replay
+currently raises `OverflowError` in the assessment parser. Direct
+`effective_status` calls also raise for an unsupported clock type or
+out-of-range timestamp, although a malformed string already yields stale.
+
+1. Exercise replay with an archived v2 assessment before year 1 in UTC
+   and with an offset that moves the instant past year 9999. Keep artifact
+   verification available and return `invalid_evidence_assessment` from
+   replay. Check the existing valid boundary instants.
+2. Normalize conversion overflow to the registry's field-specific error
+   at its timestamp parser. Exercise the report and registry loaders
+   because they read the same field format. Retain the distinct archive
+   outcome for a missing legacy generation time.
+3. Exercise `effective_status` with malformed strings, invalid types, and
+   out-of-range values. Use the existing stale behavior for an unusable
+   assessment clock. Preserve direct v3 derivation's documented
+   `TypeError` for unsupported argument types.
+4. Compare valid report, registry, and case serialization. Revalidate
+   affected mutation records and run the installed CLI and CPU suite.
+
 ### Trust Map v3 assessment clock and archive replay
 
 Direct `derive_trust_map` calls validate an explicit `now` before
@@ -91,31 +157,8 @@ failures at pre-commit and the coverage upload across Python 3.11–3.15.
 
 #### Apply one assessment time to a direct v2 batch
 
-A direct v2 assessment with an empty prediction list can return a map
-with an invalid time or policy limit. A two-prediction call to
-`coverage_for_predictions` samples the default UTC clock twice, which
-allows one batch to straddle a freshness boundary. A datetime with a
-`tzinfo` whose offset is `None` also produces different UTC results
-under different workstation timezones in both registry modes.
-[Python timezone semantics](https://docs.python.org/3/library/datetime.html#determining-if-an-object-is-aware-or-naive)
-
-1. Cover invalid inputs for `assess_trust_map` and
-   `coverage_for_predictions` before consuming supplied iterables.
-   Exercise both empty and populated batches. Check the existing
-   positive-day and (0, 1] ceiling rules, including oversized integers.
-   Exercise the compatibility wrapper `build_trust_map` through the same
-   entry point.
-2. Normalize or capture one UTC assessment time for a batch. Keep
-   generation timestamps independent. Exercise a clock at a freshness
-   boundary and confirm all rows use the same instant.
-3. Use the UTC-offset result to identify naive datetimes. Check date-only
-   strings, ordinary naive and offset-aware datetimes, and timezone
-   providers that return `None`. Verify with different system timezones.
-4. Keep record-level applicability and archived derivation behavior.
-   Align the public Python signatures and documentation, revalidate the
-   affected mutation records, and compare valid deterministic artifacts.
-   Start with the evidence assessment, Trust Map, validation Trust Map,
-   and case replay test modules before the clean-install matrix.
+The [direct v2 assessment checkpoint](#direct-v2-assessment-policy-and-shared-utc-normalization)
+records the implementation and qualification.
 
 ### Evidence assessment preflight
 
