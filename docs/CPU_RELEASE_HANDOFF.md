@@ -44,6 +44,82 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### UTC probe clocks and scoreless run history
+
+The probe runner normalizes its assessment instant to UTC before detector
+calls. The metrics API uses the same convention for its assessment
+instant and referenced calibration timestamps. A naive datetime or
+calibration timestamp means UTC. An offset-aware input retains its
+represented instant. Invalid timestamps report the argument or
+calibration record that failed, and an out-of-range run time consumes no
+observations and writes no history.
+[Measurement guide](OBSERVATORY.md#read-the-measurements-and-alerts) · [Python UTC conversion](https://docs.python.org/3/library/datetime.html#datetime.datetime.astimezone)
+
+The run writer retains scoreless observations and their verdict and
+calibration context. A run with a null native score uses
+`textforensics.probe-run/v2`. Runs with numeric native scores still use
+v1, whose validator continues to require numeric scores. Both versions
+can share a history. A later run can compare the saved verdict of a
+scoreless abstention. Scoreless outcomes contribute to coverage and
+verdict statistics, and their native score pairs are unavailable.
+The paired diagnostic counts these as missing score pairs. A scoreless
+observation's direction declaration does not enter the native score
+orientation calculation.
+[Run record format](OBSERVATORY.md#prepare-a-frozen-probe-corpus) · [Probe-run schema](../src/textforensics/schemas/probe-run.schema.json) · [Conditional JSON Schema validation](https://json-schema.org/understanding-json-schema/reference/conditionals#if-then-else) · [Implementation revision](https://github.com/strmt7/TextForensics/commit/ce36daff454628d34c660d2647db2db844847aab)
+
+Seven earlier clock cases and two scoreless archive tests failed before
+implementation. The combined focused run passed 404 tests and 1,101
+subtests, including CLI, JSON Schema and replay checks. Seven isolated
+code reversals failed the corresponding regressions. All 643 affected
+probe-run mutation records retained their IDs and revalidated. A run in
+Pacific time now records the same supplied UTC instant as the equivalent
+UTC-aware run. Both validators reject an archive that labels a null
+native score as v1. Installed CLI validation accepted numeric v1 and
+scoreless v2 fixtures and rejected the same null score under v1. A fixed
+numeric archive reproduced byte for byte.
+
+Clean wheels on CPython 3.11–3.15 and a source install on 3.15 passed
+UTC, mixed-version history, and prior paired-score and replay checks.
+Both archives reproduced at epochs 1704067200 and zero. The revised
+probe-run schema matched its checked source, and the other 23 packaged
+schemas matched the preceding wheel. Strict Sphinx and all 33 claims
+passed.
+
+The exact implementation passed 8,138 tests and 8,833 subtests in 24 CPU
+batches from a fresh checkout. It collected 8,143 tests across 255 files,
+with 5 expected skips. The source census compiled 414 tracked
+Python files and 289,879 lines and found no signature mismatches
+in existing `Args` sections.
+
+On the preceding hosted revision, Mutation Testing, Container,
+Reproducibility, Semver, wheel installation, the claims gate, the optional
+API and MCP jobs, and all six OS smoke cells passed. Core CI reported
+failures at pre-commit and the coverage upload across Python 3.11–3.15.
+Build Provenance passed and the separate release-signature check failed.
+[Hosted Core workflow](https://github.com/strmt7/TextForensics/actions/runs/47380913250) · [Hosted mutation workflow](https://github.com/strmt7/TextForensics/actions/runs/47380913419) · [Hosted Repository Integrity workflow](https://github.com/strmt7/TextForensics/actions/runs/47380913345)
+
+#### Compare probe scores on the same recorded scale
+
+Fifty identical synthetic verdicts scored first at `0.1` on a 0–1 scale
+and then at `10` on a 0–100 scale produced a KS distance of `1.0` and a
+Tier 3 shift alert. The measurements used different declared score units.
+A score-range definition and native direction accompany stored probe
+observations when the detector supplies them.
+
+1. Require both finite scores to have the same recorded direction and
+   bounds before including a pair. Check that the scores fit within those
+   bounds. Use the same comparison rule in the saved-run diagnostic,
+   alongside its existing requirements for known direction and source groups.
+2. Retain the compatible scored-pair count and disclose exclusions. If
+   several scales remain in one slice, withhold the pooled shift. Keep
+   verdict, calibration, and coverage measurements available independently.
+3. Exercise changed range, reversed direction, out-of-range score, and
+   mixed scale. Verify that 50 compatible pairs can still raise a genuine
+   alert even when some pairs are excluded. Compare an archived diagnostic
+   byte for byte to preserve integer and floating bound representations.
+4. Check score and score-range overflow at both Python and archive
+   boundaries. Require field-specific errors and preserve v1 and v2 replay.
+
 ### Matched probe cohorts and native score precision
 
 Saved-run score shift now uses the same item IDs for both distributions.
@@ -97,29 +173,8 @@ Build Provenance passed and the separate release-signature check failed.
 
 #### Use a stable UTC clock for probe runs and calibration age
 
-A naive run time of `2026-12-04T00:00:00` saved as
-`2026-12-04T08:00:00Z` with the host set to Pacific time. The same time
-with UTC attached saved as midnight. Calibration age raised a type
-error when exactly one timestamp lacked a UTC offset. A clock outside
-the representable UTC range raised a raw overflow in the runner.
-[Python datetime documentation](https://docs.python.org/3/library/datetime.html#datetime.datetime.astimezone)
-
-1. Reuse the evidence layer's UTC normalization before scoring, consuming
-   observations, or assessing age. Interpret a naive caller-supplied
-   datetime as UTC and preserve the actual instant of an offset-aware one.
-2. Normalize referenced calibration creation timestamps on the same UTC
-   clock. Use the same assessment instant for all slices and the
-   overall comparison. Report malformed and out-of-range timestamp fields
-   with the probe-run error type.
-3. Test aware UTC, nonzero offsets, omitted offsets, and UTC overflow.
-   Verify the invalid run time fails before any detector call or history
-   write. Recheck the existing aware-timestamp fixtures and archived
-   display in `drift status`.
-4. Review the saved-run contract for scoreless outcomes. The detector
-   protocol permits an absent native score, but a two-item scoreless
-   abstention currently fails when the runner builds the history record.
-   Resolve this with a versioned archive contract and preserve existing
-   numeric-score archives.
+The [UTC probe clock and archive checkpoint](#utc-probe-clocks-and-scoreless-run-history)
+records the implementation and qualification.
 
 ### Wide native score comparison
 
