@@ -617,6 +617,12 @@ with TemporaryDirectory() as work:
     assert all("segment_text" not in item for item in reopened["segment_attribution"])
 ```
 
+`save_explanation_report` uses UTF-8 JSON and the platform's line
+endings. For a regular file, it stages the full report in the destination
+directory before replacing the previous file. The directory must allow
+staging and replacement. Existing access bits are preserved and symlinks
+to regular files are followed. Streams receive direct writes.
+
 The `analyze_semantic_consistency` API inspects variation in English text.
 Review its findings alongside `support_status`, `checks_failed`, and
 `limitations`. It returns unknown risk when the input has fewer than three

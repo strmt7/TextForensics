@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import UTC
 from typing import Any
 
+from .atomic_io import write_text_output
 from .execution_policy import CompletenessAccounting
 
 __all__ = [
@@ -535,19 +536,23 @@ def save_explanation_report(
 ) -> None:
     """Write a UTF-8 explanation report as JSON.
 
+    Regular files are replaced after the new report has been serialized
+    and staged. An error before replacement preserves the previous file.
+
     Args:
         report: Explanation report to serialize.
-        path: Destination file, replaced if it already exists.
+        path: Output path with an existing parent directory. Symlinks
+            to regular files are followed and existing access bits are kept.
         include_raw_text: Include stored segment text when true.
 
     Raises:
-        OSError: The destination could not be opened or written.
+        TypeError: The report contains a value that cannot be serialized as JSON.
+        UnicodeError: The output cannot be encoded as UTF-8.
+        OSError: The destination could not be staged or written.
     """
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(
-            report.to_dict(include_raw_text=include_raw_text), f, indent=2, ensure_ascii=False
-        )
-        f.write("\n")
+    payload = report.to_dict(include_raw_text=include_raw_text)
+    text = json.dumps(payload, indent=2, ensure_ascii=False)
+    write_text_output(path, text + "\n", preserve_mode=True, native_newlines=True)
 
 
 def _attribution_from_dict(data: Mapping[str, Any]) -> SegmentAttribution:

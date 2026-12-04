@@ -250,6 +250,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Saving an explanation report stages the new JSON before replacing an
+  existing regular file. A failed serialization or write preserves the
+  saved report.
 - Mixed-origin reports check all relevant segment lengths in one pass
   over the validation records. An iterator and a list of the same
   records now establish the same coverage.

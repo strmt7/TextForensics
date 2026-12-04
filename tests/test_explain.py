@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+from errno import ENOSPC
+from stat import S_IMODE
 
 import pytest
 
@@ -361,6 +364,49 @@ class TestExplanationReport:
         assert len(loaded.segment_attribution) == len(report.segment_attribution)
         assert loaded.limitations == report.limitations
 
+    @pytest.mark.parametrize("stage", ["serialization", "flush"])
+    def test_save_failure_preserves_existing_report(self, tmp_path, monkeypatch, stage):
+        report = explain_verdict("First sentence. Second sentence.", lambda text: 0.5)
+        path = tmp_path / "explanation.json"
+        save_explanation_report(report, str(path))
+        previous = path.read_bytes()
+        report.detector_version = "replacement"
+
+        if stage == "serialization":
+
+            def interrupt_encoding(*args, **kwargs):
+                yield '{"detector_id":'
+                raise OSError(ENOSPC, "injected serialization failure")
+
+            monkeypatch.setattr(json.JSONEncoder, "iterencode", interrupt_encoding)
+        else:
+
+            def fail_flush(fd):
+                raise OSError(ENOSPC, "injected flush failure")
+
+            monkeypatch.setattr("textforensics.atomic_io.os.fsync", fail_flush)
+
+        with pytest.raises(OSError) as exc:
+            save_explanation_report(report, str(path))
+        assert exc.value.errno == ENOSPC
+        assert path.read_bytes() == previous
+        assert list(tmp_path.iterdir()) == [path]
+
+    @pytest.mark.skipif(os.name == "nt", reason="POSIX symlink and mode checks")
+    def test_save_replaces_symlink_target_and_preserves_its_mode(self, tmp_path):
+        path = tmp_path / "explanation.json"
+        path.write_bytes(b"previous report")
+        path.chmod(0o640)
+        alias = tmp_path / "current.json"
+        alias.symlink_to(path.name)
+
+        report = explain_verdict("First sentence. Second sentence.", lambda text: 0.5)
+        save_explanation_report(report, str(alias))
+
+        assert alias.is_symlink()
+        assert S_IMODE(path.stat().st_mode) == 0o640
+        assert json.loads(path.read_bytes()) == report.to_dict()
+
     @pytest.mark.parametrize("include_raw_text", [True, False])
     def test_save_load_preserves_full_payload(self, tmp_path, include_raw_text):
         def score_fn(text):
@@ -374,7 +420,15 @@ class TestExplanationReport:
         loaded = load_explanation_report(str(first))
         save_explanation_report(loaded, str(replay), include_raw_text=include_raw_text)
 
-        assert replay.read_bytes() == first.read_bytes()
+        expected = (
+            json.dumps(
+                report.to_dict(include_raw_text=include_raw_text), indent=2, ensure_ascii=False
+            )
+            + "\n"
+        )
+        assert (
+            replay.read_bytes() == first.read_bytes() == expected.replace("\n", os.linesep).encode()
+        )
         payload = json.loads(replay.read_bytes())
         assert payload["top_ai_driving"][0]["segment_length"] == len("The café opened.")
         assert payload["top_human_driving"][0]["segment_length"] == len("The river rose.")

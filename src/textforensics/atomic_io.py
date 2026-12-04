@@ -120,7 +120,14 @@ def atomic_write_text(path: str | Path, text: str, *, encoding: str = "utf-8") -
     atomic_write_bytes(path, text.encode(encoding))
 
 
-def write_text_output(path: str | Path, text: str, *, create_parents: bool = False) -> None:
+def write_text_output(
+    path: str | Path,
+    text: str,
+    *,
+    create_parents: bool = False,
+    preserve_mode: bool = False,
+    native_newlines: bool = False,
+) -> None:
     """Write a user-selected text output as UTF-8.
 
     Existing regular-file symlinks are followed. Stream paths are written
@@ -130,6 +137,9 @@ def write_text_output(path: str | Path, text: str, *, create_parents: bool = Fal
         path: The requested output.
         text: Text to publish.
         create_parents: Create missing directories on the requested path.
+        preserve_mode: Keep the existing regular file's access bits.
+        native_newlines: Use the platform's text-mode line endings for
+            regular files. Direct stream writes already use text mode.
 
     Raises:
         OSError: The destination cannot be opened, staged, or written.
@@ -144,7 +154,9 @@ def write_text_output(path: str | Path, text: str, *, create_parents: bool = Fal
 
     destination = path.resolve() if regular_file else path
     if regular_file and destination.parent.is_dir():
-        atomic_write_text(destination, text)
+        if native_newlines:
+            text = text.replace("\n", os.linesep)
+        atomic_write_bytes(destination, text.encode("utf-8"), preserve_mode=preserve_mode)
     else:
         path.write_text(text, encoding="utf-8")
 
