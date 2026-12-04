@@ -48,7 +48,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -164,9 +164,44 @@ def segment_covered_regimes(
     Returns:
         Language and domain pairs supported by eligible segment records.
     """
+    covered: set[tuple[str, str]] = set()
+    for regime in _iter_eligible_segment_regimes(
+        registry, slice_ids, detector_version, detector_id, now
+    ):
+        if word_count is not None and not _segment_length_is_covered(
+            regime["length_bucket"], word_count
+        ):
+            continue
+        language = regime.get("language")
+        for domain in regime.get("domain") or []:
+            if language is not None and domain:
+                covered.add((language, domain))
+    return covered
+
+
+def _iter_eligible_segment_regimes(
+    registry: Any,
+    slice_ids: tuple[str, ...] | None,
+    detector_version: str | None = None,
+    detector_id: str | None = None,
+    now: datetime | str | None = None,
+) -> Iterator[Mapping[str, Any]]:
+    """Read the eligible records in one assessment.
+
+    Args:
+        registry: Registry with an iterable of candidate records.
+        slice_ids: Allowed metric slice IDs, defaulting to the segment slices.
+        detector_version: Expected detector version, defaulting to the builtin.
+        detector_id: Expected detector ID, defaulting to the builtin.
+        now: Assessment time shared by the records, defaulting to current UTC.
+
+    Yields:
+        Each eligible regime and its declared length bucket.
+    """
     from .validation import (
         MIN_AI_SAMPLES,
         MIN_HUMAN_SAMPLES,
+        _now_utc,
         effective_status,
         verify_signature,
     )
@@ -174,7 +209,7 @@ def segment_covered_regimes(
     version = detector_version or BuiltinHeuristicDetector.detector_version
     expected_id = detector_id or BuiltinHeuristicDetector.detector_id
     ids = slice_ids if slice_ids is not None else SEGMENT_SLICE_IDS
-    covered: set[tuple[str, str]] = set()
+    assessment_time = _now_utc() if now is None else now
     for record in getattr(registry, "records", ()):
         if hasattr(record, "to_dict"):
             payload = record.to_dict()
@@ -190,7 +225,7 @@ def segment_covered_regimes(
             continue
         if payload.get("detector_version") != version:
             continue
-        if effective_status(payload, detector_version=version, now=now) != "supported":
+        if effective_status(payload, detector_version=version, now=assessment_time) != "supported":
             continue
         data = payload.get("data")
         if not isinstance(data, Mapping):
@@ -220,28 +255,29 @@ def segment_covered_regimes(
         metrics = payload.get("metrics", [])
         if not any(isinstance(item, Mapping) and item.get("slice_id") in ids for item in metrics):
             continue
-        if word_count is not None:
-            bucket = regime.get("length_bucket")
-            if not isinstance(bucket, Mapping):
-                continue
-            floor = bucket.get("floor_words")
-            maximum = bucket.get("max_words")
-            if (
-                isinstance(floor, bool)
-                or not isinstance(floor, int)
-                or word_count < floor
-                or (
-                    maximum is not None
-                    and (isinstance(maximum, bool) or not isinstance(maximum, int))
-                )
-                or (isinstance(maximum, int) and word_count > maximum)
-            ):
-                continue
-        language = regime.get("language")
-        for domain in regime.get("domain") or []:
-            if language is not None and domain:
-                covered.add((language, domain))
-    return covered
+        bucket = regime.get("length_bucket")
+        if not isinstance(bucket, Mapping):
+            continue
+        yield regime
+
+
+def _segment_length_is_covered(bucket: Mapping[str, Any], word_count: int) -> bool:
+    """Check whether a segment fits an eligible record's length bucket.
+
+    Args:
+        bucket: Declared floor and optional maximum word count.
+        word_count: Number of words in the measured segment.
+
+    Returns:
+        Whether both bounds admit the count, including their endpoints.
+    """
+    floor = bucket.get("floor_words")
+    if isinstance(floor, bool) or not isinstance(floor, int) or word_count < floor:
+        return False
+    maximum = bucket.get("max_words")
+    return maximum is None or (
+        isinstance(maximum, int) and not isinstance(maximum, bool) and word_count <= maximum
+    )
 
 
 def _sha256(text: str) -> str:
@@ -580,8 +616,8 @@ def build_mixed_origin_report(
         covered_regimes: Iterable of ``(language, domain)`` pairs a
             caller has already checked for coverage.
         validation_registry: Segment validation registry used to check
-            coverage of the scored segments. Supply either this registry
-            or prechecked ``covered_regimes``.
+            coverage of the scored segments. Its records are read once.
+            Supply either this registry or prechecked ``covered_regimes``.
         segment_slice_ids: Optional slice IDs for registry coverage matching.
         adversarial_findings: Findings from
             ``AdversarialDetector().analyze(text)`` (family F3), or
@@ -624,13 +660,22 @@ def build_mixed_origin_report(
             verdict_lengths = {s["n_words"] for s in scored if s["evidence"] != "insufficient"}
             # With no directional evidence, describe coverage of all measured segments.
             lengths = verdict_lengths or {s["n_words"] for s in scored}
-            regime_covered = bool(lengths) and all(
-                regime
-                in segment_covered_regimes(
-                    validation_registry, slice_ids=segment_slice_ids, word_count=word_count
-                )
-                for word_count in lengths
-            )
+            if lengths and domain:
+                for candidate in _iter_eligible_segment_regimes(
+                    validation_registry, segment_slice_ids
+                ):
+                    if candidate.get("language") != language or not any(
+                        item == domain for item in candidate.get("domain") or ()
+                    ):
+                        continue
+                    lengths = {
+                        count
+                        for count in lengths
+                        if not _segment_length_is_covered(candidate["length_bucket"], count)
+                    }
+                    if not lengths:
+                        regime_covered = True
+                        break
         elif covered_regimes is not None:
             regime_covered = regime in set(covered_regimes)
     verdict, withheld_reasons = _decide_verdict(

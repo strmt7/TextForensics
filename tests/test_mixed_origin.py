@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import jsonschema
 
@@ -433,6 +435,57 @@ class SegmentCoveredRegimesTest(unittest.TestCase):
             ),
             {("en", "news"), ("en", "essays")},
         )
+
+    def test_report_checks_all_segment_lengths_in_one_registry_pass(self):
+        from tests.test_audit_w2_worker_a import _segment_record_dict
+        from textforensics.validation import compute_signature, effective_status
+
+        broad = _segment_record_dict(floor_words=20)
+        short = _segment_record_dict(floor_words=20)
+        short["regime"]["length_bucket"]["max_words"] = 25
+        short["signature"] = compute_signature(short)
+        long = _segment_record_dict(floor_words=35)
+        other_domain = _segment_record_dict(floor_words=35, domain=("newswire",))
+        text = " ".join([_sentence("first", 25), _sentence("second", 35), "Short example."])
+        cases = {
+            "one record covers both lengths": ([broad], "human"),
+            "each record covers one endpoint": ([short, long], "human"),
+            "the maximum excludes the longer segment": ([short], "withheld"),
+            "the floor excludes the shorter segment": ([long], "withheld"),
+            "the longer segment lacks matching domain evidence": (
+                [short, other_domain],
+                "withheld",
+            ),
+        }
+        now = datetime(2026, 12, 4, tzinfo=UTC)
+        for label, (records, verdict) in cases.items():
+            for container in (list, iter):
+                with (
+                    self.subTest(case=label, container=container.__name__),
+                    patch("textforensics.validation._now_utc", return_value=now) as clock,
+                    patch(
+                        "textforensics.validation.effective_status", wraps=effective_status
+                    ) as status,
+                    patch(
+                        "textforensics.mixed_origin.analyze_text",
+                        return_value=_fake_result(0.1, (0.1, 0.2, 0.5)),
+                    ),
+                ):
+                    report = build_mixed_origin_report(
+                        text,
+                        language="en",
+                        domain="news",
+                        validation_registry=SimpleNamespace(records=container(records)),
+                    )
+                    self.assertEqual(
+                        [segment["n_words"] for segment in report["segments"]], [25, 35, 2]
+                    )
+                    self.assertEqual(report["verdict"], verdict)
+                    self.assertEqual(
+                        report["regime"]["validation_slice_covered"], verdict == "human"
+                    )
+                    self.assertEqual(status.call_count, len(records))
+                    clock.assert_called_once_with()
 
 
 class MixedOriginRealTextTest(unittest.TestCase):

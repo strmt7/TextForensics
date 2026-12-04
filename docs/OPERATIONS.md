@@ -617,6 +617,13 @@ on text containing CR or CRLF. Check `input.content_hash` against the
 chosen representation before using its offsets. A withheld verdict
 returns exit code 1 and includes the segment evidence.
 
+Mixed-origin validation uses one assessment time and reads the registry
+once. Eligible records can cover different segment lengths within one
+report. Each segment with directional evidence needs a matching
+language, domain, and length bucket. If every segment has insufficient
+evidence, the coverage flag describes all measured lengths and the
+verdict remains withheld.
+
 ### Inspecting sentence boundaries
 
 `localize boundaries` writes a compact `textforensics.sentence-boundary-map/v1`

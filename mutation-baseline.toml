@@ -39407,7 +39407,7 @@ end_pos = [128, 5]
 function = "segment_covered_regimes"
 kind = "domain-equivalent"
 source_text = "*"
-source_fingerprint = "5b541373891699cf821d2e306e6e3cbf2c268b1320de481494d6afdc948a04e8"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "ba5006efeaeddc981d5050ce9b52da9d5c4aa0f72f42adec7434c184a72c0054"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (segment_covered_regimes): `*,` -> `/,` (keyword-only marker to positional-only marker). Every in-repo call site passes the affected parameters by keyword or omits them (in-repo call-site survey, audit-w2-f-muldiv-survey.py: 0 positional-overflow calls among import-resolved calls, and the remaining candidates checked by direct grep); the positional-only restriction on the preceding parameter is never used. Verified by the call-site survey + full module test-suite survival (a positional call would raise TypeError under the original)."
 
 [[equivalent]]
@@ -51125,65 +51125,65 @@ id = "textforensics.mixed_origin:core/ReplaceComparisonOperator_NotEq_Gt:1"
 module = "textforensics.mixed_origin"
 operator = "core/ReplaceComparisonOperator_NotEq_Gt"
 occurrence = 1
-start_pos = [191, 43]
-end_pos = [191, 45]
-function = "segment_covered_regimes"
+start_pos = [226, 43]
+end_pos = [226, 45]
+function = "_iter_eligible_segment_regimes"
 kind = "domain-equivalent"
 source_text = "!="
-source_fingerprint = "5b541373891699cf821d2e306e6e3cbf2c268b1320de481494d6afdc948a04e8"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
-reason = "Domain-equivalent mutant (segment_covered_regimes): Shadowed by effective_status, which returns stale whenever detector_version != payload.get(detector_version) - any mismatched version is skipped at line 182 either way. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
+source_fingerprint = "91438b013561ba6b7bada9bb6b22362c0810aeb89025fe0a0afd6d9dad36be7b"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+reason = "Domain-equivalent mutant (_iter_eligible_segment_regimes): The effective_status check rejects a mismatched detector version regardless of the != comparison. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
 
 [[equivalent]]
 id = "textforensics.mixed_origin:core/ReplaceComparisonOperator_NotEq_Lt:1"
 module = "textforensics.mixed_origin"
 operator = "core/ReplaceComparisonOperator_NotEq_Lt"
 occurrence = 1
-start_pos = [191, 43]
-end_pos = [191, 45]
-function = "segment_covered_regimes"
+start_pos = [226, 43]
+end_pos = [226, 45]
+function = "_iter_eligible_segment_regimes"
 kind = "domain-equivalent"
 source_text = "!="
-source_fingerprint = "5b541373891699cf821d2e306e6e3cbf2c268b1320de481494d6afdc948a04e8"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
-reason = "Domain-equivalent mutant (segment_covered_regimes): Shadowed by effective_status, which returns stale whenever detector_version != payload.get(detector_version) - any mismatched version is skipped at line 182 either way. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
+source_fingerprint = "91438b013561ba6b7bada9bb6b22362c0810aeb89025fe0a0afd6d9dad36be7b"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+reason = "Domain-equivalent mutant (_iter_eligible_segment_regimes): The effective_status check rejects a mismatched detector version regardless of the != comparison. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
 
 [[equivalent]]
 id = "textforensics.mixed_origin:core/ReplaceContinueWithBreak:5"
 module = "textforensics.mixed_origin"
 operator = "core/ReplaceContinueWithBreak"
-occurrence = 5
-start_pos = [197, 12]
-end_pos = [197, 20]
-function = "segment_covered_regimes"
+occurrence = 6
+start_pos = [232, 12]
+end_pos = [232, 20]
+function = "_iter_eligible_segment_regimes"
 kind = "domain-equivalent"
 source_text = "continue"
-source_fingerprint = "5b541373891699cf821d2e306e6e3cbf2c268b1320de481494d6afdc948a04e8"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
-reason = "Domain-equivalent mutant (segment_covered_regimes): source_text `continue` — Dead code: the line-182 effective_status == supported gate requires missing_mandatory_fields == [], which requires data/regime/length_bucket all to BE Mappings (_lookup returns _MISSING through any non-Mapping intermediate) - so the isinstance guards at 185/205/214 never fire. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
+source_fingerprint = "91438b013561ba6b7bada9bb6b22362c0810aeb89025fe0a0afd6d9dad36be7b"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+reason = "Domain-equivalent mutant (_iter_eligible_segment_regimes): The continue branch is unreachable because supported status requires mandatory fields under data, regime, and length_bucket. Validation lookup marks those fields missing if an intermediate value fails the mapping check. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
 
 [[equivalent]]
 id = "textforensics.mixed_origin:core/ReplaceContinueWithBreak:10"
 module = "textforensics.mixed_origin"
 operator = "core/ReplaceContinueWithBreak"
-occurrence = 10
-start_pos = [217, 12]
-end_pos = [217, 20]
-function = "segment_covered_regimes"
+occurrence = 11
+start_pos = [252, 12]
+end_pos = [252, 20]
+function = "_iter_eligible_segment_regimes"
 kind = "domain-equivalent"
 source_text = "continue"
-source_fingerprint = "5b541373891699cf821d2e306e6e3cbf2c268b1320de481494d6afdc948a04e8"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
-reason = "Domain-equivalent mutant (segment_covered_regimes): source_text `continue` — Dead code: the line-182 effective_status == supported gate requires missing_mandatory_fields == [], which requires data/regime/length_bucket all to BE Mappings (_lookup returns _MISSING through any non-Mapping intermediate) - so the isinstance guards at 185/205/214 never fire. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
+source_fingerprint = "91438b013561ba6b7bada9bb6b22362c0810aeb89025fe0a0afd6d9dad36be7b"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+reason = "Domain-equivalent mutant (_iter_eligible_segment_regimes): The continue branch is unreachable because supported status requires mandatory fields under data, regime, and length_bucket. Validation lookup marks those fields missing if an intermediate value fails the mapping check. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
 
 [[equivalent]]
 id = "textforensics.mixed_origin:core/ReplaceContinueWithBreak:13"
 module = "textforensics.mixed_origin"
 operator = "core/ReplaceContinueWithBreak"
-occurrence = 13
-start_pos = [226, 16]
-end_pos = [226, 24]
-function = "segment_covered_regimes"
+occurrence = 14
+start_pos = [260, 12]
+end_pos = [260, 20]
+function = "_iter_eligible_segment_regimes"
 kind = "domain-equivalent"
 source_text = "continue"
-source_fingerprint = "5b541373891699cf821d2e306e6e3cbf2c268b1320de481494d6afdc948a04e8"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
-reason = "Domain-equivalent mutant (segment_covered_regimes): source_text `continue` — Dead code: the line-182 effective_status == supported gate requires missing_mandatory_fields == [], which requires data/regime/length_bucket all to BE Mappings (_lookup returns _MISSING through any non-Mapping intermediate) - so the isinstance guards at 185/205/214 never fire. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
+source_fingerprint = "91438b013561ba6b7bada9bb6b22362c0810aeb89025fe0a0afd6d9dad36be7b"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+reason = "Domain-equivalent mutant (_iter_eligible_segment_regimes): The continue branch is unreachable because supported status requires mandatory fields under data, regime, and length_bucket. Validation lookup marks those fields missing if an intermediate value fails the mapping check. Re-proof survivor (audit-w2-f2-reprove.py, 2026-11-11); probe probe_mixed_origin_regimes."
 
 [[equivalent]]
 id = "textforensics.model_card:core/ExceptionReplacer:0"
