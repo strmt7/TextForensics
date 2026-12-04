@@ -17,6 +17,7 @@ from textforensics.native_assessment import (
     _binomial_lower_tail,
     _binomial_upper_tail,
     assess_native_operating_point,
+    assess_native_operating_point_from_plan,
     verify_native_operating_point,
 )
 from textforensics.schema import validate
@@ -92,6 +93,45 @@ def test_study_plan_detects_recomputed_assessment_with_different_policy(tmp_path
     ]
 
 
+def test_study_plan_drives_all_assessment_settings(tmp_path):
+    paths = _holdout(tmp_path)
+    benchmark = _measure(paths, CategoricalFixture())
+    settings = {
+        "human_fpr_ceiling": 0.15,
+        "minimum_ai_recall": 0.35,
+        "minimum_decision_coverage": 0.65,
+        "alpha": 0.08,
+        "family_slices": 7,
+    }
+    plan = {**_study_plan(benchmark), **settings}
+
+    result = assess_native_operating_point_from_plan(benchmark, paths, plan)
+
+    assert result == _assess(benchmark, paths, **settings)
+    assert verify_native_operating_point(result, benchmark, paths, study_plan=plan) == []
+
+
+def test_assessment_rejects_all_plan_identity_differences_before_reading_the_split(tmp_path):
+    benchmark = _measure(_holdout(tmp_path), CategoricalFixture())
+    plan = {
+        **_study_plan(benchmark),
+        "analysis_profile": "canonical-lf/v1",
+        "detector_id": "other-detector",
+        "detector_version": "other-version",
+        "development_sha256": "0" * 64,
+        "evaluation_sha256": "0" * 64,
+        "pair_by": "document_id",
+        "native_observations": "reproduced",
+    }
+    missing = (tmp_path / "missing-dev", tmp_path / "missing-eval")
+    with pytest.raises(ValueError) as error:
+        assess_native_operating_point_from_plan(benchmark, missing, plan)
+    assert str(error.value) == (
+        "Study plan differs from the paired benchmark: analysis_profile, detector_id, "
+        "detector_version, development_sha256, evaluation_sha256, pair_by"
+    )
+
+
 def test_plan_checks_split_and_observation_mode_before_replay(tmp_path):
     paths = _holdout(tmp_path)
     benchmark = _measure(paths, CategoricalFixture())
@@ -132,6 +172,8 @@ def test_invalid_plan_does_not_read_split_files(tmp_path, field, value, message)
     missing = (tmp_path / "missing-dev", tmp_path / "missing-eval")
     with pytest.raises(ValueError, match=message):
         verify_native_operating_point(assessment, benchmark, missing, study_plan=plan)
+    with pytest.raises(ValueError, match=message):
+        assess_native_operating_point_from_plan(benchmark, missing, plan)
 
 
 def test_binomial_tail_matches_direct_sums_on_both_sides_of_the_mode():
@@ -395,6 +437,18 @@ def test_cli_reproduces_the_builtin_observations_before_assessment(tmp_path):
     plan_path = tmp_path / "study-plan.json"
     plan = _study_plan(json.loads(result.read_bytes()), observations="reproduced")
     plan_path.write_text(json.dumps(plan) + "\n", encoding="utf-8")
+    generate_args = [*args[: args.index("--human-fpr-ceiling")], "--study-plan", str(plan_path)]
+    planned = subprocess.run(generate_args, capture_output=True, check=False)
+    assert planned.returncode == run.returncode, planned.stderr.decode()
+    assert planned.stdout == run.stdout
+
+    refused = subprocess.run(
+        [*generate_args, "-o", str(plan_path)], capture_output=True, check=False
+    )
+    assert refused.returncode == 3
+    assert b"distinct from its input files" in refused.stderr
+    assert json.loads(plan_path.read_bytes()) == plan
+
     planned_args = [*verify_args, "--study-plan", str(plan_path)]
     with_plan = subprocess.run(planned_args, capture_output=True, check=False)
     assert with_plan.returncode == 0, with_plan.stderr.decode()
@@ -407,6 +461,10 @@ def test_cli_reproduces_the_builtin_observations_before_assessment(tmp_path):
     wrong_plan = subprocess.run(planned_args, capture_output=True, check=False)
     assert wrong_plan.returncode == 2, wrong_plan.stderr.decode()
     assert json.loads(wrong_plan.stdout)["different_fields"] == ["study_plan.detector_version"]
+    refused = subprocess.run([*generate_args, "-o", str(saved)], capture_output=True, check=False)
+    assert refused.returncode == 3
+    assert b"differs from the paired benchmark: detector_version" in refused.stderr
+    assert saved.read_bytes() == run.stdout
     plan_path.write_text("null", encoding="utf-8")
     bad_plan = subprocess.run(planned_args, capture_output=True, check=False)
     assert bad_plan.returncode == 3
@@ -429,6 +487,33 @@ def test_cli_reproduces_the_builtin_observations_before_assessment(tmp_path):
     assert refused.returncode == 3
     assert b"distinct from its input files" in refused.stderr
     assert paths[1].read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "option", [[], ["--alpha", "0.05"], ["--rerun-native"], ["--minimum-ai-recall", "0"]]
+)
+def test_assess_cli_checks_policy_arguments_before_reading_inputs(tmp_path, option):
+    missing_output = tmp_path / "assessment.json"
+    args = [
+        sys.executable,
+        "-m",
+        "textforensics.cli",
+        "assess-native",
+        "missing-benchmark.json",
+        "--native-split",
+        "missing-dev.jsonl",
+        "missing-eval.jsonl",
+        "-o",
+        str(missing_output),
+    ]
+    if option:
+        args.extend(["--study-plan", "missing-plan.json", *option])
+    run = subprocess.run(args, capture_output=True, check=False)
+    assert run.returncode == 2
+    assert not missing_output.exists()
+    assert (
+        b"combined with manual policy" if option else b"requires --human-fpr-ceiling"
+    ) in run.stderr
 
 
 def test_source_check_refuses_bytes_changed_after_verification(tmp_path, monkeypatch):

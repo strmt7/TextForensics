@@ -44,6 +44,15 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+`assess-native --study-plan` and `assess_native_operating_point_from_plan`
+use the plan as the assessment's source of targets, family settings, and
+observation mode. They compare the six planned detector, profile, pairing,
+and split identity fields before reading the split, then run the ordinary
+benchmark and split verification. The plan stays with the archived
+inputs. The assessment remains v1 and can be verified without a plan
+when reproducing an older workflow.
+[Operating-point workflow](CALIBRATION.md#replaying-against-a-predeclared-study-plan) · [Python API](PYTHON_API.md#replay-a-paired-operating-point-assessment)
+
 `verify-native-assessment --study-plan` checks the saved detector and split
 identities, pairing field, and qualification settings against an earlier
 policy document. Differences produce field paths before detector replay.
@@ -72,6 +81,11 @@ lines on the implementation revision. The documentation test checked 560
 structured argument sections.
 
 ### Hosted follow-up
+
+The study-plan replay revision passed the hosted diff-based mutation
+job. Core CI and reproducibility on that revision were queued at the
+latest check.
+[Mutation](https://github.com/strmt7/TextForensics/actions/runs/47284983572) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47284983643) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47284983545)
 
 The grouped split checkpoint passed hosted container and reproducibility
 checks. Hosted Core CI stopped at pre-commit, where the formatter and the
@@ -2007,8 +2021,9 @@ records the current gaps in qualified sample counts and confidence intervals.
    [Sample-size calculation](CALIBRATION.md#minimum-sample-sizes-for-the-false-positive-check)
 4. Save the original split proof and paired outcomes. Verify the full
    result with `verify --benchmark RESULT --native-split DEV EVAL
-   --rerun-native` for the installed built-in adapter. Run `assess-native`
-   with the prespecified targets and total slice count. Archive the
+   --rerun-native` for the installed built-in adapter. Run
+   `assess-native RESULT --native-split DEV EVAL --study-plan PLAN -o ASSESSMENT`
+   to apply the registered settings and verify the split. Archive the
    assessment, benchmark, and split files together with the package
    revision and runtime environment. Check each report with
    `schema validate --type native-operating-point-assessment ASSESSMENT`.

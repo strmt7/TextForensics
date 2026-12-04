@@ -28,12 +28,13 @@ setting. [NIST 2026 Text Discriminators](https://ai-challenges.nist.gov/challeng
 
 ### Operating-point evidence
 
-The Open Science Framework's preregistration guidance calls for a dated,
-read-only study plan before data collection or analysis. TextForensics
-can now compare a saved assessment to a separately retained policy and
-identify the exact plan bytes used for review. Keep the dated study
-record with the plan and the assessment for each prespecified slice.
-[OSF preregistration guidance](https://help.osf.io/article/330-registrations) · [Study plan and replay](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
+The 2025 TOP Guidelines distinguish study registration from the analysis
+plan and list computational transparency as a separate verification practice.
+TextForensics applies the saved settings at assessment time, then checks
+them again when replaying the result. Keep the independently dated study
+record with the exact plan and assessment for each prespecified slice.
+OSF provides a preregistration template for studies using existing data.
+[TOP Guidelines](https://www.cos.io/initiatives/top-guidelines) · [OSF preregistration guidance](https://help.osf.io/article/330-registrations) · [Study plan and replay](CALIBRATION.md#replaying-against-a-predeclared-study-plan)
 
 MLCommons' Croissant 1.1 uses W3C PROV-O to describe derivation at
 dataset, file and individual record level. The distinction matters for

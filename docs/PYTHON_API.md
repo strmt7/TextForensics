@@ -196,8 +196,12 @@ with TemporaryDirectory() as work:
 ```
 
 Choose the family size and decision requirements before reviewing the
-held-out outcomes. Keep the assessment, referenced benchmark, and original
-split files for each prespecified slice. With `jsonschema` installed,
+held-out outcomes. Pass the decoded plan to
+`assess_native_operating_point_from_plan(measured, (development, evaluation), plan)`
+from the same module to apply all of its settings. The function checks the
+plan's identities against the benchmark before reading either split file.
+Keep the plan, assessment, referenced benchmark, and original split files
+for each prespecified slice. With `jsonschema` installed,
 `textforensics.schema.validate(assessment, "native-operating-point-assessment")`
 checks internal consistency from the assessment alone. The verification
 function also uses the original benchmark and split files, and returns a

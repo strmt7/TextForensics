@@ -459,11 +459,25 @@ requires reproduced observations.
 }
 ```
 
-Use the planned values when running `benchmark-native` and
-`assess-native`. Pass `--rerun-native` to the assessment when the plan
-requires reproduced observations. Set `native_observations` to
-`not_checked` for a study that relies on recorded local adapter outcomes.
+Use the planned detector, profile, and pairing field when running
+`benchmark-native`. Pass the plan to `assess-native` to apply its targets,
+family settings, and observation mode directly.
+
+```bash
+textforensics assess-native pairs.json --native-split development.jsonl edits.jsonl \
+  --study-plan study-plan.json -o assessment.json
+```
+
+Use the plan without manual policy options. The command checks the planned
+identities against the benchmark before opening the split files. It then
+verifies those original files and, when `native_observations` is `reproduced`,
+repeats the detector observations. Use `not_checked` for a study that relies
+on recorded local adapter outcomes. A mismatched or invalid plan exits with
+code 3 before writing a report. A valid plan uses the same assessment schema
+and outcome codes as manual settings, including code 2 for unmet criteria.
+
 Save the original plan, benchmark, assessment, and split files together.
+Replay them with the same plan.
 
 ```bash
 textforensics verify-native-assessment assessment.json pairs.json \

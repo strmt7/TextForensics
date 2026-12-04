@@ -287,6 +287,36 @@ def _validate_study_plan(plan: dict[str, Any]) -> None:
     )
 
 
+def _paired_benchmark_identities(benchmark: dict[str, Any]) -> dict[str, Any]:
+    """Extract the identities shared by study plans and saved assessments.
+
+    Args:
+        benchmark: Paired native benchmark with its split proof.
+
+    Returns:
+        The recorded detector, profile, split digests, and pairing field.
+
+    Raises:
+        ValueError: The benchmark lacks paired native identities.
+    """
+    if not isinstance(benchmark, dict) or benchmark.get("schema") != (
+        "textforensics.paired-native-verdict-benchmark/v1"
+    ):
+        raise ValueError("Operating-point assessment requires a paired native verdict benchmark.")
+    try:
+        base = benchmark["benchmark"]
+        return {
+            "detector_id": base["detector_id"],
+            "detector_version": base["detector_version"],
+            "analysis_profile": base["analysis_profile"],
+            "evaluation_sha256": base["dataset_sha256"],
+            "development_sha256": base["disjointness_proof"]["training_hash"],
+            "pair_by": benchmark["pair_by"],
+        }
+    except (KeyError, TypeError) as exc:
+        raise ValueError("The paired benchmark must record detector and split identities.") from exc
+
+
 def assess_native_operating_point(
     benchmark: dict[str, Any],
     native_split: tuple[str | Path, str | Path],
@@ -338,10 +368,7 @@ def assess_native_operating_point(
         alpha,
         family_slices,
     )
-    if not isinstance(benchmark, dict) or benchmark.get("schema") != (
-        "textforensics.paired-native-verdict-benchmark/v1"
-    ):
-        raise ValueError("Operating-point assessment requires a paired native verdict benchmark.")
+    identities = _paired_benchmark_identities(benchmark)
     verification = verify_benchmark(benchmark, native_split=native_split, rerun_native=rerun_native)
     if not verification["valid"]:
         raise ValueError(
@@ -381,12 +408,7 @@ def assess_native_operating_point(
     return {
         "schema": NATIVE_ASSESSMENT_SCHEMA,
         "benchmark_sha256": _benchmark_digest(benchmark),
-        "detector_id": base["detector_id"],
-        "detector_version": base["detector_version"],
-        "analysis_profile": base["analysis_profile"],
-        "evaluation_sha256": base["dataset_sha256"],
-        "development_sha256": base["disjointness_proof"]["training_hash"],
-        "pair_by": benchmark["pair_by"],
+        **identities,
         "pair_count": pair_count,
         "assignment_sha256": benchmark["assignment_sha256"],
         "native_observations": verification.get("native_observations", "not_checked"),
@@ -403,6 +425,43 @@ def assess_native_operating_point(
         "checks": checks,
         "outcome": _assessment_outcome(checks, complete),
     }
+
+
+def assess_native_operating_point_from_plan(
+    benchmark: dict[str, Any],
+    native_split: tuple[str | Path, str | Path],
+    study_plan: dict[str, Any],
+) -> dict[str, Any]:
+    """Apply a saved study plan to a paired holdout assessment.
+
+    Args:
+        benchmark: Paired native benchmark returned by the measurement step.
+        native_split: Original development and evaluation JSONL paths, in
+            that order.
+        study_plan: Decoded v1 plan with the expected identities, targets,
+            error allowance, and detector replay setting.
+
+    Returns:
+        A v1 assessment produced using the plan's policy.
+
+    Raises:
+        ValueError: The plan or benchmark is invalid, their identities
+            differ, or the original split or observation replay fails.
+        OSError: An input file could not be read during verification.
+    """
+    _validate_study_plan(study_plan)
+    identities = _paired_benchmark_identities(benchmark)
+    differences = sorted(field for field, value in identities.items() if study_plan[field] != value)
+    if differences:
+        raise ValueError("Study plan differs from the paired benchmark: " + ", ".join(differences))
+    return assess_native_operating_point(
+        benchmark,
+        native_split,
+        alpha=study_plan["alpha"],
+        family_slices=study_plan["family_slices"],
+        rerun_native=study_plan["native_observations"] == "reproduced",
+        **{name: study_plan[name] for name in _STUDY_TARGETS},
+    )
 
 
 def _assessment_consistency_errors(assessment: dict[str, Any]) -> list[str]:

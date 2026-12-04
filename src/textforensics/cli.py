@@ -821,21 +821,25 @@ def build_parser() -> argparse.ArgumentParser:
     native_assessment.add_argument(
         "--native-split", nargs=2, required=True, metavar=("DEV", "EVAL")
     )
-    native_assessment.add_argument("--human-fpr-ceiling", type=float, required=True)
-    native_assessment.add_argument("--minimum-ai-recall", type=float, required=True)
-    native_assessment.add_argument("--minimum-decision-coverage", type=float, required=True)
     native_assessment.add_argument(
-        "--alpha", type=float, default=0.05, help="Familywise error allowance."
+        "--study-plan", help="Predeclared v1 study plan JSON. Use without manual policy options."
     )
-    native_assessment.add_argument(
+    manual = native_assessment.add_argument_group("manual policy (without --study-plan)")
+    manual.add_argument("--human-fpr-ceiling", type=float, help="Required human FPR ceiling.")
+    manual.add_argument("--minimum-ai-recall", type=float, help="Required AI recall floor.")
+    manual.add_argument(
+        "--minimum-decision-coverage", type=float, help="Required decision coverage floor."
+    )
+    manual.add_argument("--alpha", type=float, help="Familywise error allowance (default: 0.05).")
+    manual.add_argument(
         "--family-slices",
         type=int,
-        default=1,
-        help="Planned number of slices in the comparison family.",
+        help="Planned number of slices in the comparison family (default: 1).",
     )
-    native_assessment.add_argument(
+    manual.add_argument(
         "--rerun-native",
         action="store_true",
+        default=None,
         help="Reproduce the recorded decisions with the installed built-in detector.",
     )
     native_assessment.add_argument("--output", "-o")
@@ -2521,6 +2525,67 @@ def _policy_for_cli(args: argparse.Namespace, settings: Settings) -> ExecutionPo
     return policy.resolve_against(available)
 
 
+def _run_assess_native(args: argparse.Namespace) -> int:
+    """Produce a native assessment from a study plan or manual settings.
+
+    Args:
+        args: Parsed benchmark, split, policy, and output arguments.
+
+    Returns:
+        Success when the assessment passes, or the incomplete exit code.
+
+    Raises:
+        argparse.ArgumentError: Policy arguments are missing or conflict.
+        ValueError: Inputs cannot be verified or output would replace an input.
+        OSError: An input or output file could not be accessed.
+    """
+    from .native_assessment import (
+        assess_native_operating_point,
+        assess_native_operating_point_from_plan,
+    )
+
+    targets = {
+        "human_fpr_ceiling": args.human_fpr_ceiling,
+        "minimum_ai_recall": args.minimum_ai_recall,
+        "minimum_decision_coverage": args.minimum_decision_coverage,
+    }
+    provided = {
+        name: value
+        for name, value in {
+            **targets,
+            "alpha": args.alpha,
+            "family_slices": args.family_slices,
+            "rerun_native": args.rerun_native,
+        }.items()
+        if value is not None
+    }
+    if args.study_plan is not None:
+        if provided:
+            raise argparse.ArgumentError(
+                None, "--study-plan cannot be combined with manual policy options."
+            )
+    else:
+        missing = ["--" + name.replace("_", "-") for name in targets if name not in provided]
+        if missing:
+            raise argparse.ArgumentError(None, "assess-native requires " + ", ".join(missing))
+
+    if args.output is not None and Path(args.output).resolve() in {
+        Path(path).resolve()
+        for path in (args.benchmark, *args.native_split, args.study_plan)
+        if path is not None
+    }:
+        raise ValueError("Choose an assessment output path distinct from its input files.")
+    benchmark = bounded_json_loads(Path(args.benchmark).read_bytes())
+    split = (args.native_split[0], args.native_split[1])
+    if args.study_plan is None:
+        result = assess_native_operating_point(benchmark, split, **provided)
+    else:
+        plan = bounded_json_loads(Path(args.study_plan).read_bytes())
+        result = assess_native_operating_point_from_plan(benchmark, split, plan)
+    _write_json(args.output, result)
+    return EXIT_OK if result["outcome"] == "passed" else EXIT_INCOMPLETE
+
+
 def _run(args: argparse.Namespace, settings: Settings) -> int:
     # Emergency stop gate: checked at dispatch entry for all analysis
     # commands. The emergency management command bypasses this gate so
@@ -2607,24 +2672,7 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             return EXIT_INCOMPLETE
 
     elif args.command == "assess-native":
-        from .native_assessment import assess_native_operating_point
-
-        if args.output is not None and Path(args.output).resolve() in {
-            Path(path).resolve() for path in (args.benchmark, *args.native_split)
-        }:
-            raise ValueError("Choose an assessment output path distinct from its input files.")
-        result = assess_native_operating_point(
-            bounded_json_loads(Path(args.benchmark).read_bytes()),
-            (args.native_split[0], args.native_split[1]),
-            human_fpr_ceiling=args.human_fpr_ceiling,
-            minimum_ai_recall=args.minimum_ai_recall,
-            minimum_decision_coverage=args.minimum_decision_coverage,
-            alpha=args.alpha,
-            family_slices=args.family_slices,
-            rerun_native=args.rerun_native,
-        )
-        _write_json(args.output, result)
-        return EXIT_OK if result["outcome"] == "passed" else EXIT_INCOMPLETE
+        return _run_assess_native(args)
 
     elif args.command == "verify-native-assessment":
         from .native_assessment import verify_native_operating_point
@@ -3386,6 +3434,8 @@ def main() -> int:
     try:
         settings = Settings.from_env()
         return _run(args, settings)
+    except argparse.ArgumentError as exc:
+        parser.error(str(exc))
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
