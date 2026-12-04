@@ -2,16 +2,32 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from random import Random
+from typing import Any
 
+from textforensics import probe_corpus as pc
+from textforensics.paired_probe import compare_saved_probe_runs
 from textforensics.paired_shift import _gap_count, _score_events
 from textforensics.probe_metrics import ks_pvalue
+from textforensics.probe_runs import build_run_manifest
 
 
 def _permutation_pvalue(
     events: list[tuple[tuple[int, int], ...]], assignments: list[list[int]], observed: int
 ) -> float:
+    """Estimate a permutation tail with the observed assignment included.
+
+    Args:
+        events: Grouped score events used to recompute the KS gap.
+        assignments: Sampled exchange signs for each source group.
+        observed: Maximum cumulative count gap in the original comparison.
+
+    Returns:
+        Fraction of sampled and observed assignments at least as extreme
+        as the observed gap.
+    """
     exceedances = sum(_gap_count(events, signs) >= observed for signs in assignments)
     return (exceedances + 1) / (len(assignments) + 1)
 
@@ -85,5 +101,177 @@ def main() -> None:
     )
 
 
+def _family_corpus(n_groups: int) -> tuple[pc.ProbeCorpusManifest, dict[str, int]]:
+    """Construct a synthetic corpus with groups spanning every slice.
+
+    Args:
+        n_groups: Number of distinct synthetic document sources.
+
+    Returns:
+        A frozen manifest and the source index of each item.
+    """
+    items = []
+    group_indices = {}
+    assignments = {}
+    for slice_name in pc.SLICES:
+        for i in range(pc.MIN_SLICE_N):
+            text = f"Synthetic score-shift example {slice_name} {i}."
+            digest = pc.content_sha256(text)
+            item_id = pc.item_id(slice_name, digest)
+            items.append(
+                pc.ProbeCorpusItem(
+                    item_id=item_id,
+                    slice=slice_name,
+                    content_sha256=digest,
+                    word_count=pc.word_count(text),
+                    char_count=pc.char_count(text),
+                    lang="en",
+                    source_dataset="synthetic",
+                    source_config="default",
+                    source_split="test",
+                    source_id=item_id,
+                )
+            )
+            group_indices[item_id] = group = i % n_groups
+            assignments[item_id] = pc.content_sha256(f"synthetic source {group}")
+    manifest = pc.build_manifest(
+        items=items,
+        created_at_utc="2026-12-03T00:00:00Z",
+        holdback_sha256=pc.content_sha256("synthetic holdback"),
+        corpus_file_sha256=pc.content_sha256("synthetic corpus"),
+        sources={},
+        current_generators={},
+        notes=["Synthetic model for the paired score diagnostic."],
+        version=pc.GROUPED_PROBE_CORPUS_VERSION,
+        source_document_groups=assignments,
+    )
+    return manifest, group_indices
+
+
+def _family_run(
+    manifest: pc.ProbeCorpusManifest,
+    manifest_digest: str,
+    role: str,
+    scores: dict[str, float],
+) -> dict[str, Any]:
+    """Encode one synthetic observation as a saved-run record.
+
+    Args:
+        manifest: Synthetic frozen corpus for the experiment.
+        manifest_digest: Digest of its canonical JSON bytes.
+        role: Reference or current run label.
+        scores: Native synthetic scores keyed by probe item.
+
+    Returns:
+        A validated probe-run manifest for the supplied scores.
+    """
+    return build_run_manifest(
+        run_id=f"run-{role}",
+        run_at_utc="2026-12-03T00:00:00Z",
+        scope="full",
+        corpus_version=manifest.version,
+        corpus_fingerprint=manifest.items_sha256,
+        corpus_manifest_sha256=manifest_digest,
+        detector_id="synthetic/score-shift",
+        detector_version="1",
+        baseline_run_id=None,
+        is_baseline=role == "reference",
+        previous_run_id=None,
+        metrics={},
+        alerts=[],
+        breaches=[],
+        score_series={
+            item_id: {
+                "score": score,
+                "verdict": "abstain",
+                "native_score_direction": "higher_means_ai",
+            }
+            for item_id, score in scores.items()
+        },
+    )
+
+
+def reproduce_family() -> dict[str, Any]:
+    """Measure per-family rejection counts in a shared-source simulation.
+
+    Returns:
+        The simulation design and raw and Holm-adjusted rejection counts
+        for stationary scores and a fixed shift in one slice.
+    """
+    data_seed = 634205
+    replicates = 200
+    group_count = 8
+    alpha = 0.05
+    slices = ("human-native", "human-short", "ai-current-generator")
+    shifted_slice = "ai-current-generator"
+    shifts = (0.0, 0.55)
+    rng = Random(data_seed)
+    manifest, groups = _family_corpus(group_count)
+    digest = pc.content_sha256(pc.canonical_json(manifest.to_dict()))
+    scenarios = [
+        {
+            "shift": shift,
+            "raw_any_slice": 0,
+            "holm_any_slice": 0,
+            "raw_shifted_slice": 0,
+            "holm_shifted_slice": 0,
+        }
+        for shift in shifts
+    ]
+
+    for _ in range(replicates):
+        sources = [rng.gauss(0, 1) for _ in range(group_count)]
+        offsets = [(rng.gauss(0, 0.4), rng.gauss(0, 0.4)) for _ in sources]
+        before, after = {}, {}
+        for item in manifest.items:
+            group = groups[item.item_id]
+            location = sources[group] + rng.gauss(0, 0.3)
+            previous, current = offsets[group]
+            before[item.item_id] = location + previous + rng.gauss(0, 0.12)
+            after[item.item_id] = location + current + rng.gauss(0, 0.12)
+        reference = _family_run(manifest, digest, "reference", before)
+        for shift, counts in zip(shifts, scenarios, strict=True):
+            shifted = {
+                item.item_id: after[item.item_id] + (shift if item.slice == shifted_slice else 0.0)
+                for item in manifest.items
+            }
+            report = compare_saved_probe_runs(
+                manifest,
+                reference,
+                _family_run(manifest, digest, "current", shifted),
+                manifest_sha256=digest,
+                slices=slices,
+                assignment_budget=2**group_count,
+            )
+            results = report["slices"]
+            raw = {name: result["paired_ks"]["p_value"] < alpha for name, result in results.items()}
+            adjusted = {
+                name: result["p_value_holm_adjusted"] < alpha for name, result in results.items()
+            }
+            counts["raw_any_slice"] += any(raw.values())
+            counts["holm_any_slice"] += any(adjusted.values())
+            counts["raw_shifted_slice"] += raw[shifted_slice]
+            counts["holm_shifted_slice"] += adjusted[shifted_slice]
+
+    return {
+        "data_seed": data_seed,
+        "replicates_per_scenario": replicates,
+        "source_groups": group_count,
+        "items_per_slice": pc.MIN_SLICE_N,
+        "slices": list(slices),
+        "shifted_slice": shifted_slice,
+        "assignment_budget": 2**group_count,
+        "alpha": alpha,
+        "scenarios": scenarios,
+    }
+
+
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--family", action="store_true", help="Run the saved multi-slice simulation."
+    )
+    if parser.parse_args().family:
+        print(json.dumps(reproduce_family(), indent=2))
+    else:
+        main()

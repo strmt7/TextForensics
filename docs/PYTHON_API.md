@@ -516,6 +516,17 @@ tail calculation. The frozen v1 manifest records row identities. Group-level
 inference requires a study with defensible source-group identifiers.
 [Paired score-shift research](RESEARCH.md#score-shift-in-paired-and-grouped-probe-runs)
 
+For archived observations, import `compare_saved_probe_runs` from
+`textforensics.paired_probe`. Pass a `ProbeCorpusManifest`, the two
+decoded run records in reference-to-current order, the SHA-256 of the
+exact manifest file as `manifest_sha256`, and the complete comparison
+family as `slices`. The returned dictionary counts eligible and
+excluded pairs and gives the raw and Holm-adjusted tails for usable slices.
+Check each slice's `status` before reading its result. Invalid run or
+corpus linkage raises `ValueError`. The command-line entry point reads
+and hashes all three files.
+[Compare saved runs](OBSERVATORY.md#compare-paired-scores-from-saved-runs)
+
 ## Profile a local text corpus
 
 Use descriptive corpus statistics to check text lengths and recurring

@@ -49,7 +49,8 @@ exceptions callers should expect. Match the parameter names and order in
 the signature, including keyword-only options. Use the annotations for
 types and the docstring for defaults, allowed values, units, and side
 effects. Functions that return only `None` can describe their effect in the
-summary and omit `Returns`.
+summary and omit `Returns`. Describe a property as an attribute, including
+its units, sentinel values, or whether it exposes a live view when relevant.
 
 Record whether a function writes files, reads external evidence, or
 changes the representation being analyzed. For a validator, describe
@@ -59,7 +60,8 @@ that callers use to reach it.
 [Docstring conventions](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings) · [Python API guide](docs/PYTHON_API.md)
 
 Keep each Python example in this guide and the API guide runnable on its
-own. Check the examples with
+own. Check the examples and compare documented argument names and order
+with the source signatures using
 `python -m pytest tests/test_documented_python_examples.py`.
 
 ## Preserve evidence semantics

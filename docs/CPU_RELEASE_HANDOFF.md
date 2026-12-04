@@ -44,6 +44,33 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+The saved-run paired comparison checks the frozen corpus and run
+identities, joins native scores by item ID, and reports eligibility
+and exclusions by requested slice. It emits paired KS tails, adjustment
+over the requested slice family, and digests of the input files,
+paired scores, and groups. An unavailable slice retains its place in
+the adjustment family. Wheels on CPython 3.11–3.15 and a CPython 3.12
+source install compared saved runs in a directory containing only the
+two run records and the manifest. Each also ran all 26 documented Python
+examples. Both archives reproduced byte for byte, and all 18 packaged
+schemas passed. Hosted checks were queued at the December 3 check.
+[Paired comparison revision](https://github.com/strmt7/TextForensics/commit/3f5276fe61eff9b5e341f0e9d0dcc0fb3b470e69) · [CI](https://github.com/strmt7/TextForensics/actions/runs/47231205651) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47231205699) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47231205675)
+
+The first CPU run caught a missing operator in the relocated scope
+selector's mutation-proof explanation. The corrected revision passed
+7,803 CPU tests and 8,702 subtests. Its 24 batches collected 7,808 items
+from 254 files, with five Windows or optional-tool skips.
+[Verified CPU revision](https://github.com/strmt7/TextForensics/commit/efcdc0089e4ab974446228cab66c8aa9f58686f9)
+
+The saved-run simulation examined a three-slice family sharing eight
+source groups. The exact Holm-adjusted comparison recorded zero family
+rejections in 200 stationary trials and three in 200 trials with a fixed
+shift in one slice. Both simulation modes reproduced byte for byte on
+CPython 3.12 and 3.15.
+Use the active independent group count to plan a sensitivity evaluation
+alongside real-corpus lineage and held-out measurements.
+[Synthetic comparison design and command](RESEARCH.md#shared-groups-across-a-comparison-family)
+
 The manifest-only source-group audit reports known and unknown items,
 group-size histograms, and shared groups across slices. The committed v1
 manifest has 400 unassigned items across eight slices. Independent counts
@@ -728,10 +755,23 @@ and 20.547 ms.
    [Saved-run paired diagnostic](OBSERVATORY.md#compare-paired-scores-from-saved-runs)
 3. Check false-alert frequencies on stationary synthetic and frozen
    cohorts, and compare sensitivity on prespecified drift scenarios.
-   Include ties, repeated sources, missing pairs, and zero movement.
-4. Version a revised inferential method and its saved output fields
-   before changing alert decisions. Verify historical runs against their
+   Predeclare the minimum shift, acceptable false-alert frequency,
+   observation period, slice family, and handling of unavailable slices.
+   Measure diagnostic rejections and operational alerts over the
+   observation period. Include ties, repeated sources across slices,
+   missing pairs, and zero movement. Use the synthetic family study as
+   a reproducible input for varying independent group counts and
+   assignment budgets.
+   [Shared-group simulation](RESEARCH.md#shared-groups-across-a-comparison-family)
+4. Publish a schema for saved diagnostics through the package's schema
+   registry and test both Python output and CLI output against it.
+   Require both run-file digests when either is present. Check that an
+   unavailable slice has a reason and null measurements. Verify that
+   exact results use a null seed and sampled results retain their seed.
+   Version the inferential method and its stored settings before
+   changing alert decisions. Verify historical runs against their
    original rule and qualify the revised rule on held-out evidence.
+   [JSON Schema conditional constraints](https://json-schema.org/understanding-json-schema/reference/conditionals)
 [Operator interpretation](OBSERVATORY.md#interpret-score-shift-and-verdict-intervals) · [Current runner](../src/textforensics/probe_runs.py) · [Two-sample KS assumptions](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html) · [Paired permutation methods](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html)
 
 ### Detector catalog and HTTP API
@@ -2595,13 +2635,23 @@ argument names and order in all 439 documented `Args` sections across
 68 runtime modules.
 [Paired-inference census revision](https://github.com/strmt7/TextForensics/commit/c4f348df85b8b01a9840592373fe3058cc9c55ea)
 
+The saved-run census parsed and compiled 410 tracked Python files with
+282,684 lines. The same two intentional string-identity fixtures emitted
+compile warnings. The check also parsed 122 JSON, one JSON Lines, seven
+TOML, 25 YAML, and six JavaScript files. The documentation suite now
+compares existing `Args` blocks in runtime and developer code with
+their signatures, including variadic and keyword-only inputs. The first
+run checked 518 blocks. This checks argument names and order. The review
+of semantics, return ownership, and missing docstrings remains incremental.
+[Saved-run census revision](https://github.com/strmt7/TextForensics/commit/efcdc0089e4ab974446228cab66c8aa9f58686f9)
+
 The documentation work covers 524 function contracts across the recorded
 passes. The package root exports 76 distinct functions. Of the 70 that
 accept parameters, 68 have an explicit `Args` section. Case sealing and
-verification remain pending. The wider inventory counted 958 public-named
-definitions across 67 modules, including nested helpers, with 138 missing
-docstrings. The diagnostics pass documents another 15 function and method
-contracts, including readiness callback results and storage units.
+verification remain pending. The latest inventory counted 1,007 public-named
+definitions across 69 modules, including constructors and nested helpers,
+with 144 missing docstrings. The diagnostics pass documents another 15
+function and method contracts, including readiness results and storage units.
 The cache pass covers 18 contracts for entry snapshots, lookup,
 invalidation, counters, and capacity. Its 130 mutation entries were
 re-anchored. The browser workspace pass documents 17 contracts for app

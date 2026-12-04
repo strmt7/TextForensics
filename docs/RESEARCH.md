@@ -170,6 +170,37 @@ sampling, the numerator and denominator both include the observed
 assignment.
 [Paired score example](PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Randomly drawn permutations](https://doi.org/10.2202/1544-6115.1585)
 
+#### Shared groups across a comparison family
+
+The saved-run simulation compares three prespecified slices, each with
+50 items across the same eight source groups. Items share a source
+location and one source-level offset per run. Each scenario has 200
+replicates with the same underlying draws. In the shifted scenario,
+current scores increase by 0.55 in the current-generator slice. The
+diagnostic enumerates the group assignments and counts tails below
+0.05, with and without the Holm adjustment over all three slices.
+
+| Scenario | Any slice, raw | Any slice, Holm | Current-generator slice, raw | Current-generator slice, Holm |
+| --- | ---: | ---: | ---: | ---: |
+| Stationary | 1 of 200 | 0 of 200 | 1 of 200 | 0 of 200 |
+| Shift in one slice | 22 of 200 | 3 of 200 | 22 of 200 | 3 of 200 |
+
+The shift produced few adjusted rejections in this eight-group design.
+With a positive observed KS distance and exhaustive exchanges across
+`g` active groups, both the original labeling and the labeling with
+every group swapped attain the observed distance. The smallest possible
+raw tail is therefore at least `2 / 2**g`. Even the first Holm threshold
+of `0.05 / 3` needs at least seven active groups in this family.
+Record the active group count and the attainable tail resolution when
+planning sensitivity experiments. Operational qualification also needs
+real probes and the full alert rule.
+
+```sh
+python scripts/reproduce_paired_score_shift.py --family
+```
+
+[Saved-run paired comparison](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Study source](../scripts/reproduce_paired_score_shift.py)
+
 #### Source grouping in the frozen v1.0.0 manifest
 
 The December 3 metadata audit found 400 item hashes and 400 distinct

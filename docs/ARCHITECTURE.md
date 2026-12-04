@@ -83,6 +83,15 @@ follow with an installed smoke run, and compare the affected workloads on
 the same runner. The standalone verifier has an independent implementation
 and a dedicated compatibility test surface.
 
+The saved-run comparator assembles and checks matched cohorts in
+`paired_probe`. It delegates grouped permutation calculations to
+`paired_shift`. The CLI computes the run-file digests and writes the
+aggregate diagnostic, which can be reproduced from two stored runs and
+the frozen manifest. The run lifecycle applies the existing alert rule.
+The source graph at `efcdc00` has no module- or class-scope import
+cycles across 69 modules and 197 internal edges.
+[Saved-run diagnostic](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Graph checkpoint](https://github.com/strmt7/TextForensics/commit/efcdc0089e4ab974446228cab66c8aa9f58686f9)
+
 Capability operations now have a separate dispatcher, which reduces
 `_run` from 705 to 569 lines. Reads and registrations share one ledger
 loader. A registration takes the local file lock before reading and
