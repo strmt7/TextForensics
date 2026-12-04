@@ -8,6 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
+from textforensics import calibration
 from textforensics import schema as schema_module
 from textforensics.casefile import seal_case_file
 from textforensics.report import build_forensic_bundle
@@ -23,6 +26,7 @@ from textforensics.schema import (
     validate_trust_map,
     validate_validation_registry,
 )
+from textforensics.verify import verify_benchmark, verify_calibration
 
 TEXT = (
     "I tested the device twice yesterday and wrote down what changed. "
@@ -497,6 +501,104 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS_DIR = REPO_ROOT / "src" / "textforensics" / "schemas"
 
 
+def _threshold_payloads(folder: Path, *, result_version: int = 2) -> dict[str, dict]:
+    fit = folder / "threshold-fit.jsonl"
+    held_out = folder / "threshold-held-out.jsonl"
+    fit.write_text(
+        '{"label":"human","text":"The red notebook is on my desk."}\n'
+        '{"label":"ai","text":"Furthermore, these considerations facilitate planning."}\n',
+        encoding="utf-8",
+    )
+    held_out.write_text(
+        '{"label":"ai","text":"In conclusion, a comprehensive approach is essential."}\n',
+        encoding="utf-8",
+    )
+    saved = calibration.run_calibration_evaluation(
+        fit, held_out, selection_version=result_version, result_version=result_version
+    )
+    return {
+        "threshold-selection": saved["calibration_result"],
+        "evaluation-result": saved["evaluation_result"],
+    }
+
+
+@pytest.fixture
+def threshold_payloads(tmp_path):
+    return _threshold_payloads(tmp_path)
+
+
+def test_threshold_artifact_schema_accepts_ai_only_and_diagnostic_evaluation(
+    threshold_payloads, tmp_path
+):
+    evaluation = threshold_payloads["evaluation-result"]
+    assert evaluation["false_positive_rate"] is None
+    assert evaluation["denominators"]["human"] == 0
+    assert validate(evaluation, "evaluation-result") == []
+
+    diagnostic_path = tmp_path / "empty.jsonl"
+    diagnostic_path.write_bytes(b"")
+    diagnostic = calibration.evaluate_threshold(diagnostic_path, 2.0).to_dict(result_version=2)
+    assert diagnostic["evaluation_mode"] == "diagnostic"
+    assert diagnostic["evaluated"] == 0
+    assert diagnostic["accuracy"] is None
+    assert diagnostic["calibration_dataset_hash"] == diagnostic["training_hash"] == ""
+    assert validate(diagnostic, "evaluation-result") == []
+
+
+@pytest.mark.parametrize(
+    ("name", "path", "value"),
+    [
+        ("threshold-selection", ("human_samples",), 0),
+        ("threshold-selection", ("false_positives",), 0.5),
+        ("threshold-selection", ("operating_point", "positive_rule"), "score_gt_threshold"),
+        ("threshold-selection", ("selection_policy", "tie_break"), "highest_threshold"),
+        ("threshold-selection", ("calibration_record_hash",), "f" * 64 + "\n"),
+        ("evaluation-result", ("denominators", "human"), True),
+        ("evaluation-result", ("false_positive_rate",), 1.01),
+        ("evaluation-result", ("operating_point", "score_direction"), "lower_means_ai"),
+        ("evaluation-result", ("training_hash",), ""),
+        ("evaluation-result", ("contamination_detected",), True),
+        ("evaluation-result", ("evaluated",), 0),
+        ("evaluation-result", ("skipped",), 1),
+    ],
+)
+def test_threshold_artifact_schema_rejects_malformed_fields(threshold_payloads, name, path, value):
+    record = threshold_payloads[name]
+    target = record
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    errors = validate(record, name)
+    assert any(error.startswith(".".join(path) + ":") for error in errors), errors
+
+
+@pytest.mark.parametrize("name", ["threshold-selection", "evaluation-result"])
+def test_threshold_artifact_schema_rejects_nonfinite_numbers(threshold_payloads, name):
+    record = threshold_payloads[name]
+    record["threshold"] = float("nan")
+    assert any("non-finite number" in error for error in validate(record, name))
+
+
+def test_threshold_schema_and_verifier_have_distinct_checks(threshold_payloads):
+    selection = threshold_payloads["threshold-selection"]
+    selection["calibration_record_hash"] = "9" * 64
+    assert validate(selection, "threshold-selection") == []
+    assert verify_calibration(selection)["valid"] is False
+
+    evaluation = threshold_payloads["evaluation-result"]
+    evaluation["denominators"]["human"] = 1
+    assert validate(evaluation, "evaluation-result") == []
+    assert verify_benchmark(evaluation)["valid"] is False
+
+
+def test_archived_v1_threshold_artifacts_remain_verifiable(tmp_path):
+    artifacts = _threshold_payloads(tmp_path, result_version=1)
+    assert verify_calibration(artifacts["threshold-selection"])["valid"]
+    assert verify_benchmark(artifacts["evaluation-result"])["valid"]
+    for name, artifact in artifacts.items():
+        assert any("unsupported schema version" in error for error in validate(artifact, name))
+
+
 def _valid_payloads() -> dict[str, dict]:
     """One minimal valid synthetic payload per shipped schema."""
     from tests.test_native_assessment import _assess, _holdout, _measure, _study_plan
@@ -510,6 +612,7 @@ def _valid_payloads() -> dict[str, dict]:
     manifest = _full_manifest()
     with tempfile.TemporaryDirectory() as work:
         paths = _holdout(Path(work))
+        threshold_artifacts = _threshold_payloads(Path(work))
         benchmark = _measure(paths)
         assessment = _assess(benchmark, paths)
         study_plan = _study_plan(benchmark)
@@ -519,6 +622,7 @@ def _valid_payloads() -> dict[str, dict]:
         "corpus_manifest_sha256": digest,
     }
     return {
+        **threshold_artifacts,
         "input-conditions": extract_conditions("One sentence.").to_dict(),
         "segment-anomaly-assessment": assess_segment_anomalies("One sentence.", threshold=0),
         "sentence-boundary-map": build_sentence_boundary_map("One sentence."),

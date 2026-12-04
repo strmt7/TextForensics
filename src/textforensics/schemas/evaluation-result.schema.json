@@ -1,0 +1,84 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/evaluation-result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics threshold evaluation result v2",
+  "description": "Measurements at a fixed cutoff, with explicit denominators, detector identity, and split metadata.",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "textforensics.evaluation-result/v2"},
+    "created_at_utc": {"type": "string", "format": "date-time", "pattern": "\\S"},
+    "threshold": {"type": "number"},
+    "evaluated": {"$ref": "#/$defs/count"},
+    "tp": {"$ref": "#/$defs/count"},
+    "fp": {"$ref": "#/$defs/count"},
+    "tn": {"$ref": "#/$defs/count"},
+    "fn": {"$ref": "#/$defs/count"},
+    "accuracy": {"$ref": "#/$defs/nullableRate"},
+    "precision": {"$ref": "#/$defs/nullableRate"},
+    "true_positive_rate": {"$ref": "#/$defs/nullableRate"},
+    "false_negative_rate": {"$ref": "#/$defs/nullableRate"},
+    "specificity": {"$ref": "#/$defs/nullableRate"},
+    "false_positive_rate": {"$ref": "#/$defs/nullableRate"},
+    "denominators": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "decisions": {"$ref": "#/$defs/count"},
+        "human": {"$ref": "#/$defs/count"},
+        "ai": {"$ref": "#/$defs/count"},
+        "predicted_ai": {"$ref": "#/$defs/count"}
+      },
+      "required": ["decisions", "human", "ai", "predicted_ai"]
+    },
+    "test_dataset_hash": {"$ref": "#/$defs/sha256"},
+    "calibration_dataset_hash": {"$ref": "#/$defs/optionalSha256"},
+    "training_hash": {"$ref": "#/$defs/optionalSha256"},
+    "evaluation_hash": {"$ref": "#/$defs/optionalSha256"},
+    "evaluation_mode": {"enum": ["diagnostic", "held_out"]},
+    "disjointness_status": {"enum": ["unknown", "verified", "contaminated"]},
+    "contamination_detected": {"type": "boolean"},
+    "overlap_count": {"type": "integer", "minimum": -1},
+    "skipped": {"$ref": "#/$defs/count"},
+    "operating_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "detector_id": {"$ref": "#/$defs/nonblankString"},
+        "detector_version": {"$ref": "#/$defs/nonblankString"},
+        "score_direction": {"const": "higher_means_ai"},
+        "positive_rule": {"const": "score_gte_threshold"}
+      },
+      "required": ["detector_id", "detector_version", "score_direction", "positive_rule"]
+    }
+  },
+  "required": [
+    "schema", "created_at_utc", "threshold", "evaluated", "tp", "fp", "tn", "fn",
+    "accuracy", "precision", "true_positive_rate", "false_negative_rate", "specificity",
+    "false_positive_rate", "denominators", "test_dataset_hash", "calibration_dataset_hash",
+    "training_hash", "evaluation_hash", "evaluation_mode", "disjointness_status",
+    "contamination_detected", "overlap_count", "skipped", "operating_point"
+  ],
+  "if": {
+    "properties": {"evaluation_mode": {"const": "held_out"}},
+    "required": ["evaluation_mode"]
+  },
+  "then": {
+    "properties": {
+      "evaluated": {"type": "integer", "minimum": 1},
+      "calibration_dataset_hash": {"$ref": "#/$defs/sha256"},
+      "training_hash": {"$ref": "#/$defs/sha256"},
+      "evaluation_hash": {"$ref": "#/$defs/sha256"},
+      "disjointness_status": {"const": "verified"},
+      "contamination_detected": {"const": false},
+      "overlap_count": {"const": 0},
+      "skipped": {"const": 0}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+    "optionalSha256": {"anyOf": [{"const": ""}, {"$ref": "#/$defs/sha256"}]},
+    "nonblankString": {"type": "string", "pattern": "\\S"},
+    "count": {"type": "integer", "minimum": 0},
+    "nullableRate": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+  }
+}

@@ -116,7 +116,7 @@ records. To replay just the threshold search, call `verify_calibration`
 with `threshold_fit`. To replay just the held-out measurements, call
 `verify_benchmark` with `threshold_split`. Performance claims also need
 sufficient observations for the cases and regimes being reported.
-[CLI threshold evaluation and replay](OPERATIONS.md#32-calibration-replay) · [Dataset fingerprints](BENCHMARKING.md#dataset-fingerprints)
+[CLI threshold evaluation and replay](OPERATIONS.md#32-calibration-replay) · [Threshold artifact schemas](CALIBRATION.md#44-schema-catalog) · [Dataset fingerprints](BENCHMARKING.md#dataset-fingerprints)
 
 ## Measure a fixed score threshold
 

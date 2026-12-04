@@ -1070,6 +1070,26 @@ loader also checks the record digest, counts, policy and operating point.
 In Python, pass `selection_version=2` to `run_calibration_evaluation` to
 retain this fit record and `result_version=2` for the evaluation record.
 
+### 4.4 Schema Catalog
+
+The `threshold-selection` and `evaluation-result` catalog entries
+describe the v2 JSON records. Use `schema show` with either name to
+export its JSON Schema. With `jsonschema` installed, validate saved
+records using the CLI.
+
+```bash
+textforensics schema validate fit.json --type threshold-selection
+textforensics schema validate evaluation.json --type evaluation-result
+```
+
+Schema validation checks required fields, types, declared scoring
+rules, and held-out metadata. Diagnostic evaluations can carry empty
+fit fingerprints. Rates with no denominator are represented as `null`.
+The verifier checks record digests, consistency between counts and
+rates, and reproduction from the supplied data. Artifact verification
+also reads archived v1 records.
+[JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12/)
+
 ---
 
 ## 5. Revalidation Triggers

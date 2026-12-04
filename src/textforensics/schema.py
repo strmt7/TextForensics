@@ -65,6 +65,7 @@ _SCHEMA_NAMES = {
     "case-file": "case-file.schema.json",
     "detector-result": "detector-result.schema.json",
     "enterprise-policy": "enterprise-policy.schema.json",
+    "evaluation-result": "evaluation-result.schema.json",
     "evidence-manifest": "evidence-manifest.schema.json",
     "evidence-record": "evidence-record.schema.json",
     "evidence-registry": "evidence-registry.schema.json",
@@ -81,6 +82,7 @@ _SCHEMA_NAMES = {
     "sealed-bundle-manifest": "sealed-bundle-manifest.schema.json",
     "segment-anomaly-assessment": "segment-anomaly-assessment.schema.json",
     "sentence-boundary-map": "sentence-boundary-map.schema.json",
+    "threshold-selection": "threshold-selection.schema.json",
     "trust-map": "trust-map.schema.json",
     "validation-registry": "validation-registry.schema.json",
 }
@@ -418,6 +420,7 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
     require finite and consistent measurements. Native study plans and
     family registrations must produce a representable per-check significance
     level. A registration also requires unique slice IDs and plan digests.
+    Threshold selections and evaluations require finite JSON values.
 
     Args:
         bundle: The dictionary to validate.
@@ -472,6 +475,11 @@ def validate(bundle: dict[str, Any], schema_name: str) -> list[str]:
 
         try:
             _registered_slices(bundle)
+        except ValueError as exc:
+            errors.append(str(exc))
+    elif schema_name in ("threshold-selection", "evaluation-result") and not errors:
+        try:
+            reject_nonfinite_value(bundle)
         except ValueError as exc:
             errors.append(str(exc))
     return errors

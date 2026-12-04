@@ -1,0 +1,61 @@
+{
+  "$id": "https://github.com/strmt7/TextForensics/schemas/threshold-selection.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextForensics threshold selection v2",
+  "description": "A cutoff selected on fit data, with its scoring identity, observed counts, and selection policy.",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "textforensics.threshold-selection/v2"},
+    "created_at_utc": {"type": "string", "format": "date-time", "pattern": "\\S"},
+    "threshold": {"type": "number", "minimum": 0, "maximum": 1.0000000000000002},
+    "target_false_positive_rate": {"$ref": "#/$defs/rate"},
+    "observed_false_positive_rate": {"$ref": "#/$defs/rate"},
+    "observed_true_positive_rate": {"$ref": "#/$defs/rate"},
+    "human_samples": {"type": "integer", "minimum": 1},
+    "ai_samples": {"type": "integer", "minimum": 1},
+    "false_positives": {"$ref": "#/$defs/count"},
+    "true_positives": {"$ref": "#/$defs/count"},
+    "skipped": {"$ref": "#/$defs/count"},
+    "detector_id": {"const": "textforensics/builtin-heuristic"},
+    "detector_version": {"$ref": "#/$defs/nonblankString"},
+    "calibration_dataset_hash": {"$ref": "#/$defs/sha256"},
+    "selection_method": {"const": "threshold_at_target_fpr"},
+    "mode": {"const": "calibration_only"},
+    "warning": {"type": "string"},
+    "operating_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "detector_id": {"const": "textforensics/builtin-heuristic"},
+        "detector_version": {"$ref": "#/$defs/nonblankString"},
+        "score_direction": {"const": "higher_means_ai"},
+        "positive_rule": {"const": "score_gte_threshold"}
+      },
+      "required": ["detector_id", "detector_version", "score_direction", "positive_rule"]
+    },
+    "selection_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "objective": {"const": "maximize_tpr_at_or_below_target_fpr"},
+        "tie_break": {"const": "lowest_threshold"},
+        "candidates": {"const": "observed_scores_and_next_float_above_max"}
+      },
+      "required": ["objective", "tie_break", "candidates"]
+    },
+    "calibration_record_hash": {"$ref": "#/$defs/sha256"}
+  },
+  "required": [
+    "schema", "created_at_utc", "threshold", "target_false_positive_rate",
+    "observed_false_positive_rate", "observed_true_positive_rate", "human_samples",
+    "ai_samples", "false_positives", "true_positives", "skipped", "detector_id",
+    "detector_version", "calibration_dataset_hash", "selection_method", "mode", "warning",
+    "operating_point", "selection_policy", "calibration_record_hash"
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+    "nonblankString": {"type": "string", "pattern": "\\S"},
+    "count": {"type": "integer", "minimum": 0},
+    "rate": {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}

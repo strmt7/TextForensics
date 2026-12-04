@@ -8,6 +8,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- The schema catalog includes `threshold-selection` and
+  `evaluation-result` for v2 threshold artifacts. Validation checks
+  operating-point declarations, counts, nullable rates, and held-out
+  metadata.
 - `evaluate-threshold EVAL --selection RESULT --fit-dataset FIT` writes
   a v2 held-out evaluation after reproducing the selected cutoff and
   verifying that the original fit and evaluation files are disjoint.

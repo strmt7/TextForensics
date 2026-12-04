@@ -1117,7 +1117,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.schema": (
             6,
-            "f217040a995ffeb1df0924c32969efb780eb1d4f9af312e72c61662809a5a1f0",
+            "f9751d9f14e19e7650268bcd4fdf8e81fa9021e2129c8141e23ea1eb119a1dcb",
         ),
         "textforensics.sealed_bundle": (
             34,

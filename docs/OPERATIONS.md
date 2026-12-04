@@ -922,7 +922,7 @@ print("Threshold:", result["calibration_result"]["threshold"])
 print("Held-out FPR:", result["evaluation_result"]["false_positive_rate"])
 ```
 
-[Calibration artifact and evaluation formats](CALIBRATION.md#4-artifact-format)
+[Calibration artifact and evaluation formats](CALIBRATION.md#4-artifact-format) · [Threshold artifact schema validation](CALIBRATION.md#44-schema-catalog)
 
 ### 3.3 Audit Anchor Recovery
 
