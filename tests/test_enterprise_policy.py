@@ -1762,9 +1762,9 @@ class TestPolicyMutationKills:
     def test_validate_policy_without_jsonschema_raises_runtime_error(
         self, policy_data, monkeypatch
     ):
-        # Kills ExceptionReplacer occ 0 (the `except ImportError`
-        # handler is replaced: a missing jsonschema then propagates
-        # ImportError instead of the documented RuntimeError).
+        # A cached exceptions module can hide a missing package and
+        # move the diagnostic into the shared validator factory.
+        monkeypatch.delitem(sys.modules, "jsonschema.exceptions", raising=False)
         monkeypatch.setitem(sys.modules, "jsonschema", None)
         with pytest.raises(RuntimeError, match="jsonschema is required"):
             validate_enterprise_policy(policy_data)
