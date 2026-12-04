@@ -191,9 +191,14 @@ With a positive observed KS distance and exhaustive exchanges across
 every group swapped attain the observed distance. The smallest possible
 raw tail is therefore at least `2 / 2**g`. Even the first Holm threshold
 of `0.05 / 3` needs at least seven active groups in this family.
+Holm's procedure controls family-wise error for valid individual
+p-values under arbitrary dependence. Slices can share source groups,
+and each slice's paired test still depends on its exchangeability
+assumptions.
 Record the active group count and the attainable tail resolution when
 planning sensitivity experiments. Operational qualification also needs
 real probes and the full alert rule.
+[Holm adjustment in the R statistical manual](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/p.adjust.html)
 
 ```sh
 python scripts/reproduce_paired_score_shift.py --family

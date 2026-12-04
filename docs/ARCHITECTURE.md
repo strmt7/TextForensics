@@ -87,10 +87,12 @@ The saved-run comparator assembles and checks matched cohorts in
 `paired_probe`. It delegates grouped permutation calculations to
 `paired_shift`. The CLI computes the run-file digests and writes the
 aggregate diagnostic, which can be reproduced from two stored runs and
-the frozen manifest. The run lifecycle applies the existing alert rule.
-The source graph at `efcdc00` has no module- or class-scope import
-cycles across 69 modules and 197 internal edges.
-[Saved-run diagnostic](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Graph checkpoint](https://github.com/strmt7/TextForensics/commit/efcdc0089e4ab974446228cab66c8aa9f58686f9)
+the frozen manifest. The named validator checks the packaged shape and
+checks arithmetic using the recorded counts and settings. The run
+lifecycle applies the existing alert rule. The source graph at
+`9854993` has no module- or class-scope import cycles across 69 modules
+and 198 internal edges.
+[Saved-run diagnostic](OBSERVATORY.md#compare-paired-scores-from-saved-runs) · [Graph checkpoint](https://github.com/strmt7/TextForensics/commit/98549939e1f03c72f534d208b649341a7dbddaa4)
 
 Capability operations now have a separate dispatcher, which reduces
 `_run` from 705 to 569 lines. Reads and registrations share one ledger

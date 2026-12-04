@@ -22,9 +22,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 - `drift corpus-audit` summarizes source-group coverage, group sizes,
   and slice overlap from a frozen manifest.
 - `drift paired-compare` joins saved probe scores by item ID and reports
-  source-group paired diagnostics for selected slices. The packaged
-  `paired-probe-diagnostic` schema validates saved reports and checks
-  their counts, assignment settings, and reported probabilities.
+  source-group paired diagnostics for selected slices. The
+  `schema validate --type paired-probe-diagnostic` command checks
+  the report structure, counts, assignment settings, and probabilities.
 
 - Local reports and cases accept an evidence registry, declared conditions,
   an assessment time and files for split and artifact checks. Replaying a

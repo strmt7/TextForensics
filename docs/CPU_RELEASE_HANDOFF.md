@@ -44,6 +44,15 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+The exact paired-arithmetic revision passed 7,844 CPU tests and 8,704
+subtests across 24 batches. It collected 7,849 items from 254 files
+and recorded five Windows or optional-tool skips. Both package formats
+reproduced byte for byte and passed fresh-install validation on CPython
+3.12. The codec version checks passed on wheels across CPython
+3.11–3.15. Strict Sphinx, 428 local Markdown links, and 529 documented
+argument sections passed their checks.
+[Verified arithmetic revision](https://github.com/strmt7/TextForensics/commit/98549939e1f03c72f534d208b649341a7dbddaa4)
+
 The routine reproducibility build now holds one clean source checkout
 at a time. On the same December 4 revision, peak additional filesystem
 use fell from 299.3 MiB to 240.0 MiB. Both checkout strategies produced
@@ -76,7 +85,9 @@ that overflow during JSON parsing.
 The named validator checks the pair-count partition, group counts,
 assignment budget and seed, raw tails, and the Holm adjustment.
 The exact and sampled reproductions validated 800 generated reports
-and reproduced both earlier aggregate outputs byte for byte.
+and reproduced both earlier aggregate outputs byte for byte. An
+independent calculation matched the Holm results for 960 families
+with and without ties.
 
 The schema checkpoint passed 7,809 CPU tests and 8,706 subtests.
 Its 24 batches covered 7,814 collected items from 254 files, with
@@ -92,6 +103,11 @@ designs reproduced byte for byte on CPython 3.12 and 3.15. Use the
 licensed cohort audit to choose source-group sizes and sensitivity
 targets for qualification.
 [Source-count sensitivity study](RESEARCH.md#varying-the-number-of-independent-sources)
+
+The December 4 default cache check found no local v2 manifest,
+corpus, or holdback. The synthetic runs exercise the saved-record
+pipeline. Real grouped probes and held-out false-positive evidence
+remain release qualification inputs.
 
 ### Artifact codec
 
