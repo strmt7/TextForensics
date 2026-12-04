@@ -2961,6 +2961,43 @@ class CasefileMutationKillTests(unittest.TestCase):
         self.assertEqual(result["checks"]["trust_map"]["trust_map"]["status"], "rederived")
         self.assertEqual(result["replay_outcome"], "reproduced")
 
+    def test_replay_v3_case_with_legacy_generation_display_time(self):
+        registry = ValidationRegistry()
+        for assessed_at, expected_outcome in (
+            (None, "inconclusive"),
+            ("2026-01-01T02:00:00+02:00", "reproduced"),
+            ("unparseable", "failed"),
+            ("0001-01-01T00:00:00+00:01", "failed"),
+        ):
+            with self.subTest(assessed_at=assessed_at):
+                bundle = build_forensic_bundle(
+                    TEXT, deterministic=True, validation_registry=registry
+                ).to_dict()
+                trust_map = bundle["trust_map"]
+                if assessed_at is not None:
+                    trust_map["evidence_registry"]["assessed_at_utc"] = assessed_at
+                trust_map["generated_at_utc"] = "legacy display label"
+                case = seal_case_file(bundle, validation_registry=registry)
+                verified = verify_case_file(case)
+                self.assertTrue(verified["valid"], verified["errors"])
+                result = replay_case_file(
+                    case, text=TEXT, validation_registry=registry, replay_local=True
+                )
+                self.assertEqual(result["valid"], expected_outcome != "failed", result["errors"])
+                self.assertEqual(result["replay_outcome"], expected_outcome)
+                self.assertEqual(result["scope"]["compared_observations"], 1)
+                self.assertEqual(
+                    case["forensic_bundle"]["trust_map"]["generated_at_utc"], "legacy display label"
+                )
+                if expected_outcome == "inconclusive":
+                    self.assertEqual(result["scope"]["trust_map_states"], "not_rederived")
+                    self.assertIn(
+                        "validation_assessment_time_unavailable:trust_map_not_rederived",
+                        result["warnings"],
+                    )
+                elif expected_outcome == "failed":
+                    self.assertIn("invalid_validation_assessment_time", result["errors"])
+
     # -- replay_case_file_path (L2172-2197) ---------------------------------
 
     def test_replay_case_file_path_round_trip_and_non_dict(self):

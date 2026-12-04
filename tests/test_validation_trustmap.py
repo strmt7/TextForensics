@@ -10,6 +10,8 @@ from __future__ import annotations
 import importlib.util
 import json
 import unittest
+from datetime import UTC, datetime, timedelta, timezone
+from unittest.mock import patch
 
 from textforensics.conditions import InputConditions, length_band
 from textforensics.detectors import DetectorPrediction
@@ -226,6 +228,56 @@ def prediction(detector_id: str = "detector", family: str = "family") -> Detecto
         verdict="ai_like",
         threshold=0.5,
     )
+
+
+class DerivationClockTests(unittest.TestCase):
+    def test_invalid_assessment_time_fails_before_reading_observations(self):
+        class Observations:
+            def __iter__(self):
+                raise AssertionError("Invalid assessment time reached the observations.")
+
+        for now, expected_error in (
+            ("last Thursday", ValueError),
+            ("", ValueError),
+            (0, TypeError),
+            (False, TypeError),
+            ([], TypeError),
+            ("0001-01-01T00:00:00+00:01", ValueError),
+            (datetime(9999, 12, 31, 23, 59, tzinfo=timezone(-timedelta(hours=1))), ValueError),
+        ):
+            with self.subTest(now=now), self.assertRaisesRegex(expected_error, "now"):
+                derive(
+                    make_conditions(),
+                    registry_of(),
+                    now=now,
+                    predictions=Observations(),
+                    robustness=Observations(),
+                )
+
+    def test_explicit_assessment_time_keeps_its_utc_instant(self):
+        for now, expected in (
+            ("2026-01-03", "2026-01-03T00:00:00+00:00"),
+            ("2026-01-03T12:15:00+02:00", "2026-01-03T10:15:00+00:00"),
+            (datetime(2026, 1, 3, 12, 15), "2026-01-03T12:15:00+00:00"),
+            (
+                datetime(2026, 1, 3, 12, 15, tzinfo=timezone(timedelta(hours=2))),
+                "2026-01-03T10:15:00+00:00",
+            ),
+        ):
+            with self.subTest(now=now):
+                result = derive(make_conditions(), registry_of(), now=now)
+                self.assertEqual(result.generated_at_utc, expected)
+
+    def test_omitted_assessment_time_uses_one_utc_instant(self):
+        captured = datetime(2026, 1, 3, tzinfo=UTC)
+        registry = registry_of(make_record_dict())
+        with patch("textforensics.validation._now_utc", return_value=captured) as clock:
+            result = derive(make_conditions(), registry, now=None)
+        clock.assert_called_once_with()
+        self.assertEqual(result.generated_at_utc, captured.isoformat())
+        self.assertTrue(
+            any("run dates after the UTC assessment date" in note for note in result.limitations)
+        )
 
 
 class TrustV3SupportTests(unittest.TestCase):

@@ -960,6 +960,15 @@ supply no held-out evidence. See the operator guide for replaying a
 case with its original populated registry and evidence files.
 [Replay with a local evidence registry](OPERATIONS.md#replay-with-a-local-evidence-registry)
 
+Call `derive_trust_map(conditions, registry, detector_id=..., detector_version=...)`
+to assess one detector version against a validation registry and receive a
+`TrustMap`. Pass `now` to reproduce a known assessment time. It accepts a
+datetime or an ISO-8601 datetime or date string. Date-only strings and
+datetimes without an offset use UTC. An omitted `now` uses the current UTC
+time for the calculation and for `generated_at_utc`. A malformed explicit
+time fails before the function reads the prediction or robustness iterables.
+[Assessment time and replay](OPERATIONS.md#assessment-time-and-replay)
+
 ## Load an evidence configuration from TOML
 
 Use `service_evidence_options()` to prepare the same report options as

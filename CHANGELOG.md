@@ -237,6 +237,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Direct Trust Map v3 derivation validates its explicit assessment clock.
+  Replay reports an unavailable assessment time for older case files
+  whose Trust Map has only a generation display label.
 - Report generation validates assessment dates, age limits and
   false-positive ceilings before running detectors.
 - Explicit report, Trust Map and deterministic case generation

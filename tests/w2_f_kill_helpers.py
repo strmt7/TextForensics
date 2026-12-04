@@ -3750,8 +3750,7 @@ def probe_val_derive_trust_map():
             )
         except Exception as exc:  # noqa: BLE001
             rows.append(((label,), ("raise", type(exc).__name__, str(exc))))
-    # invalid `now`: _coerce_now raises ValidationError -> except falls back
-    # (record no timestamp: the fallback uses datetime.now, non-deterministic)
+    # Compare an invalid explicit assessment time with an omitted time.
     for label, now in (("now-bad", "not-a-date"), ("now-none", None)):
         try:
             tm = derive_trust_map(

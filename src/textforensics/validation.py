@@ -3009,7 +3009,9 @@ def derive_trust_map(
         registry: Validation registry containing the detector's records.
         detector_id: Identifier of the detector being assessed.
         detector_version: Observed detector version to match.
-        now: Time at which to assess record freshness and probe evidence.
+        now: Assessment time as an ISO-8601 string or a datetime. Date-only
+            strings and naive datetimes use UTC. When omitted, the current
+            UTC time is captured once for record and probe assessment.
         fpr_ceiling: Human false-positive upper bound required for support.
         predictions: Detector observations used for the live dimensions.
         robustness: Benign-transformation observations used for stability.
@@ -3022,6 +3024,10 @@ def derive_trust_map(
     Returns:
         The Trust Map with effective coverage states, evidence references,
         and a record of the assessment context.
+
+    Raises:
+        TypeError: An explicit assessment time has an unsupported type.
+        ValidationError: An explicit assessment time cannot be represented in UTC.
     """
     if not isinstance(conditions, InputConditions):
         raise TypeError("conditions must be an InputConditions instance.")
@@ -3038,29 +3044,33 @@ def derive_trust_map(
         raise TypeError("failure_count must be an integer.")
     if failure_count < 0:
         raise ValueError("failure_count must be non-negative.")
+    assessment_time = None
+    if now is not None:
+        if not isinstance(now, (datetime, str)):
+            raise TypeError("now must be an ISO-8601 datetime string or a datetime.")
+        try:
+            assessment_time = _coerce_now(now)
+        except OverflowError as exc:
+            raise ValidationError("now must represent a UTC timestamp.") from exc
     prediction_list = list(predictions)
     robustness_list = list(robustness)
 
     records = registry.records_for(detector_id)
-    try:
-        assessment_time = _coerce_now(now)
-    except ValidationError:
-        assessment_time = None
+    if assessment_time is None:
+        assessment_time = _now_utc()
     if (
         derivation_schema == VALIDATION_DERIVATION_V3
         and probe_summary is not None
         and longitudinal is not None
     ):
         _bind_longitudinal_time(longitudinal, probe_summary.get("last_run_at_utc"), assessment_time)
-    future_ids: set[str] = set()
-    if assessment_time is not None:
-        now = assessment_time
-        future_ids = {
-            record.record_id
-            for record in records
-            if date.fromisoformat(record.run.run_date) > assessment_time.date()
-        }
-        records = tuple(record for record in records if record.record_id not in future_ids)
+    assessment_date = assessment_time.date()
+    future_ids = {
+        record.record_id
+        for record in records
+        if date.fromisoformat(record.run.run_date) > assessment_date
+    }
+    records = tuple(record for record in records if record.record_id not in future_ids)
     language = conditions.effective_language
     domain = conditions.effective_domain
     mapped_editing = INPUT_EDITING_REGIME_MAP.get(conditions.effective_editing_regime, "unknown")
@@ -3068,7 +3078,7 @@ def derive_trust_map(
         "detector_records": records,
         "detector_id": detector_id,
         "detector_version": detector_version,
-        "now": now,
+        "now": assessment_time,
         "fpr_ceiling": fpr_ceiling,
         "longitudinal": longitudinal,
         "finite_sample_fpr": derivation_schema != VALIDATION_DERIVATION_V1,
@@ -3324,8 +3334,6 @@ def derive_trust_map(
     elif not records:
         limitations.append(f"No validation records exist for detector {detector_id!r}.")
 
-    generated_at_utc = (assessment_time or datetime.now(UTC)).isoformat()
-
     return TrustMap(
         schema=TRUST_SCHEMA_V3,
         overall=_overall_state_v3(dimensions),
@@ -3346,7 +3354,7 @@ def derive_trust_map(
             "verification_status": "not_checked",
         },
         coverage=_coverage_counts(dimensions, TRUST_STATES_V3),
-        generated_at_utc=generated_at_utc,
+        generated_at_utc=assessment_time.isoformat(),
     )
 
 

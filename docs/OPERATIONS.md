@@ -154,6 +154,14 @@ the original registry, `--evidence-max-age-days` must be positive and
 `--evidence-fpr-ceiling` must be greater than zero and at most one.
 A validation registry also accepts a zero ceiling.
 
+For Trust Map v3, replay uses the recorded assessment time when present.
+Older cases may use the Trust Map generation time. If the case contains
+only a display label without a usable time, artifact verification and
+detector comparison can still complete. Replay reports
+`validation_assessment_time_unavailable:trust_map_not_rederived` and an
+`inconclusive` result when the other checks pass. An invalid recorded
+assessment time yields `invalid_validation_assessment_time` and `failed`.
+
 Python callers may supply a single `DisjointnessProof` or a mapping from
 evidence record ID to its proof. Replay checks the same proof digest and
 re-reads the referenced files when the assessment used verification.

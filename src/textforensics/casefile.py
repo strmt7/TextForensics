@@ -2091,7 +2091,13 @@ def _replay_trust_map_v3(
     Use the original detector, ceiling and any bound probe summary. Older
     maps identify their detector through the records cited in their dimensions.
     """
-    from .validation import VALIDATION_DERIVATION_V1, ValidationDerivation, derive_trust_map
+    from .validation import (
+        VALIDATION_DERIVATION_V1,
+        ValidationDerivation,
+        ValidationError,
+        _parse_iso8601,
+        derive_trust_map,
+    )
 
     errors: list[str] = []
     warnings: list[str] = []
@@ -2139,22 +2145,28 @@ def _replay_trust_map_v3(
                 "reason": "derivation_detector_ambiguous",
             }
             return errors, warnings, checks
-    as_of = sealed_trust.get("generated_at_utc", "")
-    if "assessed_at_utc" in summary:
-        as_of = summary["assessed_at_utc"]
-        try:
-            datetime.fromisoformat(as_of)
-        except (ValueError, TypeError):
-            errors.append("invalid_validation_assessment_time")
-            checks["trust_map"] = {"status": "not_rederived", "reason": "invalid_assessment_time"}
-            return errors, warnings, checks
+    has_assessment_time = "assessed_at_utc" in summary
+    try:
+        if has_assessment_time:
+            as_of = _parse_iso8601(summary["assessed_at_utc"], "assessed_at_utc")
+        else:
+            as_of = _parse_iso8601(sealed_trust.get("generated_at_utc"), "generated_at_utc")
+    except (ValidationError, OverflowError):
+        if has_assessment_time:
+            return not_rederived(
+                "invalid_validation_assessment_time", detail="invalid_assessment_time"
+            )
+        return not_rederived(
+            "validation_assessment_time_unavailable",
+            warning="validation_assessment_time_unavailable:trust_map_not_rederived",
+        )
     try:
         rederived = derive_trust_map(
             conditions,
             validation_registry,
             detector_id=detector_id,
             detector_version=detector_version,
-            now=str(as_of),
+            now=as_of,
             predictions=predictions,
             robustness=robustness_rows,
             failure_count=failure_count,

@@ -14,6 +14,8 @@ regenerate.
 """
 
 import unittest
+from datetime import UTC, datetime
+from unittest.mock import patch
 
 from w2_f_kill_helpers import (
     probe_val_common_blockers,
@@ -1780,61 +1782,7 @@ EXPECTED_PROBE_VAL_DERIVE_TRUST_MAP = [
             "Longitudinal U3 evidence supplied: 2 consecutive clean full-corpus probe runs at this detector version (run-0, run-1); 2 are needed before temporal_version_stability may exceed partial.",
         ],
     ),
-    (
-        ("now-bad",),
-        "insufficient",
-        [
-            (
-                "language",
-                "stale",
-                {"record_ids": ["evr-20261106-synthetic-test-builtin-heuristic"]},
-            ),
-            (
-                "text_length",
-                "stale",
-                {"record_ids": ["evr-20261106-synthetic-test-builtin-heuristic"]},
-            ),
-            (
-                "domain_genre",
-                "stale",
-                {"record_ids": ["evr-20261106-synthetic-test-builtin-heuristic"]},
-            ),
-            (
-                "editing_revision",
-                "stale",
-                {"record_ids": ["evr-20261106-synthetic-test-builtin-heuristic"]},
-            ),
-            (
-                "generator_scope",
-                "stale",
-                {"record_ids": ["evr-20261106-synthetic-test-builtin-heuristic"]},
-            ),
-            (
-                "human_population",
-                "stale",
-                {"record_ids": ["evr-20261106-synthetic-test-builtin-heuristic"]},
-            ),
-            (
-                "human_false_positive_evidence",
-                "stale",
-                {"record_ids": ["evr-20261106-synthetic-test-builtin-heuristic"]},
-            ),
-            (
-                "temporal_version_stability",
-                "stale",
-                {"record_ids": ["evr-20261106-synthetic-test-builtin-heuristic"]},
-            ),
-            ("detector_diversity", "unknown", {}),
-            ("benign_stability", "unknown", {}),
-        ],
-        [
-            "Trust Map states describe evidence coverage, not probability of authorship.",
-            "Trust Map v3 states are derived from U1 validation records only; the v1 EvidenceRegistry is never consulted.",
-            "A supported state requires a matching U1 record with effective status supported, at least 100 human and 100 AI samples, and no contamination.",
-            "Temporal version stability is capped at partial from a single snapshot; longitudinal data is U3's job.",
-            "Text-only detection cannot prove authorship.",
-        ],
-    ),
+    (("now-bad",), ("raise", "ValidationError", "now must be an ISO-8601 timestamp.")),
     (
         ("now-none",),
         "mixed",
@@ -2183,7 +2131,9 @@ class TestWorkerFKillValidation(unittest.TestCase):
             self.assertEqual(g, e, f"row {i}")
 
     def test_probe_val_derive_trust_map(self):
-        got = probe_val_derive_trust_map()
+        clock = datetime(2026, 12, 4, tzinfo=UTC)
+        with patch("textforensics.validation._now_utc", return_value=clock):
+            got = probe_val_derive_trust_map()
         exp = EXPECTED_PROBE_VAL_DERIVE_TRUST_MAP
         self.assertEqual(len(got), len(exp))
         for i, (g, e) in enumerate(zip(got, exp, strict=True)):
