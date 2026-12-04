@@ -1051,6 +1051,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to write threshold artifact JSON (default: stdout).",
     )
 
+    evaluate_cmd = sub.add_parser(
+        "evaluate-threshold",
+        help="Evaluate a saved v2 threshold selection on a held-out dataset.",
+    )
+    evaluate_cmd.add_argument("dataset", help="Path to the held-out JSONL dataset.")
+    evaluate_cmd.add_argument(
+        "--selection", required=True, help="Path to a v2 threshold selection JSON artifact."
+    )
+    evaluate_cmd.add_argument(
+        "--fit-dataset", required=True, help="Path to the original fit JSONL dataset."
+    )
+    evaluate_cmd.add_argument(
+        "--output", "-o", help="Path to write the v2 evaluation JSON (default: stdout)."
+    )
+
     detectors = sub.add_parser(
         "detectors",
         help="List installed detector adapters.",
@@ -2494,6 +2509,58 @@ def _check_output_path(output: str | None, *sources: str | Path | None, label: s
         raise ValueError(f"Choose a {label} output path distinct from the input file.")
 
 
+def _run_evaluate_threshold(args: argparse.Namespace) -> int:
+    """Write a held-out threshold evaluation from a reproduced v2 selection.
+
+    Args:
+        args: Selection, original fit dataset, held-out dataset, and optional
+            JSON destination from the CLI.
+
+    Returns:
+        The success exit code after the evaluation record is published.
+
+    Raises:
+        ValueError: The selection, split, or output destination is invalid.
+        OSError: An input or output file cannot be accessed.
+    """
+    from .benchmark import _describe_overlap
+    from .calibration import evaluate_threshold
+    from .verify import verify_calibration
+
+    _check_output_path(
+        args.output, args.selection, args.fit_dataset, args.dataset, label="threshold evaluation"
+    )
+    selection = bounded_json_loads(Path(args.selection).read_bytes())
+    verification = verify_calibration(selection, threshold_fit=args.fit_dataset)
+    if not verification["valid"]:
+        raise ValueError(
+            "Could not reproduce threshold selection: " + "; ".join(verification["errors"])
+        )
+
+    proof = prove_disjointness(args.fit_dataset, args.dataset)
+    if proof.status == "contaminated":
+        overlap = _describe_overlap(proof.overlap_count, proof.group_overlap_count)
+        raise DatasetFormatError(f"Fit and evaluation datasets share {overlap}.")
+    if proof.status != "verified":
+        raise DatasetFormatError(
+            "Could not verify the fit/evaluation split: " + "; ".join(proof.errors)
+        )
+    fit_hash = selection["calibration_dataset_hash"]
+    if proof.training_hash != fit_hash:
+        raise DatasetFormatError(
+            "Fit dataset changed between threshold replay and split verification."
+        )
+
+    result = evaluate_threshold(
+        args.dataset,
+        selection["threshold"],
+        calibration_dataset_hash=fit_hash,
+        disjointness_proof=proof,
+    )
+    _write_json(args.output, result.to_dict(result_version=2))
+    return EXIT_OK
+
+
 def _run_localize(args: argparse.Namespace, settings: Settings) -> int:
     subcommand = args.subcommand
     if subcommand is None:
@@ -3017,6 +3084,9 @@ def _run(args: argparse.Namespace, settings: Settings) -> int:
             print(args.output)
         else:
             _write_json(None, result.to_dict(result_version=args.result_version))
+
+    elif args.command == "evaluate-threshold":
+        return _run_evaluate_threshold(args)
 
     elif args.command == "detectors":
         payload = list_detector_inventory(include_health=args.health or args.rich)

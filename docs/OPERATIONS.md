@@ -875,22 +875,20 @@ print(f'Corpus hash: {obs.corpus_sha256}')
 
 ### 3.2 Calibration Replay
 
-Reproduce a saved v2 held-out evaluation with the original datasets and
-the recorded detector version.
+Use separate, source-disjoint JSONL datasets for threshold selection and
+held-out evaluation. Select a cutoff at the declared target FPR, write
+the measurement, and reproduce both records from the original files.
 
 ```bash
-textforensics verify --benchmark artifacts/calibration/held-out-evaluation.json \
-  --threshold-split data/calibration/en.jsonl data/evaluation/en.jsonl
-```
+mkdir -p artifacts/calibration
+textforensics select-threshold data/calibration/en.jsonl --target-fpr 0.01 --result-version 2 \
+  -o artifacts/calibration/en_builtin_heuristic_v0_1_0.json
 
-Check that `benchmark.split_files` is `verified` and
-`benchmark.threshold_observations` is `reproduced`. A successful replay
-can report a `null` false-positive rate if the evaluation has zero human rows.
+textforensics evaluate-threshold data/evaluation/en.jsonl \
+  --selection artifacts/calibration/en_builtin_heuristic_v0_1_0.json \
+  --fit-dataset data/calibration/en.jsonl \
+  -o artifacts/calibration/held-out-evaluation.json
 
-When both v2 artifacts are available, verify their relationship and
-replay the threshold search on the original fit file.
-
-```bash
 textforensics verify \
   --calibration artifacts/calibration/en_builtin_heuristic_v0_1_0.json \
   --threshold-fit data/calibration/en.jsonl \
@@ -898,21 +896,16 @@ textforensics verify \
   --threshold-split data/calibration/en.jsonl data/evaluation/en.jsonl
 ```
 
-Check `overall_valid` and the fit and evaluation replay statuses. The
-benchmark report also records `threshold_selection=matched` when the
-scorer, fit fingerprint, and cutoff agree.
+Check `overall_valid`, `calibration.fit_observations`, and
+`benchmark.threshold_observations`. The latter two fields read
+`reproduced` after a successful replay. The report also records
+`benchmark.threshold_selection=matched` when the scorer, fit fingerprint,
+and cutoff agree. An evaluation with zero human rows reports a `null`
+false-positive rate.
 
-To repeat threshold selection, run `select-threshold` on the original
-calibration split with the recorded target FPR. The new record has its own
-creation timestamp and digest.
-
-```bash
-textforensics select-threshold data/calibration/en.jsonl --target-fpr 0.01 --result-version 2 \
-  -o artifacts/calibration/en_builtin_heuristic_v0_1_0.json
-```
-
-To regenerate both results from the split, use the same target and
-choose v2 serialization for each record.
+In Python, `run_calibration_evaluation` returns the selection, evaluation,
+and split validation. Use the same target and choose v2 serialization
+for both artifacts.
 
 ```python
 from textforensics.calibration import run_calibration_evaluation

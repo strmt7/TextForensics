@@ -7,11 +7,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from argparse import Namespace
 from pathlib import Path
 
 import pytest
 
-from textforensics import calibration
+from textforensics import calibration, cli
 from textforensics.benchmark import (
     benchmark_jsonl,
     calibrate_threshold_jsonl,
@@ -217,6 +218,182 @@ def test_linked_threshold_replay_cli(threshold_study, tmp_path):
     assert report["overall_valid"]
     assert report["benchmark"]["threshold_selection"] == "matched"
     assert report["benchmark"]["threshold_observations"] == "reproduced"
+
+
+@pytest.fixture
+def threshold_evaluation_command(threshold_study, tmp_path):
+    fit, held_out, selection, _ = threshold_study
+    selection_file = tmp_path / "selection.json"
+    selection_file.write_text(json.dumps(selection), encoding="utf-8")
+    return Namespace(
+        selection=str(selection_file),
+        fit_dataset=str(fit),
+        dataset=str(held_out),
+        output=str(tmp_path / "evaluation.json"),
+    )
+
+
+def test_evaluate_threshold_cli_writes_linked_ai_only_evaluation(threshold_evaluation_command):
+    args = threshold_evaluation_command
+    fit, held_out, selection, output = map(
+        Path, (args.fit_dataset, args.dataset, args.selection, args.output)
+    )
+    ai_rows = [
+        line for line in held_out.read_text().splitlines() if json.loads(line)["label"] == "ai"
+    ]
+    held_out.write_text("\n".join(ai_rows) + "\n", encoding="utf-8")
+    command = [sys.executable, "-m", "textforensics.cli"]
+    subprocess.run(
+        [*command, "select-threshold", str(fit), "--result-version", "2", "-o", str(selection)],
+        check=True,
+        capture_output=True,
+    )
+    evaluate = [
+        *command,
+        "evaluate-threshold",
+        str(held_out),
+        "--selection",
+        str(selection),
+        "--fit-dataset",
+        str(fit),
+    ]
+    stdout = subprocess.run(evaluate, check=True, capture_output=True, text=True)
+    written = subprocess.run(
+        [*evaluate, "-o", str(output)], check=True, capture_output=True, text=True
+    )
+    assert written.stdout.strip() == str(output)
+    record = json.loads(output.read_text())
+    from_stdout = json.loads(stdout.stdout)
+    assert from_stdout.pop("created_at_utc")
+    assert from_stdout == {key: value for key, value in record.items() if key != "created_at_utc"}
+    assert record["schema"] == "textforensics.evaluation-result/v2"
+    assert record["evaluation_mode"] == "held_out"
+    assert record["evaluated"] == 2
+    assert record["false_positive_rate"] is None
+    report = verify_all(
+        calibration_artifact=json.loads(selection.read_text()),
+        benchmark_result=record,
+        threshold_fit=fit,
+        threshold_split=(fit, held_out),
+    )
+    assert report.overall_valid, report.to_dict()
+    assert report.benchmark["threshold_selection"] == "matched"
+    assert report.benchmark["threshold_observations"] == "reproduced"
+
+
+@pytest.mark.parametrize("destination", ["selection", "fit_dataset", "dataset", "symlink"])
+def test_evaluate_threshold_refuses_input_output_aliases(
+    threshold_evaluation_command, tmp_path, destination
+):
+    args = threshold_evaluation_command
+    originals = {
+        Path(path): Path(path).read_bytes()
+        for path in (args.selection, args.fit_dataset, args.dataset)
+    }
+    if destination == "symlink":
+        link = tmp_path / "output-link.json"
+        try:
+            link.symlink_to(args.selection)
+        except (NotImplementedError, OSError):
+            pytest.skip("File symlinks are unavailable.")
+        args.output = str(link)
+    else:
+        args.output = getattr(args, destination)
+    with pytest.raises(ValueError, match="output path distinct from the input file"):
+        cli._run_evaluate_threshold(args)
+    assert all(path.read_bytes() == prior for path, prior in originals.items())
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        ("fit bytes", "original threshold fit file fingerprint differs"),
+        ("cutoff", "threshold fit replay differs in threshold"),
+        ("legacy selection", "requires a v2 threshold selection"),
+        ("exact overlap", "datasets share"),
+        ("shared source", "datasets share .*source"),
+        ("missing evaluation rows", "Could not verify the fit/evaluation split"),
+    ],
+)
+def test_evaluate_threshold_rejects_unverified_inputs_without_writing(
+    threshold_evaluation_command, monkeypatch, change, error
+):
+    args = threshold_evaluation_command
+    fit, held_out, selection, output = map(
+        Path, (args.fit_dataset, args.dataset, args.selection, args.output)
+    )
+    if change == "fit bytes":
+        fit.write_bytes(fit.read_bytes() + b"\n")
+    elif change == "cutoff":
+        fabricated = _update_selection(
+            json.loads(selection.read_text()), threshold=math.nextafter(1.0, math.inf)
+        )
+        selection.write_text(json.dumps(fabricated), encoding="utf-8")
+    elif change == "legacy selection":
+        selection.write_text(
+            json.dumps(calibration.select_threshold(fit).to_dict()), encoding="utf-8"
+        )
+    elif change == "exact overlap":
+        held_out.write_bytes(fit.read_bytes())
+    elif change == "shared source":
+        for dataset in (fit, held_out):
+            rows = [json.loads(line) for line in dataset.read_text().splitlines()]
+            rows[0]["source_document_id"] = "shared"
+            dataset.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        artifact = calibration.select_threshold(fit).to_dict(result_version=2)
+        selection.write_text(json.dumps(artifact), encoding="utf-8")
+    else:
+        held_out.write_bytes(b"")
+
+    def forbid_scoring(*_args, **_kwargs):
+        pytest.fail("A failed preflight must not rescore the evaluation file.")
+
+    monkeypatch.setattr(calibration, "evaluate_threshold", forbid_scoring)
+    output.write_bytes(b"earlier evaluation\n")
+    with pytest.raises(ValueError, match=error):
+        cli._run_evaluate_threshold(args)
+    assert output.read_bytes() == b"earlier evaluation\n"
+
+
+def test_evaluate_threshold_rejects_a_fit_file_changed_after_replay(
+    threshold_evaluation_command, monkeypatch
+):
+    args = threshold_evaluation_command
+    fit = Path(args.fit_dataset)
+    prove = cli.prove_disjointness
+
+    def edit_fit_then_prove(*args, **kwargs):
+        fit.write_bytes(fit.read_bytes() + b"\n")
+        return prove(*args, **kwargs)
+
+    def forbid_scoring(*_args, **_kwargs):
+        pytest.fail("An evaluation cannot use a changed fit dataset.")
+
+    monkeypatch.setattr(cli, "prove_disjointness", edit_fit_then_prove)
+    monkeypatch.setattr(calibration, "evaluate_threshold", forbid_scoring)
+    with pytest.raises(ValueError, match="Fit dataset changed"):
+        cli._run_evaluate_threshold(args)
+    assert not Path(args.output).exists()
+
+
+def test_evaluate_threshold_rejects_evaluation_file_changed_after_split(
+    threshold_evaluation_command, monkeypatch
+):
+    args = threshold_evaluation_command
+    held_out = Path(args.dataset)
+    prove = cli.prove_disjointness
+
+    def prove_then_edit_evaluation(*args, **kwargs):
+        proof = prove(*args, **kwargs)
+        held_out.write_bytes(held_out.read_bytes() + b"\n")
+        return proof
+
+    monkeypatch.setattr(cli, "prove_disjointness", prove_then_edit_evaluation)
+    with pytest.raises(
+        ValueError, match="Disjointness proof does not match the evaluation dataset"
+    ):
+        cli._run_evaluate_threshold(args)
+    assert not Path(args.output).exists()
 
 
 class VerifyCaseFileTests(unittest.TestCase):

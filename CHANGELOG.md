@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- `evaluate-threshold EVAL --selection RESULT --fit-dataset FIT` writes
+  a v2 held-out evaluation after reproducing the selected cutoff and
+  verifying that the original fit and evaluation files are disjoint.
 - `verify --calibration RESULT --threshold-fit FIT` reproduces v2
   threshold selection from the original fit data. Combine it with
   held-out threshold replay to check the scorer, fit fingerprint, and

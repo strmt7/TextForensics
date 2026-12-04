@@ -983,6 +983,20 @@ Detector-local probability artifacts follow the separate
 
 ### 4.2 Evaluation Result
 
+Use the CLI to produce a v2 held-out evaluation from a saved selection
+and both original datasets.
+
+```bash
+textforensics evaluate-threshold held-out.jsonl --selection fit.json \
+  --fit-dataset fit.jsonl -o evaluation.json
+```
+
+The command reproduces the cutoff on the fit file, then verifies
+sample and source-group separation before scoring the evaluation. It
+writes JSON to stdout by default. With `-o` it writes the result to the
+requested file and prints its path. Choose an output path distinct from
+all three inputs.
+
 The Python API serializes `EvaluationResult` as
 `textforensics.evaluation-result/v1`. The output contains
 `evaluation_mode`, `disjointness_status`, `overlap_count`, the file
