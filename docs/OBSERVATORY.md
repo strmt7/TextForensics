@@ -258,13 +258,15 @@ The two monthly scopes select subsets. A fully scored `full` or
 `drift status` writes JSON to standard output and its summary to standard
 error. The default searches cached corpus histories and selects the
 latest corpus by parsed UTC instant. `--as-of` sets an inclusive cutoff.
-Supply the corresponding `--registry FILE` to inspect historic demotions.
+Supply the archived `--registry FILE` for demotions at the assessment
+instant. Historical JSON identifies the supplied snapshot by registry ID
+or marks `demotion_registry.status` as `unavailable`.
 
-The commands select the checkout's `docs/validation/registry.json` when
-running from a source checkout with that file. In an installed package,
-`--registry FILE` can supply a registry for status or updates. History can
-be used without a registry. Tier 1 requires a registry to apply demotion
-in a live run. A dry run can inspect Tier 1 before selecting a registry.
+Live status and probe runs use the checkout's `docs/validation/registry.json`
+when available. `--registry FILE` selects a different registry, including
+for installed packages. History can be used without a registry. Tier 1
+requires a registry to apply demotion in a live run. A dry run can inspect
+Tier 1 before selecting a registry.
 Remote execution requires an explicitly enabled adapter and `--allow-remote`.
 
 | `drift run` exit status | Meaning |

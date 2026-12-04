@@ -773,6 +773,48 @@ def test_drift_status_requires_two_clean_observation_times(tmp_path, capsys):
     assert active["temporal_support"]
 
 
+def test_drift_status_historical_demotions_require_a_supplied_registry(
+    tmp_path, monkeypatch, capsys
+):
+    from tests.test_probe_runs import _manifest
+    from tests.test_validation_trustmap import make_record_dict, registry_of
+    from textforensics import cli, probe_runs
+
+    monkeypatch.setattr(cli, "_source_root", lambda: tmp_path)
+    early, late = "2026-11-07T00:00:00Z", "2026-11-08T00:00:00Z"
+    history = tmp_path / "runs"
+    for ident, instant in (("a" * 32, early), ("b" * 32, late)):
+        probe_runs.save_run(_manifest(run_id=ident, run_at_utc=instant), history)
+    checkout_registry = tmp_path / "docs" / "validation" / "registry.json"
+    checkout_registry.parent.mkdir(parents=True)
+    current = registry_of(make_record_dict(demoted_by="U3 probe run " + "b" * 32 + ": alert"))
+    current.save(checkout_registry)
+    original = registry_of(make_record_dict())
+    archived_registry = tmp_path / "archived-registry.json"
+    original.save(archived_registry)
+
+    command = ["drift", "status", "--detector-id", BUILTIN_ID, "--runs-dir", str(history)]
+    assert _cli(command) == 0
+    live = json.loads(capsys.readouterr().out)
+    assert live["demotions"][0]["effective_status"] == "stale"
+    assert _cli([*command, "--as-of", early]) == 0
+    historical = json.loads(capsys.readouterr().out)
+    assert historical["total_runs"] == 1
+    assert historical["demotions"] == []
+    assert historical["demotion_registry"] == {"status": "unavailable"}
+    assert _cli([*command, "--as-of", early, "--registry", str(archived_registry)]) == 0
+    old = json.loads(capsys.readouterr().out)
+    assert old["demotions"] == []
+    assert old["demotion_registry"] == {
+        "status": "supplied_snapshot",
+        "registry_id": original.registry_id,
+    }
+    assert _cli([*command, "--as-of", late, "--registry", str(checkout_registry)]) == 0
+    new = json.loads(capsys.readouterr().out)
+    assert new["demotions"] == live["demotions"]
+    assert new["demotion_registry"]["registry_id"] == current.registry_id
+
+
 def test_drift_status_uses_instants_across_corpora_and_can_reproduce_a_prior_snapshot(
     tmp_path, monkeypatch, capsys
 ):

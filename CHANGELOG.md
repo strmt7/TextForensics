@@ -237,6 +237,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Historical drift status reports demotions from a supplied registry
+  snapshot and identifies that snapshot by registry ID.
 - Ollama model inventory refreshes replace stale entries and retain empty
   inventories for the cache interval. Model pulls yield progress as it
   arrives. A successful pull or deletion refreshes the next inventory,

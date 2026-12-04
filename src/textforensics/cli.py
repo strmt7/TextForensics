@@ -1508,7 +1508,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     drift_status.add_argument(
         "--registry",
-        help="U1 validation registry path (defaults to the source checkout's registry when present).",
+        help="U1 validation registry path. Supply the archived registry for historical demotions.",
     )
 
     cap = sub.add_parser(
@@ -2374,7 +2374,15 @@ def _drift_run(args: argparse.Namespace) -> int:
 
 
 def _drift_status(args: argparse.Namespace) -> int:
-    """Show U3 longitudinal status for a detector (``tf drift status``)."""
+    """Report longitudinal history and the applicable registry snapshot.
+
+    Args:
+        args: Parsed drift status options, including the detector and any
+            history cutoff or caller-supplied registry path.
+
+    Returns:
+        CLI exit status after writing the JSON summary and display output.
+    """
     from datetime import UTC, datetime
 
     from .probe_runs import (
@@ -2407,7 +2415,12 @@ def _drift_status(args: argparse.Namespace) -> int:
         and (as_of is None or _run_at_sort_key(run) <= as_of)
     ]
     detector_runs.sort(key=_run_at_sort_key)
-    assessment = {"assessed_at_utc": as_of.isoformat()} if as_of is not None else {}
+    assessment: dict[str, Any] = {}
+    if as_of is not None:
+        assessment = {
+            "assessed_at_utc": as_of.isoformat(),
+            "demotion_registry": {"status": "unavailable"},
+        }
     if not detector_runs:
         payload = {
             **assessment,
@@ -2431,9 +2444,14 @@ def _drift_status(args: argparse.Namespace) -> int:
         corpus_fingerprint=corpus_fingerprint,
     )
     demotions: list[dict] = []
-    registry_path = _drift_registry_path(args.registry)
+    registry_path = _drift_registry_path(args.registry) if as_of is None or args.registry else None
     if registry_path is not None and registry_path.exists():
         registry = ValidationRegistry.load(registry_path)
+        if as_of is not None:
+            assessment["demotion_registry"] = {
+                "status": "supplied_snapshot",
+                "registry_id": registry.registry_id,
+            }
         now = as_of if as_of is not None else datetime.now(UTC)
         for record in registry.records:
             if record.detector_id != args.detector_id:

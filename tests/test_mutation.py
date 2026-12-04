@@ -1017,7 +1017,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "fabbd9e633910a4c4700e3851be8bc80c3a6eb93b4f09b652ac5f3c21bb71b51",
+            "2f0433b36a5fa3e1b8985cb6a04abb7144aa4d6da4da4b8730fd6b4a6c44c4ac",
         ),
         "textforensics.consensus": (
             26,
@@ -1761,7 +1761,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 103,
                 105,
                 130,
-                166,
+                168,
                 190,
                 191,
                 210,
@@ -1815,7 +1815,8 @@ class EquivalentBaselineTests(unittest.TestCase):
             "it to 148. Source-group and paired diagnostic dispatch moved it to 150. "
             "Paired diagnostic replay moved it to 151, applying a study plan to 157, "
             "loading a registered slice to 162, and writing a held-out "
-            "threshold evaluation moved it to 166. "
+            "threshold evaluation moved it to 166. Explicit historical "
+            "registry snapshots moved it to 168. "
             "Reusing the build identity "
             "in probe runs moved the abstention sites from 80/81 to 76/77. "
             "Sharing score scale validation moved them to 92/93. "

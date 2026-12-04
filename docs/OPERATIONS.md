@@ -206,8 +206,10 @@ run, select the one to assess with `--validation-detector ID`. The report
 still records all detector outcomes. Include a matching probe summary
 with `--longitudinal-evidence` when it is available for the assessment
 instant. Generate a historical summary with `textforensics drift status
---as-of` at the same UTC instant. A deterministic export can set `--evidence-as-of` to preserve
-that instant independently of the case's fixed display timestamp.
+--as-of` at the same UTC instant. Pass the corresponding archived `--registry`
+when the summary should include registry demotions. A deterministic export
+can set `--evidence-as-of` to preserve the assessment instant independently
+of the case's fixed display timestamp.
 
 ```bash
 textforensics report --file essay.txt --declared-conditions conditions.json \
