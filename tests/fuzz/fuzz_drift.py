@@ -512,7 +512,6 @@ def _fuzz_comparison_helpers(text: str) -> None:
     _compare_calibration, _compare_human_fpr, _compare_provider_metadata, _compare_supported_regime."""
     try:
         from textforensics.observatory import (
-            ProbeSample,
             _compare_calibration,
             _compare_human_fpr,
             _compare_provider_metadata,
@@ -523,8 +522,6 @@ def _fuzz_comparison_helpers(text: str) -> None:
         )
     except Exception:
         return
-
-    clean_hex = "".join(c if c in "0123456789abcdef" else "0" for c in text[:64])[:64]
 
     base_record = {"score": 0.5, "verdict": "ai_like", "threshold": 0.5, "sample_id": "s1"}
     curr_record = {"score": 0.6, "verdict": "human_like", "threshold": 0.5, "sample_id": "s1"}
@@ -578,9 +575,6 @@ def _fuzz_comparison_helpers(text: str) -> None:
             pass
 
     # Human FPR comparison
-    samples = {
-        "s1": ProbeSample(sample_id="s1", text_sha256=clean_hex, metadata={"label": "human"}),
-    }
     for verdicts in [("ai_like", "human_like"), ("human_like", "ai_like"), ("ai_like", "ai_like")]:
         b = dict(base_record, verdict=verdicts[0], score=0.3)
         c = dict(curr_record, verdict=verdicts[1], score=0.4)
@@ -591,7 +585,7 @@ def _fuzz_comparison_helpers(text: str) -> None:
                 claim_allowed=True,
                 min_slice_samples=2,
                 increase_threshold=0.05,
-                samples=samples,
+                human_ids=frozenset({"s1"}),
             )
             assert "human_sample_count" in result
         except Exception:

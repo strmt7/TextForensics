@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -890,11 +891,107 @@ class SnapshotComparisonTests(unittest.TestCase):
         current["corpus_sha256"] = obs.corpus_sha256
 
         report = obs.compare_snapshots(baseline, current)
+        self.assertEqual(report["human_reference"]["status"], "unverified")
         detector_report = report["detectors"][0]
         human_fpr = detector_report["human_slice_fpr"]
         self.assertGreater(human_fpr["human_sample_count"], 0)
         self.assertEqual(human_fpr["baseline_fpr"], 0.0)
         self.assertEqual(human_fpr["current_fpr"], 1.0)
+
+    def test_human_reference_binding_uses_effective_labels_and_survives_reload(self):
+        obs = self._make_obs()
+        relabel = deepcopy(self.corpus)
+        relabel["samples"].reverse()
+        for sample in relabel["samples"]:
+            if sample["metadata"].pop("label") == "human":
+                sample["metadata"]["expected_label"] = " True_Human "
+        aliases = self._make_obs(relabel)
+        samples = list(obs.samples)
+        base = obs.snapshot_from_observations(
+            _make_snapshot(samples, verdict="human_like")["records"]
+        )
+        current = aliases.snapshot_from_observations(
+            _make_snapshot(samples, verdict="ai_like")["records"],
+        )
+        self.assertEqual(base["corpus_sha256"], current["corpus_sha256"])
+        self.assertEqual(base["human_reference_sha256"], current["human_reference_sha256"])
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "snapshot.json"
+            path.write_text(json.dumps(current), encoding="utf-8")
+            self.assertEqual(DriftObservatory.read_snapshot_file(path), current)
+            (current,) = obs.load_snapshots(path)
+        reference = base["human_reference_sha256"]
+        report = obs.compare_snapshots(base, current)
+        self.assertEqual(
+            report["human_reference"],
+            {
+                "status": "matched",
+                "baseline_sha256": reference,
+                "current_sha256": reference,
+                "loaded_sha256": reference,
+            },
+        )
+        self.assertEqual(report["detectors"][0]["human_slice_fpr"]["current_fpr"], 1.0)
+
+    def test_relabeling_withholds_human_fpr_and_preserves_paired_drift(self):
+        original_observatory = self._make_obs()
+        relabel = deepcopy(self.corpus)
+        relabel["samples"][0]["metadata"]["label"] = "human"
+        relabeled_observatory = self._make_obs(relabel)
+        ids = list(original_observatory.samples)
+        base = original_observatory.snapshot_from_observations(
+            _make_snapshot(ids, score=0.3, verdict="human_like")["records"],
+        )
+        observed = _make_snapshot(ids, score=0.8, verdict="ai_like")["records"]
+        original = original_observatory.snapshot_from_observations(observed)
+        relabeled = relabeled_observatory.snapshot_from_observations(observed)
+        self.assertEqual(base["corpus_sha256"], relabeled["corpus_sha256"])
+        self.assertNotEqual(base["human_reference_sha256"], relabeled["human_reference_sha256"])
+        for current in (original, relabeled):
+            with self.subTest(current=current["human_reference_sha256"]):
+                report = relabeled_observatory.compare_snapshots(base, current)
+                self.assertEqual(report["human_reference"]["status"], "mismatch")
+                detector = report["detectors"][0]
+                human = detector["human_slice_fpr"]
+                self.assertEqual(human["status"], "human_reference_mismatch")
+                for field in (
+                    "human_sample_count",
+                    "baseline_false_positives",
+                    "current_false_positives",
+                    "baseline_fpr",
+                    "current_fpr",
+                    "delta",
+                ):
+                    self.assertIsNone(human[field])
+                self.assertTrue(detector["score_distribution"]["significant"])
+                self.assertEqual(detector["verdict_flips"]["flip_count"], len(ids))
+                self.assertFalse(
+                    any(
+                        alert.category == "human_fpr" for alert in generate_drift_alerts([detector])
+                    )
+                )
+
+        legacy = {key: value for key, value in base.items() if key != "human_reference_sha256"}
+        mixed = original_observatory.compare_snapshots(legacy, original)
+        self.assertEqual(mixed["human_reference"]["status"], "unverified")
+        self.assertIsNone(mixed["human_reference"]["baseline_sha256"])
+        self.assertEqual(mixed["detectors"][0]["human_slice_fpr"]["current_fpr"], 1.0)
+        report = relabeled_observatory.compare_snapshots(legacy, original)
+        self.assertEqual(report["human_reference"]["status"], "mismatch")
+
+    def test_present_malformed_human_reference_is_rejected(self):
+        obs = self._make_obs()
+        valid = obs.snapshot_from_observations([])
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "snapshot.json"
+            for value in (None, "", "A" * 64, "g" * 64, []):
+                with self.subTest(value=value):
+                    invalid = {**valid, "human_reference_sha256": value}
+                    path.write_text(json.dumps(invalid), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "human_reference_sha256"):
+                        DriftObservatory.read_snapshot_file(path)
+                    with self.assertRaisesRegex(ValueError, "human_reference_sha256"):
+                        obs.compare_snapshots(valid, invalid)
 
 
 # ─── settings validation ────────────────────────────────────────

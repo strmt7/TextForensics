@@ -276,6 +276,49 @@ def _is_human_sample(metadata: Mapping[str, Any]) -> bool:
     return str(label).strip().lower() in {"human", "true_human", "person"}
 
 
+def _human_sample_ids(samples: Mapping[str, ProbeSample]) -> frozenset[str]:
+    """Collect probe IDs classified as human references for FPR comparisons.
+
+    Args:
+        samples: Corpus samples keyed by their IDs.
+
+    Returns:
+        The subset after applying the observatory's label aliases.
+    """
+    return frozenset(
+        sample_id for sample_id, sample in samples.items() if _is_human_sample(sample.metadata)
+    )
+
+
+def _human_reference_sha256(human_ids: frozenset[str]) -> str:
+    """Hash the ordered membership of the corpus's human reference set.
+
+    Args:
+        human_ids: IDs of the probes labeled as human.
+
+    Returns:
+        SHA-256 digest of the canonical JSON array of sorted IDs.
+    """
+    return _sha256_hex(_canonical_bytes(sorted(human_ids)))
+
+
+def _validate_human_reference(snapshot: Mapping[str, Any]) -> None:
+    """Validate a snapshot's human reference digest when recorded.
+
+    Args:
+        snapshot: Snapshot header, with optional historical label provenance.
+
+    Raises:
+        ValueError: A present digest is malformed.
+    """
+    if "human_reference_sha256" in snapshot:
+        digest = snapshot["human_reference_sha256"]
+        if not _is_hex64(digest) or digest != digest.lower():
+            raise ValueError(
+                "Drift snapshot human_reference_sha256 must be a lowercase SHA-256 digest."
+            )
+
+
 def _records_by_detector(snapshot: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
     grouped: dict[str, list[dict[str, Any]]] = {}
     for record in snapshot.get("records", []):
@@ -539,25 +582,36 @@ def _compare_human_fpr(
     claim_allowed: bool,
     min_slice_samples: int,
     increase_threshold: float,
-    samples: Mapping[str, ProbeSample],
+    human_ids: frozenset[str] | None,
 ) -> dict[str, Any]:
-    human_ids = {
-        sample_id for sample_id, sample in samples.items() if _is_human_sample(sample.metadata)
-    }
-    human_pairs = [pair for pair in pairs if pair[2] in human_ids]
+    """Measure false positives on the matched human reference probes.
+
+    Args:
+        pairs: Baseline and current observations joined by sample ID.
+        claim_allowed: Whether enough paired observations support a drift claim.
+        min_slice_samples: Minimum paired human reference count for an alert.
+        increase_threshold: Minimum increase in the rate to flag.
+        human_ids: IDs of the human references, or ``None`` when the set
+            disagrees with a snapshot.
+
+    Returns:
+        Counts, rates, and the result status for the human reference subset.
+    """
+    human_pairs = [pair for pair in pairs if pair[2] in human_ids] if human_ids is not None else []
     count = len(human_pairs)
     if count == 0:
+        empty_count = 0 if human_ids is not None else None
         return {
-            "human_sample_count": 0,
-            "baseline_false_positives": 0,
-            "current_false_positives": 0,
+            "human_sample_count": empty_count,
+            "baseline_false_positives": empty_count,
+            "current_false_positives": empty_count,
             "baseline_fpr": None,
             "current_fpr": None,
             "delta": None,
-            "baseline_decided": 0,
-            "current_decided": 0,
+            "baseline_decided": empty_count,
+            "current_decided": empty_count,
             "significant_increase": False,
-            "status": "no_human_samples",
+            "status": "no_human_samples" if human_ids is not None else "human_reference_mismatch",
         }
 
     baseline_fp = sum(1 for baseline, _, _ in human_pairs if baseline.get("verdict") == "ai_like")
@@ -738,6 +792,7 @@ def _validate_snapshot_records_structural(snapshot: Mapping[str, Any]) -> None:
     import paths that do have an observatory
     (:meth:`DriftObservatory._validate_imported_snapshot`).
     """
+    _validate_human_reference(snapshot)
     taken_at = snapshot.get("taken_at")
     if taken_at is not None:
         _require_iso_timestamp(taken_at, "taken_at")
@@ -1108,6 +1163,7 @@ class DriftObservatory:
             "snapshot_id": snapshot_id or uuid.uuid4().hex,
             "taken_at": taken_at or _now_iso(),
             "corpus_sha256": self.corpus_sha256,
+            "human_reference_sha256": _human_reference_sha256(_human_sample_ids(self.samples)),
             "label": label,
             "detector_ids": snapshot_detector_ids,
             "record_count": len(records),
@@ -1407,6 +1463,7 @@ class DriftObservatory:
     def _validate_snapshot_schema(self, snapshot: Mapping[str, Any]) -> None:
         if not isinstance(snapshot, Mapping) or snapshot.get("schema") != DRIFT_SNAPSHOT_SCHEMA:
             raise ValueError("Unrecognized drift snapshot schema.")
+        _validate_human_reference(snapshot)
         if not isinstance(snapshot.get("records", []), list):
             raise ValueError("Drift snapshot records must be a list.")
         if not isinstance(snapshot.get("failures", []), list):
@@ -1541,6 +1598,27 @@ class DriftObservatory:
         baseline_dict = self._validate_imported_snapshot(baseline_dict)
         current_dict = self._validate_imported_snapshot(current_dict)
 
+        human_ids = _human_sample_ids(self.samples)
+        loaded_reference = _human_reference_sha256(human_ids)
+        baseline_reference = baseline_dict.get("human_reference_sha256")
+        current_reference = current_dict.get("human_reference_sha256")
+        known_references = {baseline_reference, current_reference} - {None}
+        limitations = REPORT_LIMITATIONS
+        if known_references - {loaded_reference}:
+            reference_status = "mismatch"
+            limitations = [
+                "The loaded human reference set differs from a snapshot. Human false-positive results are unavailable.",
+                *REPORT_LIMITATIONS,
+            ]
+        elif baseline_reference is None or current_reference is None:
+            reference_status = "unverified"
+            limitations = [
+                "A snapshot has no recorded human reference digest. Human false-positive results use the loaded corpus labels.",
+                *REPORT_LIMITATIONS,
+            ]
+        else:
+            reference_status = "matched"
+
         baseline_by_detector = _records_by_detector(baseline_dict)
         current_by_detector = _records_by_detector(current_dict)
         # Include every detector that returned an observation or recorded a failure.
@@ -1566,6 +1644,7 @@ class DriftObservatory:
                 current_by_detector.get(detector_id, []),
                 baseline_failures=baseline_failures[detector_id],
                 current_failures=current_failures[detector_id],
+                human_ids=None if reference_status == "mismatch" else human_ids,
             )
             for detector_id in detector_ids
         ]
@@ -1578,10 +1657,16 @@ class DriftObservatory:
             "baseline_taken_at": baseline_dict.get("taken_at"),
             "current_taken_at": current_dict.get("taken_at"),
             "corpus_sha256": self.corpus_sha256,
+            "human_reference": {
+                "status": reference_status,
+                "baseline_sha256": baseline_reference,
+                "current_sha256": current_reference,
+                "loaded_sha256": loaded_reference,
+            },
             "settings": self._settings_dict(),
             "detectors": detector_reports,
             "overall": _overall_summary(detector_reports),
-            "limitations": REPORT_LIMITATIONS,
+            "limitations": limitations,
         }
 
     def _compare_detector(
@@ -1592,6 +1677,7 @@ class DriftObservatory:
         *,
         baseline_failures: int,
         current_failures: int,
+        human_ids: frozenset[str] | None,
     ) -> dict[str, Any]:
         """Compare one detector's observations from two verified snapshots.
 
@@ -1601,6 +1687,7 @@ class DriftObservatory:
             current_records: Current observations for this detector.
             baseline_failures: Baseline failure event count.
             current_failures: Current failure event count.
+            human_ids: IDs of the human references, or ``None`` for a mismatch.
 
         Returns:
             Scope counts, paired metrics, and findings for this detector.
@@ -1652,7 +1739,7 @@ class DriftObservatory:
             claim_allowed=claim_allowed,
             min_slice_samples=self.min_slice_samples,
             increase_threshold=self.human_fpr_increase_threshold,
-            samples=self.samples,
+            human_ids=human_ids,
         )
         provider = _compare_provider_metadata(baseline_records, current_records)
         regime = _compare_supported_regime(baseline_records, current_records)

@@ -58,6 +58,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   evidence slice with the replayed detector identity, holdout, and rates.
 - Snapshot comparisons count probes observed only on one side or absent
   from both and flag coverage gaps when matched observations are stable.
+- New snapshots record their human reference set. Comparisons withhold
+  false-positive counts and rates when the loaded labels disagree.
 - Browser comparisons show each run's Trust Map reasons, references,
   and limitations, and flag context changes when coverage states match.
   Rich terminal reports also show dimension references and limitations.

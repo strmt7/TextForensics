@@ -285,6 +285,7 @@ comparison = report["detectors"][0]
 coverage = comparison["probe_coverage"]
 assert comparison["comparable_samples"] == len(corpus)
 assert coverage["unobserved_samples"] == 0
+assert report["human_reference"]["status"] == "matched"
 observatory.save_snapshots(Path("artifacts") / "drift-snapshots.json")
 ```
 
@@ -294,6 +295,7 @@ against the original corpus. Compare snapshots from the same probe set and
 inspect the report's coverage and claim eligibility before interpreting a
 change as drift. The coverage counts identify observations present on
 only one side and samples absent from both snapshots.
+Check the human reference status when interpreting false-positive rates.
 [Drift observatory](OBSERVATORY.md)
 
 ## Prepare a dataset row for a local benchmark

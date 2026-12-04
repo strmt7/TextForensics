@@ -11,9 +11,11 @@ corpus identity, and observed scope.
 The installed package includes a small bundled drift corpus. For your own
 observations, pass the same `--corpus FILE` to every command. Use the same
 configured detector adapters when you want to measure repeatability.
-The corpus digest binds sample IDs to text. The human false-positive
-comparison uses labels from the corpus loaded at comparison time. Save
-that corpus file alongside the snapshots to retain the original labels.
+The corpus digest binds sample IDs to text. New snapshots also record
+`human_reference_sha256`, the digest of the sorted human-labeled probe
+IDs. Save the original corpus alongside the snapshots to retain the
+labels and text. Label aliases that identify the same human subset
+produce the same reference digest.
 
 ```sh
 textforensics drift snapshot --label baseline --output baseline.json
@@ -37,6 +39,13 @@ the matched subset still appears in the report. `drift report --rich`
 presents a terminal summary when Rich is installed. Add `--output FILE`
 if you also want JSON.
 [Python snapshot example](PYTHON_API.md#compare-two-drift-snapshots)
+
+Read `human_reference.status` before using the human false-positive
+comparison. `matched` means both snapshots record the loaded human
+reference set. `mismatch` leaves the human false-positive counts and
+rates unavailable while the score and verdict comparison can proceed.
+`unverified` means a snapshot predates the digest. The historical
+calculation remains available with the loaded corpus labels.
 
 Python callers can pass the comparison's per-detector results to
 `generate_drift_alerts()`. A detector with sufficient evidence can
