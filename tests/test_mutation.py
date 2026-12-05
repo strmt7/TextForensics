@@ -2009,7 +2009,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(coerce_false), 1)
         self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1784, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1787, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False

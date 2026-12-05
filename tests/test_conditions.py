@@ -100,3 +100,134 @@ def test_packaged_input_conditions_schema_checks_the_direction_by_version():
     assert validate(old, name) == validate(edited, name) == []
     assert validate({**edited, "schema": old["schema"]}, name)
     assert validate({**edited, "word_count": -1}, name)
+
+
+@pytest.mark.parametrize(
+    ("count", "expected"),
+    [
+        (0, "very_short"),
+        (49, "very_short"),
+        (50, "short"),
+        (149, "short"),
+        (150, "medium"),
+        (499, "medium"),
+        (500, "long"),
+        (999, "long"),
+        (1000, "very_long"),
+        pytest.param(10**400, "very_long", id="arbitrary-size-integer"),
+    ],
+)
+def test_length_band_exact_endpoints(count, expected):
+    assert conditions.length_band(count) == expected
+
+
+@pytest.mark.parametrize("count", [True, False, 1.0, "1", None])
+def test_length_band_rejects_nonintegers(count):
+    with pytest.raises(TypeError, match="word_count must be an integer"):
+        conditions.length_band(count)
+
+
+def test_length_band_rejects_negative_count():
+    with pytest.raises(ValueError, match="word_count must be non-negative"):
+        conditions.length_band(-1)
+
+
+@pytest.mark.parametrize(
+    ("text", "script", "language", "confidence"),
+    [
+        ("سلام " * 9, "arabic", "ar", "medium"),
+        ("カタカナ " * 9, "kana", "ja", "medium"),
+        ("漢字 " * 9, "han", "zh", "low"),
+        ("በ " * 9, "unknown", "und", "low"),
+        ("!42" * 9, "unknown", "und", "low"),
+    ],
+)
+def test_script_language_hint_has_explicit_uncertainty(text, script, language, confidence):
+    assert conditions.detect_script(text) == script
+    detected, level, cues = conditions.detect_language(text, script)
+    assert (detected, level) == (language, confidence)
+    if script == "unknown":
+        assert cues == {"script": "unknown", "reason": "no_script_hint"}
+    else:
+        assert cues == {"script": script, "reason": "script_hint"}
+
+
+def test_no_stopword_evidence_is_not_a_language_guess():
+    actual = conditions.detect_language("quux xyzzy foobar quux xyzzy foobar quux xyzzy", "latin")
+    assert actual == ("und", "low", {"stopword_hits": {}, "reason": "no_stopword_hits"})
+
+
+@pytest.mark.parametrize(
+    ("declared", "error", "message"),
+    [
+        ([], TypeError, "declared must be a mapping"),
+        ({"generator": 42}, ValueError, "generator must be"),
+        ({"generator": "  "}, ValueError, "generator must be"),
+        ({"language": "invalid language"}, ValueError, "BCP-47"),
+        ({"domain_genre": "unknown"}, ValueError, "domain_genre must be one of"),
+        ({"editing_regime": "unknown"}, ValueError, "editing_regime must be one of"),
+        ({"extra": "value"}, ValueError, "Unknown declared condition field"),
+    ],
+)
+def test_declared_conditions_reject_invalid_values(declared, error, message):
+    with pytest.raises(error, match=message):
+        conditions.normalize_declared_conditions(declared)
+
+
+def test_declarations_normalize_text_and_ignore_null_without_mutating_input():
+    original = {"language": " FR-ca ", "human_population": "  adult authors  ", "generator": None}
+    assert conditions.normalize_declared_conditions(original) == {
+        "language": "fr-ca",
+        "human_population": "adult authors",
+    }
+    assert original == {
+        "language": " FR-ca ",
+        "human_population": "  adult authors  ",
+        "generator": None,
+    }
+
+
+def test_declaration_conflicts_do_not_erase_inferred_evidence():
+    text = "The API and the function and the runtime and the server show the data."
+    result = conditions.extract_conditions(
+        text, declared={"language": "fr", "domain_genre": "fiction"}
+    )
+    assert (result.effective_language, result.effective_domain) == ("fr", "fiction")
+    assert result.cues["declared_language_conflict"] == "en"
+    assert result.cues["declared_domain_conflict"] == "technical"
+    assert result.cues["language"]["best_language"] == "en"
+    assert result.cues["domain"]["best_domain"] == "technical"
+
+
+@pytest.mark.parametrize("value", [None, 42, "", " \n"])
+def test_condition_extraction_rejects_absent_text(value):
+    with pytest.raises(ValueError, match="Text must be a non-empty string"):
+        conditions.extract_conditions(value)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("schema", "unsupported", "Unsupported input-conditions schema"),
+        ("language_confidence", "uncertain", "language_confidence"),
+        ("domain_confidence", "uncertain", "domain_confidence"),
+        ("domain_genre", "invented", "domain_genre"),
+        ("word_count", True, "word_count"),
+        ("word_count", -1, "word_count"),
+        ("word_count", 1.0, "word_count"),
+        ("char_count", False, "char_count"),
+        ("char_count", -1, "char_count"),
+        ("char_count", 1.0, "char_count"),
+    ],
+)
+def test_input_condition_reader_rejects_invalid_core_fields(field, value, message):
+    payload = conditions.extract_conditions("The field note records three observations.").to_dict()
+    payload[field] = value
+    with pytest.raises(ValueError, match=message):
+        conditions.conditions_from_dict(payload)
+
+
+@pytest.mark.parametrize("declared", [{1: "language"}, {"extra": "fiction", None: "x"}])
+def test_declaration_names_reject_nonstring_keys_with_documented_error(declared):
+    with pytest.raises(ValueError, match="condition field"):
+        conditions.normalize_declared_conditions(declared)

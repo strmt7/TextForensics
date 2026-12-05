@@ -773,6 +773,8 @@ def normalize_declared_conditions(declared: Mapping[str, Any] | None) -> dict[st
         return {}
     if not isinstance(declared, Mapping):
         raise TypeError("declared must be a mapping or None.")
+    if any(not isinstance(key, str) for key in declared):
+        raise ValueError("Declared condition field names must be strings.")
     allowed = {
         "language",
         "domain_genre",

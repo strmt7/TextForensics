@@ -264,6 +264,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Declared input-condition names must be strings; direct Python callers
+  receive the documented validation error rather than an incidental sorting
+  or joining error. Language and domain conflict cues remain visible.
+
 - Calibration, probe probability, and detector-health measurement readers
   normalize unrepresentable integer conversions to their documented
   validation errors instead of leaking incidental overflow exceptions.

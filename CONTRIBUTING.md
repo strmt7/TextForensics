@@ -71,7 +71,10 @@ Run its authored JavaScript interaction suite with Node.js 24 (the
 measured runner used 24.22.3):
 
 ```bash
-node --test --experimental-test-coverage   --test-coverage-include='**/src/textforensics/web_ui/static/app.js'   --test-coverage-lines=100 --test-coverage-functions=100   --test-coverage-branches=90 tests/web_ui_interactions.test.cjs
+node --test --experimental-test-coverage \
+  --test-coverage-include='**/src/textforensics/web_ui/static/app.js' \
+  --test-coverage-lines=100 --test-coverage-functions=100 \
+  --test-coverage-branches=90 tests/web_ui_interactions.test.cjs
 ```
 
 This uses the same named-script VM interaction harness exercised by
