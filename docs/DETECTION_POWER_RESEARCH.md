@@ -167,6 +167,52 @@ the original exploratory OOD distance gate, and compares the unchanged
 native heuristic on the same attempted endpoints. The transfer is not
 a production qualification.
 
+## Separate mixed-origin sentence and span experiment
+
+The document-level probe does not imply sentence attribution. A separate
+[segment protocol](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/segment-protocol.json)
+uses the existing frozen original-source allocation and reads the v4
+intermediate trajectory for each group. It selects one eligible human
+and one eligible AI sentence per source for fitting, fusion, calibration,
+and paired evaluation. Sentence labels come from the upstream annotations,
+not document predictions. The minimum is 20 words; any normalized text
+shared across sources or conflicting labels is excluded before scoring.
+
+The [segment cohort manifest](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/segment-cohort.json)
+records eligibility for every original source:
+
+| Partition | Allocated source groups | Eligible paired sentence groups |
+|---|---:|---:|
+| Fit | 600 | 519 |
+| Fusion | 400 | 348 |
+| Calibration | 800 | 681 |
+| Evaluation | 1,200 | 1,038 |
+
+All six paired-sentence split disjointness checks passed. The independent
+full-localization subset contains 64 original evaluation groups per
+domain (256 total) selected without scores. It contains 4,866 annotated
+sentences, of which 2,120 meet the length and exact-text eligibility
+rules. All other sentences remain attempted abstentions. Exact sequential
+sentence-to-text offsets and valid reference geometry are available for
+234 documents; the remaining documents still contribute sentence
+decisions, with missing span geometry explicitly reported.
+
+The separately trained stylometry and representation models, and their
+independently fitted fusion, use fixed global/domain/length decision
+rules on the paired sentence cohort. The full localization subset uses
+the frozen global rule and measures sentence attempts, the number of
+documents with at least one false AI flag on a human sentence, character
+precision/recall, and interval matches at the existing exact IoU
+thresholds. A per-sentence calibration bound must not be interpreted
+as a document-level false-flag guarantee.
+
+    python scripts/research_detection_segments.py prepare \
+      --shards /approved/opai-shards --opai-work /outside/repo/r13-cohorts \
+      --work /outside/repo/r13-segments
+    python scripts/research_detection_segments.py run \
+      --work /outside/repo/r13-segments --encoder /outside/repo/encoder \
+      --output /outside/repo/segment-result.json
+
 ## Next scientific stages
 
 1. Analyze all preregistered candidate and ablation outcomes; retain

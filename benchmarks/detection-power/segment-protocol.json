@@ -1,0 +1,26 @@
+{
+  "schema": "textforensics.research-detection-power-segments/v1",
+  "purpose": "Separately fitted sentence classification and exact-offset localization on mixed-origin v4 documents",
+  "source_allocation": "cohorts.json",
+  "version_index": 4,
+  "minimum_sentence_words": 20,
+  "selection_seed": "textforensics-R13-segments-20261205-v1:",
+  "paired_sentences_per_source": "one eligible human and one eligible AI sentence",
+  "localization_sources_per_domain": 64,
+  "exclude_exact_normalized_text_shared_between_sources_or_labels": true,
+  "candidates": ["stylometry", "representation", "fusion"],
+  "comparison_baseline": "builtin_segment",
+  "paired_decision_rules": ["global", "domain", "domain_length"],
+  "localization_decision_rule": "global",
+  "length_band_edges_words": [40, 80],
+  "ai_like_human_error_target": 0.01,
+  "human_like_ai_error_target": 0.1,
+  "limits": [
+    "Only one selected sentence per class per source enters paired calibration and evaluation.",
+    "Source groups with no eligible sentence pair remain explicitly excluded by pre-scoring eligibility, not treated as decisions.",
+    "All sentences in the fixed localization subset are attempted; shorter or shared-text sentences abstain, not disappear.",
+    "Exact sequential alignment to the original text is required for character-range metrics. Unaligned documents still contribute sentence decisions and are reported.",
+    "Sentence-level calibration does not bound the probability of at least one false flag in a multi-sentence document; that outcome is separately measured.",
+    "Experimental only; not an authorship probability, release qualification, or default detector."
+  ]
+}

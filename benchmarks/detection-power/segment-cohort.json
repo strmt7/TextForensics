@@ -1,0 +1,126 @@
+{
+  "disjointness": {
+    "calibration/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fit/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fit/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fit/fusion": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fusion/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fusion/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    }
+  },
+  "files": {
+    "calibration": {
+      "rows": 1362,
+      "sha256": "e364eafc74569237498558097203410d1f8f9742bba22d615839fd049b0db500"
+    },
+    "evaluation": {
+      "rows": 2076,
+      "sha256": "3513f055192c980ef119532fc9b5cfd61ffff502a8d104f39a243fb080b9cab6"
+    },
+    "fit": {
+      "rows": 1038,
+      "sha256": "54351ffc7bafed8250753cbc95d41a230fa047ddec9c79bc4e135ec9af085c37"
+    },
+    "fusion": {
+      "rows": 696,
+      "sha256": "6396d17f2b47b4dad9bdf061be9c11114af3f7fe2f9f2c1c1b4c03437182ca76"
+    },
+    "localization": {
+      "rows": 256,
+      "sha256": "f6bcb32cd9723c2680bbb612d69599b4825c41eb81cc13899ac678d93a59f31f"
+    }
+  },
+  "localization_score_eligible_sentences": 2120,
+  "localization_sentences": 4866,
+  "localization_sources": 256,
+  "localization_span_eligible": 234,
+  "opai_cohorts_sha256": "de5184d3a901994408357973ce3a525fb25ff7b353d8d61b12bcce995f003b04",
+  "paired_eligibility": {
+    "calibration": {
+      "attempted_source_groups": 800,
+      "eligible_by_domain": {
+        "abstracts": 157,
+        "essays": 144,
+        "news": 180,
+        "reports": 200
+      },
+      "eligible_source_groups": 681,
+      "ineligible_by_domain": {
+        "abstracts": 43,
+        "essays": 56,
+        "news": 20
+      }
+    },
+    "evaluation": {
+      "attempted_source_groups": 1200,
+      "eligible_by_domain": {
+        "abstracts": 246,
+        "essays": 207,
+        "news": 285,
+        "reports": 300
+      },
+      "eligible_source_groups": 1038,
+      "ineligible_by_domain": {
+        "abstracts": 54,
+        "essays": 93,
+        "news": 15
+      }
+    },
+    "fit": {
+      "attempted_source_groups": 600,
+      "eligible_by_domain": {
+        "abstracts": 128,
+        "essays": 100,
+        "news": 141,
+        "reports": 150
+      },
+      "eligible_source_groups": 519,
+      "ineligible_by_domain": {
+        "abstracts": 22,
+        "essays": 50,
+        "news": 9
+      }
+    },
+    "fusion": {
+      "attempted_source_groups": 400,
+      "eligible_by_domain": {
+        "abstracts": 84,
+        "essays": 74,
+        "news": 90,
+        "reports": 100
+      },
+      "eligible_source_groups": 348,
+      "ineligible_by_domain": {
+        "abstracts": 16,
+        "essays": 26,
+        "news": 10
+      }
+    }
+  },
+  "protocol_sha256": "1c1c90c841f3ca415537db0a710663efb9fe6f8ff561d8b475b281f0d50b1c89",
+  "schema": "textforensics.research-detection-segment-cohort/v1",
+  "shared_text_keys_excluded": 142
+}
