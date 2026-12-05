@@ -1,0 +1,172 @@
+{
+  "attempted_endpoints": 15360,
+  "counts": {
+    "cmv": {
+      "ai": 768,
+      "human": 768
+    },
+    "eli5": {
+      "ai": 768,
+      "human": 768
+    },
+    "hswag": {
+      "ai": 768,
+      "human": 768
+    },
+    "roct": {
+      "ai": 768,
+      "human": 768
+    },
+    "sci_gen": {
+      "ai": 768,
+      "human": 768
+    },
+    "squad": {
+      "ai": 768,
+      "human": 768
+    },
+    "tldr": {
+      "ai": 768,
+      "human": 768
+    },
+    "wp": {
+      "ai": 768,
+      "human": 768
+    },
+    "xsum": {
+      "ai": 768,
+      "human": 768
+    },
+    "yelp": {
+      "ai": 768,
+      "human": 768
+    }
+  },
+  "disjointness": {
+    "calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fit": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fusion": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/cmv": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/eli5": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/hswag": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/roct": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/sci_gen": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/squad": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/tldr": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/wp": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/xsum": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "previous-mage/yelp": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    }
+  },
+  "excluded_opai_text_count": 7199,
+  "opai_cohorts_sha256": "de5184d3a901994408357973ce3a525fb25ff7b353d8d61b12bcce995f003b04",
+  "previous_mage_text_count": 15360,
+  "previous_mage_text_sha256": "2b51f44a4d68eb7a5ccc4649815ef1bd499a13fbc5b3fc4fa0c37886ed7df8aa",
+  "protocol_sha256": "93238e948cafaa9f1fa4979c7fb162d0ed261c13b8f1cd7dae9327f881a9c830",
+  "schema": "textforensics.research-detection-transfer-cohort/v1",
+  "selection": {
+    "ambiguous_normalized_texts": 0,
+    "duplicate_occurrences": 5,
+    "eligible_after_exclusion": {
+      "cmv": {
+        "ai": 1746,
+        "human": 1635
+      },
+      "eli5": {
+        "ai": 2427,
+        "human": 2388
+      },
+      "hswag": {
+        "ai": 2286,
+        "human": 2524
+      },
+      "roct": {
+        "ai": 2418,
+        "human": 2505
+      },
+      "sci_gen": {
+        "ai": 1482,
+        "human": 1769
+      },
+      "squad": {
+        "ai": 1728,
+        "human": 1740
+      },
+      "tldr": {
+        "ai": 1674,
+        "human": 1767
+      },
+      "wp": {
+        "ai": 2369,
+        "human": 2331
+      },
+      "xsum": {
+        "ai": 2486,
+        "human": 2515
+      },
+      "yelp": {
+        "ai": 1779,
+        "human": 1884
+      }
+    },
+    "raw_records": 56819
+  },
+  "source_group_independence": "unknown",
+  "transfer_sha256": "61d6cc74137cf890a183a416fa96daff745530843a4000aac984c1534621bede"
+}

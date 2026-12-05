@@ -132,6 +132,41 @@ The research probe has a local replay entry point:
 It emits a raw decision margin and always returns a production
 abstain verdict because this candidate is not independently qualified.
 
+## External-corpus exploratory transfer
+
+Before the first new detection-power results were examined, a second
+[transfer protocol](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/transfer-protocol.json)
+was frozen on the existing pinned MAGE test cache. It reconstructs all
+15,360 previously measured MAGE texts, verifies their archived digests,
+and selects 768 distinct human and 768 distinct AI records in each of
+ten domains from the remaining eligible texts. The new
+[cohort manifest](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/transfer-cohort.json)
+records 14 successful disjointness checks against the previous sample
+and every OpAI partition. No new dataset is downloaded.
+
+MAGE does not supply original source groups for all variants. Exact
+normalized-text disjointness is verified, but group independence is
+unknown. These records move from edited OpAI endpoints to direct
+generation, changing corpus and regime together. Generator slices
+are descriptive, because human observations cannot be paired to
+specific generators. No threshold or model may be fitted on MAGE.
+
+To reproduce the transfer after the main probe run:
+
+    python scripts/research_detection_transfer.py prepare \
+      --mage-csv /approved/MAGE/test.csv --opai-work /outside/repo/r13-cohorts \
+      --work /outside/repo/r13-transfer
+    python scripts/research_detection_transfer.py run \
+      --opai-work /outside/repo/r13-cohorts --work /outside/repo/r13-transfer \
+      --encoder /outside/repo/encoder --output /outside/repo/transfer-result.json
+
+The runner verifies exact reconstructed base and fusion weights against
+the previously frozen numeric model artifact before opening transfer
+records for scoring. It applies the original global decision rules and
+the original exploratory OOD distance gate, and compares the unchanged
+native heuristic on the same attempted endpoints. The transfer is not
+a production qualification.
+
 ## Next scientific stages
 
 1. Analyze all preregistered candidate and ablation outcomes; retain

@@ -1,0 +1,20 @@
+{
+  "schema": "textforensics.research-detection-power-transfer/v1",
+  "purpose": "Frozen OpAI-trained candidate transfer to new exact-text-disjoint MAGE records; exploratory only",
+  "mage_revision": "342663f0a2b775455c023f5d36a1341ff0ec5402",
+  "mage_test_sha256": "dcb8a8a8de1459d382ac2da5e0f1c39452e8bc47d186d7393f3ed4308f762ac7",
+  "selection_seed": "textforensics-R13-mage-transfer-20261205-v1:",
+  "domains": ["cmv", "eli5", "hswag", "roct", "sci_gen", "squad", "tldr", "wp", "xsum", "yelp"],
+  "per_class_per_domain": 768,
+  "model_protocol": "protocol.json",
+  "model_cohorts": "cohorts.json",
+  "decision_rule": "global",
+  "comparison_baselines": ["builtin_native", "fusion_global_ood_gated"],
+  "limits": [
+    "No fitting, tuning, threshold movement or model selection using MAGE observations.",
+    "Exact normalized-text disjointness from the previous MAGE sample and all four OpAI partitions is tested; original MAGE source-group independence cannot be established.",
+    "MAGE contains direct generation while OpAI training uses editorial trajectories; corpus and regime shift occur together.",
+    "Human records are not paired to generator-specific AI records; generator slices are descriptive, not matched FPR measurements.",
+    "No detector promotion or scientific qualification follows from this exploratory transfer."
+  ]
+}
