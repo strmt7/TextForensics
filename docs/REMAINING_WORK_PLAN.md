@@ -19,9 +19,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint validates localization and sampling numeric
-input contracts in Python and MCP. Rich summaries preserve complete case
-limitations and label diagnostic reliability explicitly. Read-only
+The current checkpoint validates interval geometry, mixed-origin
+measurements and paired-score inputs. Localization and sampling numeric
+contracts in Python and MCP, complete Rich limitations, read-only
 mutation reanchor planning and installed-product qualification remain
 in place. Numeric decision inputs and
 archived fit and evaluation rates are checked before publication. The
@@ -192,17 +192,27 @@ preceding package on each interpreter, rather than assuming identical
 low-order floating-point results across Python versions.
 [Qualification](CPU_RELEASE_HANDOFF.md#consistent-localization-and-dataset-sampling-numeric-contracts)
 
-Review public interval overlap helpers and mixed-origin segment evidence.
-Overlapping input ranges can produce a count larger than the target
-length; malformed score or length inputs can generate directional
-segment labels or be confused with a valid abstention. Require sorted,
-disjoint integer code-point ranges, a finite score on the built-in
-[0, 1] scale, and non-negative integer word counts. The paired KS diagnostic
-also accepts byte strings and unordered mappings as score-pair or
-group sequences, and leaks type and overflow errors for invalid
-inputs. Require ordered numeric pairs and group identifiers, preserving
-the complete existing report bytes, interval arithmetic, fixed
-thresholds, length boundaries and exact/sampled randomization results.
+Verify interval overlap and matching with ordered disjoint integer
+code-point ranges and exact rational thresholds. Check the segment
+score and word-count scale, distinguish invalid measurements from
+abstentions, and replay paired KS diagnostics using ordered numeric
+pairs and group identifiers. Compare the complete archived valid
+reports, fixed length/score boundaries, interval arithmetic and
+exact/sampled randomization records on each interpreter.
+[Qualification](CPU_RELEASE_HANDOFF.md#consistent-interval-segment-and-paired-measurement-inputs)
+
+Review agreement and ensemble numeric contracts. A Boolean ensemble
+probability currently becomes one; text and unordered containers can
+be counted as aligned verdict sequences, and nontext labels can be
+coerced into categories. Literal pipes in labels make confusion keys
+ambiguous. Require finite non-Boolean unit probabilities with a
+nonblank calibration ID, ordered string-or-None verdict sequences and
+unambiguous labels before aggregation. Preserve agreement, abstention,
+kappa, confusion counts and valid family consensus bytes. Model cards can
+also be saved with Boolean or otherwise invalid finite measurements,
+then rejected by their own reader. Validate the exact JSON export
+against the reader before publication, apply the same contract to
+Markdown review copies, and preserve the previous file on failure.
 
 The next candidate qualification requires the approved frozen corpus
 files, qualifying held-out human false-positive evidence, the owner's

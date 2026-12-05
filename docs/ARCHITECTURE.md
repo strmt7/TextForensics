@@ -60,6 +60,7 @@ each recorded revision.
 | `dda6788` | 74 | 215 | 274 | 20 |
 | Portable provenance validation update | 74 | 213 | 272 | 19 |
 | `23f92e6` | 75 | 217 | 277 | 19 |
+| `ca86246` | 75 | 218 | 278 | 19 |
 
 The schema catalog owns nested validation for portable provenance.
 Composition uses the catalog and the shared evidence digest encoding.

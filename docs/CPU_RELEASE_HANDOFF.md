@@ -39,6 +39,61 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Consistent interval, segment and paired measurement inputs
+
+Implementation `ca86246` validates the three public interval
+helpers before computing overlaps and matching. For example, overlapping
+reference ranges [0, 4) and [2, 6) formerly gave eight common code
+points for a six-code-point target. All range collections now require
+ordered, disjoint half-open integer ranges. The interval measurement
+also checks the shared source length and requires an ordered sequence
+of distinct rational thresholds in (0, 1]. Positive-length adjacent
+ranges and the declared threshold order remain valid.
+
+Mixed-origin segment evidence rejects Boolean, nonnumeric, non-finite
+and out-of-scale scores, and negative or noninteger word counts.
+Previously, infinity could become a directional label and NaN could
+look like an ordinary abstention. The same validation applies to the
+report builder, including segments that would otherwise be too short.
+The existing score cutoffs and 20-word boundary are unchanged.
+The paired KS diagnostic rejects ambiguous collection types (including
+byte-valued pairs and mappings) and unrepresentable score values before
+randomization; valid paired and group assignments remain unchanged.
+
+Synthetic interval tests enumerated all 34 disjoint range collections
+over four code points, including adjacent ranges, and compared all
+1,156 pairs against independent code-point sets and an exhaustive
+matching cardinality oracle at the three default thresholds. The
+focused source and installed checks each passed 133 tests and 48
+subtests, including CLI mixed-origin range replay over file, text and
+standard-input transports, sentence boundaries and saved paired-run
+diagnostics. All 72 mixed-origin proof spans mapped exactly after the
+source refresh, with no occurrence, identity, reason or category
+changes; the four proof and annotation-invariant checks passed with
+8,064 subtests.
+[Range guide](PYTHON_API.md#compare-sentence-ranges-in-one-representation) · [Paired score guide](PYTHON_API.md#compare-paired-scores-with-known-source-groups) · [Implementation](https://github.com/strmt7/TextForensics/commit/ca86246dc7fd280f9c1378fa2f9e64f567d35b8f)
+
+The distributions reproduced at epochs 1704067200 and zero. All 27
+packaged schemas and 105 unchanged runtime package members matched
+the preceding wheel. Python 3.11–3.15 wheel installations and Python
+3.15 source installation verified the source identity and dependency
+consistency, then matched each of 44 archived records against the
+preceding package on the same interpreter: six complete mixed-origin
+reports, 28 boundary verdict examples, four interval measurements and
+six exact/sampled paired diagnostics. The checks reject invalid
+measurements without revising the archived scientific evidence.
+
+The source census tokenized and compiled 423
+tracked Python files (296,213 lines), parsed the
+JSON, JSONL, TOML and YAML documents and checked all six JavaScript
+files. All 70 parameterized root exports document their arguments.
+The 75-module graph remains acyclic at module and class scope.
+
+The implementation passed 8,549 tests and 8,969 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 88.00% against the 75% gate, and the golden case
+matched its fixture.
+
 ### Consistent localization and dataset sampling numeric contracts
 
 Implementation `23f92e6` validates integer group sizes for the
@@ -95,6 +150,13 @@ The implementation passed 8,508 tests and 8,937 subtests on
 hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
 reached 87.99% against the 75% gate, and the golden case
 matched its fixture.
+
+Published numeric-input checkpoint `831b9c5` passed 14 of 19 CI
+jobs, including all six Linux, macOS and Windows smoke cells.
+Container, reproducibility, mutation and semver workflows passed.
+The five hosted Core jobs stopped at pre-commit and skipped coverage.
+This remains a separate host-side release gate.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47507141521) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47507141287) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47507141420) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47507141307) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47507141527)
 
 ### Complete limitations and explicit reliability in Rich terminal output
 
