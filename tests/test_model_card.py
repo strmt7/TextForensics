@@ -869,6 +869,25 @@ class TestModelCardLoad:
         with pytest.raises(ValueError, match=message):
             ModelCard.from_dict(data)
 
+    def test_required_use_case_list_cannot_be_omitted(self):
+        payload = self._full_card().to_dict()
+        del payload["intended_use"]["primary_use_cases"]
+        with pytest.raises(ValueError, match="missing required field 'primary_use_cases'"):
+            ModelCard.from_dict(payload)
+
+    def test_optional_metric_dataset_name_must_be_a_string(self):
+        payload = self._full_card().to_dict()
+        payload["metrics"][0]["benchmark_dataset"] = 42
+        with pytest.raises(ValueError, match="benchmark_dataset.*must be a string"):
+            ModelCard.from_dict(payload)
+
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"), 10**400])
+    def test_optional_quantitative_measurements_must_be_finite(self, value):
+        payload = self._full_card().to_dict()
+        payload["quantitative_analysis"]["roc_auc"] = value
+        with pytest.raises(ValueError, match="roc_auc"):
+            ModelCard.from_dict(payload)
+
     def test_save_model_card_format_dispatch(self, tmp_path):
         card = self._full_card()
         json_path = tmp_path / "card.json"

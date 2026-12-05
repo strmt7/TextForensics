@@ -8,7 +8,12 @@ import json
 import pytest
 
 from textforensics import probe_metrics as pm
-from textforensics.benchmark import DatasetFingerprint, benchmark_native_jsonl, benchmark_result_v2
+from textforensics.benchmark import (
+    DatasetFingerprint,
+    DatasetFormatError,
+    benchmark_native_jsonl,
+    benchmark_result_v2,
+)
 from textforensics.corpus_analyzer import CorpusAnalyzer, load_corpus_from_jsonl
 from textforensics.explain import explain_verdict, load_explanation_report
 from textforensics.localize import visual_diff
@@ -151,3 +156,8 @@ def test_benchmark_upgrade_rejects_other_artifact_types():
 def test_native_benchmark_rejects_unsupported_profile_before_reading_data(tmp_path):
     with pytest.raises(ValueError, match="Unsupported analysis profile"):
         benchmark_native_jsonl(tmp_path / "not-present.jsonl", analysis_profile="unknown")
+
+
+def test_native_benchmark_rejects_unknown_pairing_field_before_reading_data(tmp_path):
+    with pytest.raises(DatasetFormatError, match="Unknown pairing field"):
+        benchmark_native_jsonl(tmp_path / "not-present.jsonl", pair_by="unrecognized")

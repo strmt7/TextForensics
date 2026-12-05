@@ -913,3 +913,15 @@ def test_perform_probe_run_rejects_bad_scope(tmp_path, primitives):
             scope="weekly",
             primitives=primitives,
         )
+
+
+@pytest.mark.parametrize("label", [True, False, 0.0, 1.0, "0", 2])
+def test_probe_runner_rejects_invalid_holdback_labels_without_publishing(tmp_path, label):
+    manifest, texts, holdback = _build_corpus()
+    item_id = manifest["items"][0]["item_id"]
+    holdback[item_id]["label"] = label
+    detector = StubDetector()
+    with pytest.raises(ProbeRunError, match=f"holdback label for {item_id!r} must be"):
+        _run(manifest, texts, holdback, detector, tmp_path)
+    assert detector.calls == len(texts)
+    assert list(tmp_path.iterdir()) == []

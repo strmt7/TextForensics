@@ -1283,3 +1283,91 @@ def test_committed_manifest_is_self_consistent():
     assert set(counts) == set(pc.SLICES)
     assert sum(counts.values()) == len(manifest.items)
     assert all(count >= pc.MIN_SLICE_N for count in counts.values())
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"slice": "unregistered"}, "unknown slice"),
+        ({"content_sha256": "bad"}, "malformed content_sha256"),
+        ({"word_count": 0}, "non-positive count"),
+        ({"base_content_sha256": "a" * 64}, "base hash but no transform"),
+        ({"transform_name": "unregistered", "base_content_sha256": "a" * 64}, "unknown transform"),
+        ({"item_id": "foreign"}, "does not match its content-addressed id"),
+    ],
+)
+def test_manifest_review_reports_invalid_item_semantics(changes, message):
+    manifest = _full_manifest()
+    items = list(manifest.items)
+    items[0] = replace(items[0], **changes)
+    invalid = _manifest(items)
+    assert any(message in problem for problem in pc.verify_manifest(invalid))
+
+
+@pytest.mark.parametrize("field", ["word_count", "char_count"])
+@pytest.mark.parametrize("value", [True, 2.5, "20"])
+def test_manifest_review_requires_integer_counts_from_python_callers(field, value):
+    manifest = _full_manifest()
+    items = list(manifest.items)
+    items[0] = replace(items[0], **{field: value})
+    invalid = _manifest(items)
+    assert any("counts must be integers" in problem for problem in pc.verify_manifest(invalid))
+
+
+def test_manifest_requires_group_assignments_as_an_object():
+    with pytest.raises(ValueError, match="source_document_groups must be an object"):
+        replace(_full_manifest(), source_document_groups=[])
+
+
+@pytest.mark.parametrize("field", ["holdback_sha256", "corpus_file_sha256"])
+def test_manifest_review_identifies_malformed_file_digest(field):
+    invalid = replace(_full_manifest(), **{field: "unknown"})
+    assert f"{field} is not a 64-char lowercase hex SHA-256" in pc.verify_manifest(invalid)
+
+
+@pytest.mark.parametrize(
+    ("loader", "row", "message"),
+    [
+        (
+            pc.load_corpus_texts,
+            {"item_id": "sample", "text": "first"},
+            "corpus file has duplicate item_id",
+        ),
+        (
+            pc.load_holdback,
+            {"item_id": "sample", "label": 0},
+            "holdback file has duplicate item_id",
+        ),
+    ],
+)
+def test_probe_files_refuse_duplicate_observation_ids(tmp_path, loader, row, message):
+    path = tmp_path / "records.jsonl"
+    path.write_text((json.dumps(row) + "\n") * 2, encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        loader(path)
+
+
+def test_frozen_corpus_review_reports_all_missing_items_and_labels(tmp_path):
+    manifest = _write_frozen_probe_inputs(tmp_path, "\n")
+    corpus_path = tmp_path / pc.CORPUS_FILE_NAME
+    holdback_path = tmp_path / pc.HOLDBACK_FILE_NAME
+    corpus_path.write_bytes(b"".join(corpus_path.read_bytes().splitlines(keepends=True)[1:]))
+    holdback_path.write_bytes(b"".join(holdback_path.read_bytes().splitlines(keepends=True)[1:]))
+
+    problems = pc.verify_corpus_files(corpus_path, holdback_path, manifest)
+    assert any("corpus file item ids do not match the manifest" in problem for problem in problems)
+    assert "holdback entries do not cover the manifest items exactly" in problems
+
+
+def test_frozen_corpus_review_checks_text_counts_independently(tmp_path):
+    manifest = _write_frozen_probe_inputs(tmp_path, "\n")
+    items = list(manifest.items)
+    item = items[0]
+    items[0] = replace(item, word_count=item.word_count + 1)
+    invalid = replace(manifest, items=tuple(items))
+    invalid = replace(invalid, items_sha256=invalid.compute_items_sha256())
+    assert pc.verify_manifest(invalid) == []
+
+    assert pc.verify_corpus_files(
+        tmp_path / pc.CORPUS_FILE_NAME, tmp_path / pc.HOLDBACK_FILE_NAME, invalid
+    ) == [f"item {item.item_id} counts do not match its text"]

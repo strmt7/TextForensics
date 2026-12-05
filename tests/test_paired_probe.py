@@ -405,3 +405,73 @@ def test_comparison_requires_identified_corpus_manifest(saved_pair):
         compare_saved_probe_runs(
             manifest, reference, current, manifest_sha256="unknown", slices=["human-native"]
         )
+
+
+def test_saved_comparison_refuses_invalid_corpus_metadata(saved_pair):
+    from dataclasses import replace
+
+    _, manifest, digest, reference, current, _ = saved_pair
+    with pytest.raises(ValueError, match="Probe corpus validation failed"):
+        compare_saved_probe_runs(
+            replace(manifest, version="unknown"),
+            reference,
+            current,
+            manifest_sha256=digest,
+            slices=["human-native"],
+        )
+
+
+@pytest.mark.parametrize(
+    ("invalid", "message"),
+    [
+        ([], "paired diagnostic must be an object"),
+        ({"schema": "unknown"}, "Expected a .* report"),
+    ],
+)
+def test_paired_replay_refuses_foreign_artifact_shapes(saved_pair, invalid, message):
+    _, manifest, digest, reference, current, _ = saved_pair
+    with pytest.raises(ValueError, match=message):
+        verify_saved_probe_diagnostic(
+            invalid,
+            manifest,
+            reference,
+            current,
+            manifest_sha256=digest,
+            reference_run_sha256="a" * 64,
+            current_run_sha256="b" * 64,
+        )
+
+
+def test_paired_replay_requires_named_slice_records(saved_pair):
+    _, manifest, digest, reference, current, _ = saved_pair
+    report = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
+    )
+    report.update(reference_run_sha256="a" * 64, current_run_sha256="b" * 64, slices=[])
+    with pytest.raises(ValueError, match="diagnostic slices must be an object"):
+        verify_saved_probe_diagnostic(
+            report,
+            manifest,
+            reference,
+            current,
+            manifest_sha256=digest,
+            reference_run_sha256="a" * 64,
+            current_run_sha256="b" * 64,
+        )
+
+
+def test_paired_replay_requires_valid_run_digest(saved_pair):
+    _, manifest, digest, reference, current, _ = saved_pair
+    report = compare_saved_probe_runs(
+        manifest, reference, current, manifest_sha256=digest, slices=["human-native"]
+    )
+    with pytest.raises(ValueError, match="reference_run_sha256 must be a lowercase SHA-256"):
+        verify_saved_probe_diagnostic(
+            report,
+            manifest,
+            reference,
+            current,
+            manifest_sha256=digest,
+            reference_run_sha256="unknown",
+            current_run_sha256="b" * 64,
+        )

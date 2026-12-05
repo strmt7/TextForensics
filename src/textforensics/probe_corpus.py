@@ -683,7 +683,9 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
             problems.append(f"item {item.item_id} has unknown slice {item.slice!r}")
         if not _is_lower_hex(item.content_sha256):
             problems.append(f"item {item.item_id} has a malformed content_sha256")
-        if item.word_count <= 0 or item.char_count <= 0:
+        if type(item.word_count) is not int or type(item.char_count) is not int:
+            problems.append(f"item {item.item_id} counts must be integers")
+        elif item.word_count <= 0 or item.char_count <= 0:
             problems.append(f"item {item.item_id} has a non-positive count")
         elif item.word_count > item.char_count:
             problems.append(f"item {item.item_id} word_count exceeds char_count")

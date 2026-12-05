@@ -1077,7 +1077,7 @@ def compute_run_completeness(
 
     Args:
         selected_item_ids: IDs of the probes prescribed for this run.
-        records: Snapshot records with one outcome per reported item.
+        records: Snapshot records with one recognized verdict per reported item.
         failures: Optional failure records. An item with a snapshot outcome
             is counted from that outcome.
 
@@ -1102,7 +1102,7 @@ def compute_run_completeness(
         if sample_id in seen_records:
             raise ProbeRunError(f"duplicate snapshot record for sample {sample_id!r}.")
         seen_records.add(sample_id)
-        if record.get("verdict") == "abstain":
+        if _verdict(record) == "abstain":
             abstained_ids.append(sample_id)
         else:
             succeeded_ids.append(sample_id)
@@ -1174,8 +1174,8 @@ def compute_run_metrics(
         baseline_records: Observations from the comparable baseline, when
             one exists.
         previous_records: Observations from the preceding comparable run.
-        labels: Mapping of item IDs to human (0), machine (1), or
-            unlabeled mixed-origin (``None``), joined after scoring.
+        labels: Mapping of item IDs to integer human (0), integer machine
+            (1), or unlabeled mixed-origin (``None``), joined after scoring.
         slices: Mapping of item IDs to the manifest's slice names.
         detector_id: Identifier of the detector being measured.
         primitives: Optional alternative implementation of the metric
@@ -1226,8 +1226,7 @@ def compute_run_metrics(
     score_direction = known_directions.pop() if known_directions else "unknown"
 
     for item_id, label in labels.items():
-        if label is not None and label not in (0, 1):
-            raise ProbeRunError(f"label for {item_id!r} must be 0, 1, or None, got {label!r}.")
+        _require_probe_label(label, f"label for {item_id!r}")
     for item_id in current:
         if item_id not in labels:
             raise ProbeRunError(
@@ -2763,7 +2762,8 @@ def validate_run_manifest(manifest: Mapping[str, Any]) -> None:
         for field in ("tier", "rule", "slice", "action", "detail"):
             if field not in alert:
                 raise ProbeRunError(f"run manifest alerts must carry {field}.")
-        if alert.get("tier") not in (1, 2, 3):
+        tier = alert.get("tier")
+        if type(tier) is not int or tier not in (1, 2, 3):
             raise ProbeRunError("run manifest alerts must carry tier 1, 2, or 3.")
         if alert.get("action") not in ("demote", "investigate", "record"):
             raise ProbeRunError("run manifest alerts must carry a valid action.")
@@ -3140,6 +3140,24 @@ def _registry_chronology_gap(
     return None
 
 
+def _require_probe_label(value: Any, field_name: str) -> int | None:
+    """Validate a probe label without coercing its recorded type.
+
+    Args:
+        value: Human (0), AI (1), or an unlabeled mixed-origin item (None).
+        field_name: Description of the item whose label is being checked.
+
+    Returns:
+        The original validated label.
+
+    Raises:
+        ProbeRunError: The label is not an integer 0 or 1, or None.
+    """
+    if value is not None and (type(value) is not int or value not in (0, 1)):
+        raise ProbeRunError(f"{field_name} must be 0, 1, or None, got {value!r}.")
+    return value
+
+
 def perform_probe_run(
     *,
     manifest: Mapping[str, Any],
@@ -3175,7 +3193,8 @@ def perform_probe_run(
     Args:
         manifest: Frozen corpus identity and item metadata.
         texts: Exact probe text keyed by manifest item ID.
-        holdback_loader: Callback returning labels and metadata by item ID.
+        holdback_loader: Callback returning integer labels (0 or 1), or
+            None for unlabeled mixed-origin items, and metadata by item ID.
             The runner calls it after scoring.
         detector: Detector adapter to measure.
         scope: Full corpus, monthly subset, or event-driven full run.
@@ -3314,12 +3333,7 @@ def perform_probe_run(
             )
         if not isinstance(entry, Mapping) or "label" not in entry:
             raise ProbeRunError(f"holdback entry for {item_id!r} has no label.")
-        label = entry["label"]
-        if label is not None and label not in (0, 1):
-            raise ProbeRunError(
-                f"holdback label for {item_id!r} must be 0, 1, or None, got {label!r}."
-            )
-        labels[item_id] = label
+        labels[item_id] = _require_probe_label(entry["label"], f"holdback label for {item_id!r}")
 
     history = load_run_history(directory)
     detector_history = [

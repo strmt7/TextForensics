@@ -31,6 +31,7 @@ from textforensics.probe_runs import (
     apply_demotions,
     build_run_manifest,
     clear_demotions,
+    compute_run_completeness,
     compute_run_metrics,
     evaluate_tiers,
     load_probe_metrics,
@@ -1700,3 +1701,74 @@ def test_clear_demotions_leaves_foreign_demotions_alone(tmp_path):
     assert cleared["cleared_record_ids"] == []
     after = load_validation_registry(registry_path)
     assert after.record(record.record_id).limits.demoted_by == "manual review 2026-11-01"
+
+
+@pytest.mark.parametrize("label", [True, False, 0.0, 1.0, "0", 2])
+def test_compute_probe_metrics_rejects_noncanonical_holdback_labels(label, stub_primitives):
+    records, labels, slices = _make_records(seed=8)
+    item_id = records[0]["sample_id"]
+    labels[item_id] = label
+    with pytest.raises(ProbeRunError, match=f"label for {item_id!r} must be 0, 1, or None"):
+        compute_run_metrics(**_metrics_kwargs(records, labels, slices), primitives=stub_primitives)
+
+
+@pytest.mark.parametrize("verdict", [None, "", "unknown", "failed", 0])
+def test_completeness_cannot_count_unknown_verdict_as_a_decision(verdict):
+    with pytest.raises(ProbeRunError, match="unknown verdict"):
+        compute_run_completeness(
+            selected_item_ids=["item"], records=[{"sample_id": "item", "verdict": verdict}]
+        )
+
+
+def test_completeness_refuses_duplicate_observations():
+    records = [{"sample_id": "item", "verdict": "human_like"}] * 2
+    with pytest.raises(ProbeRunError, match="duplicate snapshot record"):
+        compute_run_completeness(selected_item_ids=["item"], records=records)
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "message"),
+    [
+        (("is_baseline",), 1, "is_baseline must be a boolean"),
+        (("alpha_per_run",), 0, "alpha_per_run must be"),
+        (("thresholds",), [], "thresholds must be an object"),
+        (("thresholds", "fpr_cap"), 1.1, "thresholds.fpr_cap must be"),
+        (("metrics",), [], "metrics must be an object"),
+        (("completeness",), [], "completeness must be an object"),
+        (("alerts",), [1], "alerts must be objects"),
+        (("alerts",), [{"tier": 1}], "alerts must carry rule"),
+        (("breaches",), [1], "breaches must be objects"),
+        (("gaps",), [2], "gaps must contain strings"),
+        (("score_series",), [], "score_series must be an object"),
+        (("score_series",), {"item": []}, "score_series entry.*must be an object"),
+    ],
+)
+def test_run_manifest_rejects_invalid_measurement_shapes(path, value, message):
+    manifest = _manifest()
+    parent = manifest
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = value
+    with pytest.raises(ProbeRunError, match=message):
+        validate_run_manifest(manifest)
+
+
+def test_run_manifest_requires_an_object():
+    with pytest.raises(ProbeRunError, match="manifest must be an object"):
+        validate_run_manifest([])
+
+
+@pytest.mark.parametrize("tier", [True, 1.0, 3.0, "1"])
+def test_manifest_requires_integer_alert_tier(tier):
+    manifest = _manifest()
+    manifest["alerts"] = [
+        {
+            "tier": tier,
+            "rule": "test",
+            "slice": "human-native",
+            "action": "record",
+            "detail": "synthetic threshold observation",
+        }
+    ]
+    with pytest.raises(ProbeRunError, match="alerts must carry tier 1, 2, or 3"):
+        validate_run_manifest(manifest)

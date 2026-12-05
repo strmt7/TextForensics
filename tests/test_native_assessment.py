@@ -929,3 +929,35 @@ def test_source_check_refuses_bytes_changed_after_verification(tmp_path, monkeyp
     monkeypatch.setattr(native_assessment, "verify_benchmark", check_then_change)
     with pytest.raises(ValueError, match="changed while checking distinct source pairs"):
         _assess(paired, paths)
+
+
+@pytest.mark.parametrize(
+    ("artifact", "message"),
+    [
+        ([], "requires a paired native verdict benchmark"),
+        (
+            {"schema": "textforensics.paired-native-verdict-benchmark/v1"},
+            "must record detector and split identities",
+        ),
+    ],
+)
+def test_plan_assessment_requires_paired_benchmark_identities(tmp_path, artifact, message):
+    split = _holdout(tmp_path)
+    plan = _study_plan(_measure(split, CategoricalFixture()))
+    with pytest.raises(ValueError, match=message):
+        assess_native_operating_point_from_plan(artifact, split, plan)
+
+
+def test_native_assessment_replay_requires_operating_point_targets(native_record_inputs):
+    _, assessment, benchmark, split = native_record_inputs
+    del assessment["checks"]["human_false_positive_rate"]
+    with pytest.raises(ValueError, match="must record all operating-point targets"):
+        verify_native_operating_point(assessment, benchmark, split)
+
+
+def test_native_assessment_replay_rejects_other_artifacts(native_record_inputs):
+    _, assessment, benchmark, split = native_record_inputs
+    with pytest.raises(ValueError, match="Expected a .* assessment"):
+        verify_native_operating_point([], benchmark, split)
+    with pytest.raises(ValueError, match="original benchmark must be a JSON object"):
+        verify_native_operating_point(assessment, [], split)
