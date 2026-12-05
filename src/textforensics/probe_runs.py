@@ -116,8 +116,10 @@ import re
 import tempfile
 import uuid
 from bisect import bisect_right
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -2999,6 +3001,28 @@ def _check_unique_run_ids(runs: Sequence[Mapping[str, Any]]) -> None:
         seen.add(run_id)
 
 
+@contextmanager
+def _scan_run_history(directory: Path) -> Iterator[Iterator[os.DirEntry[str]]]:
+    """Open the history directory or treat an absent path as empty.
+
+    Args:
+        directory: Path to the run history.
+
+    Yields:
+        Directory entries. A missing directory yields an empty iterator.
+
+    Raises:
+        OSError: The path is not a directory or could not be opened.
+    """
+    try:
+        entries = os.scandir(directory)
+    except FileNotFoundError:
+        yield iter(())
+    else:
+        with entries:
+            yield entries
+
+
 def load_run_history(directory: str | Path) -> list[dict[str, Any]]:
     """Read and order the saved runs for a history directory.
 
@@ -3010,13 +3034,15 @@ def load_run_history(directory: str | Path) -> list[dict[str, Any]]:
         directory gives an empty list.
 
     Raises:
-        OSError: A history entry could not be read.
+        OSError: The directory or a history entry could not be read.
         ProbeRunError: A run is invalid or repeats an earlier run ID.
     """
     target_dir = Path(directory)
-    if not target_dir.is_dir():
-        return []
-    runs = [load_run(path) for path in sorted(target_dir.glob(RUN_HISTORY_GLOB))]
+    with _scan_run_history(target_dir) as entries:
+        paths = sorted(
+            target_dir / entry.name for entry in entries if fnmatch(entry.name, RUN_HISTORY_GLOB)
+        )
+    runs = [load_run(path) for path in paths]
     _check_unique_run_ids(runs)
     runs.sort(key=_run_at_sort_key)
     return runs
@@ -3230,6 +3256,15 @@ def perform_probe_run(
     if not scoped_items:
         raise ProbeRunError(f"scope {scope!r} selects no corpus items.")
 
+    directory = (
+        Path(runs_dir)
+        if runs_dir is not None
+        else default_probe_runs_dir(corpus_version=corpus_version)
+    )
+    # Open the directory before scoring and read the current history afterwards.
+    with _scan_run_history(directory):
+        pass
+
     # Score first. Labels are loaded only after this returns. A stop
     # raised here (EmergencyStopError via the W1 execution channel)
     # propagates: the run is never recorded, demoted, cleared, or
@@ -3286,12 +3321,7 @@ def perform_probe_run(
             )
         labels[item_id] = label
 
-    directory = (
-        Path(runs_dir)
-        if runs_dir is not None
-        else default_probe_runs_dir(corpus_version=corpus_version)
-    )
-    history = load_run_history(directory) if directory.is_dir() else []
+    history = load_run_history(directory)
     detector_history = [
         run
         for run in history

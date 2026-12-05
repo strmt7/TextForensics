@@ -792,6 +792,74 @@ def test_holdback_loader_runs_only_after_scoring(tmp_path, primitives):
     assert detector.calls == 470
 
 
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_invalid_history_path_stops_before_scoring(tmp_path, dry_run):
+    manifest, texts, _ = _build_corpus()
+    runs_dir = tmp_path / "manifest.json"
+    original = b"{}\n"
+    runs_dir.write_bytes(original)
+    detector = StubDetector()
+
+    def load_holdback():
+        pytest.fail("invalid history path should stop before holdback access")
+
+    with pytest.raises(NotADirectoryError):
+        perform_probe_run(
+            manifest=manifest,
+            texts=texts,
+            holdback_loader=load_holdback,
+            detector=detector,
+            runs_dir=runs_dir,
+            dry_run=dry_run,
+        )
+
+    assert detector.calls == 0
+    assert runs_dir.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [runs_dir]
+
+
+def test_history_published_while_scoring_can_supply_baseline(tmp_path, monkeypatch, primitives):
+    manifest, texts, holdback = _build_corpus()
+    early_time = datetime(2026, 11, 7, tzinfo=UTC)
+    archived = tmp_path / "archived"
+    baseline = _run(
+        manifest,
+        texts,
+        holdback,
+        StubDetector(),
+        archived,
+        run_at=early_time,
+        primitives=primitives,
+    )
+    filename = f"run-{baseline['run_id']}.json"
+    payload = (archived / filename).read_bytes()
+    runs_dir = tmp_path / "history"
+    runs_dir.mkdir()
+    detector = StubDetector()
+    detect = detector.detect
+
+    def publish_during_scoring(text):
+        if detector.calls == 0:
+            (runs_dir / filename).write_bytes(payload)
+        return detect(text)
+
+    monkeypatch.setattr(detector, "detect", publish_during_scoring)
+    preview = _run(
+        manifest,
+        texts,
+        holdback,
+        detector,
+        runs_dir,
+        dry_run=True,
+        run_at=early_time + timedelta(days=1),
+        primitives=primitives,
+    )
+
+    assert preview["baseline_run_id"] == baseline["run_id"]
+    assert not preview["is_baseline"]
+    assert list(runs_dir.iterdir()) == [runs_dir / filename]
+
+
 def test_dry_run_writes_nothing(tmp_path, primitives):
     manifest, texts, holdback = _build_corpus()
     registry_path = tmp_path / "registry.json"

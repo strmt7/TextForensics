@@ -653,6 +653,23 @@ def test_drift_status_no_runs(tmp_path, capsys):
     assert payload["consecutive_clean_full_runs"] == 0
 
 
+def test_drift_status_diagnoses_history_file_path(tmp_path, capsys, monkeypatch):
+    path = tmp_path / "manifest.json"
+    path.write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["textforensics", "drift", "status", "--detector-id", BUILTIN_ID, "--runs-dir", str(path)],
+    )
+    code = main()
+
+    captured = capsys.readouterr()
+    assert code == EXIT_ERROR
+    assert captured.out == ""
+    assert path.name in captured.err
+
+
 def test_drift_status_with_runs(tmp_path, fake_modules, capsys):
     _, manifest_path, texts_path, holdback_path = _write_fixture_files(tmp_path)
     runs_dir = tmp_path / "runs"

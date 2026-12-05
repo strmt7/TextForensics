@@ -287,6 +287,9 @@ With `--dry-run` alone, it displays the summary in the terminal.
 `drift status` writes JSON to standard output and its summary to standard
 error. The default searches cached corpus histories and selects the
 latest corpus by parsed UTC instant. `--as-of` sets an inclusive cutoff.
+A nonexistent directory given to `--runs-dir` represents empty history.
+A file or unreadable path returns an input error. Both live and dry
+probe runs check that directory before scoring.
 Supply the archived `--registry FILE` for demotions at the assessment
 instant. Historical JSON identifies the supplied snapshot by registry ID
 or marks `demotion_registry.status` as `unavailable`.

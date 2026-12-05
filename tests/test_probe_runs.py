@@ -15,6 +15,7 @@ it runs the real module against the seam's names and value spot-checks.
 from __future__ import annotations
 
 import math
+import os
 import random
 import sys
 import types
@@ -1287,6 +1288,29 @@ def test_run_history_orders_oldest_first(tmp_path):
 
 def test_run_history_empty_dir(tmp_path):
     assert load_run_history(tmp_path) == []
+    assert load_run_history(tmp_path / "missing") == []
+
+
+def test_run_history_rejects_file_path(tmp_path):
+    path = tmp_path / "manifest.json"
+    path.write_text("{}", encoding="utf-8")
+
+    with pytest.raises(NotADirectoryError):
+        load_run_history(path)
+
+
+def test_run_history_surfaces_directory_access_error(tmp_path, monkeypatch):
+    scan = os.scandir
+
+    def deny_history(path):
+        if path in (tmp_path, str(tmp_path)):
+            raise PermissionError("cannot list probe history")
+        return scan(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "scandir", deny_history)
+        with pytest.raises(PermissionError, match="cannot list probe history"):
+            load_run_history(tmp_path)
 
 
 def test_validate_run_manifest_rejects_tampered_scope_statement():
