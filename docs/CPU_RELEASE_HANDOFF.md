@@ -39,6 +39,115 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Strict reference labels and reproducible data-adapter contracts
+
+Implementation `e250cdb` closes a scientific input-integrity mismatch
+between upstream dataset mapping and the already-strict normalized
+benchmark and probe label readers. The MAGE adapter previously accepted
+Booleans and integral floats in its inverted native label field;
+GhostWriter accepted integral floats, including its third fusion class;
+the verified OpAI-Bench default mapper accepted floating-point sentence
+labels. These were not distinct integer ground-truth observations.
+
+The mapping contracts now require actual integer labels, preserving
+MAGE's native polarity inversion, GhostWriter's separate unlabeled fusion
+regime, and OpAI-Bench's separate integer sentence labels and document
+ratio. The latter ratio classification no longer converts arbitrary-size
+integers to floats before testing its [0, 1] interval. Nonfinite and
+out-of-range ratios remain data errors. Probe probability validation also
+avoids rendering an arbitrary-size integer into its overflow diagnostic;
+the documented error class is preserved without changing the native
+score or probability semantics. Valid endpoint and fractional
+mixed-origin metadata retain their original representation.
+
+The December 5 upstream documentation review confirmed MAGE's integer
+label column and the OpAI-Bench viewer's independent float ratio and
+JSON-encoded sentence label fields. GhostWriter's three class labels
+are explicit in the dataset viewer/card; its 2026 paper describes the
+mixed-origin corpus. These are source-format checks, not newly acquired
+holdout data or model-performance evidence.
+[Mapping contract and sources](BENCHMARKING.md#benchmark-families)
+
+The regression-first 45-case synthetic fixture produced 15 failures and
+30 passing cases on `5253395`. All 45 passed with the isolated fixes.
+The committed 44 dataset mapping cases and four additional probe cases
+exercise malformed reference labels, ranges and field shapes, including
+an arbitrary-size integer whose decimal representation exceeds Python's
+default limit. Existing mapper, probe, and inventory tests passed
+together: 256 tests and 1,046 subtests. The proof inventory retained all
+6,977 IDs, reasons, kinds, operator text and occurrences; 90 dataset
+and 642 probe sites were revalidated. Four previously proven MAGE
+equivalent variants were separately replayed over 110 valid and
+malformed cases each, with identical outcomes. The actual holdout
+readers and archived report schemas were not changed.
+
+The preceding exact published wheel at `5253395` passed 2,495
+installed regression tests (three skips and 234 subtests), five
+CPython wheel contexts and a source-distribution install. Each
+context replayed the existing cumulative archives. The installed
+`app.js` passed the same independent Node coverage gate. Both
+reproducibility epochs produced byte-identical artifact pairs, all
+27 schemas validated, all 33 claim checks passed, the report card
+matched, and the strict Sphinx build and 720 local links passed.
+
+The exact locked subprocess-inclusive suite at `e250cdb` passed
+**8,926 tests**, seven skips and 8,986 subtests in 713.90 seconds.
+The golden file matched. The measured scope remains 75 Python files.
+
+| Python package measure | First integration | Predecessor | Current |
+|---|---:|---:|---:|
+| Statements | 24,189/26,743 (90.45%) | 24,313/26,759 (90.86%) | 24,324/26,758 (90.90%) |
+| Branches | 9,278/10,854 (85.48%) | 9,371/10,856 (86.32%) | 9,383/10,856 (86.43%) |
+| Combined | 89.02% | 89.55% | 89.61% |
+| Missed statements | 2,554 | 2,446 | 2,434 |
+| Missed branches | 1,576 | 1,485 | 1,473 |
+
+The mapping wave exercises 11 additional statements and 12 additional
+branch paths while removing one unnecessary numeric conversion.
+The dataset module reaches 821/841 statements and 324/342 branches.
+Across the full comparable integration sequence, 135 more statements
+and 105 more branch paths were exercised, with the same 86 excluded
+lines and 24 files fully measured. The standalone verifier still
+accounts for 1,411 of the 2,434 missed statements and has not been
+removed from the denominator. No cybersecurity-targeted coverage
+work or artificial exclusion was introduced. The 100% authored
+browser line/function result is a separate measurement, not a claim
+that the Python package or the entire repository is fully covered.
+
+The refreshed source census parsed, tokenized and compiled 428 tracked
+Python files (298,264 lines), parsed 134 JSON, one JSONL, seven TOML and
+25 YAML files, and checked all seven JavaScript files. All 70 parameterized
+root-exported functions retain their argument sections; all 540 existing
+runtime argument sections match their signatures. The pinned comparative
+fixture ran twice with byte-identical results, matching every recorded
+measurement from the committed artifact. The frontend independently
+retains 100% measured lines and functions and 94.95% measured branches.
+
+**Remaining qualification and research**
+
+- The current source quality and executable coverage measurements are
+  explicitly separate from a scientific detector qualification. Continue
+  prioritizing genuine product failure modes and independently
+  reproducible test cases rather than artificially reaching 100%.
+  Optional model/provider execution, platform-specific behavior and
+  deferred standalone verification remain visibly unmeasured under the
+  current restrictions.
+- The source research and bounded open-source comparison establish an
+  audit-interface distinction. The protocol now also names unaided human
+  review, conventional detector presentation, and the audit workspace
+  using the same underlying observations as separate reviewer conditions.
+  Independent held-out detection, reviewer, cost and latency studies
+  remain unexecuted. [Competitive evidence](COMPETITIVE_EVIDENCE.md)
+- The owner should materialize and verify the two missing frozen corpus
+  resources and holdback, run the predeclared paired study and GPU
+  qualification with unchanged release criteria, review all failures
+  and evidence coverage, and complete the remaining hosted and OS
+  checks. The report card's worst-slice human FPR remains unknown.
+  No package, model, release or tag is published by this continuation.
+  Follow the [exact corpus preflight](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
+  and the [remaining work plan](REMAINING_WORK_PLAN.md) for the owner-side
+  sequence, retaining the selected candidate and source identities.
+
 ### Numeric observations, condition contracts, and authored browser coverage
 
 The CPU implementation sequence `e30105b`, `7103341` and `70616cf`

@@ -57,6 +57,14 @@ implementation details as absent.
   experiments. That is specific to their evaluated baselines and study,
   not a comparison with this project.
   [ACL Findings](https://aclanthology.org/2026.findings-acl.380/)
+- Kalashnikova et al. (LREC 2026) analyzed 7,943 screened
+  annotations from 214 participants on 500 texts across ten genres.
+  They report approximately 59% unaided human accuracy and 88%
+  accuracy for the two automated tools on their particular test
+  distribution. This motivates a separate human-review comparator;
+  it does not establish detector performance on other populations
+  or the utility of TextForensics.
+  [TURING study](https://aclanthology.org/2026.lrec-1.355/)
 - The October 2026 artifact-reliance study reports 20–27% of correct
   decisions reversing for one public detector after reformatting
   generated abstracts. Their example is a motivation for matched
@@ -238,10 +246,13 @@ after seeing holdout outcomes.
    inference on the same hardware context, separately from remote latency.
    Record p50/p95 end-to-end latency, peak RSS, peak GPU memory if applicable,
    throughput, download/model sizes, and cost per 1,000 attempted
-   documents. For reviewers, randomize matched tasks across presentation
-   orders; measure correct evidence interpretation, correct recognition
-   of unknowns, review time, and inappropriate definitive authorship
-   judgments. A trained detector's classification rate and a reviewer
+   documents. For reviewers, compare unaided inspection, a conventional
+   detector presentation, and the audit workspace. Keep underlying
+   detector observations fixed between the latter two conditions so an
+   interface effect is not mistaken for a classifier effect. Randomize
+   or counterbalance matched tasks across presentation orders; measure
+   correct evidence interpretation, recognition of unknowns, review
+   time, and inappropriate definitive authorship judgments. A trained detector's classification rate and a reviewer
    workflow's utility are separate outcomes. Prespecify meaningful
    differences (e.g., 20% lower median review time at no increase in
    incorrect confident judgments) before collecting data.

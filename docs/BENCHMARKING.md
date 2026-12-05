@@ -42,6 +42,13 @@ configuration requires integer sentence labels; its separate document
 ratio must be a finite fraction in [0, 1]. The two observations are
 preserved independently rather than silently coercing a Boolean, float
 label, or fractional mixed-origin ratio into ground truth.
+The public schema and dataset documentation were checked again on
+2026-12-05; the regression fixtures contain only synthetic records.
+[MAGE dataset](https://huggingface.co/datasets/yaful/MAGE) ·
+[GhostWriter dataset](https://huggingface.co/datasets/TheItCrOw/GhostWriter/viewer) ·
+[GhostWriter, LREC 2026](https://aclanthology.org/2026.lrec-1.823/) ·
+[OpAI-Bench dataset](https://huggingface.co/datasets/OpAI-Bench1/OpAI-Bench) ·
+[OpAI-Bench study](https://arxiv.org/abs/2606.06481)
 
 ## Split discipline
 
