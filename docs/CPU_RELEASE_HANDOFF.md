@@ -39,6 +39,41 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Finite corpus metadata and JSONL contracts
+
+Implementation `3479f69` applies the shared integer and finite-value
+checks to frozen corpus metadata. The parser uses one field inventory for
+required strings and for optional transformation metadata. Non-finite
+numbers in nested source metadata or JSONL records identify their fields
+in the diagnostic. Manifest-only verification also reports a non-finite
+fingerprint value. Canonical JSON serialization excludes non-finite
+numbers, and a failed manifest serialization leaves the existing file intact.
+[Corpus format](probe-corpus/README.md) · [Python JSON encoder](https://docs.python.org/3.15/library/json.html#json.JSONEncoder) · [JSON number grammar](https://www.rfc-editor.org/rfc/rfc8259#section-6) · [Implementation](https://github.com/strmt7/TextForensics/commit/3479f694dcd327236aaeef7367bb8575d7f7594c)
+
+Wheel installs on Python 3.11–3.15 and a source install on 3.15 reproduced
+both archived manifest formats byte for byte. Each rejected non-finite
+provenance and corpus or holdback metadata through the installed API and
+CLI. Valid fractional metadata survived replay, and an unsuccessful write
+preserved its previous valid manifest. The published v1 text and holdback
+files remain unavailable in the cloud cache. Both distributions reproduced
+at epochs 1704067200 and zero. All 27 packaged schemas and all 6,977 existing
+mutation proof records remained unchanged.
+
+The Python 3.12 wheel also passed 34 documented-example, argument-contract,
+and service-evidence tests with the exact locked environment's dependency
+libraries supplied to the installed interpreter. All imported
+TextForensics modules resolved within the installed wheel environment.
+The service checks covered CLI, HTTP, browser/WebSocket, and MCP. The
+installed MCP entry point listed 20 tools and completed three real stdio
+calls for analysis, report, and case generation. The installed CLI
+reproduced the archived golden case verification JSON byte for byte.
+[Executable Python examples](PYTHON_API.md) · [Installed operation checks](INSTALLATION.md)
+
+The implementation passed 8,363 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.96% against the 75% gate. The golden case matched its
+fixture.
+
 ### Frozen corpus manifest field and timestamp contracts
 
 Implementation `0ccf15f` checks serialized field types before
@@ -77,6 +112,12 @@ All 70 parameterized root
 exports had `Args` sections and the argument-name and order check found
 no mismatches in existing sections.
 [Contributor docstring conventions](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#document-function-contracts)
+
+Published checkpoint `45d8daf` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47492195536) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47492195639) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47492195540) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47492195529) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47492195532)
 
 ### Default probe history cache discovery
 
