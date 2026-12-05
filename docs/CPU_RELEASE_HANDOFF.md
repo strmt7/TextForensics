@@ -39,6 +39,63 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Valid agreement observations and reloadable model cards
+
+Implementation `e83d9cb` validates a supplied ensemble probability
+as a finite non-Boolean numeric value in [0, 1] with a nonblank string
+calibration ID. Previously, True became a probability of one and an
+empty calibration identifier was accepted. The checks establish input
+validity, not whether the claimed calibration is scientifically usable.
+
+Pairwise, multi-detector and matrix agreement functions now require
+ordered sequences of textual category labels or missing observations.
+Previously, a string could count as separate characters, integer labels
+could be converted into categories, and unordered collections could
+be treated as aligned observations. The pipe character is reserved for
+serialized confusion keys: two distinct label pairs must not merge into
+one count. Detector identifiers are nonblank strings. Blank labels,
+the two abstention spellings, normalized case and whitespace, and the
+existing Cohen/Fleiss calculations remain unchanged for valid inputs.
+
+Model card JSON export validates the exact encoded representation
+against its reader before returning or publishing it. A card with a
+Boolean metric previously saved successfully and failed on reload.
+Markdown review rendering uses the same validation. Oversized numeric
+measurements in the reader now report ValueError, rather than leaking
+OverflowError. The save methods retain the previous JSON or Markdown
+file and do not create a new invalid artifact. Tests also cover reversed
+confidence intervals and inconsistent evaluation split ratios.
+
+The focused source and installed checks each passed 253 tests and
+56 subtests, including report assembly and executable documentation.
+All 175 consensus and model-card proof sites revalidated: coordinates
+or fingerprints changed for 137 consensus and 27 model-card entries;
+the remaining 11 already matched. All 6,977 identities, occurrence
+indexes, categories and proof reasons were preserved. The four
+proof and annotation-invariant checks passed with 8,064 subtests.
+[Agreement guide](PYTHON_API.md#inspect-detector-agreement-on-shared-texts) · [Model card guide](PYTHON_API.md#save-a-detector-model-card) · [Implementation](https://github.com/strmt7/TextForensics/commit/e83d9cb18ebb90279123e016169cce93fc1dce4a)
+
+The distributions reproduced at epochs 1704067200 and zero,
+preserving all 27 packaged schemas and 106 unchanged runtime package
+members. The installed wheel matrix on Python 3.11–3.15 and source
+installation on Python 3.15 checked source identity and dependency
+consistency. Each interpreter matched the preceding package's 20
+family consensus records, six agreement matrices with statistics,
+and two synthetic model cards in both JSON (two indentation settings)
+and Markdown. The saved-card failure checks confirmed that no invalid
+artifact appeared. These are regression fixtures, not detector claims.
+
+The source census tokenized and compiled 423
+tracked Python files (296,432 lines) and parsed the
+tracked structured documents and JavaScript. All 70 parameterized root
+exports retain documented arguments, and the 75-module graph remains
+acyclic at module and class scope.
+
+The implementation passed 8,590 tests and 8,986 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 88.02% against the 75% gate, and the golden case
+matched its fixture.
+
 ### Consistent interval, segment and paired measurement inputs
 
 Implementation `ca86246` validates the three public interval
@@ -93,6 +150,12 @@ The implementation passed 8,549 tests and 8,969 subtests on
 hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
 reached 88.00% against the 75% gate, and the golden case
 matched its fixture.
+
+Published interval checkpoint `4d9fec1` passed 14 of 19 CI jobs,
+including all six Linux, macOS, and Windows smoke cells. Container,
+reproducibility, mutation, and semver completed successfully. The five
+hosted Core jobs again stopped at pre-commit and skipped coverage.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47508451267) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47508451181) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47508451211) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47508451310) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47508451191)
 
 ### Consistent localization and dataset sampling numeric contracts
 
