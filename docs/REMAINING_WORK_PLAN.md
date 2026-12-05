@@ -19,10 +19,12 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint checks numeric decision inputs and archived fit
-and evaluation rates. The ordinary documentation suite enforces public
-argument and return descriptions for 47 product modules. Benchmark
-fingerprints and diagnostic reports own independent metadata. Corpus
+The current checkpoint adds read-only mutation reanchor planning and a
+combined installed-product qualification. Numeric decision inputs and
+archived fit and evaluation rates are checked before publication. The
+ordinary documentation suite enforces public argument and return
+descriptions for 47 product modules. Benchmark fingerprints and
+diagnostic reports own independent metadata. Corpus
 checks validate transformation lineage, counts, metadata types, finite
 numbers, and creation timestamps. Probe runs check paths before
 scoring and report the saved manifest after a late export failure. The
@@ -164,14 +166,22 @@ records and check edited invalid rates before publication. Compare valid
 archive fields, excluding generated time and digest fields.
 [Archived fit qualification](CPU_RELEASE_HANDOFF.md#archived-fit-and-evaluation-numerical-contracts)
 
-Provide a read-only documentation-only mutation reanchor planner.
-Reuse the baseline structure and source-context validation code.
-Compare executable syntax trees, check the old and current source span
-and operator occurrence, and propose only coordinate or fingerprint
-changes. Refuse executable edits and malformed or stale proof entries.
-Review any proposed change and run the normal mutation checks; the
-planner must not write the baseline or treat a proposal as a new proof.
-[Mutation proof scope](MUTATION_PROOF_SCOPE.md)
+For future documentation or formatting-only source changes, run the
+read-only planner against the revision containing the prior proof.
+Review its proposed source coordinates or function fingerprints, then
+run the normal mutation validation; an executable change requires
+fresh proof review. The tool never writes the baseline.
+[Planner qualification](CPU_RELEASE_HANDOFF.md#read-only-documentation-reanchor-planner-and-installed-product-qualification)
+
+The next candidate qualification requires the approved frozen corpus
+files, qualifying held-out human false-positive evidence, the owner's
+hardware measurements, and a passing hosted Core gate. Do not
+substitute synthetic fixtures for those measurements or publish a
+release from this checkpoint. For additional CPU development, start
+from a reproducible product regression, an explicit interface
+contract gap, or an authorized evidence input, then repeat the exact
+revision, package and replay checks above.
+[Current phase status](IMPLEMENTATION_PLAN.md#current-implementation-status)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 

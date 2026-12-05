@@ -39,6 +39,62 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Read-only documentation reanchor planner and installed product qualification
+
+Implementation `b92f749` adds a developer tool that proposes
+source-coordinate and function-fingerprint changes for documentation
+or formatting-only edits. It compares executable syntax trees, checks
+the prior proof against its original source, matches the same operator
+occurrence and source text in the current source, and checks the
+proposed entry with the ordinary validation code. The baseline
+structure and source-context checks are shared with the mutation
+runner. It writes no repository files, refuses executable changes and
+invalid prior entries, and does not authorize new equivalences.
+
+The historical collaboration docstring revision matched all 116 live
+proof records, including 115 proposed updates. An unchanged benchmark
+module returned 236 checked entries and no updates, and the observatory
+indentation-only correction returned 299 checked entries and no updates.
+All 6,977 recorded proof entries validated against the refactored
+runner. Four synthetic planner tests and the full mutation and
+documented-example group passed 108 tests and 8,116 subtests. Neither
+the baseline nor the runtime source was changed.
+[Contributor command and review steps](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#verify-the-exact-revision) · [Implementation](https://github.com/strmt7/TextForensics/commit/b92f749430ba8fe4db56f0e979341ccbf35c980f)
+
+The exact Python 3.12 wheel passed a combined product suite of 1,663
+tests and 79 subtests. This included benchmark and fingerprint readers,
+calibration and thresholds, API, MCP and browser collaboration,
+documented examples, probe corpus and history, paired and native
+assessments, mixed-origin and span evaluation, and Git/DOCX process
+provenance. Three service-context tests exercised interface parity.
+Pinned dependency libraries were supplied to the installed test
+process and its CLI subprocesses; two schema-validation subprocess
+checks initially lacked that optional dependency, and passed on
+the complete rerun. Every loaded TextForensics module and the
+subprocess import resolved within the installed wheel.
+
+The real MCP stdio interface listed 20 tools and completed analysis,
+report, case and valid/invalid fingerprint calls. The installed CLI
+reproduced the archived case verification bytes. All 107 unchanged
+runtime package members and all 27 packaged schemas matched the
+preceding wheel; the two build provenance records identified the new
+source. Wheels on Python 3.11–3.15 and a source install on 3.15 repeated
+the archived fit/evaluation replay. Both distributions reproduced at
+epochs 1704067200 and zero.
+
+The implementation passed 8,485 tests and 8,885 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.99% against the 75% gate, and the golden case
+matched its fixture.
+
+The phase-level status map and remaining work plan distinguish the
+software checkpoint from the scientific and owner qualification gates.
+A December 5 recheck found no frozen manifest, corpus text or holdback
+label file in the default cache for either version 1.0.0 or 2.0.0.
+The installed software checks use synthetic or archived product
+fixtures, not a new held-out detector-performance measurement.
+[Implementation status map](IMPLEMENTATION_PLAN.md#current-implementation-status) · [Current release gates](REMAINING_WORK_PLAN.md#current-cpu-status-and-release-gates)
+
 ### Archived fit and evaluation numerical contracts
 
 Implementation `a14c641` checks the finite numeric fields at
@@ -83,6 +139,13 @@ reached 87.95% against the 75% gate, and the golden case
 matched its fixture. Two interrupted attempts are retained separately;
 the recorded result is the completed run from the same clean source
 revision. These synthetic checks are not detector-performance evidence.
+
+Published checkpoint `22b7efa` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility, and semver passed;
+mutation was still running when recorded.
+The five hosted Core jobs stopped at pre-commit and skipped coverage
+upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47500725468) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47500725462) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47500725479) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47500725459) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47500725383)
 
 ### Numeric benchmark inputs and persistent API documentation checks
 
