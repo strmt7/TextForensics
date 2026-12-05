@@ -463,6 +463,137 @@ def test_drift_run_protects_inputs_and_history_before_scoring(
     assert list(history.glob("run-*.json")) == [saved]
 
 
+@pytest.fixture
+def drift_output_base(tmp_path, fake_modules):
+    _, manifest, texts, holdback = _write_fixture_files(tmp_path)
+    registry = _registry_file(tmp_path)
+    return [
+        "drift",
+        "run",
+        "--manifest",
+        str(manifest),
+        "--texts",
+        str(texts),
+        "--holdback",
+        str(holdback),
+        "--registry",
+        str(registry),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("kind", "dry_run"),
+    [
+        ("directory", False),
+        ("missing-parent", False),
+        ("file-parent", False),
+        ("shared-parent", True),
+    ],
+)
+def test_drift_run_rejects_unusable_export_before_scoring(
+    tmp_path, drift_output_base, monkeypatch, capsys, kind, dry_run
+):
+    history = tmp_path / "shared-parent" / "history"
+    obstacle = tmp_path / kind
+    if kind == "directory":
+        obstacle.mkdir()
+        output = obstacle
+    else:
+        if kind == "file-parent":
+            obstacle.write_bytes(b"original")
+        output = obstacle / "report.json"
+
+    def unexpected_run(**options):
+        pytest.fail("an unusable export destination must stop before scoring")
+
+    monkeypatch.setattr("textforensics.probe_runs.perform_probe_run", unexpected_run)
+    command = ["textforensics", *drift_output_base, "--runs-dir", str(history), "-o", str(output)]
+    if dry_run:
+        command.append("--dry-run")
+    monkeypatch.setattr(sys, "argv", command)
+
+    assert main() == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert obstacle.name in captured.err
+    assert not history.exists()
+    if kind == "file-parent":
+        assert obstacle.read_bytes() == b"original"
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("use_ancestor", [False, True])
+def test_drift_run_reserves_future_history_directories(
+    tmp_path, drift_output_base, monkeypatch, capsys, dry_run, use_ancestor
+):
+    parent = tmp_path / "new-parent"
+    history = parent / "history"
+    output = parent if use_ancestor else history
+    if not use_ancestor:
+        parent.mkdir()
+
+    def unexpected_run(**options):
+        pytest.fail("a reserved history directory must be rejected before scoring")
+
+    monkeypatch.setattr("textforensics.probe_runs.perform_probe_run", unexpected_run)
+    command = ["textforensics", *drift_output_base, "--runs-dir", str(history), "-o", str(output)]
+    if dry_run:
+        command.append("--dry-run")
+    monkeypatch.setattr(sys, "argv", command)
+
+    assert main() == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert str(output) in captured.err
+    assert "run-history directory" in captured.err
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("within_history", [False, True])
+def test_live_drift_run_can_create_parent_shared_with_export(
+    tmp_path, drift_output_base, capsys, within_history
+):
+    parent = tmp_path / "new-parent"
+    history = parent / "history"
+    output = (history if within_history else parent) / "report.json"
+
+    assert not parent.exists()
+    assert _cli([*drift_output_base, "--runs-dir", str(history), "-o", str(output)]) == 0
+
+    (saved,) = history.glob("run-*.json")
+    assert saved.read_bytes() == output.read_bytes()
+    assert saved.name in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_drift_run_reports_saved_manifest_if_export_fails(
+    tmp_path, drift_output_base, monkeypatch, capsys, dry_run
+):
+    history, output = tmp_path / "history", tmp_path / "report.json"
+
+    def fail_export(path, payload):
+        assert path == str(output)
+        raise OSError("export interrupted")
+
+    monkeypatch.setattr("textforensics.cli._write_json", fail_export)
+    command = ["textforensics", *drift_output_base, "--runs-dir", str(history), "-o", str(output)]
+    if dry_run:
+        command.append("--dry-run")
+    monkeypatch.setattr(sys, "argv", command)
+
+    assert main() == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "export interrupted" in captured.err
+    assert not output.exists()
+    if dry_run:
+        assert not history.exists()
+        assert "Probe run saved" not in captured.err
+    else:
+        (saved,) = history.glob("run-*.json")
+        assert str(history) in captured.err and saved.name in captured.err
+
+
 def test_drift_run_history_protects_symlinks_in_both_directions(tmp_path):
     from textforensics.cli import _check_drift_history_output
 

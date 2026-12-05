@@ -283,6 +283,12 @@ The two monthly scopes select subsets. A fully scored `full` or
 
 With `--dry-run --output`, the terminal prints the preview file path.
 With `--dry-run` alone, it displays the summary in the terminal.
+The CLI checks the optional output destination before scoring. Choose
+a report filename distinct from the history directory and its
+ancestors, even if those directories are still absent. A live run can
+create a parent directory shared by history and the report.
+If the optional export fails after publication, the CLI reports the
+saved manifest path on standard error.
 
 `drift status` writes JSON to standard output and its summary to standard
 error. The default searches cached corpus histories and selects the

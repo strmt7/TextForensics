@@ -250,6 +250,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Probe runs reject unusable optional exports before scoring and report
+  the saved manifest if the export fails after publication.
 - Drift status reports invalid or unreadable history directories, and
   probe runs check the directory before scoring.
 - Saved corpus statistics retain integer measurements when loaded, so

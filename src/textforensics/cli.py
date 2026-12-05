@@ -2126,18 +2126,52 @@ def _drift_observatory(corpus_path: str | None, *, output: str | None = None) ->
         return DriftObservatory(corpus_path=packaged_path)
 
 
-def _check_drift_history_output(output: str, runs_dir: str) -> None:
+def _check_drift_history_output(output: str, runs_dir: str, *, dry_run: bool = False) -> None:
+    """Check the optional probe export destination before scoring.
+
+    Args:
+        output: The requested JSON file or stream.
+        runs_dir: Directory reserved for saved run manifests.
+        dry_run: Whether scoring will leave the history directory absent.
+
+    Raises:
+        ValueError: The export would use a reserved path or directory.
+        OSError: The destination or its parent could not be inspected.
+    """
+    from stat import S_ISDIR
+
     from .probe_runs import RUN_HISTORY_GLOB
 
     history = Path(runs_dir).resolve()
     requested = Path(output)
     destination = requested.resolve()
+    if destination == history or destination in history.parents:
+        raise ValueError(f"Drift output path {destination} is reserved as a run-history directory.")
     if (
         (requested.parent.resolve() == history and requested.match(RUN_HISTORY_GLOB))
         or (destination.parent == history and destination.match(RUN_HISTORY_GLOB))
         or any(path.resolve() == destination for path in history.glob(RUN_HISTORY_GLOB))
     ):
         raise ValueError("Choose a drift output path outside the run-history manifest namespace.")
+
+    try:
+        mode = destination.stat().st_mode
+    except FileNotFoundError:
+        pass
+    else:
+        if S_ISDIR(mode):
+            raise ValueError(f"Drift output path {destination} is a directory.")
+        return
+
+    parent = destination.parent
+    try:
+        parent_mode = parent.stat().st_mode
+    except FileNotFoundError:
+        if not dry_run and (parent == history or parent in history.parents):
+            return
+        raise
+    if not S_ISDIR(parent_mode):
+        raise ValueError(f"Drift output parent {parent} must be a directory.")
 
 
 def _drift_registry_path(configured: str | None) -> Path | None:
@@ -2364,7 +2398,7 @@ def _drift_run(args: argparse.Namespace) -> int:
 
     runs_dir = args.runs_dir or str(default_probe_runs_dir(corpus_version=parsed.version))
     if args.output:
-        _check_drift_history_output(args.output, runs_dir)
+        _check_drift_history_output(args.output, runs_dir, dry_run=args.dry_run)
 
     registry = discover_detector_registry()
     detector = registry.detectors.get(args.detector_id)
@@ -2399,8 +2433,14 @@ def _drift_run(args: argparse.Namespace) -> int:
         dry_run=bool(args.dry_run),
         allow_remote=bool(args.allow_remote),
     )
+    manifest_path = f"{runs_dir}/run-{run['run_id']}.json"
     if args.output:
-        _write_json(args.output, run)
+        try:
+            _write_json(args.output, run)
+        except OSError:
+            if not args.dry_run:
+                print(f"Probe run saved at {manifest_path}", file=sys.stderr)
+            raise
 
     history = load_run_history(runs_dir)
     summary = summarize_longitudinal(
@@ -2433,7 +2473,7 @@ def _drift_run(args: argparse.Namespace) -> int:
     if summary["watch"]:
         print(f"  active watch: {summary['watch']['run_id']}")
     if not args.dry_run:
-        print(f"  manifest: {runs_dir}/run-{run['run_id']}.json")
+        print(f"  manifest: {manifest_path}")
     elif args.output:
         print(f"  dry run preview: {args.output}")
     else:
