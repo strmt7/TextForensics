@@ -19,11 +19,12 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint validates corpus transformation lineage, item
-counts, metadata types, finite numbers, and creation timestamps. Probe
-runs check history and export paths before scoring and report the saved
-manifest after a late export failure. The package preserves integer
-measurements when replaying corpus reports and validates corpus statistics
+The current checkpoint exports independent diagnostic metadata and
+completes the collaboration and text-diagnostics method descriptions.
+Corpus checks validate transformation lineage, counts, metadata types,
+finite numbers, and creation timestamps. Probe runs check paths before
+scoring and report the saved manifest after a late export failure. The
+package preserves integer measurements and validates corpus statistics
 collections. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
@@ -122,16 +123,23 @@ Confirm that invalid metadata yields a field diagnostic and leaves the
 requested audit output absent.
 [Manifest consistency](CPU_RELEASE_HANDOFF.md#manifest-only-transformation-and-count-consistency)
 
-Complete the collaboration and text-diagnostics API docstrings. The
-structural review found missing argument and return sections in the
-session manager and diagnostic pattern library. Document state lookup,
-user registration, delivery, cleanup, finding exports, and coverage.
-`HumanizationReport.to_dict()` currently exposes nested detector output
-and report metadata by reference. Export independent snapshots and verify
-that edits to either the report or exported object cannot affect the
-other. Compare unchanged report bytes, re-anchor moved mutation proofs,
-and rerun the browser, WebSocket, and text-diagnostics checks.
-[Web workspace source](../src/textforensics/web_ui/main.py) · [Diagnostic source](../src/textforensics/adversarial.py) · [Contributor docstring conventions](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#document-function-contracts)
+Replay the synthetic humanization report and verify its serialized bytes.
+Edit nested detector output and reviewer metadata through an export and
+through the original report. Check the isolation in both directions.
+Review the collaboration manager's argument, return, and state-lifetime
+contracts and run the browser and WebSocket tests against the candidate
+wheel.
+[Collaboration and diagnostic qualification](CPU_RELEASE_HANDOFF.md#collaboration-and-diagnostic-report-api-contracts)
+
+Apply the same ownership and finite-number contracts to benchmark
+fingerprint filters. A synthetic `DatasetFingerprint` shared nested
+filter metadata with both its constructor input and `to_dict()` result.
+`save_fingerprint` also persisted a non-finite sampling ratio. Require
+an object for recorded filter metadata, take independent input and
+export snapshots, and preserve a previous file or absent output parent
+when serialization fails. Replay a valid fingerprint at its recorded
+selection scope.
+[Benchmark fingerprint source](../src/textforensics/benchmark.py) · [Python copy semantics](https://docs.python.org/3.15/library/copy.html#copy.deepcopy)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 

@@ -39,6 +39,47 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Collaboration and diagnostic report API contracts
+
+Implementation `f9add71` documents the 14 collaboration-session
+constructor and public methods and the text-diagnostics serialization,
+registry, and evaluation interfaces. The descriptions cover arguments,
+returned state, capacity errors, coverage, and live stored mappings.
+The executable AST of the session manager is unchanged. The diagnostic
+report export now makes independent copies of nested detector output
+and report metadata, with matching serialized bytes for unedited data.
+The Python guide includes an executable snapshot example.
+[Python diagnostic example](PYTHON_API.md#export-a-heuristic-humanization-report) · [Python copy semantics](https://docs.python.org/3.15/library/copy.html#copy.deepcopy) · [Implementation](https://github.com/strmt7/TextForensics/commit/f9add716ffcaad6424345f2a129b80a844dbced5)
+
+The structural audit extends the preceding 17-module review to 47 data,
+analysis, and application modules. It checked 581 public functions and
+named methods. All 422 parameterized entries had `Args`; all 496 annotated
+non-`None` results excluding properties had `Returns` or `Yields`.
+The audit also checked 21 explicit constructors and found no missing
+argument descriptions. The source census compiled 420 tracked Python
+files, and all 70 parameterized root exports had `Args` sections.
+The argument-name and order check found no mismatches. All 245 moved
+mutation sites retained their operator occurrences and all 6,977 proof
+identities, reasons, and categories remained intact.
+[Earlier module inventory](#frozen-corpus-manifest-field-and-timestamp-contracts)
+
+Wheels on Python 3.11–3.15 and the source install on 3.15 replayed the
+archived synthetic diagnostic report byte for byte, verified independent
+nested snapshots, and exercised in-memory collaboration creation and
+cleanup without optional dependencies. The Python 3.12 wheel also
+passed 177 documentation, web application, diagnostic, and service-evidence
+tests using the exact locked environment's dependency libraries. Every
+loaded TextForensics module resolved within the installed wheel. The real
+MCP stdio entry point listed 20 tools and completed three calls; the CLI
+reproduced the archived case verification JSON. Both distributions
+reproduced at epochs 1704067200 and zero. All 27 packaged schemas were
+preserved.
+
+The implementation passed 8,370 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.97% against the 75% gate. The golden case matched its
+fixture.
+
 ### Manifest-only transformation and count consistency
 
 Implementation `0d26cba` checks that positive item word counts do
@@ -67,6 +108,12 @@ It records implications for independent source-group evaluation, distinct
 content and expression annotations, versioned decision criteria, and the
 runtime cost of future evaluation candidates.
 [Mixed-origin research](RESEARCH.md#within-document-localization) · [Operating-point research](RESEARCH.md#operating-point-evidence)
+
+Published checkpoint `2e0644e` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47494747296) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47494747355) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47494747280) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47494747365) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47494747334)
 
 ### Finite corpus metadata and JSONL contracts
 
