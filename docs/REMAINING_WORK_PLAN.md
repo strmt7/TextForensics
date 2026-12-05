@@ -19,12 +19,11 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint owns independent benchmark filter metadata and
-checks finite filter values before publication. Diagnostic reports
-export independent nested metadata, and collaboration and diagnostic
-method descriptions follow the public API convention. Corpus checks
-validate transformation lineage, counts, metadata types,
-finite numbers, and creation timestamps. Probe runs check paths before
+The current checkpoint checks numeric score inputs before benchmarking
+and enforces public argument and return documentation for 47 product
+modules. Benchmark fingerprints and diagnostic reports own independent
+metadata. Corpus checks validate transformation lineage, counts, metadata
+types, finite numbers, and creation timestamps. Probe runs check paths before
 scoring and report the saved manifest after a late export failure. The
 package preserves integer measurements and validates corpus statistics
 collections. The
@@ -142,23 +141,30 @@ Compare CLI default-filter hashes with the archived file and sample
 fingerprints.
 [Benchmark fingerprint qualification](CPU_RELEASE_HANDOFF.md#benchmark-fingerprint-filter-metadata)
 
-Align numeric threshold inputs in the legacy and current benchmark APIs.
-An installed-wheel reproduction showed that a Boolean fixed cutoff passed
-scoring but produced a benchmark record rejected by the independent
-verifier; the archived fit API also accepted a Boolean target FPR.
-Use the shared finite-number input contract before reading or scoring the
-dataset, keep integer and fractional cutoff representations unchanged,
-test invalid values and missing dataset paths, and replay verified
-synthetic fit and evaluation artifacts. Preserve the original tie-break
-policies and scientific evidence gates.
-[Benchmark source](../src/textforensics/benchmark.py) · [Calibration source](../src/textforensics/calibration.py)
+Replay integer and fractional score cutoffs and legacy target FPR values.
+Compare valid archived fit and diagnostic artifacts, excluding their new
+creation timestamp. Check invalid types, non-finite values and oversized
+integers against missing dataset paths, and verify that the diagnostic
+is about the decision input rather than a file read. Retain the original
+tie-break policies and verify scientific evidence separately.
+[Numeric and documentation qualification](CPU_RELEASE_HANDOFF.md#numeric-benchmark-inputs-and-persistent-api-documentation-checks)
 
-Make the 47-module public API documentation audit part of the ordinary
-documented-example regression suite. Check required argument sections,
-returned values and yielded results, and document the property and
-constructor exceptions. Reuse the signature-order check rather than
-maintaining a second parameter parser.
-[Contributor documentation conventions](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#document-function-contracts)
+Run the documented-example suite to check signature names and order,
+public argument sections and nonempty returned or yielded descriptions.
+Extend the explicit module inventory when adding new product APIs.
+Review the [phase status map](IMPLEMENTATION_PLAN.md#current-implementation-status)
+alongside the current CPU handoff before choosing the release candidate.
+
+Complete the numerical contract at the archived-artifact boundary.
+An installed fit record with non-finite observed rates or a Boolean
+target was accepted by its reader, and a cutoff above the floating-point
+scoring range raised an overflow exception. Manually edited threshold
+selection and evaluation objects could also serialize invalid rates.
+Check optional legacy rate fields, preserve missing and null metadata,
+return a field diagnostic for an unrepresentable threshold, and reject
+invalid measured values before serialization. Replay valid v1/v2 records
+and compare the independent legacy verification result.
+[Calibration artifact format](CALIBRATION.md#4-artifact-format)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 

@@ -39,6 +39,56 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Numeric benchmark inputs and persistent API documentation checks
+
+Implementation `f536290` validates score cutoffs and legacy
+target-FPR inputs before reading or scoring a dataset. The fixed
+benchmark and threshold-evaluation APIs now share the finite-number
+contract: Booleans, numeric strings, nulls, non-finite numbers, and
+integers too large for the scoring scale are rejected with a field
+diagnostic. Valid integer and fractional values retain their existing
+serialized types, and the threshold selection tie policies are unchanged.
+The 21 new focused checks cover rejection and successful verification.
+[Python threshold guide](PYTHON_API.md#measure-a-fixed-score-threshold) · [Python Boolean type](https://docs.python.org/3.15/library/stdtypes.html#boolean-type-bool) · [Implementation](https://github.com/strmt7/TextForensics/commit/f5362907fbed57aff8470808034462d00f0034c9)
+
+Implementation `e303709` makes the 47-module public product API
+audit part of the ordinary runnable-documentation suite. The check
+requires argument descriptions for parameterized functions and explicit
+constructors, and nonempty result or yield descriptions for annotated
+non-`None` returns. Property getters retain their attribute-description
+convention. The name and order check shares the same signature extraction.
+The audit found one misindented return description in
+`DriftObservatory.compare_snapshots`; its indentation correction preserves
+the executable syntax tree and every mutation position.
+[Contributor conventions](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#document-function-contracts) · [Implementation](https://github.com/strmt7/TextForensics/commit/e303709707bfa211787bd3edcc3f511bd9a7a9db)
+
+The proof review validated 236 benchmark and 588 calibration sites,
+including 194 benchmark and all 588 calibration entries with updated
+coordinates or function fingerprints. Every operator occurrence and all
+6,977 proof identities, reasons, and categories remained unchanged.
+The three selected proof checks passed 8,018 subtests.
+
+The Python 3.12 installed wheel passed 853 benchmark, calibration,
+fingerprint, observatory and documentation tests with 55 subtests,
+using the locked environment's dependency libraries. Every loaded
+TextForensics module resolved within that wheel. The installed CLI
+rejected non-finite decision inputs before the missing dataset read and
+reproduced the archived measured fit and fixed-threshold fields.
+
+Wheel installations on Python 3.11–3.15 and a source install on 3.15
+replayed seven synthetic cases with integer and fractional inputs.
+Their serialized fields matched the earlier installed wheel byte for byte
+after excluding the newly generated creation time. Each install also
+rejected 21 invalid decision inputs. The distributions reproduced at
+epochs 1704067200 and zero, and all 27 packaged schemas were unchanged.
+
+The implementation passed 8,403 tests and 8,885 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.97% against the 75% gate. The golden case matched its
+fixture. The staged plan now includes a phase-level status map of the
+software scope and remaining qualification or owner decisions.
+[Implementation status map](IMPLEMENTATION_PLAN.md#current-implementation-status)
+
 ### Benchmark fingerprint filter metadata
 
 Implementation `45fd2ba` requires the recorded filter metadata
@@ -73,6 +123,12 @@ The implementation passed 8,380 tests and 8,885 subtests on
 hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
 reached 87.97% against the 75% gate. The golden case matched its
 fixture.
+
+Published checkpoint `69ed89c` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility, and semver passed;
+mutation was still running when recorded. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47497384022) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47497384024) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47497384005) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47497383929) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47497383907)
 
 ### Collaboration and diagnostic report API contracts
 

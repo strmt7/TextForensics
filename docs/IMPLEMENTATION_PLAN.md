@@ -2,6 +2,37 @@
 
 This is the staged engineering plan. Do not jump directly to a flashy UI or many detector adapters; build the evidence substrate first.
 
+## Current implementation status
+
+This table summarizes the staged plan as of December 5, 2026. The
+software contracts have CPU regression and installed-artifact evidence;
+this does not establish detector accuracy on a held-out population.
+Use the [current CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
+for exact revisions, test results, and historical qualification.
+The [remaining work plan](REMAINING_WORK_PLAN.md#current-cpu-status-and-release-gates)
+contains the candidate verification sequence.
+
+| Phase | Current software scope | Qualification or decision still required |
+| --- | --- | --- |
+| P0 | Native score semantics, detector contracts, applicability, split-aware selection and evaluation. [Detector architecture](ARCHITECTURE.md#1-component-map) | Preserve archived interfaces and verify the exact release candidate. |
+| P1 | JSONL ingestion, grouped split checks, dataset fingerprinting, fixed and native-verdict measurement, explicit denominators and paired comparisons. [Benchmarking](BENCHMARKING.md) | Run permitted frozen and held-out corpora; register slice definitions, counts and uncertainty. |
+| P2 | Built-in heuristic and optional detector interfaces with runtime health and applicability. [Detector guide](PYTHON_API.md#run-one-local-detector) | Owner selects independently qualified families and completes hardware-dependent measurements. |
+| P3 | Detector-local calibration artifacts, inference-identity matching, registry validation and replay. [Calibration](CALIBRATION.md) | Fit and independently evaluate each supported detector and regime; do not infer calibration from a diagnostic run. |
+| P4 | Qualitative Trust Map with scoped evidence and explicit unknown states. [Trust model](TRUST_MODEL.md) | Supply applicable human false-positive evidence and review coverage; the current report card remains unknown for worst-slice human FPR. |
+| P5 | Frozen corpus builders, manifest preflight, recorded observations, history comparison and paired diagnostics. [Observatory](OBSERVATORY.md) | Obtain approved corpus files, verify their identities, score a full cohort and assess the alert rule on retained measurements. |
+| P6 | Versioned reports, case exports and replay with recorded text representation and evidence context. [Case workflow](PYTHON_API.md#build-a-report-and-package-a-case) | Recheck archived cases and reporting across the selected installed candidate. |
+| P7 | Python, CLI, MCP, HTTP and browser integration over the forensic core. [Operations](OPERATIONS.md) | Confirm the current hosted matrix and installed optional interfaces; CPU checks do not replace hosted OS qualification. |
+| P8 | Optional external observation boundary and local provider inventory. | Owner approval, credentials, licensed data and provider-specific validation precede live qualification. |
+| P9 | Git and DOCX process records with a portable combined report. [Process provenance](PYTHON_API.md#assemble-a-portable-process-provenance-report) | Reproduce saved process records on the candidate; optional trusted timestamp integration is later work. |
+| P10 | Local reviewer diagnostics, kept distinct from detector judgments. [Reviewer diagnostics](PYTHON_API.md#read-built-in-analysis-diagnostics) | Extend writing-quality features only where they preserve authorship and meaning; keep them separate from detector scoring. |
+
+A release is not yet authorized or qualified. The external gates are the
+approved frozen corpus files, held-out human false-positive evidence, the
+owner's hardware qualification, and the remaining hosted Core gate.
+The owner selects the candidate and publication scope after those gates
+are resolved. Synthetic artifacts used for software verification are
+not evidence that those scientific gates have passed.
+
 ## P0 — semantics and contracts
 
 ### A. Stabilize detector protocol
