@@ -513,6 +513,25 @@ class TestFingerprintDataset(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertEqual(result["exit_code"], constants.EXIT_ERROR)
 
+    def test_filter_metadata_contract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dataset = Path(tmp) / "sample.jsonl"
+            dataset.write_text('{"text":"Synthetic example."}\n', encoding="utf-8")
+            params = {"path": str(dataset), "name": "sample"}
+            for filters in ([], {"selection": {"ratio": float("inf")}}):
+                with self.subTest(filters=filters):
+                    response = fingerprint_dataset({**params, "filters": filters})
+                    self.assertFalse(response["success"])
+                    self.assertEqual(response["exit_code"], constants.EXIT_ERROR)
+                    self.assertIn("filters", response["error"])
+
+            filters = {"selection": {"domains": ["news"], "ratio": 0.125}}
+            response = fingerprint_dataset({**params, "filters": filters})
+            self.assertTrue(response["success"])
+            self.assertEqual(response["fingerprint"]["filters"], filters)
+            filters["selection"]["domains"].append("caller change")
+            self.assertEqual(response["fingerprint"]["filters"]["selection"]["domains"], ["news"])
+
 
 class TestCheckContamination(unittest.TestCase):
     def test_missing_params(self):

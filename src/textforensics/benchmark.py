@@ -14,6 +14,7 @@ import json
 import math
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,7 +28,7 @@ from .detectors import BuiltinHeuristicDetector, Detector, execute_detector, is_
 from .engine import analyze_text
 from .evidence import DISJOINTNESS_PROOF_V2, DisjointnessProof
 from .ledger import canonical_text
-from .probe_metrics import wilson_ci
+from .probe_metrics import reject_nonfinite_value, wilson_ci
 
 CALIBRATION_SCHEMA = "textforensics.calibration/v1"
 FINGERPRINT_SCHEMA = "textforensics.dataset-fingerprint/v1"
@@ -764,10 +765,10 @@ def prove_disjointness(
 
 @dataclass(frozen=True, slots=True)
 class DatasetFingerprint:
-    """Immutable fingerprint for a benchmark dataset.
+    """Frozen dataset identity and selection scope for a benchmark.
 
-    Tracks dataset identity, provenance, and content to ensure
-    reproducibility and detect contamination.
+    The record owns its supplied filter metadata and sample hashes.
+    Exported filter mappings are independent snapshots.
 
     Attributes:
         name: Dataset identifier (e.g., "RAID", "DetectRL", "M4")
@@ -790,13 +791,17 @@ class DatasetFingerprint:
     created_at: str = ""
 
     def __post_init__(self) -> None:
-        """Snapshot sample hashes and set the creation time when omitted."""
+        """Snapshot filter metadata and sample hashes and set the creation time."""
         if type(self.sample_count) is not int or self.sample_count < 0:
             raise ValueError("sample_count must be a non-negative integer.")
         if not isinstance(self.content_hashes, (list, tuple)) or not all(
             isinstance(h, str) for h in self.content_hashes
         ):
             raise ValueError("content_hashes must be an array of strings.")
+        if not isinstance(self.filters, dict):
+            raise ValueError("filters must be an object.")
+        reject_nonfinite_value(self.filters, "filters")
+        object.__setattr__(self, "filters", deepcopy(self.filters))
         object.__setattr__(self, "content_hashes", tuple(self.content_hashes))
         if not self.created_at:
             object.__setattr__(self, "created_at", datetime.now(UTC).isoformat())
@@ -805,15 +810,19 @@ class DatasetFingerprint:
         """Serialize the dataset fingerprint and its recorded scope.
 
         Returns:
-            The versioned dataset identity, filters, sample count, sample
-            hashes, and combined dataset digest.
+            The versioned dataset identity, independent filter metadata,
+            sample count, sample hashes, and combined dataset digest.
+
+        Raises:
+            ValueError: A filter value is nonfinite.
         """
+        reject_nonfinite_value(self.filters, "filters")
         return {
             "schema": FINGERPRINT_SCHEMA,
             "name": self.name,
             "version": self.version,
             "split": self.split,
-            "filters": self.filters,
+            "filters": deepcopy(self.filters),
             "sample_count": self.sample_count,
             "content_hashes": list(self.content_hashes),
             "dataset_hash": self.dataset_hash,
@@ -829,10 +838,10 @@ class DatasetFingerprint:
                 filters, sample hashes, counts, and creation time.
 
         Returns:
-            The record with its sample hashes stored as a tuple.
+            The record with independent filter metadata and a sample-hash tuple.
 
         Raises:
-            ValueError: A required field, schema, count, or hash list is invalid.
+            ValueError: A required field, schema, count, filter, or hash list is invalid.
         """
         if not isinstance(data, dict):
             raise ValueError("Dataset fingerprint must be a JSON object.")
@@ -993,7 +1002,7 @@ def fingerprint_dataset(
 
     Raises:
         FileNotFoundError: The dataset path is missing.
-        ValueError: A row is malformed in strict mode.
+        ValueError: A row is malformed in strict mode or filter metadata is invalid.
         OSError: The dataset file cannot be read.
     """
     path = Path(path)
@@ -1010,7 +1019,7 @@ def fingerprint_dataset(
         "name": name,
         "version": version,
         "split": split,
-        "filters": filters or {},
+        "filters": {} if filters is None else filters,
         "sample_count": count,
         "content_hashes": tuple(sorted(hashes)),  # Sort for determinism
         "dataset_hash": digest.hexdigest(),
@@ -1314,22 +1323,26 @@ def save_fingerprint(
 
     Args:
         fingerprint: The dataset fingerprint to serialize.
-        path: Destination path. Missing parent directories are created.
+        path: Destination path. Missing parent directories are created
+            after serialization succeeds.
 
     Returns:
         The path the fingerprint was saved to.
 
     Raises:
         OSError: The fingerprint cannot be staged or written.
+        TypeError: A field cannot be represented by the JSON encoder.
+        ValueError: The fingerprint cannot be serialized as finite JSON.
     """
     path = Path(path)
+    rendered = (
+        json.dumps(
+            fingerprint.to_dict(), indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False
+        )
+        + "\n"
+    ).encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_bytes(
-        path,
-        (
-            json.dumps(fingerprint.to_dict(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-        ).encode("utf-8"),
-    )
+    atomic_write_bytes(path, rendered)
     return path
 
 

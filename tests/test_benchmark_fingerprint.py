@@ -954,6 +954,76 @@ def test_archived_raw_cr_fingerprints_compare_with_canonical_text_across_encodin
         assert compared["shared_hashes"] == list(current.content_hashes)
 
 
+def test_fingerprint_filters_are_independent_snapshots(tmp_path):
+    dataset = tmp_path / "sample.jsonl"
+    dataset.write_text('{"label":"human","text":"Synthetic example."}\n', encoding="utf-8")
+    filters = {"selection": {"domains": ["news"], "ratio": 0.125}}
+    identity = {"name": "sample", "version": "1", "split": "test", "dataset_hash": "fixture"}
+    records = [
+        DatasetFingerprint(**identity, filters=filters),
+        DatasetFingerprint.from_dict({**identity, "filters": filters}),
+        fingerprint_dataset(dataset, "sample", filters=filters),
+    ]
+    filters["selection"]["domains"].append("caller edit")
+
+    for record in records:
+        exported = record.to_dict()
+        expected = {"selection": {"domains": ["news"], "ratio": 0.125}}
+        assert record.filters == expected
+        exported["filters"]["selection"]["domains"].append("export edit")
+        assert record.filters == expected
+        record.filters["selection"]["domains"].append("record edit")
+        assert exported["filters"]["selection"]["domains"] == ["news", "export edit"]
+
+
+@pytest.mark.parametrize("filters", [None, [], ["news"], "", True])
+def test_fingerprint_filter_field_requires_an_object(tmp_path, filters):
+    dataset = tmp_path / "sample.jsonl"
+    dataset.write_text('{"label":"human","text":"Synthetic example."}\n', encoding="utf-8")
+    identity = {"name": "sample", "version": "1", "split": "test", "dataset_hash": "fixture"}
+    with pytest.raises(ValueError, match="filters must be an object"):
+        DatasetFingerprint(**identity, filters=filters)
+    with pytest.raises(ValueError, match="filters must be an object"):
+        DatasetFingerprint.from_dict({**identity, "filters": filters})
+    if filters is not None:
+        with pytest.raises(ValueError, match="filters must be an object"):
+            fingerprint_dataset(dataset, "sample", filters=filters)
+    assert fingerprint_dataset(dataset, "sample").filters == {}
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_fingerprint_filter_numbers_are_finite(tmp_path, value):
+    raw = {
+        "name": "sample",
+        "version": "1",
+        "split": "test",
+        "dataset_hash": "fixture",
+        "filters": {"selection": {"ratio": value}},
+    }
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"filters.*ratio"):
+        load_fingerprint(path)
+
+    record = DatasetFingerprint(
+        name="sample", version="1", split="test", filters={"selection": {"ratio": 0.125}}
+    )
+    previous_path = tmp_path / "fingerprint.json"
+    save_fingerprint(record, previous_path)
+    previous = previous_path.read_bytes()
+    assert load_fingerprint(previous_path).filters == record.filters
+    record.filters["selection"]["ratio"] = value
+    with pytest.raises(ValueError, match=r"filters.*ratio"):
+        record.to_dict()
+    with pytest.raises(ValueError, match=r"filters.*ratio"):
+        save_fingerprint(record, previous_path)
+    assert previous_path.read_bytes() == previous
+    missing_parent = tmp_path / "new-parent"
+    with pytest.raises(ValueError, match=r"filters.*ratio"):
+        save_fingerprint(record, missing_parent / "fingerprint.json")
+    assert not missing_parent.exists()
+
+
 def test_fingerprint_reader_preserves_schema_and_sample_types(tmp_path):
     from dataclasses import replace
 

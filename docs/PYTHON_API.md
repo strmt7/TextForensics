@@ -152,6 +152,10 @@ files. A verified proof records sample separation and related-source
 separation. Use the corpus's source identifiers to keep excerpts and
 revisions in one split. Store each manifest using `save_fingerprint` and
 the `DatasetFingerprint` returned by `fingerprint_dataset`.
+Record selection criteria as a JSON-compatible `filters` mapping with
+finite numeric values. The fingerprint owns a copy of that mapping, and
+`to_dict()` returns independent filter metadata. These filters describe
+selection already applied to the dataset; fingerprinting does not select rows.
 The CLI and MCP use the same Python function for source-group checks.
 [Grouped split commands](OPERATIONS.md#verify-a-dataset-split)
 

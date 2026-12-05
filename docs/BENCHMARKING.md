@@ -59,6 +59,9 @@ Record the dataset name, upstream revision, retrieval date, license, and
 filters. Save the source file digests, sample counts, split method,
 and split fingerprints. Give altered inputs a new fingerprint and keep the
 earlier inputs available for replay under their original identity.
+Filter metadata is a JSON object describing the already-applied selection,
+with finite numeric values. The manifest records an independent snapshot
+of these criteria; it does not apply the filters to the source file.
 
 ## Required metrics
 

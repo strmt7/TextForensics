@@ -250,6 +250,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Dataset fingerprints preserve independent filter metadata, reject non-object
+  and non-finite filter values, and finish serialization before creating
+  the output directory.
+
 - Humanization report exports retain independent nested detector output
   and review metadata when either object is edited later.
 - Manifest-only corpus audits check word/character count consistency
