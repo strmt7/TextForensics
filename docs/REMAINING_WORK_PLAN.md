@@ -772,6 +772,12 @@ scientific claim. If Greg selects it:
 No model was obtained, trained or scored for this proposal. GPU
 qualification and candidate selection remain with Greg.
 
+**2026-12-05 CPU research authorization.** The owner explicitly authorized
+the representation-probe implementation plan. The new research-only
+[protocol and reproduction guide](DETECTION_POWER_RESEARCH.md) govern
+the CPU experiment; no default detector, report-card claim, licensed
+corpus scope, or GPU/release authorization changes.
+
 ---
 
 ## 4. Decisions only Greg can make (flagged, never decided here)

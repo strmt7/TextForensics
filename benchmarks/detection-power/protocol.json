@@ -1,0 +1,81 @@
+{
+  "schema": "textforensics.research-detection-power/v1",
+  "purpose": "Exploratory CPU comparison, not a qualification or a default detector",
+  "selection_seed": "textforensics-R13-representation-20261205-v1:",
+  "domains": [
+    "abstracts",
+    "essays",
+    "news",
+    "reports"
+  ],
+  "fit_sources_per_domain": 150,
+  "fusion_sources_per_domain": 100,
+  "calibration_sources_per_domain": 200,
+  "evaluation_sources_per_domain": 300,
+  "unseen_generator": "qwen3-8b",
+  "intermediate_versions": [
+    4
+  ],
+  "window_content_tokens": 190,
+  "max_document_windows": 3,
+  "encoder_batch_windows": 3,
+  "cpu_threads": 1,
+  "logistic_C": 1.0,
+  "lexical_min_df": 2,
+  "lexical_max_features": 30000,
+  "ai_like_human_error_target": 0.01,
+  "human_like_ai_error_target": 0.1,
+  "ood_distance_tail": 0.05,
+  "length_band_edges_words": [
+    200,
+    500
+  ],
+  "criteria": {
+    "human_fpr_ceiling": 0.01,
+    "ai_recall_floor": 0.8,
+    "human_decision_coverage_floor": 0.8,
+    "ai_decision_coverage_floor": 0.8,
+    "familywise_alpha": 0.05
+  },
+  "candidates": [
+    "word",
+    "character",
+    "stylometry",
+    "representation",
+    "fusion",
+    "fusion_without_representation",
+    "fusion_without_stylometry",
+    "fusion_without_lexical"
+  ],
+  "rules": [
+    "global",
+    "domain",
+    "domain_length"
+  ],
+  "evaluation_slices": [
+    "domain",
+    "generator",
+    "length",
+    "unseen_generator"
+  ],
+  "scientific_limits": [
+    "One observed OpAI-Bench corpus, with known previous pilot and extension groups excluded; not an independent external corpus.",
+    "Source-related records stay together. Independence of different source groups is not established by identifiers alone.",
+    "The unseen-generator cohort is thin; results are descriptive and do not qualify its operating point.",
+    "All candidate, ablation, and rule results are exploratory; do not select or retune a model on this evaluation allocation.",
+    "Scores are raw decision margins; no AI-authorship probability or default adapter promotion is permitted.",
+    "Calibration rank coverage requires exchangeability in the intended population; it is not a guarantee under domain or generator shift."
+  ],
+  "encoder_batch_scope": "within_document",
+  "comparison_baselines": [
+    "builtin_native"
+  ],
+  "leave_one_domain_out_candidates": [
+    "word",
+    "character",
+    "stylometry",
+    "representation",
+    "fusion"
+  ],
+  "leave_one_domain_out_rule": "global"
+}

@@ -1,0 +1,118 @@
+{
+  "pairwise_disjointness": {
+    "calibration/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fit/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fit/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fit/fusion": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fusion/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "fusion/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    }
+  },
+  "partitions": {
+    "calibration": {
+      "ai_endpoints": 800,
+      "domain_source_groups": {
+        "abstracts": 200,
+        "essays": 200,
+        "news": 200,
+        "reports": 200
+      },
+      "generator_source_groups": {
+        "gemini-2.5-flash": 547,
+        "gpt-5.4": 118,
+        "gpt-5.4-nano": 135
+      },
+      "human_endpoints": 800,
+      "intermediate_rows": 0,
+      "sha256": "be4ac32a1a6c90529b62bc5cf1d21d320c087931f0a62c670a7049a5da619bdb",
+      "source_groups": 800,
+      "source_groups_sha256": "b978adba17dd449d4aa95ca12baf19bc9b68331c1ee6a675b61f610f2ee3c242"
+    },
+    "evaluation": {
+      "ai_endpoints": 1200,
+      "domain_source_groups": {
+        "abstracts": 300,
+        "essays": 300,
+        "news": 300,
+        "reports": 300
+      },
+      "generator_source_groups": {
+        "gemini-2.5-flash": 862,
+        "gpt-5.4": 123,
+        "gpt-5.4-nano": 139,
+        "qwen3-8b": 76
+      },
+      "human_endpoints": 1200,
+      "intermediate_rows": 1200,
+      "sha256": "3c6d693b3603a06bef43fe423d551688a05cddc40589afcc00c701c66f4ef732",
+      "source_groups": 1200,
+      "source_groups_sha256": "96f999daa1f30660a70b7ae3cfed00e9708c5de100cf10761a6c8cd4688c4261"
+    },
+    "fit": {
+      "ai_endpoints": 600,
+      "domain_source_groups": {
+        "abstracts": 150,
+        "essays": 150,
+        "news": 150,
+        "reports": 150
+      },
+      "generator_source_groups": {
+        "gemini-2.5-flash": 395,
+        "gpt-5.4": 98,
+        "gpt-5.4-nano": 107
+      },
+      "human_endpoints": 600,
+      "intermediate_rows": 0,
+      "sha256": "de1acb51c7efc4e1fb9210d9d253ae56f15c49749388da7fa427757bf41efebc",
+      "source_groups": 600,
+      "source_groups_sha256": "63431d6a32ff8929735be13cba44223fc180569626d3e09e8aaefbdf595ec430"
+    },
+    "fusion": {
+      "ai_endpoints": 400,
+      "domain_source_groups": {
+        "abstracts": 100,
+        "essays": 100,
+        "news": 100,
+        "reports": 100
+      },
+      "generator_source_groups": {
+        "gemini-2.5-flash": 252,
+        "gpt-5.4": 72,
+        "gpt-5.4-nano": 76
+      },
+      "human_endpoints": 400,
+      "intermediate_rows": 0,
+      "sha256": "fd0253f058740d522467ade36580897bcd6bc96d0e22a64da15770a163ad5090",
+      "source_groups": 400,
+      "source_groups_sha256": "54eebfd5840eb0b78f781f2b0425672dfac77cb8bfd10e8364d2638332dfd9e4"
+    }
+  },
+  "protocol_sha256": "4dad20569f2a7e92da9128693f2943df1563302519956ed5391dd9cfdd56b20f",
+  "reserved_source_groups": 755,
+  "reserved_source_groups_sha256": "178ae4148b4e5dced5778ce758d2cae127a34dba77129da248cc59326e8a4d95",
+  "schema": "textforensics.detection-power-cohorts/v1",
+  "shard_identity_sha256": "3c4b7887f70d2d44646e902daff29ce1e7949b0255ced3d8f1ad20893dc73b4f"
+}

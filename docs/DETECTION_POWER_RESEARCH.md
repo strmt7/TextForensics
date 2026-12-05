@@ -1,0 +1,150 @@
+# Detection-power research (R13)
+
+On 2026-12-05 the owner authorized the CPU-only detection-power research
+phase. This is a separate scientific program, not a change to the
+qualified detector registry or a release. The built-in heuristic remains
+unchanged. The evidence report card's worst-slice human false-positive
+rate remains unknown.
+
+## Motivation and predeclared design
+
+The prior [lexical classifiers](CALIBRATION.md#exploratory-lexical-classifiers)
+ranked OpAI-Bench endpoints well but [transferred poorly to MAGE](CALIBRATION.md#transfer-to-a-separate-corpus).
+A 2026 EMNLP study reports promising out-of-domain discrimination with
+linear probes on frozen language-model representations; a 2025 ACL
+study evaluates conformal false-positive control. These motivate the
+experiments below, not an assumption of equivalent results for this
+encoder or a guarantee under distribution shift.
+[Linear-probe study](https://aclanthology.org/2026.emnlp-main.1352/) ·
+[Conformal study](https://aclanthology.org/2025.acl-long.601/)
+
+The [machine-readable protocol](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/protocol.json)
+is fixed before scoring. Its first comparison includes:
+
+- Word and character TF-IDF logistic regression, standardized learned
+  stylometry, and a small frozen contextual encoder with a linear probe.
+- A standardized logistic fusion model and three predeclared feature
+  ablations. Fit component detectors on the fit partition, and train
+  fusion only on a separately allocated development partition.
+- Independent human and AI calibration score bounds. A strict high score
+  can flag AI-like; a strict low score can flag human-like. Conflicting or
+  unsupported decisions abstain. Compare global, domain, and domain/length
+  rules. The one-sided rank rule is
+  ceil((n+1)*(1-alpha)); no finite bound exists when that rank exceeds
+  the calibration cohort. An exchangeability assumption is necessary.
+- An exploratory nearest fitted-class-centroid distance gate, calibrated
+  without evaluation data. This is an applicability diagnostic, not
+  independent proof of distribution membership.
+- A separate leave-one-domain-out comparison, with every component,
+  fusion weight and cutoff frozen without the target domain. The
+  evaluation also includes an unseen-generator cohort and the unchanged
+  built-in native heuristic on the same attempted endpoints.
+- Raw margin ordering across versions 0, 4, and 8 of each evaluation
+  source. Intermediate observations never enter binary endpoint metrics
+  and are not treated as sentence-level localization evidence.
+
+Initial research criteria are a 1% human-FPR ceiling, 80% AI recall,
+and 80% human and AI decision coverage. Confidence calculations are
+per candidate/rule and familywise across four criteria per domain.
+With only 300 human endpoints per domain, the 1% ceiling cannot be
+established for all domains even if no false positives are observed.
+This is a deliberately **exploratory** experiment, not a qualification.
+Do not select a candidate or retune cutoffs against this allocation.
+
+## Frozen inputs and partitions
+
+Use only the existing approved OpAI-Bench research cache at its pinned
+revision. The [shard identity](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/opai-shards.json)
+contains the exact 28 published SHA-256 digests. No new corpus is
+downloaded. The preparation script reconstructs and verifies the known
+archived pilot and subsequent 512-source extension; it excludes all
+755 distinct reserved source groups before allocating new groups.
+
+| Partition | Source groups per domain | Total source groups | Binary endpoint rows |
+|---|---:|---:|---:|
+| Fit | 150 | 600 | 1,200 |
+| Fusion development | 100 | 400 | 800 |
+| Calibration | 200 | 800 | 1,600 |
+| Evaluation | 300 | 1,200 | 2,400 |
+
+The evaluation also has one intermediate version per source. The
+[aggregate cohort manifest](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/cohorts.json)
+records all input and source-roster digests and six pairwise verified
+disjointness checks. It includes every remaining available unseen-generator
+source before filling the domain quota. That slice is thin and is reported,
+not qualified. There is no claim that the known exclusion list covers
+every historical use of any source, that separate source groups are
+independent random draws, or that this is an external-corpus study.
+
+The encoder is sentence-transformers/all-MiniLM-L6-v2, Apache-2.0,
+revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41. The
+[encoder identity](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/encoder.json)
+pins the official quantized ONNX file and tokenizer bytes.
+[Model card](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41)
+
+Tokenization is local. Up to three evenly spaced 190-content-token
+windows are used per document; content-token activations are pooled
+and normalized, with exact token-coverage counts. A synthetic smoke
+found that the dynamic quantized model's vectors could depend on
+other documents in the inference batch (maximum component difference
+0.02613 on one fixture). Batches now contain only windows of the
+same document; reordered synthetic documents reproduced identical
+vectors. That constraint was frozen before scoring. Run with one
+CPU thread and the CPU execution provider.
+
+## Reproduce the study
+
+The optional research environment is separate from the dependency-light
+core and has no effect on the runtime detector registry. The measured
+setup uses Python 3.12 with the following matching versions:
+
+    python -m pip install numpy==2.3.5 scipy==1.17.0 scikit-learn==1.8.0 \
+      onnxruntime==1.32.0 tokenizers==0.23.3 pyarrow==24.0.0
+
+Obtain the pinned official files **onnx/model_quint8_avx2.onnx** and
+**tokenizer.json** from the model revision above and place them, by base
+name, in an external local encoder directory. The scripts verify
+all model and shard digests. The shard directory must already contain
+the approved dev and test Parquet files; preparation never downloads
+corpus text.
+
+    export PYTHONPATH="$PWD/src:$PWD/scripts"
+    export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+    python scripts/prepare_detection_power.py \
+      --shards /approved/opai-shards --work /outside/repo/r13-cohorts
+    python scripts/research_detection_power.py run \
+      --work /outside/repo/r13-cohorts --encoder /outside/repo/encoder \
+      --output /outside/repo/result.json
+
+Preparation refuses a work directory inside the checkout. Evaluation
+reads model scores only after the fit, fusion, calibration, and
+unseen-domain folds have been frozen to a local numeric artifact.
+Raw corpus rows, vocabulary, encoder weights, fitted probe parameters,
+and representation caches remain outside Git. Only aggregate
+measurements and identity fingerprints belong in the repository.
+
+The research probe has a local replay entry point:
+
+    python scripts/research_detection_power.py score \
+      --artifact /outside/repo/r13-cohorts/frozen-probe.json \
+      --encoder /outside/repo/encoder --text-file /outside/repo/document.txt
+
+It emits a raw decision margin and always returns a production
+abstain verdict because this candidate is not independently qualified.
+
+## Next scientific stages
+
+1. Analyze all preregistered candidate and ablation outcomes; retain
+   unsuccessful results and never tune on this evaluation split.
+2. Qualify a separate sentence/span model against source-grouped
+   mixed-origin annotations; document-level margins are not
+   sentence-level authorship probabilities.
+3. Use an independent, license-approved cohort for transfer and
+   multilingual/editorial slices, including a numerically feasible
+   operating-point study. Separate experimental and release claims.
+4. Compare a quantized and full-precision encoder on matched inputs.
+   When the owner's hardware returns, test the frozen probe against
+   matched-data fine-tuned and alternative GPU candidates.
+5. Promote only a versioned detector that passes the actual
+   independent human-FPR, recall, coverage, and applicability gates.
+   No automatic model or release promotion occurs in this phase.

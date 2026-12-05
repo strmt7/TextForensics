@@ -1,0 +1,118 @@
+{
+  "dataset": "OpAI-Bench1/OpAI-Bench",
+  "files": {
+    "dev/abstracts_gemini-2.5-flash.parquet": {
+      "sha256": "5f2c383cf23b9171d94614730205cbe619dfd79143a4f493a5b8eb3f60af7039",
+      "size_bytes": 5691806
+    },
+    "dev/abstracts_gpt-5.4-nano.parquet": {
+      "sha256": "785f264c6c1d1cc1b2754c2aab0306d095acd80435ee4f63836552c0bbc6bdf4",
+      "size_bytes": 2377132
+    },
+    "dev/abstracts_gpt-5.4.parquet": {
+      "sha256": "0abc5c7022f2b57fe0a52feaab9331ca8ce586f6c5c55451aca31b7359b61180",
+      "size_bytes": 2046138
+    },
+    "dev/essays_gemini-2.5-flash.parquet": {
+      "sha256": "82ca5fad91ccdea1bf8e96e16992a6715f39998173e45ef4b4eaca44f8a4358f",
+      "size_bytes": 11621883
+    },
+    "dev/essays_gpt-5.4-nano.parquet": {
+      "sha256": "fdd428c6ef4319afd7e22b16fb32c713897f214c27895cf6db782a7bab92bc15",
+      "size_bytes": 4687716
+    },
+    "dev/essays_gpt-5.4.parquet": {
+      "sha256": "5539ff2ece274a30278087be414b5e6813bfa602f6d16ce7fde2652aef499ef5",
+      "size_bytes": 4231979
+    },
+    "dev/news_gemini-2.5-flash.parquet": {
+      "sha256": "baf42c509bcdfa12383ae72a1cc7635b2aa22c296abf094f3f2ff837000c5008",
+      "size_bytes": 9902042
+    },
+    "dev/news_gpt-5.4-nano.parquet": {
+      "sha256": "dfded0a2fc3e6276c0788847ac04fc0768810b3e56653c07b1d5622d6226a17a",
+      "size_bytes": 4635478
+    },
+    "dev/news_gpt-5.4.parquet": {
+      "sha256": "9757e072f67b22f6d65347f3b2c345d66efad07f2211d22593bde50ac0efa463",
+      "size_bytes": 4133252
+    },
+    "dev/reports_gemini-2.5-flash.parquet": {
+      "sha256": "72ef7aa24cd6629983516bab5bd07b3b971520434639d3663c56bafa041df99a",
+      "size_bytes": 10903803
+    },
+    "dev/reports_gpt-5.4-nano.parquet": {
+      "sha256": "60361928bd51afc06b53f8e9194473dfbb1bb28bcd883c048d5ef6ed4d4dc696",
+      "size_bytes": 5338784
+    },
+    "dev/reports_gpt-5.4.parquet": {
+      "sha256": "ac707924e65caf265cefd7423fa43261fde505cd60307f848308b5a53fc03318",
+      "size_bytes": 4658812
+    },
+    "test/abstracts_gemini-2.5-flash.parquet": {
+      "sha256": "091b15daf4c12280d527966489d52dd03863ce1db2d0fe0b0227929d1b4e3852",
+      "size_bytes": 5567831
+    },
+    "test/abstracts_gpt-5.4-nano.parquet": {
+      "sha256": "f9f5ff9eceedf5132073042becfd2fa7d6ee65ab4fabebe9c22ddda1e840c3e7",
+      "size_bytes": 2432121
+    },
+    "test/abstracts_gpt-5.4.parquet": {
+      "sha256": "bbc13be5fcb8c162bc07a753959577feb596e49f9784b931c94f583abd356884",
+      "size_bytes": 2094410
+    },
+    "test/abstracts_qwen3-8b.parquet": {
+      "sha256": "14a7176a97d0d1b0ce9b1306cf9c7180fcf5df0b2d77d53e4f49903599353287",
+      "size_bytes": 295900
+    },
+    "test/essays_gemini-2.5-flash.parquet": {
+      "sha256": "6de1035ff624b0057842bac9e776c3197c0f0e912473db49437ebb514e9409e9",
+      "size_bytes": 11256053
+    },
+    "test/essays_gpt-5.4-nano.parquet": {
+      "sha256": "5c833df33247aa8c86f287aaec4820edcde185e4e1dae8f7a0f373f84512a992",
+      "size_bytes": 4541597
+    },
+    "test/essays_gpt-5.4.parquet": {
+      "sha256": "6189e557157fb2d5d4fb04591ab7ee6b01143a357899bb977ce44caabed685b8",
+      "size_bytes": 4085631
+    },
+    "test/essays_qwen3-8b.parquet": {
+      "sha256": "49edf3a27951f1eb63ed7ad2256206b21b5f8660dfb66da03365c7658e0df543",
+      "size_bytes": 687422
+    },
+    "test/news_gemini-2.5-flash.parquet": {
+      "sha256": "0d5b0f50a3b2a05eb409babb3e855d78b91a467a24967d7e7dfb7d3451416e9b",
+      "size_bytes": 10058639
+    },
+    "test/news_gpt-5.4-nano.parquet": {
+      "sha256": "fdaecc28a136de06d4234cbf096debe2664000e634caae6350b162da55957a72",
+      "size_bytes": 4146481
+    },
+    "test/news_gpt-5.4.parquet": {
+      "sha256": "8295a0115412ad69301d23d8a7e9ffea80b71e2660c11d197ceec942dc6eb7bd",
+      "size_bytes": 3608061
+    },
+    "test/news_qwen3-8b.parquet": {
+      "sha256": "9d2223474e798c797cd1481242b3db6904cfc2c9de8d2e2ddb8cff31f9ef6d73",
+      "size_bytes": 562132
+    },
+    "test/reports_gemini-2.5-flash.parquet": {
+      "sha256": "d694239f5026128e0a0febc1275abc14f40b268518a3a2e411642585a23e0915",
+      "size_bytes": 11432722
+    },
+    "test/reports_gpt-5.4-nano.parquet": {
+      "sha256": "ee15d9cfeebe9e41598b9eab2642e1588f64b711f6186ab97e9232a7b1443453",
+      "size_bytes": 5196379
+    },
+    "test/reports_gpt-5.4.parquet": {
+      "sha256": "9217406902f980d41bee65a7c9b9a6b5975e8e950ef06d312f2927a0e1ccd54e",
+      "size_bytes": 4570773
+    },
+    "test/reports_qwen3-8b.parquet": {
+      "sha256": "30afee11c2c7a6eb6ffddc611a01e09655eabd1ce3cee4c4b01c8b52edf4eaf5",
+      "size_bytes": 429508
+    }
+  },
+  "revision": "072c03c7051409346aaba05168d183cf6d863ee9"
+}
