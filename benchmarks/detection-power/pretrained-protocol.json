@@ -1,6 +1,6 @@
 {
   "schema": "textforensics.research-pretrained-detector/v1",
-  "purpose": "Fixed pretrained ModernBERT comparator versus frozen learned fusion on previously unused OpAI sources",
+  "purpose": "Fixed pretrained ModernBERT comparator versus frozen learned fusion on previously unused OpAI sources, plus a development-only language-neutral structural probe",
   "selection_seed": "textforensics-R13-pretrained-20261205-v1:",
   "calibration_sources_per_domain": 70,
   "evaluation_sources_per_domain": 80,
@@ -13,18 +13,37 @@
   "candidates": [
     "pretrained_modernbert",
     "previous_frozen_fusion",
+    "language_neutral_structure",
     "builtin_native"
   ],
   "limits": [
-    "No pretrained or learned fusion weights are fitted or changed; both non-native candidates use the same new global calibration cohort.",
+    "No pretrained or learned fusion weights are fitted or changed; only the predeclared structural probe is fitted, on the original R13 fit cohort alone. All three non-native classifiers use the same new global calibration cohort.",
     "New OpAI original source groups and normalized texts are disjoint from all known earlier OpAI cohorts and the first R13 allocation.",
     "The pretrained model's card declares MAGE and RAID training; it is not evaluated on MAGE here. Original pretraining corpus overlap cannot be ruled out.",
     "This is a thin same-corpus editorial evaluation, not a release qualification or unseen-generator claim.",
     "Native model logits are raw AI-versus-human margins, not an independently calibrated probability.",
-    "Semantic diagnostics retain undefined scores as abstentions; the unique-component candidate is research-only and does not change historical semantic behavior."
+    "Semantic diagnostics retain undefined scores as abstentions; the unique-component candidate is research-only and does not change historical semantic behavior.",
+    "Unicode structural features use approximate script-aware units and no English lexical inventory. They are tested on multilingual synthetic fixtures, but only English corpus endpoints are evaluated; no multilingual detection qualification is implied."
   ],
   "additional_diagnostics": [
     "semantic_existing",
     "semantic_unique_components"
+  ],
+  "language_neutral_feature_names": [
+    "mean_sentence_units",
+    "sentence_unit_cv",
+    "mean_unit_characters",
+    "unit_character_cv",
+    "unit_diversity",
+    "unit_entropy",
+    "repeated_bigram_ratio",
+    "letter_fraction",
+    "mark_fraction",
+    "number_fraction",
+    "punctuation_fraction",
+    "symbol_fraction",
+    "space_fraction",
+    "linebreak_fraction",
+    "sentence_terminator_fraction"
   ]
 }

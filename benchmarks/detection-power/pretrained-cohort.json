@@ -96,7 +96,7 @@
       "source_groups_sha256": "6d79ca9e69e7e07583fcb5afd57bf318538baca064e7358b7422ea4fc1e31af8"
     }
   },
-  "protocol_sha256": "53cb49f798d5cfbe7ddd2dfcfcaa280561d4926ee92f79c3e3998904fd6a3148",
+  "protocol_sha256": "8c625b71836ed9d7531177b9babb82ed191bab5e39f4d9ad6bb06540535d44c0",
   "reserved_source_groups": 3755,
   "schema": "textforensics.research-pretrained-cohort/v1"
 }

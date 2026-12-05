@@ -10,11 +10,13 @@ import sys
 import time
 from pathlib import Path
 
+from detection_power_language import STRUCTURAL_FEATURES, structural_matrix
 from detection_power_models import (
     FUSION_FEATURES,
     all_margins,
     base_margins,
     covered_token_count,
+    dense_probe,
     dense_weights,
     fit_base_models,
     fit_fusion_models,
@@ -26,6 +28,7 @@ from detection_power_protocol import (
     allocate_sources,
     file_digest,
     fit_decision_rule,
+    json_digest,
     read_json,
     require_external_work,
     verdict_counts,
@@ -330,7 +333,7 @@ def replay_models(opai_work: Path, encoder, protocol: dict, frozen: dict) -> tup
 def run(
     opai_work: Path, work: Path, encoder_directory: Path, pretrained_directory: Path, output: Path
 ) -> dict:
-    """Recalibrate two frozen candidates on identical new inputs and evaluate once."""
+    """Compare fixed classifiers and a development-only structural probe on new inputs."""
     from dataclasses import asdict
 
     import numpy as np
@@ -361,9 +364,23 @@ def run(
     classifier = PinnedPretrainedClassifier(
         pretrained_directory, read_json(SPEC_DIR / "modernbert.json"), specification
     )
+    source_revision = subprocess.check_output(
+        ["git", "-C", str(SPEC_DIR.parents[1]), "rev-parse", "HEAD"], text=True
+    ).strip()
     measurements = {}
     with threadpool_limits(limits=1):
         models, fusion = replay_models(opai_work, encoder, protocol, frozen)
+        if list(STRUCTURAL_FEATURES) != specification["language_neutral_feature_names"]:
+            raise ValueError("Structural feature inventory differs from preregistration.")
+        development = read_rows(opai_work / "fit.jsonl")
+        structural = dense_probe(protocol["logistic_C"]).fit(
+            structural_matrix([row["text"] for row in development]), binary_labels(development)
+        )
+        print(
+            "Development-only structural probe fitted; evaluating calibration models.",
+            file=sys.stderr,
+            flush=True,
+        )
 
         def score_partition(name):
             rows = read_rows(work / f"{name}.jsonl")
@@ -380,6 +397,9 @@ def run(
             return rows, {
                 "pretrained_modernbert": pretrained,
                 "previous_frozen_fusion": learned,
+                "language_neutral_structure": structural.decision_function(
+                    structural_matrix(texts)
+                ),
                 **semantic_margins(rows),
             }
 
@@ -400,6 +420,8 @@ def run(
         artifact = work / "frozen-rules.json"
         rule_record = {
             "parent_probe_sha256": file_digest(frozen_path),
+            "structural_weights_sha256": json_digest(dense_weights(structural)),
+            "structural_feature_names": list(STRUCTURAL_FEATURES),
             "rules": {name: asdict(rule) for name, rule in rules.items()},
         }
         if artifact.exists():
@@ -407,7 +429,7 @@ def run(
                 raise ValueError("Replayed pretrained comparison rules differ.")
         else:
             write_json(artifact, rule_record)
-        print("Both fixed candidate cutoffs frozen before evaluation.", file=sys.stderr, flush=True)
+        print("All candidate cutoffs frozen before evaluation.", file=sys.stderr, flush=True)
         evaluation, margins = score_partition("evaluation")
         results = {
             name: summarize(
@@ -436,9 +458,10 @@ def run(
     result = {
         "schema": "textforensics.research-pretrained-result/v1",
         "status": "exploratory_not_qualified",
-        "source_revision": subprocess.check_output(
-            ["git", "-C", str(SPEC_DIR.parents[1]), "rev-parse", "HEAD"], text=True
-        ).strip(),
+        "source_revision": source_revision,
+        "structural_implementation_sha256": file_digest(
+            Path(__file__).with_name("detection_power_language.py")
+        ),
         "implementation_sha256": file_digest(Path(__file__).resolve()),
         "cohort_sha256": file_digest(work / "pretrained-cohort.json"),
         "pretrained_identity_sha256": file_digest(SPEC_DIR / "modernbert.json"),

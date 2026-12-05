@@ -362,8 +362,9 @@ excludes the 755 known prior source groups and all 3,000 original R13
 groups. It freezes 280 new calibration and 320 new evaluation source
 pairs, with eleven verified exact-text/source disjointness checks.
 Neither the pretrained weights nor the previously fitted fusion weights
-are changed. Both classifiers use the same new global calibration
-cohort, with strict raw-margin bounds. The unchanged native heuristic
+are changed. A third, language-neutral structural probe is fitted only
+on the original fit partition. All three research classifiers use the
+same new global calibration cohort, with strict raw-margin bounds. The unchanged native heuristic
 is compared on the same 640 evaluation endpoints. The pretrained
 classifier uses fixed document-local token windows; its output
 is the mean raw AI-minus-human logit margin, not a probability.
@@ -375,6 +376,17 @@ the hapax-variation term two entries; the research alternative gives
 each distinct component one. This is an explicit hypothesis, not
 a silent production score change. Undefined scores remain abstentions,
 and its AUROC is conditional on available scores.
+
+The language-neutral probe replaces the English lexical inventory with
+15 normalized Unicode structure statistics: sentence-unit and unit-length
+moments, diversity, entropy, repeated bigrams, Unicode category fractions,
+spacing, line breaks, and sentence-terminal punctuation. It uses word-like
+letter/number sequences with combining marks in whitespace-oriented
+scripts, and approximate letter/mark clusters in dominant Han, kana and
+Thai scripts. Its sentence spans preserve original offsets. Tests cover
+Greek, Arabic, CJK, Thai and German fixtures; these demonstrate extraction,
+**not** multilingual detection accuracy. The new measured comparison is
+English only. No production feature or language applicability contract changes.
 
     python scripts/research_detection_pretrained.py prepare \
       --shards /approved/opai-shards --opai-work /outside/repo/r13-cohorts \
