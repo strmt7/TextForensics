@@ -2,6 +2,10 @@
 
 This document prevents future contributors from accidentally rebuilding an existing product category.
 
+See the [competitive evidence and comparison protocol](COMPETITIVE_EVIDENCE.md)
+for the December 5 source-reviewed comparator capabilities, measurable
+audit tasks, and proposed head-to-head study.
+
 ## What already exists
 
 ### Multi-detector workbenches

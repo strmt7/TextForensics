@@ -32,6 +32,40 @@ python -m pytest tests/test_bundle.py
 python -m ruff check src tests
 ```
 
+## Measure executable coverage
+
+The ordinary Core regression gate measures branch and statement coverage
+in the pytest process. Many integration tests also execute the installed
+CLI or Python modules in child interpreters. For a more complete audit of
+those already-tested execution paths, use the opt-in
+[coverage configuration](coverage-subprocess.ini) in a fresh scratch
+directory on a POSIX runner, with the virtual environment active:
+
+```bash
+(
+  set -e
+  coverage_dir=$(mktemp -d)
+  export COVERAGE_RCFILE="$PWD/coverage-subprocess.ini"
+  export COVERAGE_FILE="$coverage_dir/.coverage"
+  printf 'Coverage data: %s\n' "$coverage_dir"
+  python -m coverage run -m pytest tests -q --tb=short
+  python -m coverage combine
+  python -m coverage report --fail-under=75
+  python -m coverage json -o "$coverage_dir/coverage.json"
+)
+```
+
+Only combine fragments from the same checkout and run. The configuration
+uses Coverage.py's [subprocess patch](https://coverage.readthedocs.io/en/7.17.1/subprocess.html)
+and parallel data files, with the same source paths and exclusion rules
+as the ordinary coverage gate. Record the statement, branch, and combined
+coverage denominators separately. An increase from measuring subprocesses
+is not equivalent to adding behavioral tests; report both measurement
+changes and new regressions. This opt-in command does not change the
+existing Core coverage threshold or skip/exclusion policy.
+
+## Build the documentation
+
 Build the Sphinx documentation with the pinned tools. A strict build
 treats warnings as failures.
 

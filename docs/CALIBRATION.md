@@ -45,6 +45,15 @@ has an eligible artifact for the exact observation can report
 `calibrated_ai_probability` with its `calibration_id`.
 Evaluate the mapping with held-out metrics such as Brier score and ECE.
 
+Saved curves and dataset references apply the same numeric contracts as
+their constructors. A curve's `sample_count` must be a nonnegative
+integer; a dataset split's count must be a positive integer. Booleans,
+fractional values and numeric strings are not valid counts. Curve
+parameters must be a mapping, and score-range endpoints must be finite
+numeric values, not strings or booleans. A missing legacy curve count
+still defaults to zero; a missing dataset count remains invalid.
+
+
 ---
 
 ## 2. Validation Splits — Disjointness

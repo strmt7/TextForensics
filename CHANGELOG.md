@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- An opt-in subprocess-inclusive branch and statement coverage configuration
+  retains the ordinary coverage scope while measuring Python CLI integration runs.
+
 - A read-only developer planner for documentation-only mutation coordinate
   and fingerprint changes, with executable-change refusal and proof review.
 
@@ -252,6 +255,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   pip-audit run; the pinned audit now reports 0 findings.
 
 ### Fixed
+
+- Calibration curve and dataset reference readers no longer silently coerce
+  Boolean, fractional or string sample counts into integers. Curve range
+  endpoints and parameter mappings use the same contracts as construction.
 
 - Semantic consistency checks preserve independently owned nested
   metadata and findings, reject malformed inputs, and validate segment

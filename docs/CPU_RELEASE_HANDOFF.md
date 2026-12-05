@@ -39,6 +39,120 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Executable coverage, calibration reader contracts, and competitive evidence
+
+Implementation `8136f77` corrects a mismatch between scientific record
+construction and deserialization. Before the fix, a stored Boolean,
+numeric string, or fractional sample count could be coerced to an
+integer; Boolean or string range endpoints and pair-list parameters
+could also bypass the constructor's input type validation. Sixteen
+new regression cases reproduced failures on the earlier implementation.
+The reader now delegates these values to the validated constructors;
+valid current and legacy curves retain their mapping, and the historical
+zero count default for a missing curve count is preserved. A dataset
+reference still requires a positive integer count.
+[Calibration contract](CALIBRATION.md#12-probability-calibration)
+
+Additional CPU tests cover empty cohorts and their denominators,
+sentence and span inputs, corpus statistics, diffs, legacy explanation
+reconstruction, native-study registration and plan constraints, model
+card export and nested record validation, and paired-probe slice
+selection. The five focused modules passed 580 cases. All 6,977
+mutation proof IDs, categories, reasons and occurrence indices remain
+unchanged. The modified calibration reader's three affected proof
+sites were rechecked against 10 dataset-reference and two 600-case
+curve grids; every outcome matched its corresponding equivalent
+variant. The normal full regression also passed with the reanchored proof set.
+
+The ordinary clean, locked Python 3.12.3 run at the previous
+implementation `e722b7e` measured 23,952/26,743 statements (89.56%) and
+9,148/10,854 branches (84.28%). CLI tests that spawn Python interpreters
+do not contribute their child execution to that parent-only result.
+A three-test CLI pilot on `4f46a3b` measured 87 CLI statements and zero
+branches in the parent; tracing and combining the same child execution
+measured 532 CLI statements and 41 branches. This is a measurement
+improvement, not new behavioral coverage. The opt-in configuration
+maintains the exact same package scope, reporting exclusions, branch
+setting and existing 75% gate. The ordinary Core configuration remains
+unchanged for historical comparability.
+[Reproduce executable coverage](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#measure-executable-coverage)
+
+The clean locked full suite at `8136f77` passed **8,703 tests**,
+seven skipped tests, and 8,986 subtests in 726.14 seconds, an increase
+of 73 passing tests over the preceding CPU checkpoint. Golden output
+reproduced. Combining the successful subprocess run produced coverage
+over the same 75 source files, 26,743 statements and 10,854 branches:
+
+| Coverage measure | Previous parent-only | New subprocess-inclusive |
+|---|---:|---:|
+| Statements | 23,952/26,743 (89.56%) | 24,189/26,743 (90.45%) |
+| Branches | 9,148/10,854 (84.28%) | 9,278/10,854 (85.48%) |
+| Combined | 88.04% | 89.02% |
+| Uncovered statements | 2,791 | 2,554 |
+| Uncovered branches | 1,706 | 1,576 |
+
+Corpus analysis, probe metrics, sentence-boundary maps and span
+measurements now have no measured missing statements or branches.
+CLI coverage increased by 185 statements and 79 branches; model-card
+coverage increased by 12 statements and 11 branches. Both actual new
+tests and more complete tracing contribute to the aggregate change.
+The aggregate must not be described as 100% or as an independent
+scientific validation. It includes optional and out-of-scope code;
+no new exclusions or lower gate were introduced.
+
+Both coverage configurations passed a settings parity check through
+Coverage.py's configuration reader. Strict Sphinx, all 27 schemas,
+33 claims and 33 documented Python examples passed. The evidence
+report card remains byte-identical.
+
+The [competitive evidence and comparison protocol](COMPETITIVE_EVIDENCE.md)
+reviews six documented comparators, including local calibrated detector
+workbenches, commercial mixed-origin interfaces, writing replay and
+peer-reviewed explanation research. The compact replay returned 46
+passed cases at `8136f77`, exercising six audit axes. It establishes
+software behavior, not detection performance relative to those
+competitors. The proposed head-to-head design records denominators,
+independent source groups, version identities, statistical decision
+criteria, reviewer utility and runtime cost. Preflight sample size for
+a six-slice 1% human FPR study is at least 615 independent paired source
+endpoints per slice even with zero false positives; other policy
+criteria or nonzero error may require larger cohorts. No competitive
+accuracy, FPR, latency or reviewer-utility advantage has yet been
+established by an independent, same-cohort comparison.
+
+Next implementation steps, in order:
+
+1. Review the new coverage JSON by user-visible operation. Add real
+   product behavior regressions for malformed data and scientific
+   accounting, especially longitudinal probe metrics and manifest
+   shape, model-card serialization, mixed-origin withholding and
+   report diagnostics. Compare exact statement and branch denominators
+   to distinguish new test execution from child-process measurement.
+2. Correct genuine contract discrepancies discovered in that review.
+   In particular, verify that probe labels and outcome accounting do
+   not normalize Boolean/float labels or count an unknown verdict as
+   a completed decision. Keep baseline proof records and archived
+   valid artifacts unless a measured behavior change requires an
+   explicitly reviewed correction. Do not manufacture paths or alter
+   exclusions to attain a nominal 100%.
+3. Keep the full core and optional installation matrix, golden artifact
+   replay, strict documentation, package reproducibility, and
+   claim/schema gates. Distinguish optional hardware/dependency paths,
+   intentionally unreachable defensive conditions, and work outside
+   the current non-cyber scope from genuine missed product branches.
+4. Once independent owner-approved evaluation cohorts and exact model
+   revisions are available, register the comparison study before
+   evaluation. Run CPU-compatible comparators where permitted; defer
+   GPU-dependent candidates to the owner. Acquire frozen probe files
+   through the documented procedure. Do not change the independent
+   evidence report card until qualified evaluation supports it.
+
+The owner retains release authority. GPU qualification, complete frozen
+corpus cache, independent held-out human FPR, and a green hosted Core
+run remain open. The source commit before this change's work
+(`4f46a3b`) has successful hosted mutation, reproducibility, semver and
+container workflows; hosted CI as a whole is not green.
+
 ### Independent semantic consistency records and checker inputs
 
 A further CPU contract review reproduced aliasing in the semantic
