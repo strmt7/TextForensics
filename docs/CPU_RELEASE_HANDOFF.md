@@ -55,7 +55,7 @@ weights and representation caches remain outside the repository.
 |---|---|---|
 | Source-disjoint OpAI document probes | 2,400 held-out endpoints; full fusion domain rule AUROC 0.968; 989/1,200 AI and 11/1,200 human flags | Strong in-corpus power; thin worst-slice evidence and severe held-out-domain failures |
 | Frozen external MAGE transfer | 15,360 distinct endpoints; fusion AUROC 0.544; 726/7,680 AI and 32/7,680 human flags | Recall collapses to 9.45%; **do not promote** |
-| Independent sentence-model fit and span evaluation | 2,076 paired sentences; 256 full documents; fusion span character recall 1.07%, precision 91.62% | Low utility, insufficient localization |
+| Separate sentence-model fit and span evaluation | 2,076 paired sentences; 256 full documents; fusion span character recall 1.07%, precision 91.62% | Low utility, insufficient localization |
 | Matched encoder precision check | 128 development documents; int8 model 74.5% smaller, about 22% lower measured encoding wall time | Numeric margin differences require separate calibration identities |
 | Fresh OpAI source groups | 640 endpoints; frozen fusion AUROC 0.964, structural 0.928, ModernBERT 0.719; AI flags 216, 150 and 4 of 320 | Structural model promising in-corpus, neither recall nor worst-slice gates qualified |
 | Semantic diagnostic comparison | Defined scores on 298 human and 315 AI endpoints; conditional AUROC 0.560 legacy, 0.551 distinct components | No supported semantic-score change |
@@ -90,6 +90,44 @@ scores. Existing W8 qualification rules are not silently amended.
 All 66 focused research tests pass in the separate optional ML
 environment. The core remains dependency-light; optional numerical
 research tests skip when the corresponding stack is absent.
+
+**Exact local software verification.** Research implementation
+`26f7c44e564e524406d40ce051bc9961e69f7ec5` was verified from a clean
+locked source checkout in the official subprocess-coverage context:
+
+- 8,977 tests passed, 22 skipped, 8,986 subtests passed (720.49 seconds).
+  Fifteen skips are optional numerical research tests, all of which
+  pass in the separate ML environment; the seven other skips are
+  pre-existing platform/tool/optional-dependency conditions.
+- Measured package coverage: 24,324/26,758 statements (90.90%),
+  9,383/10,856 branches (86.43%), combined 89.61% across the package.
+  This is runtime regression coverage, not coverage of the research
+  runners or detection accuracy. The golden case replay passes.
+- Independent wheel/sdist double-builds match byte-for-byte at
+  `SOURCE_DATE_EPOCH=1704067200` and `0`; both archives pass
+  strict Twine metadata checks. All 108 non-provenance runtime package
+  members, including 27 public schemas, are byte-identical to the
+  previous qualified local artifact.
+- Installed wheel smoke and cumulative archive replays pass on
+  Python 3.11–3.15; the sdist installs and replays on Python 3.15.
+  Installed Python 3.12 regression: 2,613 passed, 18 skipped,
+  239 subtests passed; every imported TextForensics module was
+  loaded from the wheel. Installed frontend coverage remains 100%
+  lines/functions and 94.95% branches.
+- Strict Sphinx HTML build, 728 local links/anchors (zero flagged),
+  27 schema checks, 33 evidence claims, and byte-identical report-card
+  regeneration pass. Every experimental result's source revision
+  and implementation-file digests were checked against historical
+  Git objects. Ruff passes across source, tests and scripts.
+- The saved, unpublished local artifacts at epoch 1704067200 have
+  SHA-256 identities:
+  wheel `8ddb12bda2fcfdf50c1b825f60b144d78fb52fac109248fc7e64e3a0c74b2095`;
+  sdist `3c95c601b2c20566e8286aaf20573e737264a073d661599382f00dc92a0ff0f3`.
+
+No GPU claim, release, tag or public artifact publication occurred.
+This follow-up handoff is documentation only; exact code and artifact
+identities refer to the verified implementation revision above. Hosted
+release verification and the owner's final scientific gates remain open.
 
 
 ### Strict reference labels and reproducible data-adapter contracts
