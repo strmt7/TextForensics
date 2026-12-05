@@ -39,6 +39,28 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Default probe history cache discovery
+
+Implementation `83168eb` opens the default cache root with the same
+filesystem checks as an explicit history directory. An absent root still
+produces an empty history. A root that is a file or cannot be read produces
+exit `3` and a diagnostic. A readable cache includes its corpus directories
+and skips ordinary files. UTC history cutoffs work across those directories.
+[Observatory CLI](OBSERVATORY.md#cli-reference) · [Python directory scanning](https://docs.python.org/3.15/library/os.html#os.scandir) · [Python path type checks](https://docs.python.org/3.15/library/pathlib.html#pathlib.Path.is_dir) · [Implementation](https://github.com/strmt7/TextForensics/commit/83168eb8fa88742ae6e2daf107d03f3454d4c706)
+
+Wheel installs on Python 3.11–3.15 and a source install on 3.15 reproduced
+archived JSON and standard-error summaries byte for byte at three cutoffs
+covering two corpus directories. Each install compared the default and
+explicit error for a cache root occupied by a file, simulated a permission
+error, and verified that an absent root stays absent. Both distributions
+reproduced at epochs 1704067200 and zero. All 27 packaged schemas matched
+the preceding wheel. Ten CLI mutation proofs were re-anchored, with all
+6,977 existing proof IDs and reasons retained.
+
+On hash-pinned CPython 3.12.14, the implementation passed 8,298 tests and
+8,883 subtests with seven expected skips. Combined coverage reached
+87.93% against the 75% gate. The golden case matched its fixture.
+
 ### Probe export preflight and saved-run recovery
 
 Implementation `b4ccd24` checks the optional `drift run --output`
@@ -63,6 +85,12 @@ The exact implementation passed 8,295 tests and 8,883 subtests on
 hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
 reached 87.93% against the 75% gate. The golden case matched its
 fixture.
+
+Published checkpoint `4cc1497` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47460062175) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47460062165) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47460062282) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47460062273) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47460062346)
 
 ### Probe history directory validation
 
@@ -389,7 +417,7 @@ compare the dry preview with the planned cohort, and retain the same
 fingerprint in the saved full run. Human false-positive targets still
 need a separately registered holdout with evidence for the intended
 human populations and operating point.
-[Remaining release gates](REMAINING_WORK_PLAN.md#december-4-cpu-status-and-release-gates) · [Population evidence](RESEARCH.md#fairness--false-positive-references)
+[Remaining release gates](REMAINING_WORK_PLAN.md#current-cpu-status-and-release-gates) · [Population evidence](RESEARCH.md#fairness--false-positive-references)
 
 ### Portable provenance architecture and Core workflow checkpoint
 
@@ -482,7 +510,7 @@ across contexts. Use matched evaluation sources for each intended
 domain and generator when making claims about the deployed detector.
 [El Attar et al., AACL Findings 2026](https://aclanthology.org/2026.findings-aacl.10/)
 
-[Current remaining work](REMAINING_WORK_PLAN.md#december-4-cpu-status-and-release-gates) · [Release checklist](RELEASE.md) · [Report card](evidence/report-card.md)
+[Current remaining work](REMAINING_WORK_PLAN.md#current-cpu-status-and-release-gates) · [Release checklist](RELEASE.md) · [Report card](evidence/report-card.md)
 
 ### Decision ledger and MCP contract checkpoint
 
@@ -5248,7 +5276,7 @@ cases and 8,241 subtests. All 18 packaged schemas passed validation.
 All six clean installations ran the nine guide examples and checked the
 installed source identity.
 [Verified replay revision](https://github.com/strmt7/TextForensics/commit/060516f4f6b2899b12a9ebb919db385bf16387e1)
-[Executable report and case examples](PYTHON_API.md#build-a-report-and-package-a-case) · [Remaining work](REMAINING_WORK_PLAN.md#december-4-cpu-status-and-release-gates)
+[Executable report and case examples](PYTHON_API.md#build-a-report-and-package-a-case) · [Remaining work](REMAINING_WORK_PLAN.md#current-cpu-status-and-release-gates)
 
 The frozen-input pass documents nine corpus contracts and binds both
 consumed files to their manifest. Verification parses the same byte

@@ -15,13 +15,15 @@ work started on 2026-11-30 from `48d58ac`.
 
 <a id="december-3-continuation-and-release-gates"></a>
 
-### December 4 CPU status and release gates
+<a id="december-4-cpu-status-and-release-gates"></a>
 
-The current checkpoint validates probe history and export paths before
-scoring. If a late export write fails after a live run, standard error
-points to the authoritative saved manifest. The package also preserves
-integer measurements when replaying corpus reports and validates corpus
-statistics collections. The
+### Current CPU status and release gates
+
+The current checkpoint diagnoses a default probe cache root that cannot
+be opened. Probe runs check history and export paths before scoring.
+If an export write fails after a live run, standard error points to the
+saved manifest. The package also preserves integer measurements when
+replaying corpus reports and validates corpus statistics collections. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -89,13 +91,21 @@ Confirm that a dry-run write failure leaves no history or saved-run
 receipt.
 [Probe export preflight](CPU_RELEASE_HANDOFF.md#probe-export-preflight-and-saved-run-recovery)
 
-When `drift status` discovers cached histories, distinguish an absent cache
-root from an existing path that cannot be read as a directory. The installed
-CLI returned `no_runs` for a file at the default root and returned exit `3`
-when given that same path explicitly. Reuse directory scanning for the default
-root. Keep an absent root empty, skip ordinary files inside a valid root,
-and replay multiple corpus directories with an `--as-of` cutoff.
-[Python directory scanning](https://docs.python.org/3.15/library/os.html#os.scandir)
+Check default discovery with an absent cache root, a regular file at the
+root, and an injected directory access failure. Expect `no_runs` for the
+absent root and an input error for each unusable root. Reproduce summary
+bytes at three cutoffs covering two corpus histories, with an ordinary
+file alongside their directories.
+[Default cache discovery](CPU_RELEASE_HANDOFF.md#default-probe-history-cache-discovery)
+
+Check the serialized field types in frozen corpus manifests before computing
+the item fingerprint. In an installed-package replay with a synthetic corpus,
+`drift corpus-check` accepted a fractional word count and reported the original
+fingerprint. An out-of-range count stopped with an uncaught conversion error.
+The reader also accepted a string in place of the notes array. Replay the
+committed and grouped manifests, then exercise invalid field types and confirm
+that the CLI reports a field-specific input error before scoring or publishing.
+[Python integer conversion](https://docs.python.org/3.15/library/functions.html#int) · [Corpus format](probe-corpus/README.md)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 
@@ -312,7 +322,7 @@ The 6 skips are: 3 cosign tests (cosign binary not on PATH in the local run — 
 The November 17 review recorded all §11 conditions as met at `3fff202`.
 Greg retained the release decision and §3 tracked follow-up maintenance.
 Use the current gates when selecting a release candidate.
-[December 4 CPU status and release gates](#december-4-cpu-status-and-release-gates)
+[Current CPU status and release gates](#current-cpu-status-and-release-gates)
 
 ### 1.5 The honest caveat (do not dress this up)
 

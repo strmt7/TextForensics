@@ -296,7 +296,10 @@ cache and selects the latest corpus by parsed UTC instant. `--as-of`
 sets an inclusive cutoff. An absent cache root or `--runs-dir` path
 represents empty history. A file or unreadable directory at either path
 returns an input error. Live and dry probe runs check their history
-directory before scoring.
+directory before scoring. The usual cache root is
+`~/.cache/textforensics/probe-runs`. `XDG_CACHE_HOME` changes the cache
+base. When `TEXTFORENSICS_DATASETS_DIR` is set, the default `probe-runs`
+root is beside the dataset directory.
 Supply the archived `--registry FILE` for demotions at the assessment
 instant. Historical JSON identifies the supplied snapshot by registry ID
 or marks `demotion_registry.status` as `unavailable`.
