@@ -366,6 +366,14 @@ records can cover different lengths. The report carries its segments
 and coverage flag even when the verdict is withheld.
 [Mixed-origin operations](OPERATIONS.md#locating-a-mixed-origin-reports-source-spans)
 
+Localized score ranges, declared editing direction, and externally supplied
+process provenance answer different evidentiary questions. A future study
+with separate content-origin and expression-origin annotations should
+preserve both labels and their source groups, and report qualification
+for the measured combinations. The reviewer retains the existing
+applicability and uncertainty information for the actual input.
+[Mixed-origin research](RESEARCH.md#within-document-localization)
+
 `CounterfactualExplainer` repeats a caller-supplied scorer after removing
 each segment. A reviewer can inspect score changes and see which
 perturbations scored, abstained, or failed. The saved report carries segment
@@ -532,6 +540,13 @@ carry held-out status only after split verification and complete scoring.
 An explicit diagnostic result remains available when data is partial. Keep
 that result's provenance and scope visible on replay.
 [Calibration flow](#22-calibration-flow) · [Benchmark data preparation](BENCHMARKING.md)
+
+A context-dependent cutoff constitutes a different decision rule. A future
+evaluation would preserve its detector and calibration identities, fitted
+rule configuration, independently grouped holdout, and measured inference
+cost. Its measured human false-positive rate applies to that exact rule
+and qualified regime.
+[Decision-rule research](RESEARCH.md#operating-point-evidence)
 
 ### 4.3 Case File Creation
 

@@ -29,7 +29,20 @@ TextForensics binds its paired measurement to the previously saved detector
 identity, input profile, and split digests.
 [NIST 2026 evaluation plan](https://ai-challenges.nist.gov/uassets/GenAI_Text2026_Evalplan.pdf#page=9) · [CPU follow-up](CALIBRATION.md#follow-up-on-512-previously-unused-sources)
 
+On December 5, the official platform still marked the challenge as ongoing.
+The published schedule identified December 2026 as the dry-run close.
+[NIST challenge status](https://ai-challenges.nist.gov/challenges/4) · [Evaluation schedule](https://ai-challenges.nist.gov/uassets/GenAI_Text2026_Evalplan.pdf#page=10)
+
 ### Operating-point evidence
+
+Li and colleagues evaluate a training-based decision rule with a predicted
+threshold for each input. The paper reports improvements in its experimental
+settings and identifies paired training data and added inference cost among
+its limitations. For TextForensics, any future context-dependent decision
+rule should have a distinct versioned configuration, prespecified fit
+procedure, source-group held-out evaluation, and latency measurement.
+The release evidence must describe the exact rule that was evaluated.
+[Li et al., EMNLP, October 2026](https://aclanthology.org/2026.emnlp-main.1649/) · [Paper, limitations and discussion](https://aclanthology.org/2026.emnlp-main.1649.pdf#page=9)
 
 The 2025 TOP Guidelines distinguish study registration from the analysis
 plan and list computational transparency as a separate verification practice.
@@ -349,6 +362,16 @@ and language. The pinned detection release declares Apache-2.0. Its
 `topic_id` groups related variants and its full-AI labels use `[0, len(text)]`.
 Check the underlying source terms for the intended evaluation.
 [LLMTrace, EMNLP Findings, October 2026](https://aclanthology.org/2026.findings-emnlp.1951/) · [Pinned detection dataset card](https://huggingface.co/datasets/iitolstykh/LLMTrace_detection/blob/332053804f8798177ff2ecb1148e1839ed429ba3/README.md)
+
+Chen and colleagues distinguish the origin of ideas or content from the
+origin of their written expression. Their principal four-way result uses
+a reconstructed HART split. Performance falls in their source-group-aware
+check, and direct four-way transfer to an external dataset is weak. For
+TextForensics, preserve separate origin annotations when available from
+known source or process provenance. Assess expression localization and
+editing direction on independently grouped holdouts, with uncertainty for
+unqualified combinations.
+[Chen et al., Findings of EMNLP, October 2026](https://aclanthology.org/2026.findings-emnlp.1065/) · [Paper, results and limitations](https://aclanthology.org/2026.findings-emnlp.1065.pdf#page=8)
 
 A local audit verified the two downloaded split hashes against the
 release manifest. The validation split has 11,443 rows from 4,596

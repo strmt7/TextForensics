@@ -39,6 +39,35 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Manifest-only transformation and count consistency
+
+Implementation `0d26cba` checks that positive item word counts do
+not exceed character counts. When an item records a transformation, its
+base digest uses the canonical lowercase representation and differs from
+the transformed text digest. The same helper checks the recorded digest
+formats across item, group, and source-input metadata.
+[Corpus format](probe-corpus/README.md) · [Corpus builder](../scripts/build_probe_corpus.py) · [Implementation](https://github.com/strmt7/TextForensics/commit/0d26cba4152004aca6901919c622160a5ecdfb21)
+
+Each wheel install on Python 3.11–3.15 and the source install on 3.15
+reproduced the committed v1 and grouped synthetic v2 manifests and their
+manifest-only audit JSON byte for byte. The installed audit rejected
+three synthetic inconsistent manifests, left the requested audit output
+absent, and preserved their input files. Both package formats reproduced
+at epochs 1704067200 and zero. All 27 packaged schema files and all 6,977 mutation
+proof records remained identical.
+
+The implementation passed 8,368 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.97% against the 75% gate. The golden case matched its
+fixture.
+
+The December 5 literature continuation reviewed additional October 2026
+research on mixed-origin attribution and context-dependent decision rules.
+It records implications for independent source-group evaluation, distinct
+content and expression annotations, versioned decision criteria, and the
+runtime cost of future evaluation candidates.
+[Mixed-origin research](RESEARCH.md#within-document-localization) · [Operating-point research](RESEARCH.md#operating-point-evidence)
+
 ### Finite corpus metadata and JSONL contracts
 
 Implementation `3479f69` applies the shared integer and finite-value
@@ -73,6 +102,12 @@ The implementation passed 8,363 tests and 8,883 subtests on
 hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
 reached 87.96% against the 75% gate. The golden case matched its
 fixture.
+
+Published checkpoint `392bbe6` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47493523593) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47493523548) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47493523513) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47493523564) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47493523527)
 
 ### Frozen corpus manifest field and timestamp contracts
 

@@ -19,11 +19,12 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint validates frozen corpus metadata types, finite
-numbers, and creation timestamps. Probe runs check history and export
-paths before scoring and report the saved manifest after a late export
-failure. The package preserves integer measurements when replaying
-corpus reports and validates corpus statistics collections. The
+The current checkpoint validates corpus transformation lineage, item
+counts, metadata types, finite numbers, and creation timestamps. Probe
+runs check history and export paths before scoring and report the saved
+manifest after a late export failure. The package preserves integer
+measurements when replaying corpus reports and validates corpus statistics
+collections. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -114,13 +115,23 @@ previous manifest bytes after a failed write. The installed package
 checks cover these cases and valid fractional metadata.
 [Finite corpus metadata](CPU_RELEASE_HANDOFF.md#finite-corpus-metadata-and-jsonl-contracts)
 
-Check transformation lineage and count consistency during manifest-only
-audit. Three synthetic variations of the committed metadata passed
-`verify_manifest`: an incorrectly formatted base digest, a transform
-whose base digest equals its output digest, and a word count exceeding
-its character count. Check those conditions before declaring metadata
-valid, preserving the v1 and grouped v2 archive replays.
-[Corpus format](probe-corpus/README.md) · [Corpus builder](../scripts/build_probe_corpus.py)
+Replay the v1 and grouped v2 manifest-only audits. Include incorrectly
+formatted transformation base digests, a base digest equal to the
+transformed digest, and a word count exceeding its character count.
+Confirm that invalid metadata yields a field diagnostic and leaves the
+requested audit output absent.
+[Manifest consistency](CPU_RELEASE_HANDOFF.md#manifest-only-transformation-and-count-consistency)
+
+Complete the collaboration and text-diagnostics API docstrings. The
+structural review found missing argument and return sections in the
+session manager and diagnostic pattern library. Document state lookup,
+user registration, delivery, cleanup, finding exports, and coverage.
+`HumanizationReport.to_dict()` currently exposes nested detector output
+and report metadata by reference. Export independent snapshots and verify
+that edits to either the report or exported object cannot affect the
+other. Compare unchanged report bytes, re-anchor moved mutation proofs,
+and rerun the browser, WebSocket, and text-diagnostics checks.
+[Web workspace source](../src/textforensics/web_ui/main.py) · [Diagnostic source](../src/textforensics/adversarial.py) · [Contributor docstring conventions](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#document-function-contracts)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 
