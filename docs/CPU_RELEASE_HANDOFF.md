@@ -39,6 +39,59 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### R13 detection-power research — CPU experiments executed (December 5)
+
+The owner authorized the CPU research program while GPU hardware is
+temporarily unavailable. The [research and reproduction guide](DETECTION_POWER_RESEARCH.md)
+contains the pre-score protocols, exact aggregate results, pinned model
+and corpus identities, limitations, recent primary-literature review, and
+prospective implementation steps. Only research scripts, test contracts,
+aggregate JSON and documentation were added. No production detector,
+registry, score semantics, public schema, mandatory dependencies, or
+report-card claim changed. Raw texts, model files, vocabulary, trained
+weights and representation caches remain outside the repository.
+
+| Study | Executed CPU evidence | Conclusion |
+|---|---|---|
+| Source-disjoint OpAI document probes | 2,400 held-out endpoints; full fusion domain rule AUROC 0.968; 989/1,200 AI and 11/1,200 human flags | Strong in-corpus power; thin worst-slice evidence and severe held-out-domain failures |
+| Frozen external MAGE transfer | 15,360 distinct endpoints; fusion AUROC 0.544; 726/7,680 AI and 32/7,680 human flags | Recall collapses to 9.45%; **do not promote** |
+| Independent sentence-model fit and span evaluation | 2,076 paired sentences; 256 full documents; fusion span character recall 1.07%, precision 91.62% | Low utility, insufficient localization |
+| Matched encoder precision check | 128 development documents; int8 model 74.5% smaller, about 22% lower measured encoding wall time | Numeric margin differences require separate calibration identities |
+| Fresh OpAI source groups | 640 endpoints; frozen fusion AUROC 0.964, structural 0.928, ModernBERT 0.719; AI flags 216, 150 and 4 of 320 | Structural model promising in-corpus, neither recall nor worst-slice gates qualified |
+| Semantic diagnostic comparison | Defined scores on 298 human and 315 AI endpoints; conditional AUROC 0.560 legacy, 0.551 distinct components | No supported semantic-score change |
+
+The 600/400/800/1,200 original source-group fit, fusion, calibration,
+evaluation partition sizes and the separate 280/320 fresh calibration/
+evaluation allocations were frozen before scoring. Exact-text checks
+exclude recorded prior research and all original R13 groups from the
+fresh allocation. MAGE original source independence remains unknown.
+Neither MAGE nor the final OpAI allocations may be used for future
+training, architecture selection, calibration, or early stopping.
+The experimental local scorer always emits a production abstention.
+The evidence report card's lead remains **unknown**.
+
+**Next implementation sequence:** (1) owner-approved independent
+source-grouped multilingual, native generation and editorial data;
+(2) development-only matched frozen-likelihood / frozen representation /
+fine-tuned GPU model comparison, with feature ablations; (3) separate
+calibration and applicability development; (4) separately trained
+mixed-origin contextual sequence model with aligned reference spans;
+(5) lock the selected candidate, precision, thresholds and final holdout;
+(6) evaluate FPR, recall, coverage, failures and all prespecified
+conditions, with memory, latency and throughput on owner hardware;
+(7) only if qualified, integrate a new versioned adapter and evidence
+registry without automatic release. For the proposed 1% human-FPR
+ceiling with four simultaneous criteria per domain, even **zero** false
+flags requires 574 independent human observations per domain for four
+domains (684 for twelve conditions); one false flag requires 793 or
+915. The new prospective sample-size utility never reads evaluation
+scores. Existing W8 qualification rules are not silently amended.
+
+All 66 focused research tests pass in the separate optional ML
+environment. The core remains dependency-light; optional numerical
+research tests skip when the corresponding stack is absent.
+
+
 ### Strict reference labels and reproducible data-adapter contracts
 
 Implementation `e250cdb` closes a scientific input-integrity mismatch

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 EVIDENCE = Path(__file__).resolve().parents[1] / "benchmarks" / "detection-power"
-RESULTS = ("document", "transfer", "segment", "precision")
+RESULTS = ("document", "transfer", "segment", "precision", "pretrained")
 DECISIONS = ("ai_like", "human_like", "abstain", "failed")
 
 
@@ -61,7 +61,9 @@ def test_result_status_and_attempted_denominators(study):
 
 
 def test_executed_studies_bind_to_frozen_inputs():
-    document, transfer, segment, precision = (read(f"{study}-result") for study in RESULTS)
+    document, transfer, segment, precision, pretrained = (
+        read(f"{study}-result") for study in RESULTS
+    )
     assert document["cohorts_sha256"] == digest("cohorts")
     assert document["protocol_sha256"] == digest("protocol")
     assert document["encoder"] == read("encoder")
@@ -76,7 +78,14 @@ def test_executed_studies_bind_to_frozen_inputs():
     )
     assert transfer["fit_and_fusion_replayed"] is True
     assert segment["frozen_probe_sha256"] != document["frozen_probe_sha256"]
-    for kind in ("", "transfer-", "segment-"):
+    assert pretrained["cohort_sha256"] == digest("pretrained-cohort")
+    assert pretrained["pretrained_identity_sha256"] == digest("modernbert")
+    assert pretrained["rules"]["parent_probe_sha256"] == document["frozen_probe_sha256"]
+    assert (
+        pretrained["rules"]["structural_feature_names"]
+        == read("pretrained-protocol")["language_neutral_feature_names"]
+    )
+    for kind in ("", "transfer-", "segment-", "pretrained-"):
         cohort = read(f"{kind}cohort" if kind else "cohorts")
         assert cohort["protocol_sha256"] == digest(f"{kind}protocol")
 
@@ -113,3 +122,25 @@ def test_span_precision_and_recall_use_aligned_character_denominators():
             result["span_aligned_documents"] + sum(result["span_unavailable_reasons"].values())
             == result["attempted_documents"]
         )
+
+
+def test_pretrained_comparison_and_semantic_missing_scores_preserve_attempts():
+    result = read("pretrained-result")
+    spec = read("pretrained-protocol")
+    assert set(result["results"]) == set(spec["candidates"])
+    assert set(result["semantic_diagnostics"]) == set(spec["additional_diagnostics"])
+    for candidate in result["results"].values():
+        assert all(
+            candidate["overall"]["counts"][label]["attempted"] == 320 for label in ("human", "ai")
+        )
+    for name, candidate in result["semantic_diagnostics"].items():
+        overall = candidate["overall"]
+        for label in ("human", "ai"):
+            counts = overall["attempted_counts"][label]
+            assert counts["attempted"] == 320
+            assert counts["abstain"] >= counts["attempted"] - overall[f"scored_{label}"]
+        assert result["rules"]["rules"][name]["n_human"] <= 280
+        assert result["rules"]["rules"][name]["n_ai"] <= 280
+    for name in set(spec["candidates"]) - {"builtin_native"}:
+        rule = result["rules"]["rules"][name]
+        assert rule["n_human"] == rule["n_ai"] == 280

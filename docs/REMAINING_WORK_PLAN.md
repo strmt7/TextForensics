@@ -769,14 +769,20 @@ scientific claim. If Greg selects it:
    do not justify a universal detector or fine-grained authorship
    conclusion. Keep unqualified slices unknown.
 
-No model was obtained, trained or scored for this proposal. GPU
-qualification and candidate selection remain with Greg.
+At the time of this proposal, no model had been obtained, trained or
+scored. GPU qualification and final candidate selection remain with Greg.
 
 **2026-12-05 CPU research authorization.** The owner explicitly authorized
 the representation-probe implementation plan. The new research-only
 [protocol and reproduction guide](DETECTION_POWER_RESEARCH.md) govern
 the CPU experiment; no default detector, report-card claim, licensed
-corpus scope, or GPU/release authorization changes.
+corpus scope, or GPU/release authorization changes. The executed CPU
+experiments are now recorded in the research guide, including the negative
+external transfer and sentence-localization results. The prospective
+denominator planner derives exact minima for a future independent
+qualification. The next scientific stage is separate development data,
+owner GPU work and a fresh final holdout; prior evaluation groups are
+never fitting data.
 
 ---
 

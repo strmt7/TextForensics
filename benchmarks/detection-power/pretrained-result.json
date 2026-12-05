@@ -1,0 +1,1637 @@
+{
+  "cohort_sha256": "a57eb8ca3a400fb54b3140d63ab3428f0d01ced7d7aab0da28f8a4b0fe42542e",
+  "implementation_sha256": "a0ca621514e02c81463d3bf0aa5813370255d45b136b349af14668492bc84206",
+  "limitations": [
+    "No pretrained or learned fusion weights are fitted or changed; only the predeclared structural probe is fitted, on the original R13 fit cohort alone. All three non-native classifiers use the same new global calibration cohort.",
+    "New OpAI original source groups and normalized texts are disjoint from all known earlier OpAI cohorts and the first R13 allocation.",
+    "The pretrained model's card declares MAGE and RAID training; it is not evaluated on MAGE here. Original pretraining corpus overlap cannot be ruled out.",
+    "This is a thin same-corpus editorial evaluation, not a release qualification or unseen-generator claim.",
+    "Native model logits are raw AI-versus-human margins, not an independently calibrated probability.",
+    "Semantic diagnostics retain undefined scores as abstentions; the unique-component candidate is research-only and does not change historical semantic behavior.",
+    "Unicode structural features use approximate script-aware units and no English lexical inventory. They are tested on multilingual synthetic fixtures, but only English corpus endpoints are evaluated; no multilingual detection qualification is implied."
+  ],
+  "measurements": {
+    "calibration": {
+      "learned_encoder_seconds": 55.828937900980236,
+      "pretrained": {
+        "content_tokens": 299332,
+        "covered_content_tokens": 281468,
+        "documents": 560,
+        "encoding_seconds": 353.96549565001624,
+        "windows": 1358
+      }
+    },
+    "evaluation": {
+      "learned_encoder_seconds": 65.09250715901726,
+      "pretrained": {
+        "content_tokens": 349850,
+        "covered_content_tokens": 323840,
+        "documents": 640,
+        "encoding_seconds": 396.86681081098504,
+        "windows": 1549
+      }
+    }
+  },
+  "pretrained_identity_sha256": "7f1d72ec41ff5967aabb0d4e90bb968a07a1f72f8d1995528d22b36185ce5723",
+  "results": {
+    "builtin_native": {
+      "overall": {
+        "auroc": 0.42497558593749996,
+        "counts": {
+          "ai": {
+            "abstain": 114,
+            "ai_like": 0,
+            "ai_like_rate": 0.0,
+            "attempted": 320,
+            "decision_coverage": 0.64375,
+            "failed": 0,
+            "human_like": 206
+          },
+          "human": {
+            "abstain": 146,
+            "ai_like": 0,
+            "ai_like_rate": 0.0,
+            "attempted": 320,
+            "decision_coverage": 0.54375,
+            "failed": 0,
+            "human_like": 174
+          }
+        }
+      },
+      "slices": {
+        "domain": {
+          "abstracts": {
+            "auroc": 0.57203125,
+            "counts": {
+              "ai": {
+                "abstain": 35,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.5625,
+                "failed": 0,
+                "human_like": 45
+              },
+              "human": {
+                "abstain": 26,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.675,
+                "failed": 0,
+                "human_like": 54
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.4046519973241972,
+              "ai_recall_lower": 0.0,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.5175093927903492,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "essays": {
+            "auroc": 0.32820312500000004,
+            "counts": {
+              "ai": {
+                "abstain": 23,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.7125,
+                "failed": 0,
+                "human_like": 57
+              },
+              "human": {
+                "abstain": 46,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.425,
+                "failed": 0,
+                "human_like": 34
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.5569987009764024,
+              "ai_recall_lower": 0.0,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.2769902751478011,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "news": {
+            "auroc": 0.38523437499999996,
+            "counts": {
+              "ai": {
+                "abstain": 10,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.875,
+                "failed": 0,
+                "human_like": 70
+              },
+              "human": {
+                "abstain": 15,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.8125,
+                "failed": 0,
+                "human_like": 65
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.743037440787581,
+              "ai_recall_lower": 0.0,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.6679894960769428,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "reports": {
+            "auroc": 0.381484375,
+            "counts": {
+              "ai": {
+                "abstain": 46,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.425,
+                "failed": 0,
+                "human_like": 34
+              },
+              "human": {
+                "abstain": 59,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.2625,
+                "failed": 0,
+                "human_like": 21
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.2769902751478011,
+              "ai_recall_lower": 0.0,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.14133597706616924,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          }
+        },
+        "generator": {
+          "gemini-2.5-flash": {
+            "auroc": 0.41049876543209873,
+            "counts": {
+              "ai": {
+                "abstain": 80,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 225,
+                "decision_coverage": 0.6444444444444445,
+                "failed": 0,
+                "human_like": 145
+              },
+              "human": {
+                "abstain": 105,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 225,
+                "decision_coverage": 0.5333333333333333,
+                "failed": 0,
+                "human_like": 120
+              }
+            }
+          },
+          "gpt-5.4": {
+            "auroc": 0.4879972565157751,
+            "counts": {
+              "ai": {
+                "abstain": 25,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 54,
+                "decision_coverage": 0.5370370370370371,
+                "failed": 0,
+                "human_like": 29
+              },
+              "human": {
+                "abstain": 27,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 54,
+                "decision_coverage": 0.5,
+                "failed": 0,
+                "human_like": 27
+              }
+            }
+          },
+          "gpt-5.4-nano": {
+            "auroc": 0.42950624628197503,
+            "counts": {
+              "ai": {
+                "abstain": 9,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 41,
+                "decision_coverage": 0.7804878048780488,
+                "failed": 0,
+                "human_like": 32
+              },
+              "human": {
+                "abstain": 14,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 41,
+                "decision_coverage": 0.6585365853658537,
+                "failed": 0,
+                "human_like": 27
+              }
+            }
+          }
+        },
+        "length": {
+          "200_to_499": {
+            "auroc": 0.4534385907504363,
+            "counts": {
+              "ai": {
+                "abstain": 57,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 191,
+                "decision_coverage": 0.7015706806282722,
+                "failed": 0,
+                "human_like": 134
+              },
+              "human": {
+                "abstain": 73,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 192,
+                "decision_coverage": 0.6197916666666666,
+                "failed": 0,
+                "human_like": 119
+              }
+            }
+          },
+          "500_plus": {
+            "auroc": 0.3544280167264038,
+            "counts": {
+              "ai": {
+                "abstain": 54,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 124,
+                "decision_coverage": 0.5645161290322581,
+                "failed": 0,
+                "human_like": 70
+              },
+              "human": {
+                "abstain": 65,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 108,
+                "decision_coverage": 0.39814814814814814,
+                "failed": 0,
+                "human_like": 43
+              }
+            }
+          },
+          "under_200": {
+            "auroc": 0.64,
+            "counts": {
+              "ai": {
+                "abstain": 3,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 5,
+                "decision_coverage": 0.4,
+                "failed": 0,
+                "human_like": 2
+              },
+              "human": {
+                "abstain": 8,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 20,
+                "decision_coverage": 0.6,
+                "failed": 0,
+                "human_like": 12
+              }
+            }
+          }
+        },
+        "unseen_generator": {
+          "seen": {
+            "auroc": 0.42497558593749996,
+            "counts": {
+              "ai": {
+                "abstain": 114,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 320,
+                "decision_coverage": 0.64375,
+                "failed": 0,
+                "human_like": 206
+              },
+              "human": {
+                "abstain": 146,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 320,
+                "decision_coverage": 0.54375,
+                "failed": 0,
+                "human_like": 174
+              }
+            }
+          }
+        }
+      }
+    },
+    "language_neutral_structure": {
+      "overall": {
+        "auroc": 0.9275585937499999,
+        "counts": {
+          "ai": {
+            "abstain": 140,
+            "ai_like": 150,
+            "ai_like_rate": 0.46875,
+            "attempted": 320,
+            "decision_coverage": 0.5625,
+            "failed": 0,
+            "human_like": 30
+          },
+          "human": {
+            "abstain": 84,
+            "ai_like": 1,
+            "ai_like_rate": 0.003125,
+            "attempted": 320,
+            "decision_coverage": 0.7375,
+            "failed": 0,
+            "human_like": 235
+          }
+        }
+      },
+      "slices": {
+        "domain": {
+          "abstracts": {
+            "auroc": 0.9978125,
+            "counts": {
+              "ai": {
+                "abstain": 19,
+                "ai_like": 61,
+                "ai_like_rate": 0.7625,
+                "attempted": 80,
+                "decision_coverage": 0.7625,
+                "failed": 0,
+                "human_like": 0
+              },
+              "human": {
+                "abstain": 7,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.9125,
+                "failed": 0,
+                "human_like": 73
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.6113495466979713,
+              "ai_recall_lower": 0.6113495466979713,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.7913370289261369,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "essays": {
+            "auroc": 0.956875,
+            "counts": {
+              "ai": {
+                "abstain": 38,
+                "ai_like": 26,
+                "ai_like_rate": 0.325,
+                "attempted": 80,
+                "decision_coverage": 0.525,
+                "failed": 0,
+                "human_like": 16
+              },
+              "human": {
+                "abstain": 1,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.9875,
+                "failed": 0,
+                "human_like": 79
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.3687425659547221,
+              "ai_recall_lower": 0.1913300151582368,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.9047030839850828,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "news": {
+            "auroc": 0.8737499999999999,
+            "counts": {
+              "ai": {
+                "abstain": 44,
+                "ai_like": 28,
+                "ai_like_rate": 0.35,
+                "attempted": 80,
+                "decision_coverage": 0.45,
+                "failed": 0,
+                "human_like": 8
+              },
+              "human": {
+                "abstain": 37,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.5375,
+                "failed": 0,
+                "human_like": 43
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.2993785214630848,
+              "ai_recall_lower": 0.2121321087340161,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.3806210345746668,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "reports": {
+            "auroc": 0.895,
+            "counts": {
+              "ai": {
+                "abstain": 39,
+                "ai_like": 35,
+                "ai_like_rate": 0.4375,
+                "attempted": 80,
+                "decision_coverage": 0.5125,
+                "failed": 0,
+                "human_like": 6
+              },
+              "human": {
+                "abstain": 39,
+                "ai_like": 1,
+                "ai_like_rate": 0.0125,
+                "attempted": 80,
+                "decision_coverage": 0.5125,
+                "failed": 0,
+                "human_like": 40
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.3569549191203094,
+              "ai_recall_lower": 0.2881378531642554,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.3569549191203094,
+              "human_fpr_upper": 0.09529691601491697
+            }
+          }
+        },
+        "generator": {
+          "gemini-2.5-flash": {
+            "auroc": 0.9735901234567902,
+            "counts": {
+              "ai": {
+                "abstain": 85,
+                "ai_like": 136,
+                "ai_like_rate": 0.6044444444444445,
+                "attempted": 225,
+                "decision_coverage": 0.6222222222222222,
+                "failed": 0,
+                "human_like": 4
+              },
+              "human": {
+                "abstain": 58,
+                "ai_like": 1,
+                "ai_like_rate": 0.0044444444444444444,
+                "attempted": 225,
+                "decision_coverage": 0.7422222222222222,
+                "failed": 0,
+                "human_like": 166
+              }
+            }
+          },
+          "gpt-5.4": {
+            "auroc": 0.7973251028806585,
+            "counts": {
+              "ai": {
+                "abstain": 26,
+                "ai_like": 8,
+                "ai_like_rate": 0.14814814814814814,
+                "attempted": 54,
+                "decision_coverage": 0.5185185185185185,
+                "failed": 0,
+                "human_like": 20
+              },
+              "human": {
+                "abstain": 13,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 54,
+                "decision_coverage": 0.7592592592592593,
+                "failed": 0,
+                "human_like": 41
+              }
+            }
+          },
+          "gpt-5.4-nano": {
+            "auroc": 0.8643664485425342,
+            "counts": {
+              "ai": {
+                "abstain": 29,
+                "ai_like": 6,
+                "ai_like_rate": 0.14634146341463414,
+                "attempted": 41,
+                "decision_coverage": 0.2926829268292683,
+                "failed": 0,
+                "human_like": 6
+              },
+              "human": {
+                "abstain": 13,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 41,
+                "decision_coverage": 0.6829268292682927,
+                "failed": 0,
+                "human_like": 28
+              }
+            }
+          }
+        },
+        "length": {
+          "200_to_499": {
+            "auroc": 0.9322916666666666,
+            "counts": {
+              "ai": {
+                "abstain": 81,
+                "ai_like": 92,
+                "ai_like_rate": 0.4816753926701571,
+                "attempted": 191,
+                "decision_coverage": 0.5759162303664922,
+                "failed": 0,
+                "human_like": 18
+              },
+              "human": {
+                "abstain": 47,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 192,
+                "decision_coverage": 0.7552083333333334,
+                "failed": 0,
+                "human_like": 145
+              }
+            }
+          },
+          "500_plus": {
+            "auroc": 0.9153972520908005,
+            "counts": {
+              "ai": {
+                "abstain": 59,
+                "ai_like": 55,
+                "ai_like_rate": 0.4435483870967742,
+                "attempted": 124,
+                "decision_coverage": 0.5241935483870968,
+                "failed": 0,
+                "human_like": 10
+              },
+              "human": {
+                "abstain": 34,
+                "ai_like": 1,
+                "ai_like_rate": 0.009259259259259259,
+                "attempted": 108,
+                "decision_coverage": 0.6851851851851852,
+                "failed": 0,
+                "human_like": 73
+              }
+            }
+          },
+          "under_200": {
+            "auroc": 0.92,
+            "counts": {
+              "ai": {
+                "abstain": 0,
+                "ai_like": 3,
+                "ai_like_rate": 0.6,
+                "attempted": 5,
+                "decision_coverage": 1.0,
+                "failed": 0,
+                "human_like": 2
+              },
+              "human": {
+                "abstain": 3,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 20,
+                "decision_coverage": 0.85,
+                "failed": 0,
+                "human_like": 17
+              }
+            }
+          }
+        },
+        "unseen_generator": {
+          "seen": {
+            "auroc": 0.9275585937499999,
+            "counts": {
+              "ai": {
+                "abstain": 140,
+                "ai_like": 150,
+                "ai_like_rate": 0.46875,
+                "attempted": 320,
+                "decision_coverage": 0.5625,
+                "failed": 0,
+                "human_like": 30
+              },
+              "human": {
+                "abstain": 84,
+                "ai_like": 1,
+                "ai_like_rate": 0.003125,
+                "attempted": 320,
+                "decision_coverage": 0.7375,
+                "failed": 0,
+                "human_like": 235
+              }
+            }
+          }
+        }
+      }
+    },
+    "pretrained_modernbert": {
+      "overall": {
+        "auroc": 0.7191406250000001,
+        "counts": {
+          "ai": {
+            "abstain": 287,
+            "ai_like": 4,
+            "ai_like_rate": 0.0125,
+            "attempted": 320,
+            "decision_coverage": 0.103125,
+            "failed": 0,
+            "human_like": 29
+          },
+          "human": {
+            "abstain": 196,
+            "ai_like": 0,
+            "ai_like_rate": 0.0,
+            "attempted": 320,
+            "decision_coverage": 0.3875,
+            "failed": 0,
+            "human_like": 124
+          }
+        }
+      },
+      "slices": {
+        "domain": {
+          "abstracts": {
+            "auroc": 0.98484375,
+            "counts": {
+              "ai": {
+                "abstain": 74,
+                "ai_like": 1,
+                "ai_like_rate": 0.0125,
+                "attempted": 80,
+                "decision_coverage": 0.075,
+                "failed": 0,
+                "human_like": 5
+              },
+              "human": {
+                "abstain": 3,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.9625,
+                "failed": 0,
+                "human_like": 77
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.017819373471653275,
+              "ai_recall_lower": 3.9122897291088425e-05,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.8626239957925826,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "essays": {
+            "auroc": 0.80734375,
+            "counts": {
+              "ai": {
+                "abstain": 77,
+                "ai_like": 3,
+                "ai_like_rate": 0.0375,
+                "attempted": 80,
+                "decision_coverage": 0.0375,
+                "failed": 0,
+                "human_like": 0
+              },
+              "human": {
+                "abstain": 77,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.0375,
+                "failed": 0,
+                "human_like": 3
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.0036031569632501924,
+              "ai_recall_lower": 0.0036031569632501924,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.0036031569632501924,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "news": {
+            "auroc": 0.59671875,
+            "counts": {
+              "ai": {
+                "abstain": 67,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.1625,
+                "failed": 0,
+                "human_like": 13
+              },
+              "human": {
+                "abstain": 58,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.275,
+                "failed": 0,
+                "human_like": 22
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.06882142289880719,
+              "ai_recall_lower": 0.0,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.15108833882039457,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "reports": {
+            "auroc": 0.69234375,
+            "counts": {
+              "ai": {
+                "abstain": 69,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.1375,
+                "failed": 0,
+                "human_like": 11
+              },
+              "human": {
+                "abstain": 58,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.275,
+                "failed": 0,
+                "human_like": 22
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.05265214617101431,
+              "ai_recall_lower": 0.0,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.15108833882039457,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          }
+        },
+        "generator": {
+          "gemini-2.5-flash": {
+            "auroc": 0.7184,
+            "counts": {
+              "ai": {
+                "abstain": 199,
+                "ai_like": 3,
+                "ai_like_rate": 0.013333333333333334,
+                "attempted": 225,
+                "decision_coverage": 0.11555555555555555,
+                "failed": 0,
+                "human_like": 23
+              },
+              "human": {
+                "abstain": 138,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 225,
+                "decision_coverage": 0.38666666666666666,
+                "failed": 0,
+                "human_like": 87
+              }
+            }
+          },
+          "gpt-5.4": {
+            "auroc": 0.7290809327846365,
+            "counts": {
+              "ai": {
+                "abstain": 52,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 54,
+                "decision_coverage": 0.037037037037037035,
+                "failed": 0,
+                "human_like": 2
+              },
+              "human": {
+                "abstain": 33,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 54,
+                "decision_coverage": 0.3888888888888889,
+                "failed": 0,
+                "human_like": 21
+              }
+            }
+          },
+          "gpt-5.4-nano": {
+            "auroc": 0.7019631171921475,
+            "counts": {
+              "ai": {
+                "abstain": 36,
+                "ai_like": 1,
+                "ai_like_rate": 0.024390243902439025,
+                "attempted": 41,
+                "decision_coverage": 0.12195121951219512,
+                "failed": 0,
+                "human_like": 4
+              },
+              "human": {
+                "abstain": 25,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 41,
+                "decision_coverage": 0.3902439024390244,
+                "failed": 0,
+                "human_like": 16
+              }
+            }
+          }
+        },
+        "length": {
+          "200_to_499": {
+            "auroc": 0.7450643542757418,
+            "counts": {
+              "ai": {
+                "abstain": 177,
+                "ai_like": 2,
+                "ai_like_rate": 0.010471204188481676,
+                "attempted": 191,
+                "decision_coverage": 0.07329842931937172,
+                "failed": 0,
+                "human_like": 12
+              },
+              "human": {
+                "abstain": 105,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 192,
+                "decision_coverage": 0.453125,
+                "failed": 0,
+                "human_like": 87
+              }
+            }
+          },
+          "500_plus": {
+            "auroc": 0.6521057347670252,
+            "counts": {
+              "ai": {
+                "abstain": 105,
+                "ai_like": 2,
+                "ai_like_rate": 0.016129032258064516,
+                "attempted": 124,
+                "decision_coverage": 0.1532258064516129,
+                "failed": 0,
+                "human_like": 17
+              },
+              "human": {
+                "abstain": 85,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 108,
+                "decision_coverage": 0.21296296296296297,
+                "failed": 0,
+                "human_like": 23
+              }
+            }
+          },
+          "under_200": {
+            "auroc": 0.83,
+            "counts": {
+              "ai": {
+                "abstain": 5,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 5,
+                "decision_coverage": 0.0,
+                "failed": 0,
+                "human_like": 0
+              },
+              "human": {
+                "abstain": 6,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 20,
+                "decision_coverage": 0.7,
+                "failed": 0,
+                "human_like": 14
+              }
+            }
+          }
+        },
+        "unseen_generator": {
+          "seen": {
+            "auroc": 0.7191406250000001,
+            "counts": {
+              "ai": {
+                "abstain": 287,
+                "ai_like": 4,
+                "ai_like_rate": 0.0125,
+                "attempted": 320,
+                "decision_coverage": 0.103125,
+                "failed": 0,
+                "human_like": 29
+              },
+              "human": {
+                "abstain": 196,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 320,
+                "decision_coverage": 0.3875,
+                "failed": 0,
+                "human_like": 124
+              }
+            }
+          }
+        }
+      }
+    },
+    "previous_frozen_fusion": {
+      "overall": {
+        "auroc": 0.964287109375,
+        "counts": {
+          "ai": {
+            "abstain": 66,
+            "ai_like": 216,
+            "ai_like_rate": 0.675,
+            "attempted": 320,
+            "decision_coverage": 0.79375,
+            "failed": 0,
+            "human_like": 38
+          },
+          "human": {
+            "abstain": 23,
+            "ai_like": 1,
+            "ai_like_rate": 0.003125,
+            "attempted": 320,
+            "decision_coverage": 0.928125,
+            "failed": 0,
+            "human_like": 296
+          }
+        }
+      },
+      "slices": {
+        "domain": {
+          "abstracts": {
+            "auroc": 0.9734375,
+            "counts": {
+              "ai": {
+                "abstain": 17,
+                "ai_like": 54,
+                "ai_like_rate": 0.675,
+                "attempted": 80,
+                "decision_coverage": 0.7875,
+                "failed": 0,
+                "human_like": 9
+              },
+              "human": {
+                "abstain": 5,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.9375,
+                "failed": 0,
+                "human_like": 75
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.6393519805030325,
+              "ai_recall_lower": 0.5175093927903492,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.8256415285072606,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "essays": {
+            "auroc": 0.995,
+            "counts": {
+              "ai": {
+                "abstain": 14,
+                "ai_like": 58,
+                "ai_like_rate": 0.725,
+                "attempted": 80,
+                "decision_coverage": 0.825,
+                "failed": 0,
+                "human_like": 8
+              },
+              "human": {
+                "abstain": 0,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 1.0,
+                "failed": 0,
+                "human_like": 80
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.6825731899158836,
+              "ai_recall_lower": 0.5703951112415164,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.9304341140486717,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "news": {
+            "auroc": 0.9546875,
+            "counts": {
+              "ai": {
+                "abstain": 17,
+                "ai_like": 49,
+                "ai_like_rate": 0.6125,
+                "attempted": 80,
+                "decision_coverage": 0.7875,
+                "failed": 0,
+                "human_like": 14
+              },
+              "human": {
+                "abstain": 2,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 80,
+                "decision_coverage": 0.975,
+                "failed": 0,
+                "human_like": 78
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.6393519805030325,
+              "ai_recall_lower": 0.4538308270700087,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.8827290158909673,
+              "human_fpr_upper": 0.06956588595132811
+            }
+          },
+          "reports": {
+            "auroc": 0.95140625,
+            "counts": {
+              "ai": {
+                "abstain": 18,
+                "ai_like": 55,
+                "ai_like_rate": 0.6875,
+                "attempted": 80,
+                "decision_coverage": 0.775,
+                "failed": 0,
+                "human_like": 7
+              },
+              "human": {
+                "abstain": 16,
+                "ai_like": 1,
+                "ai_like_rate": 0.0125,
+                "attempted": 80,
+                "decision_coverage": 0.8,
+                "failed": 0,
+                "human_like": 63
+              }
+            },
+            "exploratory_domain_bounds": {
+              "ai_coverage_lower": 0.6252759836531144,
+              "ai_recall_lower": 0.5305597053504547,
+              "all_criteria_met": false,
+              "alpha_per_check": 0.003125,
+              "human_coverage_lower": 0.6535864023864322,
+              "human_fpr_upper": 0.09529691601491697
+            }
+          }
+        },
+        "generator": {
+          "gemini-2.5-flash": {
+            "auroc": 0.9960888888888889,
+            "counts": {
+              "ai": {
+                "abstain": 18,
+                "ai_like": 204,
+                "ai_like_rate": 0.9066666666666666,
+                "attempted": 225,
+                "decision_coverage": 0.92,
+                "failed": 0,
+                "human_like": 3
+              },
+              "human": {
+                "abstain": 15,
+                "ai_like": 1,
+                "ai_like_rate": 0.0044444444444444444,
+                "attempted": 225,
+                "decision_coverage": 0.9333333333333333,
+                "failed": 0,
+                "human_like": 209
+              }
+            }
+          },
+          "gpt-5.4": {
+            "auroc": 0.8717421124828532,
+            "counts": {
+              "ai": {
+                "abstain": 25,
+                "ai_like": 4,
+                "ai_like_rate": 0.07407407407407407,
+                "attempted": 54,
+                "decision_coverage": 0.5370370370370371,
+                "failed": 0,
+                "human_like": 25
+              },
+              "human": {
+                "abstain": 5,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 54,
+                "decision_coverage": 0.9074074074074074,
+                "failed": 0,
+                "human_like": 49
+              }
+            }
+          },
+          "gpt-5.4-nano": {
+            "auroc": 0.9208804283164782,
+            "counts": {
+              "ai": {
+                "abstain": 23,
+                "ai_like": 8,
+                "ai_like_rate": 0.1951219512195122,
+                "attempted": 41,
+                "decision_coverage": 0.43902439024390244,
+                "failed": 0,
+                "human_like": 10
+              },
+              "human": {
+                "abstain": 3,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 41,
+                "decision_coverage": 0.926829268292683,
+                "failed": 0,
+                "human_like": 38
+              }
+            }
+          }
+        },
+        "length": {
+          "200_to_499": {
+            "auroc": 0.9616601221640488,
+            "counts": {
+              "ai": {
+                "abstain": 44,
+                "ai_like": 120,
+                "ai_like_rate": 0.6282722513089005,
+                "attempted": 191,
+                "decision_coverage": 0.7696335078534031,
+                "failed": 0,
+                "human_like": 27
+              },
+              "human": {
+                "abstain": 11,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 192,
+                "decision_coverage": 0.9427083333333334,
+                "failed": 0,
+                "human_like": 181
+              }
+            }
+          },
+          "500_plus": {
+            "auroc": 0.9746117084826762,
+            "counts": {
+              "ai": {
+                "abstain": 19,
+                "ai_like": 95,
+                "ai_like_rate": 0.7661290322580645,
+                "attempted": 124,
+                "decision_coverage": 0.8467741935483871,
+                "failed": 0,
+                "human_like": 10
+              },
+              "human": {
+                "abstain": 12,
+                "ai_like": 1,
+                "ai_like_rate": 0.009259259259259259,
+                "attempted": 108,
+                "decision_coverage": 0.8888888888888888,
+                "failed": 0,
+                "human_like": 95
+              }
+            }
+          },
+          "under_200": {
+            "auroc": 0.86,
+            "counts": {
+              "ai": {
+                "abstain": 3,
+                "ai_like": 1,
+                "ai_like_rate": 0.2,
+                "attempted": 5,
+                "decision_coverage": 0.4,
+                "failed": 0,
+                "human_like": 1
+              },
+              "human": {
+                "abstain": 0,
+                "ai_like": 0,
+                "ai_like_rate": 0.0,
+                "attempted": 20,
+                "decision_coverage": 1.0,
+                "failed": 0,
+                "human_like": 20
+              }
+            }
+          }
+        },
+        "unseen_generator": {
+          "seen": {
+            "auroc": 0.964287109375,
+            "counts": {
+              "ai": {
+                "abstain": 66,
+                "ai_like": 216,
+                "ai_like_rate": 0.675,
+                "attempted": 320,
+                "decision_coverage": 0.79375,
+                "failed": 0,
+                "human_like": 38
+              },
+              "human": {
+                "abstain": 23,
+                "ai_like": 1,
+                "ai_like_rate": 0.003125,
+                "attempted": 320,
+                "decision_coverage": 0.928125,
+                "failed": 0,
+                "human_like": 296
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "rules": {
+    "parent_probe_sha256": "6fce7db5100f6c43f015013ede0448908cda2c0af3fd668e2459f994b0288d5f",
+    "rules": {
+      "language_neutral_structure": {
+        "ai_above": 2.4296643612950293,
+        "human_below": -0.53501922605229,
+        "n_ai": 280,
+        "n_human": 280
+      },
+      "pretrained_modernbert": {
+        "ai_above": 4.496213515599568,
+        "human_below": 0.9987403154373169,
+        "n_ai": 280,
+        "n_human": 280
+      },
+      "previous_frozen_fusion": {
+        "ai_above": 2.9511925584799714,
+        "human_below": 0.06931814757580662,
+        "n_ai": 280,
+        "n_human": 280
+      },
+      "semantic_existing": {
+        "ai_above": 0.6022806557398419,
+        "human_below": 0.0,
+        "n_ai": 278,
+        "n_human": 267
+      },
+      "semantic_unique_components": {
+        "ai_above": 0.594630411398241,
+        "human_below": 0.0,
+        "n_ai": 278,
+        "n_human": 267
+      }
+    },
+    "structural_feature_names": [
+      "mean_sentence_units",
+      "sentence_unit_cv",
+      "mean_unit_characters",
+      "unit_character_cv",
+      "unit_diversity",
+      "unit_entropy",
+      "repeated_bigram_ratio",
+      "letter_fraction",
+      "mark_fraction",
+      "number_fraction",
+      "punctuation_fraction",
+      "symbol_fraction",
+      "space_fraction",
+      "linebreak_fraction",
+      "sentence_terminator_fraction"
+    ],
+    "structural_weights_sha256": "485c686fd94bc5e66276c44e5dfe90fb9b6f1e7f47bcd7b9def05105182610e0"
+  },
+  "schema": "textforensics.research-pretrained-result/v1",
+  "semantic_diagnostics": {
+    "semantic_existing": {
+      "domains": {
+        "abstracts": {
+          "attempted_counts": {
+            "ai": {
+              "abstain": 78,
+              "ai_like": 2,
+              "ai_like_rate": 0.025,
+              "attempted": 80,
+              "decision_coverage": 0.025,
+              "failed": 0,
+              "human_like": 0
+            },
+            "human": {
+              "abstain": 80,
+              "ai_like": 0,
+              "ai_like_rate": 0.0,
+              "attempted": 80,
+              "decision_coverage": 0.0,
+              "failed": 0,
+              "human_like": 0
+            }
+          },
+          "conditional_auroc": 0.5331562377016923,
+          "scored_ai": 77,
+          "scored_human": 66
+        },
+        "essays": {
+          "attempted_counts": {
+            "ai": {
+              "abstain": 79,
+              "ai_like": 1,
+              "ai_like_rate": 0.0125,
+              "attempted": 80,
+              "decision_coverage": 0.0125,
+              "failed": 0,
+              "human_like": 0
+            },
+            "human": {
+              "abstain": 79,
+              "ai_like": 1,
+              "ai_like_rate": 0.0125,
+              "attempted": 80,
+              "decision_coverage": 0.0125,
+              "failed": 0,
+              "human_like": 0
+            }
+          },
+          "conditional_auroc": 0.5670192474423443,
+          "scored_ai": 79,
+          "scored_human": 73
+        },
+        "news": {
+          "attempted_counts": {
+            "ai": {
+              "abstain": 79,
+              "ai_like": 1,
+              "ai_like_rate": 0.0125,
+              "attempted": 80,
+              "decision_coverage": 0.0125,
+              "failed": 0,
+              "human_like": 0
+            },
+            "human": {
+              "abstain": 77,
+              "ai_like": 3,
+              "ai_like_rate": 0.0375,
+              "attempted": 80,
+              "decision_coverage": 0.0375,
+              "failed": 0,
+              "human_like": 0
+            }
+          },
+          "conditional_auroc": 0.5447844896651178,
+          "scored_ai": 79,
+          "scored_human": 79
+        },
+        "reports": {
+          "attempted_counts": {
+            "ai": {
+              "abstain": 79,
+              "ai_like": 1,
+              "ai_like_rate": 0.0125,
+              "attempted": 80,
+              "decision_coverage": 0.0125,
+              "failed": 0,
+              "human_like": 0
+            },
+            "human": {
+              "abstain": 80,
+              "ai_like": 0,
+              "ai_like_rate": 0.0,
+              "attempted": 80,
+              "decision_coverage": 0.0,
+              "failed": 0,
+              "human_like": 0
+            }
+          },
+          "conditional_auroc": 0.59578125,
+          "scored_ai": 80,
+          "scored_human": 80
+        }
+      },
+      "overall": {
+        "attempted_counts": {
+          "ai": {
+            "abstain": 315,
+            "ai_like": 5,
+            "ai_like_rate": 0.015625,
+            "attempted": 320,
+            "decision_coverage": 0.015625,
+            "failed": 0,
+            "human_like": 0
+          },
+          "human": {
+            "abstain": 316,
+            "ai_like": 4,
+            "ai_like_rate": 0.0125,
+            "attempted": 320,
+            "decision_coverage": 0.0125,
+            "failed": 0,
+            "human_like": 0
+          }
+        },
+        "conditional_auroc": 0.5603174603174603,
+        "scored_ai": 315,
+        "scored_human": 298
+      },
+      "ranking_semantics": "AUROC conditional on available semantic scores, not all attempted endpoints."
+    },
+    "semantic_unique_components": {
+      "domains": {
+        "abstracts": {
+          "attempted_counts": {
+            "ai": {
+              "abstain": 78,
+              "ai_like": 2,
+              "ai_like_rate": 0.025,
+              "attempted": 80,
+              "decision_coverage": 0.025,
+              "failed": 0,
+              "human_like": 0
+            },
+            "human": {
+              "abstain": 80,
+              "ai_like": 0,
+              "ai_like_rate": 0.0,
+              "attempted": 80,
+              "decision_coverage": 0.0,
+              "failed": 0,
+              "human_like": 0
+            }
+          },
+          "conditional_auroc": 0.527646595828414,
+          "scored_ai": 77,
+          "scored_human": 66
+        },
+        "essays": {
+          "attempted_counts": {
+            "ai": {
+              "abstain": 79,
+              "ai_like": 1,
+              "ai_like_rate": 0.0125,
+              "attempted": 80,
+              "decision_coverage": 0.0125,
+              "failed": 0,
+              "human_like": 0
+            },
+            "human": {
+              "abstain": 79,
+              "ai_like": 1,
+              "ai_like_rate": 0.0125,
+              "attempted": 80,
+              "decision_coverage": 0.0125,
+              "failed": 0,
+              "human_like": 0
+            }
+          },
+          "conditional_auroc": 0.5560950234090515,
+          "scored_ai": 79,
+          "scored_human": 73
+        },
+        "news": {
+          "attempted_counts": {
+            "ai": {
+              "abstain": 79,
+              "ai_like": 1,
+              "ai_like_rate": 0.0125,
+              "attempted": 80,
+              "decision_coverage": 0.0125,
+              "failed": 0,
+              "human_like": 0
+            },
+            "human": {
+              "abstain": 78,
+              "ai_like": 2,
+              "ai_like_rate": 0.025,
+              "attempted": 80,
+              "decision_coverage": 0.025,
+              "failed": 0,
+              "human_like": 0
+            }
+          },
+          "conditional_auroc": 0.5459061047908988,
+          "scored_ai": 79,
+          "scored_human": 79
+        },
+        "reports": {
+          "attempted_counts": {
+            "ai": {
+              "abstain": 78,
+              "ai_like": 2,
+              "ai_like_rate": 0.025,
+              "attempted": 80,
+              "decision_coverage": 0.025,
+              "failed": 0,
+              "human_like": 0
+            },
+            "human": {
+              "abstain": 80,
+              "ai_like": 0,
+              "ai_like_rate": 0.0,
+              "attempted": 80,
+              "decision_coverage": 0.0,
+              "failed": 0,
+              "human_like": 0
+            }
+          },
+          "conditional_auroc": 0.5828125,
+          "scored_ai": 80,
+          "scored_human": 80
+        }
+      },
+      "overall": {
+        "attempted_counts": {
+          "ai": {
+            "abstain": 314,
+            "ai_like": 6,
+            "ai_like_rate": 0.01875,
+            "attempted": 320,
+            "decision_coverage": 0.01875,
+            "failed": 0,
+            "human_like": 0
+          },
+          "human": {
+            "abstain": 317,
+            "ai_like": 3,
+            "ai_like_rate": 0.009375,
+            "attempted": 320,
+            "decision_coverage": 0.009375,
+            "failed": 0,
+            "human_like": 0
+          }
+        },
+        "conditional_auroc": 0.5510386705017578,
+        "scored_ai": 315,
+        "scored_human": 298
+      },
+      "ranking_semantics": "AUROC conditional on available semantic scores, not all attempted endpoints."
+    }
+  },
+  "source_revision": "860bdc0ba1e06b3b17cc1973e4d82e272c512928",
+  "status": "exploratory_not_qualified",
+  "structural_implementation_sha256": "c1f485322b8151e9fac9c8a1312e8a26e649c159d13a717bda7a30d4e399db3f"
+}

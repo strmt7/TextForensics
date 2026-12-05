@@ -441,6 +441,89 @@ source relationship, and the small evaluation allocation cannot
 qualify a worst-slice false-positive ceiling. No evidence registry
 or default detector is changed.
 
+### Executed fresh-source comparison
+
+The [aggregate result](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/pretrained-result.json)
+records the fixed candidate identities, exact structural feature inventory,
+weight fingerprint and independently frozen calibration cutoffs. On the
+320 human and 320 AI endpoints, all three non-native probes use the
+same 280 human and 280 AI calibration allocation:
+
+| Candidate | AUROC | Human AI-like count | AI AI-like count | Coverage H / AI |
+|---|---:|---:|---:|---:|
+| Native heuristic | 0.425 | 0 | 0 | 54.4% / 64.4% |
+| Unicode structural probe | 0.928 | 1 | 150 | 73.8% / 56.3% |
+| Pretrained ModernBERT int8 | 0.719 | 0 | 4 | 38.8% / 10.3% |
+| Previously frozen full fusion | 0.964 | 1 | 216 | 92.8% / 79.4% |
+
+The previously frozen fusion retains strong in-corpus ranking but its
+67.5% AI recall and 79.4% AI decision coverage miss the proposed floors.
+The inexpensive, language-inventory-free structural candidate flags
+46.875% of AI endpoints with one human false flag; its lower coverage,
+one false flag among 80 report-domain humans, and English-only evaluation
+preclude qualification. The ModernBERT classifier flags only 1.25% of
+AI endpoints despite no observed human false flags. Its result is
+especially limited in news and reports. No model or rule is promoted.
+
+The ModernBERT int8 model's 1,200 calibration/evaluation documents
+require 2,907 windows and 750.83 seconds of single-threaded CPU encoding
+(605,308/649,182 content tokens covered). The frozen MiniLM encoding
+on the same documents takes 120.92 seconds. The model files are
+150,872,643 and 23,046,789 bytes respectively. These are specific
+matched-hardware encoding measurements with different model and
+window definitions, not total end-to-end latency or GPU benchmarks.
+
+The semantic comparison has defined scores for 298 human and 315 AI
+endpoints. Conditional AUROC is 0.560 for the legacy score and 0.551
+for the distinct-component aggregate. Their AI-like human/AI counts
+are 4/5 and 3/6, respectively, out of 320 attempted endpoints per
+class. Both leave essentially all observations undecided; neither
+supports changing the production score. Undefined scores remain
+abstentions and no missing observations enter the conditional ranking.
+
+These results reinforce the need for independent data and qualified
+decision policies. Do not choose a configuration or tune the calibration
+using this final comparison allocation.
+
+## Late-2026 research implications for the next design
+
+The December 5 literature check also identifies four directions that
+are worth testing *on independent development data*, not tuning the
+existing test sets:
+
+- [Chernikov et al., WAC 2026 (PAWN++)](https://aclanthology.org/2026.wac-1.25/)
+  reports excellent MAGE discrimination with a compact model of
+  likelihood signals from frozen LMs, but much poorer real-web
+  rewrite discrimination. At 1% human FPR, no evaluated detector
+  captured more than 12% of rewrites by their frontier generator.
+  This motivates a small frozen likelihood-feature comparator
+  and a separate real-world editorial qualification, not a direct
+  transplant of the reported MAGE operating point.
+- [El Attar et al., IJCNLP-AACL 2026](https://aclanthology.org/2026.findings-aacl.10/)
+  studies 284 linguistic features on 30 LLMs and 10 domains.
+  Lexical richness is relatively consistent in their English
+  experiments, while many other indicators depend on context.
+  Compare length-conditioned richness and inexpensive structural
+  features against lexical and neural alternatives rather than
+  assuming all stylometric cues are robust or directionally stable.
+- [Macko and Kopál, ACL Findings 2026 (CEAID)](https://aclanthology.org/2026.findings-acl.1458/)
+  finds that fine-tuned detectors trained on Central European languages
+  perform best for the languages studied. A universal Unicode feature
+  extractor alone cannot establish multilingual discrimination.
+  Obtain language-specific annotated training and evaluation groups,
+  measure transfer separately and withhold unsupported language cells.
+- [Chen et al., EMNLP Findings 2026 (D2C-Routing)](https://aclanthology.org/2026.findings-emnlp.1065/)
+  distinguishes content origin from expression origin in mixed writing.
+  Its four-way benchmark outcome cannot be compared directly with
+  our binary document or sentence endpoints. Future annotation and
+  model design should distinguish composition from wording when
+  labels and independent data support that distinction; avoid
+  projecting a binary raw margin into a percentage of authorship.
+
+These are the authors' experimental findings, not TextForensics
+results. No additional datasets were acquired, and no detector was
+promoted on the strength of the literature.
+
 ## Prospective qualification denominators
 
 The program needs substantially larger independent human slices before
