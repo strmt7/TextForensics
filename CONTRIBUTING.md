@@ -64,6 +64,31 @@ is not equivalent to adding behavioral tests; report both measurement
 changes and new regressions. This opt-in command does not change the
 existing Core coverage threshold or skip/exclusion policy.
 
+### Browser interaction coverage
+
+The Python coverage report does not measure the browser application.
+Run its authored JavaScript interaction suite with Node.js 24 (the
+measured runner used 24.22.3):
+
+```bash
+node --test --experimental-test-coverage   --test-coverage-include='**/src/textforensics/web_ui/static/app.js'   --test-coverage-lines=100 --test-coverage-functions=100   --test-coverage-branches=90 tests/web_ui_interactions.test.cjs
+```
+
+This uses the same named-script VM interaction harness exercised by
+`tests/test_web_ui.py` when Node is available. The fixtures model DOM
+elements, local requests, and charts, and check rendered evidence,
+draft/history identity, missing data, downloads, comparison, and
+cancellation behavior. The coverage filter measures the authored
+`app.js`, not the vendored Chart.js distribution or the test harness.
+It does not substitute for browser layout, keyboard/accessibility or
+cross-browser qualification. Node/V8 may expose more nested functions
+and branches when a scenario first executes them; report the measured
+denominators with the percentages.
+
+Use `--test-reporter=lcov` with the same include filter to save exact
+line, branch, and function counts to a scratch file. Do not commit
+generated coverage files.
+
 ## Build the documentation
 
 Build the Sphinx documentation with the pinned tools. A strict build

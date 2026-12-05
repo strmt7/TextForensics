@@ -113,6 +113,11 @@ class TestPageRendering:
         "comparison-selection",
         "submitted-text-identity",
         "declared-conditions",
+        "report-rendering",
+        "comparison-and-export",
+        "server-comparison",
+        "analysis-errors",
+        "history-page-and-open",
     ],
 )
 def test_browser_interactions(case):

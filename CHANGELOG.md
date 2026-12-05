@@ -8,6 +8,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- Node-native frontend coverage and expanded browser interaction
+  regressions exercise evidence rendering, history, reports, comparison,
+  request errors, and cancellation without adding runtime dependencies.
+
 - A CPU-only synthetic audit-denominator comparison reproduces a pinned
   AITextJury evaluation row and TextForensics native assessment outcomes
   without installing a comparator dependency into the core.
@@ -259,6 +263,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   pip-audit run; the pinned audit now reports 0 findings.
 
 ### Fixed
+
+- Calibration, probe probability, and detector-health measurement readers
+  normalize unrepresentable integer conversions to their documented
+  validation errors instead of leaking incidental overflow exceptions.
 
 - Probe run accounting rejects noninteger binary labels and alert tiers,
   and refuses to count unrecognized verdicts as completed decisions.
