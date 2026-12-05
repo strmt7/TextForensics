@@ -33,7 +33,10 @@ individually when evaluating replay.
 
 The terminal summary from `report --rich` displays the stored profile
 and any caller-declared conditions alongside the content hash. HTML and
-browser CSV reports carry the same fields when present.
+browser CSV reports carry the same fields when present. The Rich case
+export summary displays every recorded limitation without abbreviation.
+For `scan --rich`, the analyzer table distinguishes pattern scores from
+uncalibrated diagnostic reliability, just like the plain terminal output.
 
 ## Case replay
 

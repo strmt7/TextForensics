@@ -92,7 +92,7 @@ def print_scan_results(
     # Top-level summary panel
     verdict = data.get("verdict", "unknown")
     score = data.get("score", 0.0)
-    confidence = data.get("confidence", data.get("diagnostic_reliability", 0.0))
+    diagnostic_reliability = data.get("diagnostic_reliability", data.get("confidence", 0.0))
     disagreement = data.get("disagreement", 0.0)
     robustness = data.get("robustness_stability", 0.0)
     words = data.get("word_count", 0)
@@ -103,7 +103,7 @@ def print_scan_results(
     summary_text = (
         f"[bold]Verdict:[/] [{verdict_style}]{escape(str(verdict))}[/{verdict_style}]\n"
         f"[bold]Pattern score:[/] {score:.1%}\n"
-        f"[bold]Diagnostic reliability:[/] {confidence:.1%}\n"
+        f"[bold]Diagnostic reliability:[/] {diagnostic_reliability:.1%}\n"
         f"[bold]Analyzer disagreement:[/] {disagreement:.1%}\n"
         f"[bold]Robustness stability:[/] {robustness:.1%}\n"
         f"[bold]Words:[/] {escape(str(words))}"
@@ -115,9 +115,9 @@ def print_scan_results(
     if analyzers:
         table = Table(title="Analyzer Details", show_header=True, header_style="bold magenta")
         table.add_column("Detector", style="cyan", no_wrap=True)
-        table.add_column("Score", justify="right")
+        table.add_column("Pattern score", justify="right")
         table.add_column("Verdict")
-        table.add_column("Confidence", justify="right")
+        table.add_column("Diagnostic reliability", justify="right")
 
         for item in analyzers:
             name = (
@@ -131,7 +131,7 @@ def print_scan_results(
                 if isinstance(item, dict)
                 else getattr(item, "verdict", "-")
             )
-            conf = (
+            reliability = (
                 item.get("reliability", item.get("confidence", 0.0))
                 if isinstance(item, dict)
                 else getattr(item, "reliability", getattr(item, "confidence", 0.0))
@@ -144,7 +144,7 @@ def print_scan_results(
                 Text(str(name)),
                 f"{s:.1%}",
                 Text(str(v), style=verdict_style),
-                f"{conf:.1%}",
+                f"{reliability:.1%}",
             )
         c.print(table)
 
@@ -272,6 +272,7 @@ def print_case_summary(
 
     Args:
         case: Serialized case file with its bundle and evidence.
+            Every recorded nonempty limitation is displayed in full.
         console: Optional Rich console. Defaults to standard output.
     """
     if not HAS_RICH:
@@ -337,11 +338,11 @@ def print_case_summary(
             prov_node.add(f"[dim]valid:[/] {escape(str(prov.get('valid', '?')))}")
 
         # Limitations
-        lims = bundle.get("limitations", [])
+        lims = _text_items(bundle, "limitations")
         if lims:
             lim_node = bundle_node.add("[bold red]limitations[/]")
-            for lim in lims[:3]:
-                lim_node.add(f"[dim]{escape(str(lim[:60]))}[/]")
+            for lim in lims:
+                lim_node.add(f"[dim]{escape(lim)}[/]")
 
     c.print(root)
 

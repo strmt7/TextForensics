@@ -14,7 +14,7 @@ What each group kills:
 
 * Default-value NumberReplacers (``.get(..., 0.0)`` -> 1.0/-1.0,
   ``word_count`` -> 1/-1, hash slices ``[:16]``/``[:12]`` -> +/-1,
-  ``lims[:3]`` -> [:4]/[:2], ``lim[:60]`` -> [:61]/[:59]): render
+  and other numeric display defaults): render
   with the key MISSING and assert the exact default rendering.
 * ``isinstance`` AddNot mutants: render the same value as a dict AND
   as an object (``SimpleNamespace``) and assert each takes its own
@@ -146,13 +146,25 @@ def test_scan_results_analyzer_dict_and_object_branches():
     assert "80.0%" in out  # det-a score
     assert "70.0%" in out  # det-a reliability
     assert "60.0%" in out  # det-c score (object branch)
-    # Exact analyzer rows (a bare count of "0.0%" would also match
-    # "50.0%"/"60.0%" as substrings). The defaults render as 0.0%
-    # in both the Score and Confidence columns for det-b/det-d, and
-    # in Confidence for det-c (no reliability attribute).
-    assert "\u2502 det-b    \u2502  0.0% \u2502 -          \u2502       0.0% \u2502" in out
-    assert "\u2502 det-d    \u2502  0.0% \u2502 -          \u2502       0.0% \u2502" in out
-    assert "\u2502 det-c    \u2502 60.0% \u2502 human_like \u2502       0.0% \u2502" in out
+    assert "Pattern score" in out
+    assert "Diagnostic reliability" in out
+    rows = {
+        cells[0]: cells[1:]
+        for line in out.splitlines()
+        if line.strip().startswith("│")
+        for cells in ([cell.strip() for cell in line.strip().strip("│").split("│")],)
+        if len(cells) == 4
+    }
+    header = next(line for line in out.splitlines() if line.strip().startswith("┃"))
+    assert [cell.strip() for cell in header.strip("┃").split("┃")] == [
+        "Detector",
+        "Pattern score",
+        "Verdict",
+        "Diagnostic reliability",
+    ]
+    assert rows["det-b"] == ["0.0%", "-", "0.0%"]
+    assert rows["det-d"] == ["0.0%", "-", "0.0%"]
+    assert rows["det-c"] == ["60.0%", "human_like", "0.0%"]
 
 
 def test_scan_results_long_spaced_detector_name_stays_on_one_line():
@@ -279,21 +291,15 @@ def test_case_summary_hashes_tool_and_sections():
     assert "limitations" in out
 
 
-def test_case_summary_limitations_first_three_truncated():
-    """Only the first 3 limitations show, each truncated to 60 chars.
-
-    Kills ZeroIterationForLoop occ 5 (319: no limitations shown),
-    NumberReplacer occ 28/29 (319: [:3] -> [:4]/[:2]) and occ 30/31
-    (320: lim[:60] -> [:61]/[:59]).
-    """
+def test_case_summary_displays_every_full_limitation():
+    """All limitations remain visible; omitting the loop or truncating fails."""
     console = _console()
     print_case_summary(_CASE, console=console)
     out = _text(console)
     assert "first limitation" in out
     assert "second limitation" in out
-    assert "L" * 60 in out
-    assert "L" * 61 not in out
-    assert "fourth limitation" not in out
+    assert _LONG_LIM in out
+    assert "fourth limitation" in out
 
 
 # ---------------------------------------------------------------------------

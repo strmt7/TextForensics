@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import sys
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -350,6 +352,78 @@ def test_cli_help_includes_rich_flag() -> None:
     localize_choices = subparsers_action.choices["localize"]
     rich_args = [a for a in localize_choices._actions if a.dest == "rich"]
     assert len(rich_args) == 1
+
+
+def test_rich_scan_prefers_explicit_diagnostic_reliability() -> None:
+    from textforensics import rich_output
+
+    if not rich_output.HAS_RICH:
+        pytest.skip("Optional Rich dependency is unavailable")
+    from rich.console import Console
+
+    output = StringIO()
+    console = Console(file=output, width=160, color_system=None)
+    rich_output.print_scan_results(
+        {
+            "score": 0.4,
+            "diagnostic_reliability": 0.25,
+            "confidence": 0.9,
+            "analyzers": [{"name": "baseline", "score": 0.4, "reliability": 0.25}],
+        },
+        console=console,
+    )
+    rendered = output.getvalue()
+    assert "Diagnostic reliability: 25.0%" in rendered
+    assert "Pattern score" in rendered
+    assert "90.0%" not in rendered
+
+
+def test_rich_case_summary_preserves_archived_scientific_limitations() -> None:
+    from textforensics import rich_output
+
+    if not rich_output.HAS_RICH:
+        pytest.skip("Optional Rich dependency is unavailable")
+    from rich.console import Console
+
+    case = json.loads(
+        (Path(__file__).parent / "golden" / "case-file-valid.json").read_text(encoding="utf-8")
+    )
+    output = StringIO()
+    rich_output.print_case_summary(case, console=Console(file=output, width=250, color_system=None))
+    rendered = output.getvalue()
+    for limitation in case["forensic_bundle"]["limitations"]:
+        assert limitation in rendered
+
+
+def test_rich_case_export_preserves_artifact_and_all_limitations(tmp_path, monkeypatch, capsys):
+    from textforensics import rich_output
+    from textforensics.cli import main
+
+    if not rich_output.HAS_RICH:
+        pytest.skip("Optional Rich dependency is unavailable")
+
+    monkeypatch.setenv("COLUMNS", "250")
+    plain = tmp_path / "plain.json"
+    rich = tmp_path / "rich.json"
+    args = [
+        "textforensics",
+        "case",
+        "export",
+        "--text",
+        "The volunteers walked to the library after the rain.",
+        "--deterministic",
+    ]
+    monkeypatch.setattr(sys, "argv", [*args, "--output", str(plain)])
+    assert main() == 0
+    capsys.readouterr()
+
+    monkeypatch.setattr(sys, "argv", [*args, "--output", str(rich), "--rich"])
+    assert main() == 0
+    output = capsys.readouterr().out
+    assert plain.read_bytes() == rich.read_bytes()
+    case = json.loads(rich.read_text(encoding="utf-8"))
+    for limitation in case["forensic_bundle"]["limitations"]:
+        assert limitation in output
 
 
 if __name__ == "__main__":

@@ -253,6 +253,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Rich case summaries display every recorded limitation in full, and analyzer
+  tables identify diagnostic reliability separately from pattern scores.
+
 - Legacy fit readers validate supplied rate metadata and report oversized
   cutoffs as input errors. Threshold selection and evaluation serializers
   reject nonnumeric or non-finite rates without changing valid records.
