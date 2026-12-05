@@ -236,6 +236,46 @@ the original exploratory OOD distance gate, and compares the unchanged
 native heuristic on the same attempted endpoints. The transfer is not
 a production qualification.
 
+### Executed transfer results
+
+The [aggregate](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/transfer-result.json)
+records all 15,360 attempted endpoints, 7,680 per class. The original
+fit and fusion weights were reproduced exactly before scoring. The
+original global operating points were applied without adaptation.
+
+| Candidate | AUROC | Human AI-like count | AI AI-like count | Coverage H / AI |
+|---|---:|---:|---:|---:|
+| Native heuristic | 0.531 | 0 | 47 | 53.6% / 38.3% |
+| Word | 0.541 | 70 | 262 | 93.0% / 88.8% |
+| Character | 0.493 | 12 | 410 | 97.3% / 95.4% |
+| Learned stylometry | 0.574 | 44 | 1,360 | 89.0% / 86.0% |
+| Representation | 0.504 | 640 | 795 | 45.6% / 48.0% |
+| Full fusion | 0.544 | 32 | 726 | 97.6% / 93.8% |
+| Fusion without lexical | 0.564 | 78 | 1,466 | 86.2% / 86.1% |
+| Fusion without representation | 0.547 | 15 | 634 | 98.4% / 94.7% |
+| Fusion without stylometry | 0.512 | 31 | 437 | 96.6% / 94.2% |
+| Full fusion, OOD gated | 0.544 | 16 | 499 | 39.1% / 34.3% |
+
+The frozen full fusion flags 0.417% of the human endpoints and only
+9.453% of AI endpoints, versus 82.417% AI recall with the original
+domain-specific OpAI rules. On MAGE, 6,480 AI endpoints receive a
+human-like verdict; high decision coverage clearly does not establish
+reliability. Domain human flags exceed the observed 1% ceiling in
+sci_gen (10/768) and squad (14/768). The OOD gate withholds 9,338
+observations by distance; it reduces human flags but also recall and
+coverage substantially. Its AUROC is unchanged because raw margins are
+unchanged. No candidate achieves the research recall and coverage
+criteria together with the false-positive criterion. The encoder
+processed 24,921 windows in 786.0 seconds of single-threaded CPU
+encoding, covering 3,346,065 of 4,120,183 content tokens (81.2%).
+
+These are measured transfer failures, not a general-purpose improvement.
+The transfer allocation remains evaluation-only. Do not select new
+weights, features, calibration or OOD bounds using these results; future
+training needs independent license-approved data and a separate new
+external evaluation. The native default and evidence registry remain
+unchanged.
+
 ## Separate mixed-origin sentence and span experiment
 
 The document-level probe does not imply sentence attribution. A separate
