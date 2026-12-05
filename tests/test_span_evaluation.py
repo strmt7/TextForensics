@@ -7,7 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from textforensics.span_evaluation import measure_span_offsets
+from textforensics.span_evaluation import (
+    intersect_length,
+    measure_span_offsets,
+    span_overlap_lengths,
+)
 
 
 def test_one_prediction_can_only_match_one_reference():
@@ -46,6 +50,96 @@ def test_rejects_overlap_and_invalid_threshold():
         measure_span_offsets([(0, 3), (2, 4)], [], char_count=6)
     with pytest.raises(ValueError, match="distinct Fraction thresholds"):
         measure_span_offsets([], [], char_count=6, iou_thresholds=(Fraction(0),))
+
+
+@pytest.mark.parametrize(
+    "ranges",
+    (
+        [(0, 4), (2, 6)],
+        [(4, 6), (0, 2)],
+        [(-1, 2)],
+        [(2, 2)],
+        [(3, 1)],
+        [(False, 1)],
+        [(0.0, 2)],
+        [(0, 2.0)],
+        [(0,)],
+        [None],
+        None,
+        "",
+        b"",
+        {},
+    ),
+)
+def test_overlap_helpers_reject_invalid_ranges(ranges):
+    for fn, target_name in ((intersect_length, "predicted"), (span_overlap_lengths, "targets")):
+        with pytest.raises(ValueError, match="reference"):
+            fn(ranges, [(0, 6)])
+        with pytest.raises(ValueError, match=target_name):
+            fn([(0, 6)], ranges)
+
+
+def test_exact_overlap_and_match_counts_against_exhaustive_small_ranges():
+    def all_ranges(start, stop):
+        yield []
+        for lo in range(start, stop):
+            for hi in range(lo + 1, stop + 1):
+                for rest in all_ranges(hi, stop):
+                    yield [(lo, hi), *rest]
+
+    def covered(ranges):
+        return {offset for start, end in ranges for offset in range(start, end)}
+
+    def exhaustive_cardinality(reference, targets, threshold):
+        if not reference or not targets:
+            return 0
+        a, b = reference[0]
+        c, d = targets[0]
+        overlap = max(0, min(b, d) - max(a, c))
+        union = b - a + d - c - overlap
+        possible = [
+            exhaustive_cardinality(reference[1:], targets, threshold),
+            exhaustive_cardinality(reference, targets[1:], threshold),
+        ]
+        if Fraction(overlap, union) >= threshold:
+            possible.append(1 + exhaustive_cardinality(reference[1:], targets[1:], threshold))
+        return max(possible)
+
+    examples = list(all_ranges(0, 4))
+    for reference in examples:
+        expected = covered(reference)
+        for targets in examples:
+            lengths = [len(expected.intersection(range(start, end))) for start, end in targets]
+            assert span_overlap_lengths(reference, targets) == lengths
+            assert intersect_length(reference, targets) == sum(lengths)
+            result = measure_span_offsets(reference, targets, char_count=4)
+            assert result["overlapping_characters"] == sum(lengths)
+            for threshold in (Fraction(1, 2), Fraction(3, 4), Fraction(9, 10)):
+                assert result["matches"][str(threshold)]["matched"] == exhaustive_cardinality(
+                    reference, targets, threshold
+                )
+
+
+@pytest.mark.parametrize(
+    "bad", (None, 1, True, Fraction(1, 2), {Fraction(1, 2)}, {Fraction(1, 2): None}, "1/2", b"")
+)
+def test_invalid_threshold_sequence_is_value_error(bad):
+    with pytest.raises(ValueError, match="distinct Fraction thresholds"):
+        measure_span_offsets([], [], char_count=0, iou_thresholds=bad)
+
+
+def test_interval_measure_preserves_declared_threshold_order():
+    thresholds = [Fraction(3, 4), Fraction(1, 2)]
+    result = measure_span_offsets([(0, 2)], [(0, 2)], char_count=2, iou_thresholds=thresholds)
+    assert list(result["matches"]) == ["3/4", "1/2"]
+
+
+@pytest.mark.parametrize("bad", (None, "", b"", {}))
+def test_interval_measure_requires_range_sequences(bad):
+    with pytest.raises(ValueError, match="reference"):
+        measure_span_offsets(bad, [], char_count=0)
+    with pytest.raises(ValueError, match="predicted"):
+        measure_span_offsets([], bad, char_count=0)
 
 
 def test_pinned_study_separates_abstention_failure_and_topic_flags(monkeypatch, tmp_path):

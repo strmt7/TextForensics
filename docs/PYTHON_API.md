@@ -809,6 +809,9 @@ Use the paired KS diagnostic when two runs have matched scores on a common
 scale and the study design justifies exchanging run labels independently
 across known source groups. An exchange swaps every item in that group.
 The result reports the tail probability under that design.
+Supply ordered sequences of numeric score pairs and group identifiers.
+Byte strings, mappings, sets and non-finite or unrepresentable scores
+are invalid inputs; they do not describe a measured pair.
 [Observatory alert rule](OBSERVATORY.md#interpret-score-shift-and-verdict-intervals)
 
 ```python
@@ -938,7 +941,11 @@ from fractions import Fraction
 
 from textforensics.analysis_input import CANONICAL_LF, prepare_analysis_text
 from textforensics.sentence_boundaries import build_sentence_boundary_map
-from textforensics.span_evaluation import measure_span_offsets
+from textforensics.span_evaluation import (
+    intersect_length,
+    measure_span_offsets,
+    span_overlap_lengths,
+)
 
 source = "📄 Checked.\r\nÉlodie signed!"
 prepared = prepare_analysis_text(source, CANONICAL_LF)
@@ -947,9 +954,12 @@ reference = [tuple(span) for span in boundary_map["spans"]]
 assert [prepared[start:end] for start, end in reference] == ["📄 Checked.", "Élodie signed!"]
 
 start, end = reference[1]
+predicted = [(start, end - 1)]
+assert span_overlap_lengths(reference, predicted) == [end - start - 1]
+assert intersect_length(reference, predicted) == end - start - 1
 assessment = measure_span_offsets(
     reference,
-    [(start, end - 1)],
+    predicted,
     char_count=boundary_map["input"]["char_count"],
     iou_thresholds=(Fraction(3, 4),),
 )
@@ -962,6 +972,11 @@ assert match["end_error_sum"] == 1
 The example compares deterministic boundaries with a prediction that
 omits the final punctuation. To measure segmentation quality, supply
 reference ranges from a labeled evaluation set.
+Each range collection must be ordered and disjoint, with non-negative
+integer endpoints and a positive length. The overlap helpers reject
+malformed ranges rather than double-counting overlapping code points.
+`measure_span_offsets` also checks the declared source length and
+uses exact, rational IoU thresholds.
 [Inspecting sentence boundaries](OPERATIONS.md#inspecting-sentence-boundaries)
 
 ## Locate mixed-origin evidence in the source
@@ -988,6 +1003,11 @@ For an assessed regime, pass a local `ValidationRegistry` as
 `validation_registry`. Its records are read once, with a single
 assessment time. Use the original Python string to recover each
 half-open character span. The report carries segment scores and hashes.
+The segment verdict helper accepts finite, non-Boolean numeric scores
+on the built-in [0, 1] scale and non-negative integer word counts.
+An invalid measurement raises `ValueError`; it is not an abstention.
+The existing minimum of 20 words and inclusive score cutoffs remain
+unchanged. These labels indicate patterns, not established authorship.
 [Mixed-origin CLI and source spans](OPERATIONS.md#locating-a-mixed-origin-reports-source-spans)
 
 ## Save a live detector health report

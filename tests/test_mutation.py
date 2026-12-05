@@ -1073,7 +1073,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.mixed_origin": (
             11,
-            "7878d9c3db3f55483340fe67fa65bce7852b81232af20d3be02319e834e3abdb",
+            "876cb236b5d6c37bd750475345f2439376d7af91433b081f7acf232f64f0b8d0",
         ),
         "textforensics.model_card": (
             8,

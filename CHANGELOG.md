@@ -253,6 +253,11 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Interval overlap and matching reject malformed or overlapping ranges
+  before counting code points. Segment and paired-score diagnostics
+  reject invalid numeric measurements and ambiguous collection types
+  without changing valid scores, thresholds or randomization results.
+
 - Localization requires positive integer group sizes across Python and MCP,
   nonnegative finite numeric anomaly cutoffs, and retains valid output bytes.
   Dataset sampling requires integer page offsets, lengths, and sample counts

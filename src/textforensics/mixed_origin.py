@@ -55,6 +55,7 @@ from typing import Any
 from .detectors import BuiltinHeuristicDetector
 from .engine import analyze_text
 from .features import WORD_RE
+from .probe_metrics import require_finite_number, require_integer
 from .sentence_boundaries import split_sentences_with_offsets as split_sentences_with_offsets
 
 REPORT_SCHEMA = "textforensics.mixed-origin-report/v1"
@@ -285,7 +286,25 @@ def _sha256(text: str) -> str:
 
 
 def _segment_evidence(score: float, n_words: int) -> str:
-    """Evidence label for one segment at the declared operating point."""
+    """Assign an evidence label at the declared segment operating point.
+
+    Args:
+        score: Finite, non-Boolean numeric score in [0, 1].
+        n_words: Non-negative integer word count for the length gate.
+
+    Returns:
+        A directional evidence label or the ordinary insufficient state.
+
+    Raises:
+        ValueError: The score or word count is outside its declared scale.
+    """
+    try:
+        require_finite_number(score, "score")
+    except OverflowError as exc:
+        raise ValueError("score must be finite.") from exc
+    if not 0 <= score <= 1:
+        raise ValueError("score must be in [0, 1].")
+    require_integer(n_words, "n_words", minimum=0)
     if n_words < MIN_WORDS_FOR_VERDICT:
         return "insufficient"
     if score >= AI_THRESHOLD:
@@ -309,11 +328,14 @@ def segment_verdict(score: float, n_words: int) -> str:
     instead; the U1 segment record states this explicitly.
 
     Args:
-        score: Native segment score on the report's scale.
-        n_words: Word count for the segment's length gate.
+        score: Finite, non-Boolean numeric score in [0, 1].
+        n_words: Non-negative integer word count for the segment's length gate.
 
     Returns:
         ``ai_like``, ``human_like``, or ``abstain`` at the segment operating point.
+
+    Raises:
+        ValueError: The score or word count is outside its declared scale.
     """
     return {
         "ai-consistent": "ai_like",
@@ -627,6 +649,10 @@ def build_mixed_origin_report(
 
     Returns:
         A dict conforming to ``textforensics.mixed-origin-report/v1``.
+
+    Raises:
+        ValueError: The text or coverage arguments are invalid, or a
+            segment score does not satisfy the built-in score scale.
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")

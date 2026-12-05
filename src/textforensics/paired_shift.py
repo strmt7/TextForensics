@@ -61,14 +61,33 @@ def _gap_count(events: _ScoreEvents, signs: Sequence[int]) -> int:
 
 
 def _finite_pairs(pairs: Iterable[Sequence[float]]) -> Iterable[tuple[float, float]]:
+    """Validate paired measurements before constructing randomization events.
+
+    Args:
+        pairs: Iterable of two-item, non-text numeric score sequences.
+
+    Yields:
+        Finite reference and current scores representable as floats.
+
+    Raises:
+        ValueError: A pair or either measurement is invalid.
+    """
     for index, pair in enumerate(pairs, 1):
-        if not isinstance(pair, Sequence) or len(pair) != 2:
+        if (
+            not isinstance(pair, Sequence)
+            or isinstance(pair, (str, bytes, bytearray))
+            or len(pair) != 2
+        ):
             raise ValueError(f"Score pair {index} must contain two finite scores.")
         reference, current = pair
-        yield (
-            require_finite_number(reference, f"reference score at pair {index}"),
-            require_finite_number(current, f"current score at pair {index}"),
-        )
+        try:
+            checked = (
+                require_finite_number(reference, f"reference score at pair {index}"),
+                require_finite_number(current, f"current score at pair {index}"),
+            )
+        except OverflowError as exc:
+            raise ValueError(f"Score pair {index} must contain two finite scores.") from exc
+        yield checked
 
 
 def paired_ks_test(
@@ -81,9 +100,9 @@ def paired_ks_test(
     """Measure a KS distance and its two-sided tail under group exchanges.
 
     Args:
-        pairs: Nonempty sequence of finite ``(reference, current)`` scores
-            for matched items on a common score scale.
-        groups: One nonblank exchangeability-group identifier per pair.
+        pairs: Nonempty ordered sequence of two-item numeric score sequences
+            in ``(reference, current)`` order, finite on a common scale.
+        groups: Ordered sequence with one nonblank group identifier per pair.
             Swapping a group swaps all its items together. Use distinct
             identifiers when the design justifies exchanging pairs independently.
         assignment_budget: Maximum number of assignments to evaluate. Enumerate
@@ -104,8 +123,12 @@ def paired_ks_test(
     The tail assumes independent run-label exchanges across the declared
     groups under the null. The caller supplies and justifies that design.
     """
+    if not isinstance(pairs, Sequence) or isinstance(pairs, (str, bytes, bytearray)):
+        raise ValueError("pairs must be a sequence of score pairs.")
+    if not isinstance(groups, Sequence) or isinstance(groups, (str, bytes, bytearray)):
+        raise ValueError("groups must be a sequence of group identifiers.")
     pair_count = len(pairs)
-    if not pair_count or isinstance(groups, str) or pair_count != len(groups):
+    if not pair_count or pair_count != len(groups):
         raise ValueError("Supply at least one score pair and one group per pair.")
     if any(not isinstance(group, str) or not group.strip() for group in groups):
         raise ValueError("Exchangeability groups must be nonblank strings.")

@@ -365,6 +365,13 @@ eligible validation evidence for the input language and domain. It
 evaluates the registry in one pass at one assessment time. Different
 records can cover different lengths. The report carries its segments
 and coverage flag even when the verdict is withheld.
+The segment scorer checks the built-in numeric score scale and integer
+word count before the length and direction rules. Interval overlap
+and matching share a validator for disjoint integer code-point ranges,
+then traverse the ordered intersections in linear time. Paired-score
+diagnostics require ordered numeric pairs and group labels before
+constructing score events. Invalid measurements are distinct from valid
+abstentions or null results.
 [Mixed-origin operations](OPERATIONS.md#locating-a-mixed-origin-reports-source-spans)
 
 Localized score ranges, declared editing direction, and externally supplied

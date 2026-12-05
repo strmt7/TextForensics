@@ -548,6 +548,13 @@ inclusive thresholds. Each reference range and each predicted range can
 take part in one match at a given threshold. The evaluator selects the
 earliest eligible pair to maximize the number of matches among ordered,
 disjoint ranges. This also fixes the tie rule for boundary error sums.
+The public overlap and matching helpers require ordered, disjoint
+integer code-point ranges. Rejecting overlapping ranges prevents shared
+character counts from exceeding the target geometry. The matching
+thresholds use [exact rational arithmetic](https://docs.python.org/3/library/fractions.html)
+rather than rounded IoU floats. Software tests on synthetic ranges
+check arithmetic and matching cardinality; they do not qualify a
+detector's ability to localize authorship.
 
 For eligible English test rows, the document outcome counts a flag when
 any range is AI-consistent. It counts a decision without a flag when a

@@ -34,7 +34,12 @@ def intersect_length(reference: Sequence[Span], predicted: Sequence[Span]) -> in
 
     Returns:
         Number of shared code points across the two sets.
+
+    Raises:
+        ValueError: Either range sequence is malformed, unsorted, or overlapping.
     """
+    _validate_ranges(reference, "reference")
+    _validate_ranges(predicted, "predicted")
     return sum(overlap for _, _, overlap in _overlaps(reference, predicted))
 
 
@@ -47,21 +52,39 @@ def span_overlap_lengths(reference: Sequence[Span], targets: Sequence[Span]) -> 
 
     Returns:
         Overlap lengths in target order, including zeros for disjoint targets.
+
+    Raises:
+        ValueError: Either range sequence is malformed, unsorted, or overlapping.
     """
+    _validate_ranges(reference, "reference")
+    _validate_ranges(targets, "targets")
     lengths = [0] * len(targets)
     for _, index, overlap in _overlaps(reference, targets):
         lengths[index] += overlap
     return lengths
 
 
-def _validate_ranges(ranges: Sequence[Span], char_count: int, name: str) -> None:
+def _validate_ranges(ranges: Sequence[Span], name: str, *, char_count: int | None = None) -> None:
+    """Check disjoint source ranges and the optional source length.
+
+    Args:
+        ranges: Ordered sequence of half-open integer code-point ranges.
+        name: Field name used in validation errors.
+        char_count: Optional inclusive upper bound for range endpoints.
+
+    Raises:
+        ValueError: The collection or any range is invalid.
+    """
+    if not isinstance(ranges, Sequence) or isinstance(ranges, (str, bytes, bytearray)):
+        raise ValueError(f"{name} must be a sequence of source ranges.")
     previous_end = 0
     for index, span in enumerate(ranges):
         if (
             not isinstance(span, (list, tuple))
             or len(span) != 2
             or any(type(value) is not int for value in span)
-            or not previous_end <= span[0] < span[1] <= char_count
+            or not previous_end <= span[0] < span[1]
+            or (char_count is not None and span[1] > char_count)
         ):
             raise ValueError(f"{name}[{index}] must be an ordered, disjoint source range.")
         previous_end = span[1]
@@ -80,7 +103,7 @@ def measure_span_offsets(
         reference: Sorted, disjoint half-open ranges in the source text.
         predicted: Sorted, disjoint half-open ranges in the same text.
         char_count: Length of the shared source representation in code points.
-        iou_thresholds: Distinct fractions in ``(0, 1]``. The defaults
+        iou_thresholds: Ordered sequence of distinct fractions in ``(0, 1]``. The defaults
             are one half, three quarters, and nine tenths. Equality qualifies.
 
     Returns:
@@ -97,6 +120,10 @@ def measure_span_offsets(
     """
     if type(char_count) is not int or char_count < 0:
         raise ValueError("char_count must be a non-negative integer.")
+    if not isinstance(iou_thresholds, Sequence) or isinstance(
+        iou_thresholds, (str, bytes, bytearray)
+    ):
+        raise ValueError("Give distinct Fraction thresholds in (0, 1].")
     thresholds = tuple(iou_thresholds)
     if (
         not thresholds
@@ -104,8 +131,8 @@ def measure_span_offsets(
         or len(set(thresholds)) != len(thresholds)
     ):
         raise ValueError("Give distinct Fraction thresholds in (0, 1].")
-    _validate_ranges(reference, char_count, "reference")
-    _validate_ranges(predicted, char_count, "predicted")
+    _validate_ranges(reference, "reference", char_count=char_count)
+    _validate_ranges(predicted, "predicted", char_count=char_count)
     last = {threshold: (-1, -1) for threshold in thresholds}
     matches = {
         threshold: dict(matched=0, start_error_sum=0, end_error_sum=0) for threshold in thresholds

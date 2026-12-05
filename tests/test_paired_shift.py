@@ -84,6 +84,16 @@ def test_sampled_assignments_use_seeded_add_one_tail_and_ignore_row_order():
         ([(float("inf"), 1)], ["a"]),
         ([(True, 1)], ["a"]),
         ([(0,)], ["a"]),
+        ([b"\x00\xff"], ["a"]),
+        ([bytearray(b"\x00\xff")], ["a"]),
+        ({(0, 1): "not a score pair"}, ["a"]),
+        ({(0, 1)}, ["a"]),
+        ([(0, 1)], {"a": "not a group identifier sequence"}),
+        ([(0, 1)], {"a"}),
+        (None, ["a"]),
+        ([(0, 1)], None),
+        ([(10**1000, 1)], ["a"]),
+        ([(0, 10**1000)], ["a"]),
     ],
 )
 def test_invalid_paired_inputs_fail_before_randomization(pairs, groups):

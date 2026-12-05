@@ -95,6 +95,55 @@ class MixedOriginLogicTest(unittest.TestCase):
         self.assertEqual(segment_verdict(0.9, 5), "abstain")
         self.assertEqual(segment_verdict(0.1, 19), "abstain")
 
+    def test_segment_verdict_rejects_invalid_measurements(self):
+        from textforensics.mixed_origin import segment_verdict
+
+        for score in (
+            True,
+            False,
+            "0.9",
+            None,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            -0.01,
+            1.01,
+            10**1000,
+        ):
+            for words in (5, 25):
+                with (
+                    self.subTest(score=score, words=words),
+                    self.assertRaisesRegex(ValueError, "score"),
+                ):
+                    segment_verdict(score, words)
+        for words in (True, False, 20.0, 20.5, "20", None, -1):
+            with self.subTest(words=words), self.assertRaisesRegex(ValueError, "n_words"):
+                segment_verdict(0.9, words)
+
+    def test_segment_verdict_preserves_threshold_and_length_boundaries(self):
+        from textforensics.mixed_origin import segment_verdict
+
+        self.assertEqual(segment_verdict(0.68, 20), "ai_like")
+        self.assertEqual(segment_verdict(0.32, 20), "human_like")
+        self.assertEqual(segment_verdict(0.679999, 20), "abstain")
+        self.assertEqual(segment_verdict(0.320001, 20), "abstain")
+        self.assertEqual(segment_verdict(1, 19), "abstain")
+        self.assertEqual(segment_verdict(0, 0), "abstain")
+        self.assertEqual(segment_verdict(1, 20), "ai_like")
+        self.assertEqual(segment_verdict(0, 20), "human_like")
+
+    def test_report_rejects_invalid_segment_score_even_for_short_text(self):
+        for invalid in (float("nan"), float("inf"), -0.1, 1.1, True):
+            with (
+                self.subTest(invalid=invalid),
+                patch(
+                    "textforensics.mixed_origin.analyze_text",
+                    return_value=SimpleNamespace(score=invalid),
+                ),
+                self.assertRaisesRegex(ValueError, "score"),
+            ):
+                build_mixed_origin_report("Short sentence.")
+
     def test_degree_tier_boundaries(self):
         self.assertEqual(_degree_of_change(25, 75)[0], "human")  # share 0.25
         self.assertEqual(_degree_of_change(26, 74)[0], "lightly")
