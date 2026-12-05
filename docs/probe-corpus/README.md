@@ -24,6 +24,9 @@ for the items, objects for `sources` and `current_generators`, and an
 array of strings for notes. An omitted notes field uses the empty array.
 Corpus verification requires a valid `created_at_utc` timestamp with a
 zero UTC offset, expressed for example as `2026-11-07T00:00:00Z`.
+Numeric metadata in the manifest and JSONL inputs must be finite. A
+manifest write that fails to serialize a value leaves the previous file
+intact.
 
 ## Fingerprint
 

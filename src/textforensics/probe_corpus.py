@@ -38,6 +38,7 @@ from typing import Any
 from textforensics.datasets import default_cache_dir
 
 from .atomic_io import atomic_write_text
+from .probe_metrics import reject_nonfinite_value, require_integer
 
 PROBE_CORPUS_VERSION = "1.0.0"
 GROUPED_PROBE_CORPUS_VERSION = "2.0.0"
@@ -114,9 +115,11 @@ def canonical_json(obj: Any) -> str:
 
     Raises:
         TypeError: The supplied value cannot be serialized with sorted JSON keys.
-        ValueError: The supplied value contains a circular reference.
+        ValueError: A numeric value is nonfinite or a reference is circular.
     """
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return json.dumps(
+        obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+    )
 
 
 def content_sha256(text: str) -> str:
@@ -293,39 +296,27 @@ class ProbeCorpusItem:
         """
         if not isinstance(data, dict):
             raise ValueError("probe corpus item must be a JSON object")
-        known = {
+        string_fields = (
             "item_id",
             "slice",
             "content_sha256",
-            "word_count",
-            "char_count",
             "lang",
             "source_dataset",
             "source_config",
             "source_split",
             "source_id",
-            "transform_name",
-            "base_content_sha256",
-        }
+        )
+        optional_fields = ("transform_name", "base_content_sha256")
+        known = {*string_fields, "word_count", "char_count", *optional_fields}
         unknown = set(data) - known
         if unknown:
             raise ValueError(f"probe corpus item has unknown keys: {sorted(unknown)}")
-        for field in (
-            "item_id",
-            "slice",
-            "content_sha256",
-            "lang",
-            "source_dataset",
-            "source_config",
-            "source_split",
-            "source_id",
-        ):
+        for field in string_fields:
             if not isinstance(data[field], str):
                 raise ValueError(f"probe corpus item {field} must be a string")
-        for field in ("word_count", "char_count"):
-            if type(data[field]) is not int:
-                raise ValueError(f"probe corpus item {field} must be an integer")
-        for field in ("transform_name", "base_content_sha256"):
+        word_count = require_integer(data["word_count"], "probe corpus item word_count")
+        char_count = require_integer(data["char_count"], "probe corpus item char_count")
+        for field in optional_fields:
             value = data.get(field)
             if value is not None and not isinstance(value, str):
                 raise ValueError(f"probe corpus item {field} must be a string or null")
@@ -333,8 +324,8 @@ class ProbeCorpusItem:
             item_id=data["item_id"],
             slice=data["slice"],
             content_sha256=data["content_sha256"],
-            word_count=data["word_count"],
-            char_count=data["char_count"],
+            word_count=word_count,
+            char_count=char_count,
             lang=data["lang"],
             source_dataset=data["source_dataset"],
             source_config=data["source_config"],
@@ -408,6 +399,9 @@ class ProbeCorpusManifest:
 
         Returns:
             Lowercase SHA-256 digest of the canonical versioned payload.
+
+        Raises:
+            ValueError: A fingerprint value cannot be encoded as finite JSON.
         """
         return _fingerprint_ordered_items(
             sorted(self.items, key=lambda item: item.item_id), self.source_document_groups
@@ -459,23 +453,20 @@ class ProbeCorpusManifest:
 
         Raises:
             KeyError: Required manifest or item metadata is missing.
-            ValueError: The manifest is not an object, or its format, a
-                field name, or a field type is invalid.
+            ValueError: The manifest object, format, field name, field type,
+                or nested numeric value is invalid.
         """
         if not isinstance(data, dict):
             raise ValueError("probe corpus manifest must be a JSON object")
-        known = {
+        string_fields = (
             "version",
             "created_at_utc",
-            "format",
-            "items",
             "items_sha256",
             "holdback_sha256",
             "corpus_file_sha256",
-            "sources",
-            "current_generators",
-            "notes",
-        }
+        )
+        object_fields = ("sources", "current_generators")
+        known = {*string_fields, *object_fields, "format", "items", "notes"}
         schema = data.get("format")
         if schema == _GROUPED_PROBE_CORPUS_FORMAT:
             known.add("source_document_groups")
@@ -489,16 +480,10 @@ class ProbeCorpusManifest:
             raise ValueError(f"probe corpus manifest has unknown keys: {sorted(unknown)}")
         if schema not in (_PROBE_CORPUS_FORMAT, _GROUPED_PROBE_CORPUS_FORMAT):
             raise ValueError(f"unsupported probe corpus format: {data.get('format')!r}")
-        for field in (
-            "version",
-            "created_at_utc",
-            "items_sha256",
-            "holdback_sha256",
-            "corpus_file_sha256",
-        ):
+        for field in string_fields:
             if not isinstance(data[field], str):
                 raise ValueError(f"probe corpus manifest {field} must be a string")
-        for field in ("sources", "current_generators"):
+        for field in object_fields:
             if not isinstance(data[field], dict):
                 raise ValueError(f"probe corpus manifest {field} must be an object")
         raw_items = data["items"]
@@ -516,6 +501,7 @@ class ProbeCorpusManifest:
             (ProbeCorpusItem.from_dict(item) for item in raw_items),
             key=lambda item: item.item_id,
         )
+        reject_nonfinite_value(data, "probe corpus manifest")
         return cls(
             version=data["version"],
             created_at_utc=data["created_at_utc"],
@@ -561,7 +547,8 @@ def build_manifest(
         independent copies of the supplied provenance metadata.
 
     Raises:
-        ValueError: Source groups are supplied in a format other than a dictionary.
+        ValueError: Source groups are supplied in a format other than a
+            dictionary, or a fingerprint value is nonfinite.
     """
     ordered_items = tuple(sorted(items, key=lambda item: item.item_id))
     return ProbeCorpusManifest(
@@ -632,8 +619,8 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
 
     Returns:
         Problems with version, creation time, fingerprints, slice counts,
-        item metadata, or v2 source input records. An empty list means the
-        manifest passes.
+        item metadata, provenance numbers, or v2 source input records. An
+        empty list means the manifest passes.
     """
     problems: list[str] = []
     groups = manifest.source_document_groups
@@ -647,9 +634,24 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
     else:
         if created_at.utcoffset() != timedelta(0):
             problems.append("created_at_utc must carry a zero UTC offset")
-    if manifest.items_sha256 != manifest.compute_items_sha256():
-        payload_name = "the item list" if groups is None else "the items and group assignments"
-        problems.append(f"items_sha256 does not match {payload_name} (manifest tampered or stale)")
+    for name, metadata in (
+        ("sources", manifest.sources),
+        ("current_generators", manifest.current_generators),
+    ):
+        try:
+            reject_nonfinite_value(metadata, name)
+        except ValueError as exc:
+            problems.append(str(exc))
+    try:
+        computed_fingerprint = manifest.compute_items_sha256()
+    except ValueError as exc:
+        problems.append(f"items_sha256 cannot be computed: {exc}")
+    else:
+        if manifest.items_sha256 != computed_fingerprint:
+            payload_name = "the item list" if groups is None else "the items and group assignments"
+            problems.append(
+                f"items_sha256 does not match {payload_name} (manifest tampered or stale)"
+            )
     for name, digest in (
         ("holdback_sha256", manifest.holdback_sha256),
         ("corpus_file_sha256", manifest.corpus_file_sha256),
@@ -889,7 +891,8 @@ def _probe_records(document: str) -> Iterator[tuple[str, dict[str, Any]]]:
 
     Raises:
         KeyError: A record has no item ID.
-        ValueError: A record is malformed or has an invalid item ID.
+        ValueError: A record is malformed, has an invalid item ID, or contains
+            nonfinite metadata.
     """
     for number, line in enumerate(document.split("\n"), start=1):
         if not line.strip():
@@ -900,6 +903,7 @@ def _probe_records(document: str) -> Iterator[tuple[str, dict[str, Any]]]:
         item = record["item_id"]
         if not isinstance(item, str) or not item.strip():
             raise ValueError(f"line {number} requires a non-empty string item_id")
+        reject_nonfinite_value(record, f"line {number}")
         yield item, record
 
 
@@ -982,11 +986,15 @@ def write_manifest(path: Path, manifest: ProbeCorpusManifest) -> None:
     Raises:
         OSError: Staging or replacement fails. A failure before
             replacement leaves the prior manifest intact.
+        TypeError: Metadata is not supported by the JSON encoder.
+        ValueError: A value cannot be encoded as finite JSON.
 
     The item-list fingerprint uses compact canonical JSON. This file has
     sorted keys, indentation, and a final newline for review.
     """
+    payload = manifest.to_dict()
+    reject_nonfinite_value(payload, "probe corpus manifest")
     atomic_write_text(
         path,
-        json.dumps(manifest.to_dict(), indent=2, sort_keys=True, ensure_ascii=True) + "\n",
+        json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=True, allow_nan=False) + "\n",
     )

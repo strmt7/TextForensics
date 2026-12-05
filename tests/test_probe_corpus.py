@@ -397,6 +397,77 @@ def test_verify_manifest_catches_duplicate_and_bad_transform():
     assert any("no base hash" in p for p in pc.verify_manifest(manifest))
 
 
+@pytest.mark.parametrize("field", ["sources", "current_generators"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_manifest_provenance_requires_finite_numbers(tmp_path, field, value):
+    manifest = _full_manifest()
+    path = tmp_path / "manifest.json"
+    pc.write_manifest(path, manifest)
+    previous = path.read_bytes()
+    getattr(manifest, field)["measurements"] = {"weights": [0.125, value]}
+    diagnostic = rf"{field}.*weights"
+
+    with pytest.raises(ValueError, match=diagnostic):
+        pc.ProbeCorpusManifest.from_dict(manifest.to_dict())
+    assert any(field in issue and "weights" in issue for issue in pc.verify_manifest(manifest))
+
+    with pytest.raises(ValueError, match=diagnostic):
+        pc.write_manifest(path, manifest)
+    assert path.read_bytes() == previous
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_canonical_json_rejects_nonfinite_numbers(value):
+    with pytest.raises(ValueError):
+        pc.canonical_json({"sample_weight": value})
+
+
+@pytest.mark.parametrize(
+    "loader,key,value",
+    [(pc.load_corpus_texts, "text", "synthetic text"), (pc.load_holdback, "label", 0)],
+)
+def test_probe_records_report_nonfinite_metadata(tmp_path, loader, key, value):
+    path = tmp_path / "records.jsonl"
+    row = {"item_id": "item-1", key: value, "sample_weight": float("nan")}
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"line 1.*sample_weight"):
+        loader(path)
+
+
+def test_manifest_preserves_finite_fractional_metadata(tmp_path):
+    manifest = _full_manifest()
+    manifest.sources["human-native"]["sampling_ratio"] = 0.125
+    manifest.current_generators["sampling_ratio"] = 2.75
+    path = tmp_path / "manifest.json"
+
+    pc.write_manifest(path, manifest)
+
+    assert pc.load_manifest(path).to_dict() == manifest.to_dict()
+    assert pc.verify_manifest(pc.load_manifest(path)) == []
+
+
+def test_invalid_group_number_returns_manifest_diagnostic():
+    items = _full_manifest().items
+    groups = {item.item_id: None for item in items}
+    manifest = _manifest(
+        items, version=pc.GROUPED_PROBE_CORPUS_VERSION, source_document_groups=groups
+    )
+    manifest.source_document_groups[items[0].item_id] = float("nan")
+
+    problems = pc.verify_manifest(manifest)
+
+    assert any("items_sha256 cannot be computed" in issue for issue in problems)
+    assert any("source-document group digest" in issue for issue in problems)
+
+
+def test_holdback_preserves_finite_fractional_metadata(tmp_path):
+    path = tmp_path / "holdback.jsonl"
+    row = {"item_id": "sample", "label": 0, "sample_weight": 0.125}
+    path.write_text(pc.canonical_json(row) + "\n", encoding="utf-8")
+
+    assert pc.load_holdback(path) == {"sample": row}
+
+
 def test_item_from_dict_rejects_unknown_keys():
     with pytest.raises(ValueError):
         pc.ProbeCorpusItem.from_dict({**_item().to_dict(), "surprise": 1})
@@ -613,7 +684,15 @@ def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str, capsys, m
 
 @pytest.mark.parametrize(
     "case",
-    ["fractional-count", "overflowing-count", "string-notes", "sources", "generators", "date"],
+    [
+        "fractional-count",
+        "overflowing-count",
+        "string-notes",
+        "sources",
+        "generators",
+        "date",
+        "nonfinite-source-metadata",
+    ],
 )
 def test_corpus_check_reports_invalid_metadata_fields(tmp_path, capsys, monkeypatch, case):
     import sys
@@ -633,13 +712,16 @@ def test_corpus_check_reports_invalid_metadata_fields(tmp_path, capsys, monkeypa
     if case in invalid_fields:
         field, value = invalid_fields[case]
         data[field] = value
+    elif case == "nonfinite-source-metadata":
+        field = "sampling_weight"
+        data["sources"]["human-native"][field] = "out-of-range-placeholder"
     else:
         field = "word_count"
         if case == "fractional-count":
             data["items"][0][field] += 0.5
         else:
-            data["items"][0][field] = "overflow-count-placeholder"
-    rendered = json.dumps(data, allow_nan=False).replace('"overflow-count-placeholder"', "1e999")
+            data["items"][0][field] = "out-of-range-placeholder"
+    rendered = json.dumps(data, allow_nan=False).replace('"out-of-range-placeholder"', "1e999")
     path.write_text(rendered, encoding="utf-8")
     monkeypatch.setattr(
         sys,
@@ -662,6 +744,55 @@ def test_corpus_check_reports_invalid_metadata_fields(tmp_path, capsys, monkeypa
     assert not captured.out
     assert field in captured.err
     assert path.read_text(encoding="utf-8") == rendered
+
+
+@pytest.mark.parametrize(
+    ("filename", "digest_field"),
+    [
+        (pc.CORPUS_FILE_NAME, "corpus_file_sha256"),
+        (pc.HOLDBACK_FILE_NAME, "holdback_sha256"),
+    ],
+)
+def test_corpus_check_reports_nonfinite_jsonl_metadata(
+    tmp_path, capsys, monkeypatch, filename, digest_field
+):
+    import sys
+
+    from textforensics.cli import main
+    from textforensics.constants import EXIT_ERROR
+
+    manifest = _write_frozen_probe_inputs(tmp_path, "\n")
+    edited = tmp_path / filename
+    first, remaining = edited.read_bytes().split(b"\n", 1)
+    row = json.loads(first)
+    row["sampling_weight"] = float("nan")
+    content = json.dumps(row).encode("utf-8") + b"\n" + remaining
+    edited.write_bytes(content)
+    raw_manifest = manifest.to_dict()
+    raw_manifest[digest_field] = hashlib.sha256(content).hexdigest()
+    manifest_path = tmp_path / pc.MANIFEST_FILE_NAME
+    manifest_path.write_text(json.dumps(raw_manifest), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "textforensics",
+            "drift",
+            "corpus-check",
+            "--manifest",
+            str(manifest_path),
+            "--texts",
+            str(tmp_path / pc.CORPUS_FILE_NAME),
+            "--holdback",
+            str(tmp_path / pc.HOLDBACK_FILE_NAME),
+        ],
+    )
+
+    assert main() == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "line 1" in captured.err and "sampling_weight" in captured.err
+    assert edited.read_bytes() == content
 
 
 def test_drift_run_reports_only_files_it_wrote(tmp_path: Path, capsys, monkeypatch):

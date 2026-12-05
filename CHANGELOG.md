@@ -250,6 +250,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Frozen corpus metadata and JSONL readers report non-finite numeric
+  values. Failed manifest serialization preserves the previous file.
 - Frozen corpus manifests validate field types before fingerprinting,
   including exact integer counts, text metadata, arrays, and provenance
   objects. Corpus verification checks the creation timestamp.
