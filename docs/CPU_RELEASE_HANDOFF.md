@@ -43,6 +43,34 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Corpus statistics collection types
+
+Implementation `0399d66` checks document length and term frequency
+collections before reconstructing saved statistics. The reader reports
+the field and index when an entry has the wrong type. It accepts JSON
+arrays and Python tuples, with integers for lengths and frequencies.
+Omitted fields still use their defaults, and older scalar fields retain
+their existing conversions.
+[Corpus profile example](PYTHON_API.md#profile-a-local-text-corpus) · [Python JSON conversion table](https://docs.python.org/3.15/library/json.html#json.JSONDecoder) · [Implementation](https://github.com/strmt7/TextForensics/commit/0399d662ccb07c4ffdb0421ca2b601b08b10436b)
+
+The wheel passed on Python 3.11–3.15 and the source archive passed
+on 3.15. The installed API reproduced an empty report and a populated
+UTF-8 report byte for byte. Each install checked legacy defaults and
+rejected all 12 malformed collections with field diagnostics. Both
+packages reproduced at epochs 1704067200 and zero, and all 27 packaged
+schemas matched the preceding wheel.
+
+The exact implementation passed 8,272 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined
+coverage reached 87.92% against the 75% gate. The golden case matched
+its fixture.
+
+Published checkpoint `47cdacc` passed 14 CI jobs, including the
+explanation tests in all six Linux, macOS, and Windows smoke cells.
+Container, reproducibility, mutation, and semver passed. The five
+hosted Core jobs stopped at pre-commit and skipped coverage upload.
+[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47449128068)
+
 ### Explanation report input diagnostics
 
 Implementation `4e52542` checks the JSON document and its three

@@ -1,6 +1,6 @@
 # Remaining Work Plan — TextForensics
 
-Updated December 4, 2026. This plan tracks remaining implementation,
+Updated December 5, 2026. This plan tracks remaining implementation,
 qualification, and decisions. Greg owns the release decision.
 
 **How to read this plan.** Start with the cloud continuation and the current CPU handoff. §1 records the November verification snapshot. §2 describes development and verification. §3 preserves the original work items and their evidence, with completion updates in the cloud continuation. §4 lists decisions reserved for Greg. §5 describes the owner-authorized release path. §6 lists verification gates. §7 records lessons from earlier work. §8 contains the historical evidence.
@@ -17,9 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint reports invalid explanation document and
-attribution shapes, publishes explanation JSON atomically for regular
-files, and assesses mixed-origin segment coverage in one registry pass. The
+The current checkpoint validates corpus statistics collections, reports
+invalid explanation document and attribution shapes, and publishes
+explanation JSON atomically for regular files. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -32,6 +32,8 @@ records the exact commits, package and coverage checks, and hosted results.
    corpus fingerprint, run a dry preview, then score one full cohort.
    Check the saved history and exported manifest against the preflight
    fingerprint and intended detector identity.
+   The documented cache in the cloud workspace lacked the frozen text
+   and holdback files at the December 4 checkpoint.
    [Corpus host preflight](OBSERVATORY.md#prepare-a-frozen-probe-corpus)
 3. For each additional scientific claim, register the allowed corpus,
    detector version, operating point, and independent source-group
@@ -57,13 +59,18 @@ The CPU checkpoint records successful replay and fault injection
 through the installed Python API.
 [Explanation export](../src/textforensics/explain.py) · [Python example](PYTHON_API.md#review-a-detector-explanation)
 
-Check corpus statistics collections before using them for release
-evidence. The current loader turns a string of document lengths into
-individual characters and a two-character string into a term and
-frequency pair. Validate the collection and entry types at import,
-retain the defaults for omitted fields, and replay normal saved
-statistics through the installed API.
+Replay empty and populated corpus statistics reports from the candidate
+wheel. Check that valid UTF-8 terms round-trip, omitted collections use
+their defaults, and an incorrectly typed item yields a field and index
+diagnostic. The CPU checkpoint records these installed checks.
 [Corpus statistics source](../src/textforensics/corpus_analyzer.py) · [Python example](PYTHON_API.md#profile-a-local-text-corpus)
+
+Check byte-for-byte replay when a corpus has whole-number length
+statistics. A report for one three-word document wrote `3` for its
+mean and median. Loading and saving it wrote `3.0` in both fields.
+Preserve the saved number representation while continuing to check
+finiteness and accept legacy scalar conversions. Replay fixtures
+with integer and fractional results before qualifying the change.
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 
