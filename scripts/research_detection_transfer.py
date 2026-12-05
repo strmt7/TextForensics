@@ -186,6 +186,10 @@ def run(opai_work: Path, work: Path, encoder_directory: Path, output: Path) -> d
     import numpy as np
     from threadpoolctl import threadpool_limits
 
+    source_revision = subprocess.check_output(
+        ["git", "-C", str(SPEC_DIR.parents[1]), "rev-parse", "HEAD"], text=True
+    ).strip()
+    implementation_sha256 = file_digest(Path(__file__).resolve())
     opai_work, work = require_external_work(opai_work), require_external_work(work)
     transfer_protocol = read_json(SPEC_DIR / "transfer-protocol.json")
     transfer_manifest = read_json(work / "transfer-cohort.json")
@@ -305,10 +309,8 @@ def run(opai_work: Path, work: Path, encoder_directory: Path, output: Path) -> d
     result = {
         "schema": "textforensics.research-detection-power-transfer-result/v1",
         "status": "exploratory_not_qualified",
-        "source_revision": subprocess.check_output(
-            ["git", "-C", str(SPEC_DIR.parents[1]), "rev-parse", "HEAD"], text=True
-        ).strip(),
-        "implementation_sha256": file_digest(Path(__file__).resolve()),
+        "source_revision": source_revision,
+        "implementation_sha256": implementation_sha256,
         "transfer_cohort_sha256": file_digest(work / "transfer-cohort.json"),
         "frozen_probe_sha256": file_digest(frozen_path),
         "attempted_endpoints": len(evaluation),

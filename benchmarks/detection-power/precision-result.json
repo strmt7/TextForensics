@@ -1,0 +1,42 @@
+{
+  "content_tokens": 72276,
+  "cosine_similarity": {
+    "mean": 0.9937014579772949,
+    "min": 0.989629328250885,
+    "p05": 0.9904517531394958
+  },
+  "covered_content_tokens": 57204,
+  "documents": 128,
+  "encoding_seconds": {
+    "full_precision": [
+      17.096279927005526,
+      17.02063687000191
+    ],
+    "quantized": [
+      13.542815605993383,
+      13.080534500011709
+    ]
+  },
+  "frozen_probe_sha256": "6fce7db5100f6c43f015013ede0448908cda2c0af3fd668e2459f994b0288d5f",
+  "full_precision_model_bytes": 90405214,
+  "implementation_sha256": "4a84e4c1f61157ddbb8ee4b495ae09ba473b32d7f6f121562dcf977fc6745741",
+  "limitations": [
+    "No model fitting or evaluation-set access in this comparison.",
+    "The same frozen quantized probe is replayed on both representation sets only to measure numerical sensitivity, not compare classifier accuracy.",
+    "Inference wall time is hardware-specific; it excludes model loading and is not a universal speedup guarantee."
+  ],
+  "maximum_vector_component_difference": 0.027786217629909515,
+  "precision_protocol_sha256": "31a4fd3db0df526a1e2b094c9250e2529a5037544eaf2547f5fccb995d5a9212",
+  "quantized_model_bytes": 23046789,
+  "repeat_vectors_identical": true,
+  "same_head_absolute_margin_delta": {
+    "max": 1.7028943749624084,
+    "mean": 0.5638293500548939,
+    "p95": 1.3151004082736817
+  },
+  "schema": "textforensics.research-encoder-precision-result/v1",
+  "selection_sha256": "00891f944a71e5ef469ab9e9db4b931c986e3250be7b3f24810029f889e6cd66",
+  "source_revision": "76977fe4dcf181f1b8b31d5eb82f4e569bcf4af1",
+  "status": "development_diagnostic_only",
+  "windows": 337
+}

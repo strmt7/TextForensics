@@ -282,6 +282,32 @@ as a document-level false-flag guarantee.
       --work /outside/repo/r13-segments --encoder /outside/repo/encoder \
       --output /outside/repo/segment-result.json
 
+### Executed sentence and span results
+
+The separate CPU study completed all 2,076 selected paired sentence
+endpoints and 4,866 full-localization sentence attempts. The
+[complete segment artifact](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/segment-result.json)
+records all rules, candidate margins and outcomes in aggregate, and
+the exact character/interval measurements.
+
+| Candidate (domain rule, except native baseline) | AUROC | Human false flags (of 1,038) | AI flags (of 1,038) |
+|---|---:|---:|---:|
+| Native segment rule | 0.577 | 0 | 0 |
+| Learned stylometry | 0.706 | 1 | 16 |
+| Frozen representation | 0.629 | 17 | 52 |
+| Segment fusion | 0.726 | 8 | 22 |
+
+Global fusion flags only 17 of the 1,038 selected AI sentences.
+On the full localization subset it flags one of 2,377 human
+sentences and 18 of 2,489 AI sentences, with one of 256 documents
+containing a human false flag. The exact aligned character
+precision is 91.62%, but character recall is only 1.07%; that is
+not useful fine-grained attribution coverage. There are 22 documents
+without exact sentence alignment, 2,741 too-short sentences, and
+five shared-text sentences that abstain before model scoring.
+The native segment rule flags no AI sentences. None of these
+research candidates is qualified for mixed-origin localization.
+
 ## CPU precision comparison
 
 The official full-precision ONNX file from the same pinned encoder
@@ -303,6 +329,20 @@ accuracy.
       --work /outside/repo/r13-cohorts --quantized /outside/repo/encoder \
       --full-precision /outside/repo/encoder-fp32 \
       --output /outside/repo/precision-result.json
+
+### Executed precision results
+
+The [matched CPU diagnostic](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/precision-result.json)
+used 128 development-only documents and exactly 337 windows. The
+quantized model has 23,046,789 bytes versus 90,405,214 for FP32
+(74.5% smaller). In alternating single-threaded runs, mean matched
+encoding time was 13.31 seconds quantized versus 17.06 seconds FP32,
+about 22% lower wall time on this machine. Each encoding's repeat
+vectors were byte-identical. Cross-precision mean cosine similarity
+was 0.99370 (minimum 0.98963); nevertheless, the same frozen head's
+mean absolute raw margin delta was 0.564, with maximum 1.703.
+Therefore quantization is part of the detector identity, not a
+transparent substitution for a qualified operating point.
 
 ## Next scientific stages
 
