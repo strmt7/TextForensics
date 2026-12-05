@@ -402,6 +402,105 @@ def test_item_from_dict_rejects_unknown_keys():
         pc.ProbeCorpusItem.from_dict({**_item().to_dict(), "surprise": 1})
 
 
+@pytest.mark.parametrize(
+    "field",
+    [
+        "item_id",
+        "slice",
+        "content_sha256",
+        "lang",
+        "source_dataset",
+        "source_config",
+        "source_split",
+        "source_id",
+        "transform_name",
+        "base_content_sha256",
+    ],
+)
+def test_manifest_item_string_fields_reject_numeric_values(field):
+    data = {**_item().to_dict(), field: 5}
+
+    with pytest.raises(ValueError, match=rf"{field} must be a string"):
+        pc.ProbeCorpusItem.from_dict(data)
+
+
+@pytest.mark.parametrize("field", ["word_count", "char_count"])
+@pytest.mark.parametrize("value", [True, 12.0, 12.5, float("inf"), float("nan"), "12", None])
+def test_manifest_item_counts_require_integers(field, value):
+    data = {**_item().to_dict(), field: value}
+
+    with pytest.raises(ValueError, match=rf"{field} must be an integer"):
+        pc.ProbeCorpusItem.from_dict(data)
+
+
+@pytest.mark.parametrize(
+    ("value", "diagnostic"),
+    [
+        ("note", "notes must be an array"),
+        ({"note": "label"}, "notes must be an array"),
+        (None, "notes must be an array"),
+        (["first", 4], r"notes\[1\] must be a string"),
+    ],
+)
+def test_manifest_notes_require_an_array_of_strings(value, diagnostic):
+    data = {**_manifest([_item()]).to_dict(), "notes": value}
+
+    with pytest.raises(ValueError, match=diagnostic):
+        pc.ProbeCorpusManifest.from_dict(data)
+
+
+def test_manifest_without_notes_preserves_legacy_default():
+    data = _manifest([_item()]).to_dict()
+    del data["notes"]
+
+    assert pc.ProbeCorpusManifest.from_dict(data).notes == ()
+
+
+def test_manifest_preserves_python_note_tuple():
+    notes = ("first note", "A–B")
+    data = {**_manifest([_item()]).to_dict(), "notes": notes}
+
+    manifest = pc.ProbeCorpusManifest.from_dict(data)
+
+    assert manifest.notes == notes
+    assert manifest.to_dict()["notes"] == list(notes)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "kind"),
+    [
+        ("version", 1, "string"),
+        ("created_at_utc", None, "string"),
+        ("items_sha256", 5, "string"),
+        ("holdback_sha256", 5, "string"),
+        ("corpus_file_sha256", 5, "string"),
+        ("items", {}, "array"),
+        ("sources", [], "object"),
+        ("current_generators", [["as_of", "2026-11-07"]], "object"),
+    ],
+)
+def test_manifest_demands_recorded_field_types(field, value, kind):
+    data = {**_manifest([_item()]).to_dict(), field: value}
+
+    with pytest.raises(ValueError, match=rf"{field} must be an? {kind}"):
+        pc.ProbeCorpusManifest.from_dict(data)
+
+
+@pytest.mark.parametrize(
+    "timestamp", ["2026-02-30T00:00:00Z", "2026-11-07", "2026-11-07T00:00:00+01:00"]
+)
+def test_manifest_verification_checks_creation_timestamp(timestamp):
+    manifest = _manifest(_full_manifest().items, created_at_utc=timestamp)
+
+    assert any("created_at_utc" in issue for issue in pc.verify_manifest(manifest))
+
+
+def test_manifest_verification_accepts_zero_utc_offset():
+    manifest = _manifest(_full_manifest().items, created_at_utc="2026-11-07T00:00:00+00:00")
+
+    assert pc.verify_manifest(manifest) == []
+
+
 def test_manifest_from_dict_rejects_unknown_format():
     data = _full_manifest().to_dict()
     data["format"] = "something-else/v9"
@@ -510,6 +609,59 @@ def test_corpus_files_verify_exact_match(tmp_path: Path, newline: str, capsys, m
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "holdback file SHA-256 does not match the manifest" in captured.err
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["fractional-count", "overflowing-count", "string-notes", "sources", "generators", "date"],
+)
+def test_corpus_check_reports_invalid_metadata_fields(tmp_path, capsys, monkeypatch, case):
+    import sys
+
+    from textforensics.cli import main
+    from textforensics.constants import EXIT_ERROR
+
+    manifest = _write_frozen_probe_inputs(tmp_path, "\n")
+    path = tmp_path / pc.MANIFEST_FILE_NAME
+    data = manifest.to_dict()
+    invalid_fields = {
+        "string-notes": ("notes", "A note"),
+        "sources": ("sources", []),
+        "generators": ("current_generators", []),
+        "date": ("created_at_utc", "2026-02-30T00:00:00Z"),
+    }
+    if case in invalid_fields:
+        field, value = invalid_fields[case]
+        data[field] = value
+    else:
+        field = "word_count"
+        if case == "fractional-count":
+            data["items"][0][field] += 0.5
+        else:
+            data["items"][0][field] = "overflow-count-placeholder"
+    rendered = json.dumps(data, allow_nan=False).replace('"overflow-count-placeholder"', "1e999")
+    path.write_text(rendered, encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "textforensics",
+            "drift",
+            "corpus-check",
+            "--manifest",
+            str(path),
+            "--texts",
+            str(tmp_path / pc.CORPUS_FILE_NAME),
+            "--holdback",
+            str(tmp_path / pc.HOLDBACK_FILE_NAME),
+        ],
+    )
+
+    assert main() == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert field in captured.err
+    assert path.read_text(encoding="utf-8") == rendered
 
 
 def test_drift_run_reports_only_files_it_wrote(tmp_path: Path, capsys, monkeypatch):

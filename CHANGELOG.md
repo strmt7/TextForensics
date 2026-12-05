@@ -250,6 +250,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Frozen corpus manifests validate field types before fingerprinting,
+  including exact integer counts, text metadata, arrays, and provenance
+  objects. Corpus verification checks the creation timestamp.
 - Probe runs reject unusable optional exports before scoring and report
   the saved manifest if the export fails after publication.
 - Drift status reports invalid or unreadable history directories, including

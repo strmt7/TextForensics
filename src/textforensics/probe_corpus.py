@@ -30,6 +30,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from itertools import combinations
 from pathlib import Path
 from typing import Any
@@ -283,13 +284,12 @@ class ProbeCorpusItem:
             data: Item metadata from a frozen manifest object.
 
         Returns:
-            A record with normalized strings and integer counts.
+            A record with string metadata and integer counts.
 
         Raises:
             KeyError: Required item metadata is missing.
-            TypeError: A count cannot be converted to an integer.
             ValueError: The item is not an object, a field is unknown, or a
-                numeric value is invalid.
+                field has the wrong type.
         """
         if not isinstance(data, dict):
             raise ValueError("probe corpus item must be a JSON object")
@@ -310,17 +310,36 @@ class ProbeCorpusItem:
         unknown = set(data) - known
         if unknown:
             raise ValueError(f"probe corpus item has unknown keys: {sorted(unknown)}")
+        for field in (
+            "item_id",
+            "slice",
+            "content_sha256",
+            "lang",
+            "source_dataset",
+            "source_config",
+            "source_split",
+            "source_id",
+        ):
+            if not isinstance(data[field], str):
+                raise ValueError(f"probe corpus item {field} must be a string")
+        for field in ("word_count", "char_count"):
+            if type(data[field]) is not int:
+                raise ValueError(f"probe corpus item {field} must be an integer")
+        for field in ("transform_name", "base_content_sha256"):
+            value = data.get(field)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"probe corpus item {field} must be a string or null")
         return cls(
-            item_id=str(data["item_id"]),
-            slice=str(data["slice"]),
-            content_sha256=str(data["content_sha256"]),
-            word_count=int(data["word_count"]),
-            char_count=int(data["char_count"]),
-            lang=str(data["lang"]),
-            source_dataset=str(data["source_dataset"]),
-            source_config=str(data["source_config"]),
-            source_split=str(data["source_split"]),
-            source_id=str(data["source_id"]),
+            item_id=data["item_id"],
+            slice=data["slice"],
+            content_sha256=data["content_sha256"],
+            word_count=data["word_count"],
+            char_count=data["char_count"],
+            lang=data["lang"],
+            source_dataset=data["source_dataset"],
+            source_config=data["source_config"],
+            source_split=data["source_split"],
+            source_id=data["source_id"],
             transform_name=data.get("transform_name"),
             base_content_sha256=data.get("base_content_sha256"),
         )
@@ -440,9 +459,8 @@ class ProbeCorpusManifest:
 
         Raises:
             KeyError: Required manifest or item metadata is missing.
-            TypeError: A field has a type that cannot be converted.
             ValueError: The manifest is not an object, or its format, a
-                field name, or a numeric value is invalid.
+                field name, or a field type is invalid.
         """
         if not isinstance(data, dict):
             raise ValueError("probe corpus manifest must be a JSON object")
@@ -471,22 +489,43 @@ class ProbeCorpusManifest:
             raise ValueError(f"probe corpus manifest has unknown keys: {sorted(unknown)}")
         if schema not in (_PROBE_CORPUS_FORMAT, _GROUPED_PROBE_CORPUS_FORMAT):
             raise ValueError(f"unsupported probe corpus format: {data.get('format')!r}")
+        for field in (
+            "version",
+            "created_at_utc",
+            "items_sha256",
+            "holdback_sha256",
+            "corpus_file_sha256",
+        ):
+            if not isinstance(data[field], str):
+                raise ValueError(f"probe corpus manifest {field} must be a string")
+        for field in ("sources", "current_generators"):
+            if not isinstance(data[field], dict):
+                raise ValueError(f"probe corpus manifest {field} must be an object")
+        raw_items = data["items"]
+        if not isinstance(raw_items, (list, tuple)):
+            raise ValueError("probe corpus manifest items must be an array")
+        notes = data.get("notes", ())
+        if not isinstance(notes, (list, tuple)):
+            raise ValueError("probe corpus notes must be an array of strings")
+        for index, note in enumerate(notes):
+            if not isinstance(note, str):
+                raise ValueError(f"probe corpus notes[{index}] must be a string")
         # Canonical order is sorted by item_id (what to_dict writes);
         # restore it so a round trip is exact.
         items = sorted(
-            (ProbeCorpusItem.from_dict(item) for item in data["items"]),
+            (ProbeCorpusItem.from_dict(item) for item in raw_items),
             key=lambda item: item.item_id,
         )
         return cls(
-            version=str(data["version"]),
-            created_at_utc=str(data["created_at_utc"]),
+            version=data["version"],
+            created_at_utc=data["created_at_utc"],
             items=tuple(items),
-            items_sha256=str(data["items_sha256"]),
-            holdback_sha256=str(data["holdback_sha256"]),
-            corpus_file_sha256=str(data["corpus_file_sha256"]),
+            items_sha256=data["items_sha256"],
+            holdback_sha256=data["holdback_sha256"],
+            corpus_file_sha256=data["corpus_file_sha256"],
             sources=dict(data["sources"]),
             current_generators=dict(data["current_generators"]),
-            notes=tuple(str(note) for note in data.get("notes", [])),
+            notes=tuple(notes),
             source_document_groups=groups,
         )
 
@@ -592,14 +631,22 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
         manifest: Frozen corpus metadata to validate.
 
     Returns:
-        Problems with version, fingerprints, slice counts, item metadata,
-        or v2 source input records. An empty list means the manifest passes.
+        Problems with version, creation time, fingerprints, slice counts,
+        item metadata, or v2 source input records. An empty list means the
+        manifest passes.
     """
     problems: list[str] = []
     groups = manifest.source_document_groups
     expected_version = PROBE_CORPUS_VERSION if groups is None else GROUPED_PROBE_CORPUS_VERSION
     if manifest.version != expected_version:
         problems.append(f"version {manifest.version!r} != {expected_version!r}")
+    try:
+        created_at = datetime.fromisoformat(manifest.created_at_utc)
+    except (TypeError, ValueError):
+        problems.append("created_at_utc is not a valid ISO-8601 timestamp")
+    else:
+        if created_at.utcoffset() != timedelta(0):
+            problems.append("created_at_utc must carry a zero UTC offset")
     if manifest.items_sha256 != manifest.compute_items_sha256():
         payload_name = "the item list" if groups is None else "the items and group assignments"
         problems.append(f"items_sha256 does not match {payload_name} (manifest tampered or stale)")
@@ -921,7 +968,6 @@ def load_manifest(path: Path) -> ProbeCorpusManifest:
         OSError: The manifest could not be read.
         ValueError: Its JSON or manifest format is invalid.
         KeyError: Required manifest metadata is missing.
-        TypeError: A field cannot be converted to its expected type.
     """
     return ProbeCorpusManifest.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
 

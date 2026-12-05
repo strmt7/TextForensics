@@ -17,6 +17,14 @@ real text from licensed datasets; it is not a portable output and must
 not leak into case files, bundles, or docs. No raw corpus text appears
 in any report — item ids + hashes only.
 
+Encode `word_count` and `char_count` as JSON integer tokens such as `12`.
+Encode item identifiers and other text metadata as strings. The reader
+checks these types before computing the item fingerprint. Use an array
+for the items, objects for `sources` and `current_generators`, and an
+array of strings for notes. An omitted notes field uses the empty array.
+Corpus verification requires a valid `created_at_utc` timestamp with a
+zero UTC offset, expressed for example as `2026-11-07T00:00:00Z`.
+
 ## Fingerprint
 
 - Version: `1.0.0`, built 2026-11-07T08:38:38Z

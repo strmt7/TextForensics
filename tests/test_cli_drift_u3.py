@@ -177,7 +177,12 @@ def test_drift_run_reports_malformed_manifest(tmp_path, monkeypatch, capsys, inv
     )
 
     assert main() == EXIT_ERROR
-    expected = "probe corpus item" if invalid == "item-null" else "probe corpus manifest"
+    expected = {
+        "manifest-array": "probe corpus manifest",
+        "item-null": "probe corpus item",
+        "missing-digest": "probe corpus manifest",
+        "null-count": "word_count must be an integer",
+    }[invalid]
     assert expected in capsys.readouterr().err
     assert not result.exists()
     assert not history.exists()
