@@ -39,6 +39,52 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Published checkpoint replay and local core performance
+
+The published checkpoint `78f9e1a` was rebuilt reproducibly and
+its source identity verified from a fresh installation. The 108
+non-provenance package members matched implementation `b17edfe`
+byte-for-byte. The exact published wheel repeated the combined
+2,101-test installed regression (234 subtests, two optional Prometheus
+parser skips) and the real MCP stdio localization session before push.
+
+A local synthetic CPU comparison used the installed wheels at
+`bd915cc` and `78f9e1a` on the same CPython 3.12 host,
+with pinned test dependencies and identical workload source. It ran
+`tests/test_performance.py` with `--benchmark-only`,
+`--benchmark-min-rounds=10` and `--benchmark-max-time=0.25`, in
+three alternating trials per wheel. The table compares the median
+of the three per-trial medians.
+
+| Workload | Baseline median (ms) | Candidate median (ms) | Ratio |
+| --- | ---: | ---: | ---: |
+| Scan, 100 words | 0.445 | 0.432 | 0.972 |
+| Scan, 1,000 words | 2.967 | 2.909 | 0.980 |
+| Scan, 10,000 words | 27.828 | 27.243 | 0.979 |
+| Detector execution, 100 words | 0.517 | 0.509 | 0.984 |
+| Detector execution, 1,000 words | 3.000 | 3.014 | 1.004 |
+| Detector execution, 10,000 words | 27.688 | 28.274 | 1.021 |
+| Report, 100 words | 7.996 | 8.250 | 1.032 |
+| Report, 1,000 words | 18.591 | 18.756 | 1.009 |
+| Report, 10,000 words | 120.034 | 120.949 | 1.008 |
+| Case export, 100 words | 11.140 | 10.754 | 0.965 |
+| Case export, 1,000 words | 21.231 | 21.841 | 1.029 |
+| Case export, 10,000 words | 121.752 | 125.159 | 1.028 |
+
+All 12 measured workloads stayed within the existing 1.20 slowdown
+threshold; ratios ranged from 0.965 to 1.032. This describes
+the local synthetic CPU workloads, not a detector-performance claim
+or qualification of the owner's hardware.
+[Starting checkpoint](https://github.com/strmt7/TextForensics/commit/bd915ccbe42fd2d21804006fb416728ff71a2c70) · [Published tested checkpoint](https://github.com/strmt7/TextForensics/commit/78f9e1ac78915d0b0534ae006977b03e2ba9f95e)
+
+The exact published checkpoint passed all six Linux, macOS and Windows
+smoke cells, with 14 of 19 CI jobs successful. Container,
+reproducibility, mutation and semver completed successfully. The five
+hosted Core jobs stopped at the pre-commit step and did not run or
+upload coverage. The existing hosted Core gate remains unresolved;
+the passing local full suite is separate evidence.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47510912238) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47510912196) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47510912320) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47510912374) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47510912241)
+
 ### Rolling metrics and cumulative CPU product qualification
 
 Implementation `b17edfe` requires a non-negative integer

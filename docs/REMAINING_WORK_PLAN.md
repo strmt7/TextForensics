@@ -218,6 +218,9 @@ installed checks replay every archived output family from this
 continuation on all supported interpreter versions and the source
 installation.
 [Qualification](CPU_RELEASE_HANDOFF.md#rolling-metrics-and-cumulative-cpu-product-qualification)
+The published wheel also passed the exact installed replay and all 12
+local same-runner core workload comparisons.
+[Published checkpoint and local performance](CPU_RELEASE_HANDOFF.md#published-checkpoint-replay-and-local-core-performance)
 
 The reproduced CPU product regressions identified in this continuation
 have been resolved. Subsequent software work should be driven by a
