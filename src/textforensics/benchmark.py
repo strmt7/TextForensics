@@ -28,7 +28,7 @@ from .detectors import BuiltinHeuristicDetector, Detector, execute_detector, is_
 from .engine import analyze_text
 from .evidence import DISJOINTNESS_PROOF_V2, DisjointnessProof
 from .ledger import canonical_text
-from .probe_metrics import reject_nonfinite_value, wilson_ci
+from .probe_metrics import reject_nonfinite_value, require_finite_number, wilson_ci
 
 CALIBRATION_SCHEMA = "textforensics.calibration/v1"
 FINGERPRINT_SCHEMA = "textforensics.dataset-fingerprint/v1"
@@ -115,8 +115,7 @@ def _metrics(
     rows: list[tuple[str, float]],
     threshold: float,
 ) -> dict[str, Any]:
-    if not math.isfinite(threshold):
-        raise ValueError("threshold must be finite.")
+    _validate_score_cutoff(threshold, "threshold")
 
     tp = fp = tn = fn = 0
     for label, score in rows:
@@ -174,8 +173,9 @@ def benchmark_jsonl(
     Raises:
         OSError: The dataset could not be read.
         DatasetFormatError: A row is invalid in strict mode.
-        ValueError: The cutoff is nonfinite.
+        ValueError: The cutoff is not a finite number.
     """
+    _validate_score_cutoff(threshold, "threshold")
     rows, skipped, scored_sha = _load_scores(path, strict=strict)
     result = _metrics(rows, threshold)
     result.update(
@@ -216,6 +216,7 @@ def calibrate_threshold_jsonl(
         DatasetFormatError: A row is invalid in strict mode.
         ValueError: The target FPR is invalid or a class has no usable rows.
     """
+    _validate_score_cutoff(target_fpr, "target_fpr")
     if not 0 <= target_fpr <= 1:
         raise ValueError("target_fpr must be between 0 and 1.")
 
@@ -1753,3 +1754,20 @@ def _all_evaluation_rows_scored(
     if skipped and not diagnostic:
         raise DatasetFormatError("Held-out evaluation requires a score for every evaluation row.")
     return skipped == 0
+
+
+def _validate_score_cutoff(value: float, name: str) -> None:
+    """Validate a finite numeric decision input without changing its stored type.
+
+    Args:
+        value: Score cutoff or target rate; booleans are not numbers.
+        name: Field name used in diagnostics.
+
+    Raises:
+        ValueError: The value is not numeric or cannot be represented as a
+            finite floating-point number.
+    """
+    try:
+        require_finite_number(value, name)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be finite.") from exc

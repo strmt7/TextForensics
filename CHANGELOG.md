@@ -250,6 +250,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Fixed-cutoff benchmarks and held-out evaluation reject nonnumeric and
+  non-finite score inputs before scoring. The legacy fit API rejects
+  Boolean target false-positive rates. Valid numeric output is unchanged.
+
 - Dataset fingerprints preserve independent filter metadata, reject non-object
   and non-finite filter values, and finish serialization before creating
   the output directory.

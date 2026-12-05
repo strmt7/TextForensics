@@ -204,6 +204,9 @@ sufficient observations for the cases and regimes being reported.
 ## Measure a fixed score threshold
 
 Use `benchmark_jsonl()` to measure a score cutoff on labeled text.
+Score cutoffs are finite numbers, not Booleans or numeric strings.
+The legacy fit API requires a finite target FPR between zero and one.
+Invalid decision inputs fail before the dataset is read or scored.
 `benchmark_result_v2()` adds explicit denominators so downstream code
 can distinguish measured zero from an undefined rate. This diagnostic
 example runs the local built-in heuristic on two synthetic rows.

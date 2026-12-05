@@ -65,6 +65,7 @@ from .benchmark import (
     _metrics,
     _threshold_candidates,
     _threshold_points,
+    _validate_score_cutoff,
     dataset_sha256,
     prove_disjointness,
 )
@@ -2271,6 +2272,7 @@ def evaluate_threshold(
             disagree, or the requested evaluation lacks required proof.
         OSError: The evaluation dataset cannot be read.
     """
+    _validate_score_cutoff(threshold, "threshold")
     test_path = Path(test_path)
     test_hash = dataset_sha256(test_path)
 

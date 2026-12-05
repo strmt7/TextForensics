@@ -265,6 +265,50 @@ def write_dataset(path: Path, human_suffix: str = "", ai_suffix: str = "") -> No
     )
 
 
+@pytest.mark.parametrize(
+    "cutoff",
+    [True, False, "0.5", None, float("nan"), float("inf"), pytest.param(10**1000, id="overflow")],
+)
+def test_fixed_threshold_rejects_non_numeric_cutoffs_before_reading(tmp_path, cutoff):
+    missing = tmp_path / "not-read.jsonl"
+    with pytest.raises(ValueError, match="threshold"):
+        benchmark_jsonl(missing, threshold=cutoff)
+    with pytest.raises(ValueError, match="threshold"):
+        calibration.evaluate_threshold(missing, cutoff, diagnostic=True)
+    with pytest.raises(ValueError, match="threshold"):
+        _metrics([("ai", 0.9)], cutoff)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [True, False, "0.5", None, float("nan"), float("inf"), pytest.param(10**1000, id="overflow")],
+)
+def test_legacy_fit_rejects_non_numeric_targets_before_reading(tmp_path, target):
+    with pytest.raises(ValueError, match="target_fpr"):
+        calibrate_threshold_jsonl(tmp_path / "not-read.jsonl", target_fpr=target)
+
+
+@pytest.mark.parametrize("cutoff", [0, 0.5, 1, 2.0])
+def test_numeric_cutoff_preserves_wire_type_and_verification(tmp_path, cutoff):
+    dataset = tmp_path / "sample.jsonl"
+    write_dataset(dataset)
+    fixed = benchmark_jsonl(dataset, threshold=cutoff)
+    evaluated = calibration.evaluate_threshold(dataset, cutoff, diagnostic=True).to_dict()
+    for result in (fixed, evaluated):
+        assert type(result["threshold"]) is type(cutoff)
+        assert result["threshold"] == cutoff
+        assert verify_benchmark(result)["valid"]
+
+
+@pytest.mark.parametrize("target", [0, 0.125, 1])
+def test_numeric_target_preserves_wire_type(tmp_path, target):
+    dataset = tmp_path / "sample.jsonl"
+    write_dataset(dataset)
+    result = calibrate_threshold_jsonl(dataset, target_fpr=target)
+    assert type(result["target_false_positive_rate"]) is type(target)
+    assert result["target_false_positive_rate"] == target
+
+
 class BenchmarkTests(unittest.TestCase):
     def test_dataset_fingerprint_is_stable(self):
         with tempfile.TemporaryDirectory() as tmp:
