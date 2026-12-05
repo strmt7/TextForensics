@@ -63,6 +63,10 @@ Keep each Python example in this guide and the API guide runnable on its
 own. Check the examples and compare documented argument names and order
 with the source signatures using
 `python -m pytest tests/test_documented_python_examples.py`.
+The test also requires argument and result descriptions on the audited
+product API modules, including explicit constructors and asynchronous
+iterators. Add new product modules to its `PUBLIC_API_MODULES` inventory
+when extending the documented API.
 
 ## Preserve evidence semantics
 

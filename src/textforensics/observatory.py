@@ -1692,9 +1692,9 @@ class DriftObservatory:
             current: Snapshot to compare with the baseline.
 
         Returns:
-        A report with detector comparisons, probe coverage, the applied
-        comparison settings, and an overall status. Different corpus
-        digests produce a corpus mismatch report.
+            A report with detector comparisons, probe coverage, the applied
+            comparison settings, and an overall status. Different corpus
+            digests produce a corpus mismatch report.
 
         Raises:
             ValueError: A snapshot schema or record is invalid.
