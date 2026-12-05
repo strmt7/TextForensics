@@ -17,9 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint preserves integer measurements when replaying
-corpus reports, validates corpus statistics collections, and reports
-invalid explanation document and attribution shapes. The
+The current checkpoint validates probe history paths before scoring,
+preserves integer measurements when replaying corpus reports, and
+validates corpus statistics collections. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -70,14 +70,21 @@ report replay. The installed CPU checks reproduce both forms and
 verify that legacy numeric strings still convert and non-finite values
 still raise an error.
 
-Validate observatory history paths before scoring. In the installed CLI,
-an ordinary file passed as `--runs-dir` returned the same `no_runs`
-summary as an absent directory. A dry run with that file also reached
-the scoring boundary in a test with a mocked detector call. Reject a
-non-directory or inaccessible path before calling a detector or reading
-holdback labels. Preserve empty history for a missing directory and
-reload the history after scoring to include concurrent completed runs.
+During candidate observatory checks, test a missing history directory,
+a readable directory, a regular file, and a simulated directory-access
+failure. A live or dry run with a file as its history path should fail
+before detector calls and holdback access. Include an earlier run
+published during scoring when checking baseline selection.
 [History reader](../src/textforensics/probe_runs.py) · [Path status contract](https://docs.python.org/3.15/library/pathlib.html#pathlib.Path.stat)
+
+Check the optional `drift run --output` destination before scoring.
+With a synthetic corpus, the installed CLI saved a live run and then
+exited with an error when the destination was a directory or its
+parent was absent. Validate both paths before scoring. A live run can
+create a missing parent shared by history and its optional report, so
+keep that destination valid. For an output write that fails after
+publication, report the saved manifest path so the operator can
+recover the result.
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 

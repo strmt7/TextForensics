@@ -43,6 +43,36 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Probe history directory validation
+
+Implementation `68e1fbf` opens the history directory before scoring.
+A missing directory still represents empty history. A file or an
+inaccessible path surfaces the filesystem error. History is read
+again after scoring. The concurrency fixture confirms that a prior
+run published during scoring can supply the baseline.
+[Observatory CLI](OBSERVATORY.md#cli-reference) · [Python directory scanning](https://docs.python.org/3.15/library/os.html#os.scandir) · [Python glob error handling](https://docs.python.org/3.15/library/pathlib.html#pathlib.Path.glob) · [Implementation](https://github.com/strmt7/TextForensics/commit/68e1fbf2ba64a36924717164d76b1e1e7bf08c32)
+
+Wheel installs on Python 3.11–3.15 and a source install on 3.15
+reproduced the CLI status output from two archived manifests byte for
+byte. The inputs remained intact. Each install reported file and
+access errors and rejected an invalid history path before either
+detector calls or holdback access. A missing path stayed absent.
+Both packages reproduced at epochs 1704067200 and zero, and all 27
+packaged schemas matched the preceding wheel. The 642 probe-run
+mutation anchors were revalidated, with all 6,977 proof IDs and
+reasons retained.
+
+The exact implementation passed 8,283 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined
+coverage reached 87.93% against the 75% gate. The golden case matched
+its fixture.
+
+Published checkpoint `21183e8` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47454200370)
+
 ### Corpus report number preservation
 
 Implementation `5ecbb37` retains integer measurements in saved corpus
