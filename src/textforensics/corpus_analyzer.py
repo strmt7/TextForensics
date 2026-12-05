@@ -31,8 +31,21 @@ class CorpusError(Exception):
     pass
 
 
-def _finite_measurement(value: Any) -> float:
-    measurement = float(value)
+def _finite_measurement(value: Any) -> int | float:
+    """Read a finite measurement from a saved report.
+
+    Args:
+        value: An integer, float, or value accepted by float conversion.
+
+    Returns:
+        The original integer or the converted float.
+
+    Raises:
+        TypeError: The value has an unsupported type.
+        ValueError: The value cannot be converted or is non-finite.
+        OverflowError: The value is outside the supported numeric range.
+    """
+    measurement = value if type(value) is int else float(value)
     if not math.isfinite(measurement):
         raise ValueError("Corpus statistics require finite measurements.")
     return measurement
@@ -89,6 +102,7 @@ class CorpusStats:
 
         Returns:
             Statistics with independent lists for lengths and top terms.
+            Saved integer measurements retain their representation.
 
         Raises:
             TypeError: A scalar field has a type that cannot be converted.

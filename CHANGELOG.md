@@ -250,6 +250,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Saved corpus statistics retain integer measurements when loaded, so
+  replay preserves their precision and JSON representation.
 - Corpus statistics loading names malformed document lengths and term
   frequencies instead of treating strings as collections.
 - The explanation report reader identifies a wrong JSON document type

@@ -857,6 +857,10 @@ assert load_stats_from_json("statistics.json") == stats
 collection defaults to an empty list. A malformed entry raises
 `ValueError` with its field and zero-based index.
 
+Saved measurements retain their integer or floating-point representation.
+Legacy numeric strings convert to floats. A non-finite measurement
+raises `ValueError`.
+
 The length and vocabulary rules belong to the corpus profiler. Apply
 the same rules to all cohorts whose statistics you compare. Saved
 statistics require finite measurements, and a failed regular-file

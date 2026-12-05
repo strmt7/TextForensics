@@ -241,6 +241,35 @@ class TestCorpusStats:
 
 
 class TestCorpusIO:
+    @pytest.mark.parametrize("lengths", [(3,), (3, 3), (2, 4), (2, 3)])
+    def test_saved_length_measurements_replay_byte_for_byte(self, tmp_path, lengths):
+        analyzer = CorpusAnalyzer()
+        for length in lengths:
+            analyzer.add_document(" ".join(["oak"] * length))
+        source = tmp_path / "stats.json"
+        replay = tmp_path / "replay.json"
+        save_stats_to_json(analyzer.compute_stats(), str(source))
+        original = source.read_bytes()
+
+        save_stats_to_json(load_stats_from_json(str(source)), str(replay))
+
+        assert replay.read_bytes() == original == source.read_bytes()
+
+    def test_stats_load_keeps_integer_precision_and_legacy_conversion(self, tmp_path):
+        path = tmp_path / "stats.json"
+        whole = 2**53 + 1
+        path.write_text(
+            json.dumps({"mean_document_length": whole, "median_document_length": "3"}),
+            encoding="utf-8",
+        )
+
+        stats = load_stats_from_json(str(path))
+
+        assert type(stats.mean_document_length) is int
+        assert stats.mean_document_length == whole
+        assert type(stats.median_document_length) is float
+        assert stats.median_document_length == 3.0
+
     @pytest.mark.parametrize(
         ("field", "value", "message"),
         [
