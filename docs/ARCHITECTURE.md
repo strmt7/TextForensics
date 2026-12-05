@@ -62,6 +62,7 @@ each recorded revision.
 | `23f92e6` | 75 | 217 | 277 | 19 |
 | `ca86246` | 75 | 218 | 278 | 19 |
 | `e83d9cb` | 75 | 219 | 279 | 19 |
+| `b17edfe` | 75 | 219 | 279 | 19 |
 
 The schema catalog owns nested validation for portable provenance.
 Composition uses the catalog and the shared evidence digest encoding.

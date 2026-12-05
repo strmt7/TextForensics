@@ -19,11 +19,11 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint validates agreement observations and reloadable
-model card exports. Interval geometry, mixed-origin and paired-score
-inputs, localization and sampling numeric contracts, complete Rich
-limitations, read-only mutation reanchor planning and installed-product
-qualification remain in place. Numeric decision inputs and
+The current checkpoint validates rolling-metrics inputs and completes
+a cumulative installed-product replay. Agreement observations, reloadable
+model cards, interval geometry, mixed-origin and paired-score inputs,
+localization and sampling numeric contracts, complete Rich limitations,
+and read-only mutation reanchor planning remain in place. Numeric decision inputs and
 archived fit and evaluation rates are checked before publication. The
 ordinary documentation suite enforces public argument and return
 descriptions for 47 product modules. Benchmark fingerprints and
@@ -210,13 +210,19 @@ same contract. Assert invalid measurements cannot overwrite a valid
 saved card.
 [Qualification](CPU_RELEASE_HANDOFF.md#valid-agreement-observations-and-reloadable-model-cards)
 
-Review rolling runtime metrics. An out-of-range percentile can select
-a misleading latency, and invalid retention-window values can silently
-discard observations or fail during timestamp arithmetic. Require
-non-negative integer windows, preserve zero as disabled retention,
-and reject invalid percentiles before trimming the active samples.
-Replay the valid rolling-window and percentile observations using a
-fixed monotonic clock.
+Verify rolling runtime metrics with non-negative integer windows,
+zero as disabled retention, and finite bounded percentiles. Invalid
+queries must leave retained observations unchanged. Replay the valid
+rolling-window results with a fixed monotonic clock. The cumulative
+installed checks replay every archived output family from this
+continuation on all supported interpreter versions and the source
+installation.
+[Qualification](CPU_RELEASE_HANDOFF.md#rolling-metrics-and-cumulative-cpu-product-qualification)
+
+The reproduced CPU product regressions identified in this continuation
+have been resolved. Subsequent software work should be driven by a
+new reproducible failure or explicit interface gap, rather than
+unnecessary changes to qualified behavior.
 
 The next candidate qualification requires the approved frozen corpus
 files, qualifying held-out human false-positive evidence, the owner's

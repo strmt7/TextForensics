@@ -39,6 +39,85 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Rolling metrics and cumulative CPU product qualification
+
+Implementation `b17edfe` requires a non-negative integer
+rolling retention duration that is usable with the monotonic clock's
+floating-point timestamps. The mutable window property validates a
+new duration before assignment and coordinates it with the collector
+lock. A zero-second window retains no observations, as before.
+Percentile queries require a finite, non-Boolean number in [0, 100].
+Previously, a negative percentile could select a latency from the end
+of the sorted samples and a percentile over 100 silently selected the
+maximum. Invalid queries now fail before expiring observations.
+The percentile index rule, valid window changes, and request/error
+rate calculations remain unchanged.
+
+The focused source and installed checks each passed 135 tests with
+two expected optional Prometheus parser skips. All 57 diagnostics
+proof sites revalidated, of which 36 needed coordinate or fingerprint
+refresh. The four proof and annotation-invariant checks passed with
+8,064 subtests. The distributions reproduced at epochs 1704067200
+and zero. All 27 schemas and 107 unchanged runtime package members
+matched the preceding wheel. Each Python 3.11–3.15 wheel installation
+and the Python 3.15 source installation matched 25 archived rolling
+metrics observations and rejected invalid query and window inputs.
+[Runtime diagnostics guide](PYTHON_API.md#record-local-diagnostics-and-export-metrics) · [Implementation](https://github.com/strmt7/TextForensics/commit/b17edfee96b9a17bb40646d702324c99ec6b75ea)
+
+**Cumulative installed-product check.** The CPython 3.12 installed
+wheel passed 2,101 tests and 234 subtests across benchmark and
+calibration, evidence and drift, saved paired diagnostics, native
+studies, report assembly, model cards, agreement, localization, Rich,
+CLI, HTTP, MCP and browser workflows. The two skips were optional
+Prometheus parser checks. A copy of the exact tracked v1 manifest
+enabled its consistency test from the isolated test directory; no
+approved corpus text or holdback data was supplied. Both parent and
+subprocess import checks verified the installed package. A real MCP
+stdio session verified its localization schema, a complete valid
+response and all eight invalid group sizes.
+
+The final implementation wheel and source archive were then installed
+again on the same six runtime contexts. Each ran the archived
+localization, dataset sampling, mixed-origin, interval, paired-score,
+agreement, model-card and rolling-metrics checks from this
+continuation, with same-interpreter comparison files from the preceding
+revisions. After installing the pinned Rich dependencies, each also
+displayed every archived case limitation and replayed deterministic
+plain/Rich case export parity. All six cumulative runs passed.
+
+Compared directly with the published starting checkpoint `bd915cc`,
+97 of its 109 runtime package members remain byte-identical. Ten
+runtime modules and the two source-identity records changed; one
+private optional MCP adapter was added. No member or schema was
+removed. All 6,977 mutation proof identities, categories and reasons
+remain intact across the continuation, with three verified number
+occurrence refreshes (two dataset sites and one Rich site).
+The recorded scientific verification document and report card remain
+unchanged; synthetic regression fixtures are not new scientific evidence.
+
+The exact-source census tokenized and compiled
+423 tracked Python files
+(296,518 lines), parsed all tracked structured
+documents and checked all six JavaScript files. All 70 parameterized
+root exports document their arguments, and the maintained product
+documentation test covers 47 modules. The 75-module import graph
+remains acyclic at module and class scope. This is structural and
+regression evidence, not a claim that every possible behavior is
+correct.
+
+The implementation passed 8,609 tests and 8,986 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 88.03% against the 75% gate, and the golden case
+matched its fixture.
+
+All reproduced non-cybersecurity product regressions identified in
+this continuation have been addressed and qualified locally. The
+approved frozen corpus inputs are still absent for both 1.0.0 and
+2.0.0 in the default cloud cache. Held-out human false-positive
+qualification, the owner's hardware qualification, and the hosted
+Core gate remain separate requirements. No model was trained or
+released, and the existing evidence claims were not promoted.
+
 ### Valid agreement observations and reloadable model cards
 
 Implementation `e83d9cb` validates a supplied ensemble probability
@@ -95,6 +174,13 @@ The implementation passed 8,590 tests and 8,986 subtests on
 hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
 reached 88.02% against the 75% gate, and the golden case
 matched its fixture.
+
+Published agreement/model-card checkpoint `8b70480` passed 14 of 19 CI
+jobs, including all six Linux, macOS and Windows smoke cells.
+Container, reproducibility, mutation and semver passed. All five
+hosted Core jobs again stopped at pre-commit and skipped coverage.
+The host-side gate remains separate from the passing local suite.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47509717915) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47509717919) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47509717946) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47509718015) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47509717918)
 
 ### Consistent interval, segment and paired measurement inputs
 
