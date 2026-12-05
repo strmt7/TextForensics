@@ -39,6 +39,51 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Archived fit and evaluation numerical contracts
+
+Implementation `a14c641` checks the finite numeric fields at
+the fit-artifact boundary. Both legacy readers preserve omitted and
+null optional rate metadata, while rejecting supplied nonnumeric or
+out-of-range rates and non-finite ancillary values. Oversized integer
+cutoffs now produce a field diagnostic instead of escaping as an
+overflow exception. The independent calibration verifier rejects an
+unrepresentable cutoff or an invalid supplied legacy target FPR without
+changing the report fields for a valid archived fit.
+
+The threshold-selection and evaluation serializers check numeric
+cutoffs and measured rates before producing v1 or v2 records. These
+checks do not fit new thresholds or certify a manually constructed
+record's scientific validity. The original tie rules and independent
+verification remain in place.
+[Artifact loading and validation](CALIBRATION.md#43-artifact-loading-and-validation) · [Implementation](https://github.com/strmt7/TextForensics/commit/a14c641aa70b5ca11bd579d1bde42af079169a49)
+
+All 236 benchmark, 588 calibration and 130 independent verifier mutation
+sites revalidated. Of these, 36 benchmark, 588 calibration and 21
+verifier entries had changed coordinates or function fingerprints.
+All 6,977 proof identities, reasons, categories and operator occurrences
+were preserved. The focused product suite passed 740 tests, including
+78 new rate and reader checks, and the three proof-validation tests
+passed 8,018 subtests.
+
+The Python 3.12 wheel passed the same 740 product tests with five
+subtests using the exact locked environment's dependency libraries.
+Every loaded TextForensics module resolved within that wheel. Wheel
+installs on Python 3.11–3.15 and a source install on 3.15 replayed
+five earlier synthetic fit, selection and evaluation artifacts. The
+legacy fit record and its verification output matched the archive, and
+the v1/v2 selection and evaluation fields matched after excluding
+their regenerated timestamps and selection record hashes. Invalid
+rates, malformed metadata and unrepresentable cutoffs were rejected.
+The distributions reproduced at epochs 1704067200 and zero and all
+27 packaged schemas were unchanged.
+
+The implementation passed 8,481 tests and 8,885 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.95% against the 75% gate, and the golden case
+matched its fixture. Two interrupted attempts are retained separately;
+the recorded result is the completed run from the same clean source
+revision. These synthetic checks are not detector-performance evidence.
+
 ### Numeric benchmark inputs and persistent API documentation checks
 
 Implementation `f536290` validates score cutoffs and legacy
@@ -89,6 +134,13 @@ fixture. The staged plan now includes a phase-level status map of the
 software scope and remaining qualification or owner decisions.
 [Implementation status map](IMPLEMENTATION_PLAN.md#current-implementation-status)
 
+Published checkpoint `1c513aa` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed.
+The five hosted Core jobs stopped at pre-commit and skipped coverage
+upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47498581124) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47498581264) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47498581266) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47498581261) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47498581234)
+
 ### Benchmark fingerprint filter metadata
 
 Implementation `45fd2ba` requires the recorded filter metadata
@@ -125,9 +177,10 @@ reached 87.97% against the 75% gate. The golden case matched its
 fixture.
 
 Published checkpoint `69ed89c` passed 14 CI jobs, including all six
-Linux, macOS, and Windows smoke cells. Container, reproducibility, and semver passed;
-mutation was still running when recorded. The five hosted Core jobs stopped at
-pre-commit and skipped coverage upload.
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+semver, and mutation passed. The latter completed after the initial
+record. The five hosted Core jobs stopped at pre-commit and skipped
+coverage upload.
 [CI](https://github.com/strmt7/TextForensics/actions/runs/47497384022) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47497384024) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47497384005) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47497383929) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47497383907)
 
 ### Collaboration and diagnostic report API contracts

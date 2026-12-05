@@ -19,11 +19,12 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint checks numeric score inputs before benchmarking
-and enforces public argument and return documentation for 47 product
-modules. Benchmark fingerprints and diagnostic reports own independent
-metadata. Corpus checks validate transformation lineage, counts, metadata
-types, finite numbers, and creation timestamps. Probe runs check paths before
+The current checkpoint checks numeric decision inputs and archived fit
+and evaluation rates. The ordinary documentation suite enforces public
+argument and return descriptions for 47 product modules. Benchmark
+fingerprints and diagnostic reports own independent metadata. Corpus
+checks validate transformation lineage, counts, metadata types, finite
+numbers, and creation timestamps. Probe runs check paths before
 scoring and report the saved manifest after a late export failure. The
 package preserves integer measurements and validates corpus statistics
 collections. The
@@ -155,16 +156,22 @@ Extend the explicit module inventory when adding new product APIs.
 Review the [phase status map](IMPLEMENTATION_PLAN.md#current-implementation-status)
 alongside the current CPU handoff before choosing the release candidate.
 
-Complete the numerical contract at the archived-artifact boundary.
-An installed fit record with non-finite observed rates or a Boolean
-target was accepted by its reader, and a cutoff above the floating-point
-scoring range raised an overflow exception. Manually edited threshold
-selection and evaluation objects could also serialize invalid rates.
-Check optional legacy rate fields, preserve missing and null metadata,
-return a field diagnostic for an unrepresentable threshold, and reject
-invalid measured values before serialization. Replay valid v1/v2 records
-and compare the independent legacy verification result.
-[Calibration artifact format](CALIBRATION.md#4-artifact-format)
+Replay legacy fit records with valid, omitted, null and invalid rate
+metadata through both loaders and the independent verifier. Include an
+integer cutoff beyond the floating-point scoring scale and a non-finite
+nested ancillary value. Serialize v1 and v2 selection and evaluation
+records and check edited invalid rates before publication. Compare valid
+archive fields, excluding generated time and digest fields.
+[Archived fit qualification](CPU_RELEASE_HANDOFF.md#archived-fit-and-evaluation-numerical-contracts)
+
+Provide a read-only documentation-only mutation reanchor planner.
+Reuse the baseline structure and source-context validation code.
+Compare executable syntax trees, check the old and current source span
+and operator occurrence, and propose only coordinate or fingerprint
+changes. Refuse executable edits and malformed or stale proof entries.
+Review any proposed change and run the normal mutation checks; the
+planner must not write the baseline or treat a proposal as a new proof.
+[Mutation proof scope](MUTATION_PROOF_SCOPE.md)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 
