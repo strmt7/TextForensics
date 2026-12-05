@@ -1274,6 +1274,21 @@ def load_baseline(baseline_path: Path) -> dict[str, Any]:
     """
     with open(baseline_path, "rb") as f:
         data = tomllib.load(f)
+    return _validate_baseline_data(data)
+
+
+def _validate_baseline_data(data: dict[str, Any]) -> dict[str, Any]:
+    """Check the structure of a decoded mutation baseline.
+
+    Args:
+        data: Decoded baseline containing its metadata and proof entries.
+
+    Returns:
+        Validated entries and associated source-run metadata.
+
+    Raises:
+        ValueError: The baseline version or an entry is malformed.
+    """
     if data.get("version") != 1:
         raise ValueError(f"Unsupported baseline version (expected 1): {data.get('version')!r}")
     entries = data.get("equivalent", [])
@@ -1648,6 +1663,19 @@ def validate_baseline_entry(entry: dict[str, Any], project_root: Path) -> tuple[
     context, error = _load_module_context(source_path)
     if error is not None:
         return False, error
+    return _validate_entry_in_context(entry, context)
+
+
+def _validate_entry_in_context(entry: dict[str, Any], context: _ModuleContext) -> tuple[bool, str]:
+    """Recheck a recorded proof against an already parsed source context.
+
+    Args:
+        entry: Baseline entry with its recorded proof identity and span.
+        context: Parsed source and cached operator locations.
+
+    Returns:
+        Whether the proof entry matches the source and its diagnostic.
+    """
     if entry["kind"] in BASELINE_ANNOTATION_KINDS:
         ok, reason = _validate_annotation_entry(entry, context)
     elif entry["kind"] in BASELINE_RUNTIME_KINDS:

@@ -8,6 +8,9 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- A read-only developer planner for documentation-only mutation coordinate
+  and fingerprint changes, with executable-change refusal and proof review.
+
 - `drift corpus-check` verifies a frozen probe manifest, text file, and
   holdback labels before scoring. It reports the verified corpus
   fingerprint without opening a detector or writing a run.

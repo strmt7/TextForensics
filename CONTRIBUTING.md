@@ -130,4 +130,19 @@ the saved runner configuration to resume an interrupted session. Check
 the tool output for the interrupted mutation and preserve unrelated local
 edits before restoring any generated changes. A completed summary is
 required for the mutation gate.
+
+For documentation or formatting-only changes, the read-only planner
+compares the prior and current executable syntax trees and proposes
+source-coordinate or function-fingerprint updates for the same operator
+occurrences:
+
+```bash
+python scripts/plan_mutation_reanchors.py --base HEAD --module textforensics.web_ui.main
+```
+
+Choose the base revision containing the prior proof and source. Review
+the JSON proposal before editing the baseline, and revalidate the
+ordinary mutation checks. The planner never writes repository files,
+does not authorize new equivalences, and refuses executable changes or
+invalid prior proof entries.
 [Mutation proof scope](docs/MUTATION_PROOF_SCOPE.md) · [Release procedure](docs/RELEASE.md) · [Current CPU handoff](docs/CPU_RELEASE_HANDOFF.md)
