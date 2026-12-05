@@ -441,19 +441,77 @@ source relationship, and the small evaluation allocation cannot
 qualify a worst-slice false-positive ceiling. No evidence registry
 or default detector is changed.
 
+## Prospective qualification denominators
+
+The program needs substantially larger independent human slices before
+a 1% ceiling can be established. The planning utility uses the exact
+one-sided binomial upper bound and an explicit Bonferroni allocation
+for the *future* protocol; it never opens any corpus or existing scores.
+
+    python scripts/plan_detection_power_qualification.py --slices 4
+    python scripts/plan_detection_power_qualification.py --slices 12
+
+For one locked candidate, familywise alpha 0.05, and four simultaneous
+criteria per slice, the minimum independent attempted human denominator
+per slice is:
+
+| Hypothetical human false flags | 4 slices | 12 slices |
+|---:|---:|---:|
+| 0 | 574 | 684 |
+| 1 | 793 | 915 |
+| 2 | 982 | 1,114 |
+| 3 | 1,156 | 1,297 |
+
+These are exact conditional-on-count minima, not a prospective power
+guarantee. Lock sample sizes, slice definitions and permissible errors
+before seeing new evaluation results. A design must also have enough AI
+and human observations for the independent recall and coverage lower
+bounds, and account for source clustering rather than treating multiple
+versions of the same source as independent. Calibration is a separate
+allocation. These calculations supplement, not amend, the existing
+W8 evidence contract.
+
 ## Next scientific stages
 
-1. Analyze all preregistered candidate and ablation outcomes; retain
-   unsuccessful results and never tune on this evaluation split.
-2. Qualify a separate sentence/span model against source-grouped
-   mixed-origin annotations; document-level margins are not
-   sentence-level authorship probabilities.
-3. Use an independent, license-approved cohort for transfer and
-   multilingual/editorial slices, including a numerically feasible
-   operating-point study. Separate experimental and release claims.
-4. Compare a quantized and full-precision encoder on matched inputs.
-   When the owner's hardware returns, test the frozen probe against
-   matched-data fine-tuned and alternative GPU candidates.
-5. Promote only a versioned detector that passes the actual
-   independent human-FPR, recall, coverage, and applicability gates.
-   No automatic model or release promotion occurs in this phase.
+1. **Data governance and design.** Retain every CPU result, including
+   unsuccessful ablations and transfer. Obtain the owner's approval
+   for independent, license-compatible multilingual, editorial, native
+   generation, and mixed-origin data; verify original source IDs and
+   exact normalized-text disjointness across development, calibration,
+   and final evaluation. Never use the existing R13 or prior evaluation
+   groups for fitting, cutoff selection, or early stopping.
+2. **Model comparison on development only.** Test a matched-data
+   fine-tuned baseline, frozen language-model representations (not just
+   the MiniLM sentence encoder), trained stylometry, lexical features,
+   and the fixed external classifier. Train and select the architecture
+   on independent development groups. Measure the separate incremental
+   contribution of each model family; remove costly redundant features
+   only on development evidence. Treat model/tokenizer revision,
+   pooling, precision, text windows and device as detector identity.
+3. **Calibration and applicability.** Freeze one selected candidate and
+   decision policy before the final evaluation. Calibrate high/low
+   raw-margin thresholds on separately allocated source groups; withhold
+   unsupported cells. Test applicability on a separate shift-development
+   allocation. Do not equate a centroid distance or a confident model
+   margin with validated in-distribution membership.
+4. **Mixed-origin and multilingual research.** Qualify a separate
+   sentence/span model against source-grouped human/machine annotations;
+   document-level margins are not sentence-level authorship probabilities.
+   Measure exact offset alignment, full-document false flags, recall,
+   abstention and character/interval overlap. Measure per-language and
+   per-script feature behavior and model performance with actual
+   licensed multilingual text; do not promote the structural fixture
+   tests to multilingual scientific evidence.
+5. **Owner GPU and external holdout.** On the owner's GPU, compare
+   matched-data models and quantized/full-precision variants, measure
+   device memory, throughput and latency, and validate repeatability.
+   Freeze identities and one final operating point before a new
+   external, source-independent qualification. Report all attempted
+   denominators, failed observations, coverage, confidence bounds,
+   domain/language/editing/length/generator slices and unknowns. Calculate
+   calibration error only for separately validated probabilities.
+6. **Integration, not release.** Only after new independent gate results
+   support the intended scope, version the adapter and calibration,
+   update the applicability and evidence registry, add CLI/API/UI
+   parity, and repeat release artifact verification. No automatic
+   promotion, release, tag, or GPU qualification occurs in this phase.
