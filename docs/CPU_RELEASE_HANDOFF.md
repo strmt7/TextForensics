@@ -39,6 +39,45 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Frozen corpus manifest field and timestamp contracts
+
+Implementation `0ccf15f` checks serialized field types before
+reconstructing and fingerprinting a corpus manifest. Item counts require
+integer tokens, text metadata requires strings, and optional transformation
+metadata accepts strings or null. The manifest requires arrays for items
+and notes and objects for provenance details. Omitted notes still use an
+empty array. Corpus verification checks that the creation timestamp is a
+valid calendar instant with a zero UTC offset.
+[Corpus format](probe-corpus/README.md) · [Python integer conversion](https://docs.python.org/3.15/library/functions.html#int) · [Python ISO timestamp parsing](https://docs.python.org/3.15/library/datetime.html#datetime.datetime.fromisoformat) · [Implementation](https://github.com/strmt7/TextForensics/commit/0ccf15ff883980b4aea3644c65b62ef026f3ae88)
+
+Each wheel install on Python 3.11–3.15 and the source install on 3.15
+reproduced the committed v1 metadata and a grouped synthetic v2 manifest
+byte for byte. The synthetic v2 text and holdback files also passed corpus
+verification. Each install rejected fractional and out-of-range counts,
+a string in the notes field, arrays used as provenance objects, and an
+impossible creation date. The input files remained intact. Both packages
+reproduced at epochs 1704067200 and zero. All 27 packaged schemas and all
+6,977 mutation proof records stayed identical. The committed v1 corpus
+text and holdback files were absent from the cloud cache.
+
+The implementation passed 8,346 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.95% against the 75% gate. The golden case matched its
+fixture.
+
+The structural API review covered 349 public functions and named public
+methods in 17 data and analysis modules (`benchmark`, `calibration`,
+`corpus_analyzer`, `datasets`, `detectors`, `engine`, `evidence`, `explain`,
+`features`, `model_card`, `observatory`, `paired_shift`, `probe_corpus`,
+`probe_metrics`, `probe_runs`, `report`, and `validation`). All 260
+parameterized entries had `Args` sections. All 306 annotated non-`None`
+results, excluding property getters, had `Returns` or `Yields` sections.
+The source census tokenized, parsed, and compiled 420 tracked Python files.
+All 70 parameterized root
+exports had `Args` sections and the argument-name and order check found
+no mismatches in existing sections.
+[Contributor docstring conventions](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#document-function-contracts)
+
 ### Default probe history cache discovery
 
 Implementation `83168eb` opens the default cache root with the same
@@ -60,6 +99,12 @@ the preceding wheel. Ten CLI mutation proofs were re-anchored, with all
 On hash-pinned CPython 3.12.14, the implementation passed 8,298 tests and
 8,883 subtests with seven expected skips. Combined coverage reached
 87.93% against the 75% gate. The golden case matched its fixture.
+
+Published checkpoint `074e2e5` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47461926691) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47461926717) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47461926678) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47461926683) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47461926722)
 
 ### Probe export preflight and saved-run recovery
 

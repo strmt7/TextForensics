@@ -19,11 +19,11 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint diagnoses a default probe cache root that cannot
-be opened. Probe runs check history and export paths before scoring.
-If an export write fails after a live run, standard error points to the
-saved manifest. The package also preserves integer measurements when
-replaying corpus reports and validates corpus statistics collections. The
+The current checkpoint validates frozen corpus manifest field types and
+creation timestamps. Probe runs check history and export paths before
+scoring and report the saved manifest after a late export failure. The
+package also preserves integer measurements when replaying corpus reports
+and validates corpus statistics collections. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -98,14 +98,24 @@ bytes at three cutoffs covering two corpus histories, with an ordinary
 file alongside their directories.
 [Default cache discovery](CPU_RELEASE_HANDOFF.md#default-probe-history-cache-discovery)
 
-Check the serialized field types in frozen corpus manifests before computing
-the item fingerprint. In an installed-package replay with a synthetic corpus,
-`drift corpus-check` accepted a fractional word count and reported the original
-fingerprint. An out-of-range count stopped with an uncaught conversion error.
-The reader also accepted a string in place of the notes array. Replay the
-committed and grouped manifests, then exercise invalid field types and confirm
-that the CLI reports a field-specific input error before scoring or publishing.
-[Python integer conversion](https://docs.python.org/3.15/library/functions.html#int) · [Corpus format](probe-corpus/README.md)
+Replay the committed v1 metadata and a synthetic grouped v2 manifest.
+Compare the serialized bytes and fingerprints. Check missing optional
+notes, fractional and out-of-range counts, incorrectly typed text and
+provenance fields, and invalid or non-UTC creation timestamps. Use
+`drift corpus-check` to verify that invalid inputs produce field
+or timestamp diagnostics and do not publish a run.
+[Manifest contract](CPU_RELEASE_HANDOFF.md#frozen-corpus-manifest-field-and-timestamp-contracts)
+
+Review the finite-number contract for nested provenance metadata. A
+synthetic non-finite source sampling ratio passed `load_manifest` and
+`drift corpus-check`, and `write_manifest` emitted a `NaN` token. Align
+loading, verification, and writing with the shared finite-number
+validation. The JSONL corpus and holdback readers likewise accepted a
+non-finite sampling weight on an otherwise valid synthetic record.
+Check all three readers, the canonical JSON encoder, and the manifest
+writer. Confirm that valid finite fractional metadata replays and that
+a failed write preserves an existing manifest.
+[Python JSON encoder](https://docs.python.org/3.15/library/json.html#json.JSONEncoder) · [JSON number grammar](https://www.rfc-editor.org/rfc/rfc8259#section-6)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 
