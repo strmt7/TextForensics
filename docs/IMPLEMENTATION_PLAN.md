@@ -24,7 +24,7 @@ contains the candidate verification sequence.
 | P7 | Python, CLI, MCP, HTTP and browser integration over the forensic core, including strict localization inputs and combined installed regression. [Operations](OPERATIONS.md) | Confirm the current hosted matrix and installed optional interfaces; CPU checks do not replace hosted OS qualification. |
 | P8 | Optional external observation boundary and local provider inventory. | Owner approval, credentials, licensed data and provider-specific validation precede live qualification. |
 | P9 | Git and DOCX process records with a portable combined report. [Process provenance](PYTHON_API.md#assemble-a-portable-process-provenance-report) | Reproduce saved process records on the candidate; optional trusted timestamp integration is later work. |
-| P10 | Local reviewer diagnostics, kept distinct from detector judgments. [Reviewer diagnostics](PYTHON_API.md#read-built-in-analysis-diagnostics) | Extend writing-quality features only where they preserve authorship and meaning; keep them separate from detector scoring. |
+| P10 | Local reviewer diagnostics and independent semantic consistency records, kept distinct from detector judgments. [Reviewer diagnostics](PYTHON_API.md#read-built-in-analysis-diagnostics) | Extend writing-quality features only where they preserve authorship and meaning; keep them separate from detector scoring. |
 
 A release is not yet authorized or qualified. The external gates are the
 approved frozen corpus files, held-out human false-positive evidence, the

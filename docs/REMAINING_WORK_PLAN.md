@@ -19,8 +19,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint validates rolling-metrics inputs and completes
-a cumulative installed-product replay. Agreement observations, reloadable
+The current checkpoint preserves independent semantic consistency
+records and validates checker inputs. Rolling-metrics validation and
+cumulative installed-product replay remain in place. Agreement observations, reloadable
 model cards, interval geometry, mixed-origin and paired-score inputs,
 localization and sampling numeric contracts, complete Rich limitations,
 and read-only mutation reanchor planning remain in place. Numeric decision inputs and
@@ -221,6 +222,14 @@ installation.
 The published wheel also passed the exact installed replay and all 12
 local same-runner core workload comparisons.
 [Published checkpoint and local performance](CPU_RELEASE_HANDOFF.md#published-checkpoint-replay-and-local-core-performance)
+
+Replay the semantic consistency checker with empty, insufficient,
+supported and unsupported-language inputs. Validate segment target
+changes and verify that modifying nested caller metadata or exported
+findings cannot change the retained record. Preserve the existing
+heuristic calculation; a modified weight or score requires a
+separately versioned comparison and independently qualified evidence.
+[Semantic consistency qualification](CPU_RELEASE_HANDOFF.md#independent-semantic-consistency-records-and-checker-inputs)
 
 The reproduced CPU product regressions identified in this continuation
 have been resolved. Subsequent software work should be driven by a

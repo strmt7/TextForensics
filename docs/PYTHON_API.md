@@ -672,6 +672,12 @@ keys. Nested caller metadata and exported report findings are copied
 independently, so modifying an exported dictionary does not change the
 recorded assessment.
 
+The current aggregate averages five clamped terms derived from segment
+standard deviations: type-token ratio (scale 0.05), entropy (0.3),
+hapax ratio (0.05, counted twice), and word count (10). Each term is
+`clamp(1 - stdev / scale, 0, 1)`. This documents existing heuristic
+behavior, not a calibrated probability or a proposed change in weights.
+
 ## Inspect and validate installed artifact schemas
 
 `textforensics.schema` exposes the same installed catalog as

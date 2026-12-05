@@ -39,6 +39,66 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Independent semantic consistency records and checker inputs
+
+A further CPU contract review reproduced aliasing in the semantic
+consistency report: editing nested caller metadata or an exported
+finding could alter the retained result. Implementation `e722b7e`
+copies the caller metadata and the exported findings, details and
+metadata independently. Valid report values are unchanged. The
+segment target remains a positive integer even after assignment, and
+invalid assignments leave its previous value intact. The checker
+rejects nontext input or a nontext language declaration and requires a
+metadata mapping with string keys; blank text still yields insufficient
+support and an unknown risk. No score, threshold, support floor or
+scientific claim was changed.
+
+The existing consistency aggregate currently averages five clamped
+variation terms, including the hapax-ratio term twice. It remains a
+heuristic rather than a calibrated authorship measure. Any future
+reweighting needs an explicitly versioned comparison with held-out
+evidence rather than a silent deduplication during refactoring.
+
+The 21 new regressions failed against the preceding source and passed
+with the correction. Focused source and installed-wheel checks each
+passed 121 tests. All 152 semantic mutation sites revalidated at their
+unchanged source spans; one operator occurrence moved from 10 to 11
+because a language type check precedes the original condition. The four
+proof checks passed with 8,064 subtests. All 6,977 proof identities,
+categories and reasons remain unchanged.
+
+The distributions reproduced at epochs 1704067200 and zero. All 27
+packaged schemas and 107 unchanged runtime members matched the
+previously published wheel. Each Python 3.11–3.15 wheel installation
+and the Python 3.15 source installation replayed seven complete
+semantic report and summary fixtures byte-for-byte on the same
+interpreter, verified invalid input handling and checked independent
+nested exports. The cumulative archived localization, sampling,
+interval, paired-score, agreement, model-card, metrics and Rich
+case replays also passed again on all six installation contexts.
+A combined installed CPython 3.12 regression passed
+2,177 tests and 234 subtests, with two optional Prometheus parser
+skips; the loaded product modules came from the installed wheel.
+[Python consistency guide](PYTHON_API.md#read-built-in-analysis-diagnostics) · [Implementation](https://github.com/strmt7/TextForensics/commit/e722b7e3815d1d5f5b0d22cd0e43786009a6d1cd)
+
+The refreshed census tokenized and compiled
+423 tracked Python files
+(296,613 lines), parsed the structured
+documents and checked six JavaScript files. All 70 parameterized root
+exports retain documented arguments, and the 75-module package graph
+remains acyclic at module and class scope. The implementation passed
+8,630 tests and 8,986 subtests on hash-pinned CPython 3.12.14
+with seven expected skips. Combined coverage reached 88.04%
+against the 75% gate, and the golden case matched.
+
+The preceding published documentation checkpoint `b91c5b4` passed
+14 of 19 hosted CI jobs, including all six OS smoke cells.
+Reproducibility, mutation and semver passed; the five hosted Core jobs
+stopped at pre-commit and skipped coverage. Container was not triggered
+for the documentation-only revision. The hosted gate remains separate
+from local passing qualification.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47511413924) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47511413957) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47511413910) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47511413918)
+
 ### Published checkpoint replay and local core performance
 
 The published checkpoint `78f9e1a` was rebuilt reproducibly and
