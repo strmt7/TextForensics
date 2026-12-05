@@ -344,6 +344,51 @@ mean absolute raw margin delta was 0.564, with maximum 1.703.
 Therefore quantization is part of the detector identity, not a
 transparent substitution for a qualified operating point.
 
+## Fixed pretrained challenger on fresh original sources
+
+After the first document study exposed weak standalone representation
+power and severe domain transfer failures, a second fixed pretrained
+classifier was selected prospectively on **new** otherwise-unused
+OpAI groups. The model is the official ONNX Community int8 conversion
+of George Drayson's ModernBERT detector, Apache-2.0, pinned at
+6dcd8a3100e75d1224d7222d883bde596113d3f3. Its published card declares
+MAGE and RAID training and identifies the second logit as
+machine-generated; the model is not evaluated on MAGE in this experiment.
+[Original model](https://huggingface.co/GeorgeDrayson/modernbert-ai-detection-raid-mage) ·
+[Pinned ONNX model](https://huggingface.co/onnx-community/modernbert-ai-detection-raid-mage-ONNX/tree/6dcd8a3100e75d1224d7222d883bde596113d3f3)
+
+The [protocol](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/pretrained-protocol.json)
+excludes the 755 known prior source groups and all 3,000 original R13
+groups. It freezes 280 new calibration and 320 new evaluation source
+pairs, with eleven verified exact-text/source disjointness checks.
+Neither the pretrained weights nor the previously fitted fusion weights
+are changed. Both classifiers use the same new global calibration
+cohort, with strict raw-margin bounds. The unchanged native heuristic
+is compared on the same 640 evaluation endpoints. The pretrained
+classifier uses fixed document-local token windows; its output
+is the mean raw AI-minus-human logit margin, not a probability.
+
+The same new protocol also compares the legacy English semantic
+consistency diagnostic with an experimental equal-weight aggregate
+of its four distinct components. The historical implementation gives
+the hapax-variation term two entries; the research alternative gives
+each distinct component one. This is an explicit hypothesis, not
+a silent production score change. Undefined scores remain abstentions,
+and its AUROC is conditional on available scores.
+
+    python scripts/research_detection_pretrained.py prepare \
+      --shards /approved/opai-shards --opai-work /outside/repo/r13-cohorts \
+      --work /outside/repo/r13-pretrained
+    python scripts/research_detection_pretrained.py run \
+      --opai-work /outside/repo/r13-cohorts --work /outside/repo/r13-pretrained \
+      --encoder /outside/repo/encoder --pretrained /outside/repo/modernbert \
+      --output /outside/repo/pretrained-result.json
+
+The corpus and model provenance cannot establish every pretraining
+source relationship, and the small evaluation allocation cannot
+qualify a worst-slice false-positive ceiling. No evidence registry
+or default detector is changed.
+
 ## Next scientific stages
 
 1. Analyze all preregistered candidate and ablation outcomes; retain

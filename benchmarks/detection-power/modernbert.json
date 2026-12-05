@@ -1,0 +1,29 @@
+{
+  "model_id": "onnx-community/modernbert-ai-detection-raid-mage-ONNX",
+  "revision": "6dcd8a3100e75d1224d7222d883bde596113d3f3",
+  "license": "apache-2.0",
+  "upstream_model": "GeorgeDrayson/modernbert-ai-detection-raid-mage",
+  "training_corpus_declared": [
+    "MAGE",
+    "RAID"
+  ],
+  "logit_index": {
+    "human": 0,
+    "ai": 1
+  },
+  "label_mapping_source": "published model card example identifies index 1 as machine-generated",
+  "files": {
+    "onnx/model_int8.onnx": {
+      "sha256": "4101945045796b0301d4fc2829bcd3ce71ede4622a8dcddcb805a2b6169f2972",
+      "size_bytes": 150872643
+    },
+    "tokenizer.json": {
+      "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+      "size_bytes": 3583228
+    },
+    "config.json": {
+      "sha256": "71b40a39587576f8aab94138ebf1f9a708c9f4ddef2c7db01a1dbc0cc6692a72",
+      "size_bytes": 1421
+    }
+  }
+}

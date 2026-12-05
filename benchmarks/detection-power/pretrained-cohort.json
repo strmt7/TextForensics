@@ -1,0 +1,102 @@
+{
+  "disjointness": {
+    "calibration/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "known-prior/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "known-prior/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "parent/calibration/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "parent/calibration/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "parent/evaluation/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "parent/evaluation/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "parent/fit/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "parent/fit/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "parent/fusion/calibration": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    },
+    "parent/fusion/evaluation": {
+      "group_overlap_count": 0,
+      "sample_overlap_count": 0,
+      "status": "verified"
+    }
+  },
+  "partitions": {
+    "calibration": {
+      "ai_endpoints": 280,
+      "domain_source_groups": {
+        "abstracts": 70,
+        "essays": 70,
+        "news": 70,
+        "reports": 70
+      },
+      "generator_source_groups": {
+        "gemini-2.5-flash": 196,
+        "gpt-5.4": 46,
+        "gpt-5.4-nano": 38
+      },
+      "human_endpoints": 280,
+      "intermediate_rows": 0,
+      "sha256": "0511ecd6b13ee8e8368fa39212dbb5ae61d8aeb7ca856f0c595af75f1c21af0f",
+      "source_groups": 280,
+      "source_groups_sha256": "d3219e55a9aa35e72ae5bbaac71dd7d7e5f0a5e29a83591e9250c030d5c89d69"
+    },
+    "evaluation": {
+      "ai_endpoints": 320,
+      "domain_source_groups": {
+        "abstracts": 80,
+        "essays": 80,
+        "news": 80,
+        "reports": 80
+      },
+      "generator_source_groups": {
+        "gemini-2.5-flash": 225,
+        "gpt-5.4": 54,
+        "gpt-5.4-nano": 41
+      },
+      "human_endpoints": 320,
+      "intermediate_rows": 0,
+      "sha256": "7c0815df0ae32bf41a33f726cd1f77daa178e1541a9edafb37d39c4ee7c58a45",
+      "source_groups": 320,
+      "source_groups_sha256": "6d79ca9e69e7e07583fcb5afd57bf318538baca064e7358b7422ea4fc1e31af8"
+    }
+  },
+  "protocol_sha256": "53cb49f798d5cfbe7ddd2dfcfcaa280561d4926ee92f79c3e3998904fd6a3148",
+  "reserved_source_groups": 3755,
+  "schema": "textforensics.research-pretrained-cohort/v1"
+}
