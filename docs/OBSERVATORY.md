@@ -312,7 +312,7 @@ Remote execution requires an explicitly enabled adapter and `--allow-remote`.
 | `0` | The run completed. Review the alert summary and manifest. |
 | `1` | `--fail-on-tier1` was set and a Tier-1 alert fired. |
 | `2` | The probe-corpus module could not be loaded. |
-| `3` | An input or configuration failed, such as a corpus mismatch, detector version mismatch, or unavailable registry needed for demotion. |
+| `3` | An input, configuration, or optional export failed. If a live run was saved before the export failed, standard error identifies its manifest. |
 
 ### Saving drift output
 

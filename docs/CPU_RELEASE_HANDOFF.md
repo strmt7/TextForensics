@@ -37,11 +37,32 @@ the Core Python 3.11–3.15 matrix, six OS smoke cells, and the registry
 and explanation publication test steps.
 [Current matrix evidence](evidence/runs/EV-20261204-doc-ci-explanation-matrix.json)
 
-Hosted CI, mutation testing, and reproducibility were queued for the
-paired-inference and native-tail source revision when checked.
-[CI](https://github.com/strmt7/TextForensics/actions/runs/47214405077) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47214405082) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47214405023)
-
 ## Current CPU result and next implementation steps
+
+### Probe export preflight and saved-run recovery
+
+Implementation `b4ccd24` checks the optional `drift run --output`
+destination before detector discovery and scoring. The history directory
+and its ancestors are reserved, including paths that are still absent.
+An existing directory and a missing unshared parent also produce input
+errors. A live run can create a parent shared
+by the report and history. If an export fails after publication, standard
+error identifies the saved manifest and the CLI returns the input error.
+[Observatory CLI](OBSERVATORY.md#cli-reference) · [Python path status](https://docs.python.org/3.15/library/pathlib.html#pathlib.Path.stat) · [Python parent creation](https://docs.python.org/3.15/library/pathlib.html#pathlib.Path.mkdir) · [Implementation](https://github.com/strmt7/TextForensics/commit/b4ccd248c1daa301d69b0ebb6cfb6a8419ddc4f6)
+
+Installed wheels on Python 3.11–3.15 and the source package on Python
+3.15 exercised these cases on a synthetic frozen corpus. Each rejected
+history path and ancestor stayed absent. The successful live export
+matched the saved manifest, and a simulated late write failure reported
+the manifest's actual location. Both distributions reproduced at epochs
+1704067200 and zero. All 27 packaged schemas matched the preceding wheel.
+Ten CLI mutation proofs were re-anchored, with all 6,977 existing proof IDs
+and reasons retained.
+
+The exact implementation passed 8,295 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.93% against the 75% gate. The golden case matched its
+fixture.
 
 ### Probe history directory validation
 
@@ -67,11 +88,11 @@ hash-pinned CPython 3.12.14 with seven expected skips. Combined
 coverage reached 87.93% against the 75% gate. The golden case matched
 its fixture.
 
-Published checkpoint `21183e8` passed 14 CI jobs, including all six
+Published checkpoint `ef7b4a3` passed 14 CI jobs, including all six
 Linux, macOS, and Windows smoke cells. Container, reproducibility,
 mutation, and semver passed. The five hosted Core jobs stopped at
 pre-commit and skipped coverage upload.
-[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47454200370)
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47456912043) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47456912127) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47456912071) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47456912024) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47456912055)
 
 ### Corpus report number preservation
 
@@ -2783,6 +2804,10 @@ batches covered all 7,766 items collected from 253 test files. All six
 installed variants ran the 26 Python examples and reproduced the four
 archived operating-point assessments.
 [Verified paired-inference and native-tail revision](https://github.com/strmt7/TextForensics/commit/c4f348df85b8b01a9840592373fe3058cc9c55ea)
+
+Hosted CI, mutation testing, and reproducibility were queued for the
+paired-inference and native-tail source revision when checked.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47214405077) · [Mutation testing](https://github.com/strmt7/TextForensics/actions/runs/47214405082) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47214405023)
 
 The paired score-shift API revision passed 7,758 CPU tests and 8,699
 subtests with five Windows or optional-tool skips. Its 24 consecutive

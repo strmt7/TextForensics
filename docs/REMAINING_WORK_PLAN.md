@@ -17,9 +17,11 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint validates probe history paths before scoring,
-preserves integer measurements when replaying corpus reports, and
-validates corpus statistics collections. The
+The current checkpoint validates probe history and export paths before
+scoring. If a late export write fails after a live run, standard error
+points to the authoritative saved manifest. The package also preserves
+integer measurements when replaying corpus reports and validates corpus
+statistics collections. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -77,14 +79,23 @@ before detector calls and holdback access. Include an earlier run
 published during scoring when checking baseline selection.
 [History reader](../src/textforensics/probe_runs.py) · [Path status contract](https://docs.python.org/3.15/library/pathlib.html#pathlib.Path.stat)
 
-Check the optional `drift run --output` destination before scoring.
-With a synthetic corpus, the installed CLI saved a live run and then
-exited with an error when the destination was a directory or its
-parent was absent. Validate both paths before scoring. A live run can
-create a missing parent shared by history and its optional report, so
-keep that destination valid. For an output write that fails after
-publication, report the saved manifest path so the operator can
-recover the result.
+Exercise the optional `drift run --output` with a synthetic frozen corpus.
+Verify that an existing directory, an absent unshared parent, the history
+directory itself, and its ancestors are rejected before scoring. Use a
+live run to check that a report and saved history can share a new parent.
+Compare the exported JSON with the saved manifest. Inject a late write
+failure and use the standard-error line to find the live manifest.
+Confirm that a dry-run write failure leaves no history or saved-run
+receipt.
+[Probe export preflight](CPU_RELEASE_HANDOFF.md#probe-export-preflight-and-saved-run-recovery)
+
+When `drift status` discovers cached histories, distinguish an absent cache
+root from an existing path that cannot be read as a directory. The installed
+CLI returned `no_runs` for a file at the default root and returned exit `3`
+when given that same path explicitly. Reuse directory scanning for the default
+root. Keep an absent root empty, skip ordinary files inside a valid root,
+and replay multiple corpus directories with an `--as-of` cutoff.
+[Python directory scanning](https://docs.python.org/3.15/library/os.html#os.scandir)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 
