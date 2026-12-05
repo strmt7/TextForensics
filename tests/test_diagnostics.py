@@ -220,6 +220,53 @@ class TestMetricsCollector:
         assert collector.get_percentile(0) == 10.0
         assert collector.get_percentile(100) == 50.0
 
+    @pytest.mark.parametrize("bad", (True, False, -1, 1.0, 1.5, "10", None, 10**1000))
+    def test_window_rejects_invalid_counts_before_state_changes(self, bad):
+        with pytest.raises(ValueError, match="window_seconds"):
+            MetricsCollector(window_seconds=bad)
+        collector = MetricsCollector(window_seconds=10)
+        collector.record_latency(50.0)
+        collector.record_request()
+        expected = collector.get_stats()
+        with pytest.raises(ValueError, match="window_seconds"):
+            collector.window_seconds = bad
+        assert collector.get_stats() == expected
+        assert collector.window_seconds == 10
+
+    def test_zero_window_preserves_disabled_retention(self):
+        collector = MetricsCollector(window_seconds=0)
+        collector.record_latency(50.0)
+        collector.record_request()
+        collector.record_error()
+        stats = collector.get_stats()
+        assert stats["total_requests"] == stats["total_errors"] == 0
+        assert stats["requests_per_second"] == stats["error_rate"] == 0.0
+        assert collector.get_percentile(50) == 0.0
+        collector.window_seconds = 5
+        collector.record_latency(50.0)
+        assert collector.get_percentile(50) == 50.0
+
+    @pytest.mark.parametrize(
+        "bad",
+        (True, False, -0.5, 100.1, "50", None, float("nan"), float("inf"), float("-inf"), 10**1000),
+    )
+    def test_percentile_rejects_invalid_values_before_trimming(self, monkeypatch, bad):
+        from types import SimpleNamespace
+
+        from textforensics import diagnostics
+
+        clock = SimpleNamespace(monotonic=lambda: 10.0)
+        monkeypatch.setattr(diagnostics, "time", clock)
+        collector = MetricsCollector(window_seconds=1)
+        with pytest.raises(ValueError, match="percentile"):
+            collector.get_percentile(bad)
+        collector.record_latency(50.0)
+        clock.monotonic = lambda: 11.0
+        with pytest.raises(ValueError, match="percentile"):
+            collector.get_percentile(bad)
+        assert len(collector._latencies) == 1
+        assert collector.get_percentile(50) == 0.0
+
     def test_get_stats(self):
         collector = MetricsCollector()
         collector.record_latency(100.0)

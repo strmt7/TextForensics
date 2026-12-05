@@ -768,6 +768,11 @@ Applications can use `MetricsCollector` to record their own request,
 error, and latency measurements. The collector expires old samples on
 reads and writes. Latency summaries use the active retention window.
 Request and error rates use at most the last minute of that window.
+The window must be a non-negative integer number of seconds; zero
+disables retention. Changing `window_seconds` validates the duration
+before updating the collector. Percentile queries require a finite,
+non-Boolean number in [0, 100], and reject invalid inputs before
+expiring retained observations.
 
 ```python
 from textforensics.diagnostics import MetricsCollector, MetricsSnapshot

@@ -51,7 +51,7 @@ except ImportError:  # pragma: no cover - optional dependency
     psutil = None  # type: ignore[assignment]
 
 from ._build_info import get_version
-from .probe_metrics import require_finite_number
+from .probe_metrics import require_finite_number, require_integer
 
 if TYPE_CHECKING:
     from textforensics.engine import Engine
@@ -420,14 +420,43 @@ class MetricsCollector:
         """Set up the rolling metrics window.
 
         Args:
-            window_seconds: Age limit for retained samples in seconds.
+            window_seconds: Non-negative integer age limit for retained
+                samples in seconds. Zero disables retention.
+
+        Raises:
+            ValueError: The rolling window is not a representable,
+                non-negative integer number of seconds.
         """
+        self._lock = Lock()
         self.window_seconds = window_seconds
         max_samples = 10_000
         self._latencies: deque[tuple[float, float]] = deque(maxlen=max_samples)
         self._errors: deque[float] = deque(maxlen=max_samples)
         self._requests: deque[float] = deque(maxlen=max_samples)
-        self._lock = Lock()
+
+    @property
+    def window_seconds(self) -> int:
+        """Retained-sample age limit in integer seconds; zero disables retention."""
+        return self._window_seconds
+
+    @window_seconds.setter
+    def window_seconds(self, value: int) -> None:
+        """Set the rolling window without accepting ambiguous numeric values.
+
+        Args:
+            value: Non-negative integer duration in seconds.
+
+        Raises:
+            ValueError: The duration is invalid or cannot be used with
+                the monotonic clock's floating-point timestamps.
+        """
+        checked = require_integer(value, "window_seconds", minimum=0)
+        try:
+            require_finite_number(checked, "window_seconds")
+        except OverflowError as exc:
+            raise ValueError("window_seconds must be finite.") from exc
+        with self._lock:
+            self._window_seconds = checked
 
     def record_latency(self, latency_ms: float) -> None:
         """Record a latency measurement.
@@ -479,11 +508,21 @@ class MetricsCollector:
         """Read a percentile from the active latency samples.
 
         Args:
-            percentile: Percentile from zero to 100.
+            percentile: Finite non-Boolean numeric percentile from zero to 100.
 
         Returns:
             Latency in milliseconds, or zero when no samples remain.
+
+        Raises:
+            ValueError: The percentile is nonnumeric, non-finite, or
+                outside the closed interval.
         """
+        try:
+            require_finite_number(percentile, "percentile")
+        except OverflowError as exc:
+            raise ValueError("percentile must be finite.") from exc
+        if not 0 <= percentile <= 100:
+            raise ValueError("percentile must be between 0 and 100.")
         with self._lock:
             self._trim_old(time.monotonic())
             values = [value for _, value in self._latencies]

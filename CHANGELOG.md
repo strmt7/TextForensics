@@ -253,6 +253,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Rolling runtime metrics validate non-negative integer retention windows
+  and finite, bounded percentile queries before altering retained samples.
+  Zero-window retention and valid latency calculations remain unchanged.
+
 - Consensus rejects Boolean or invalid ensemble probability inputs and
   requires a nonblank calibration identifier. Agreement statistics reject
   malformed observations and ambiguous confusion-key labels without

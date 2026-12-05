@@ -401,7 +401,10 @@ operations with their own outputs. [Explanation API example](PYTHON_API.md#revie
 ### 1.12 Runtime diagnostics (`src/textforensics/diagnostics.py`)
 
 Integrations supply request, error, and latency events to a rolling
-collector. It retains bounded samples using a monotonic clock. The
+collector. It retains bounded samples using a monotonic clock and
+validates window changes under the collector lock. A zero-second
+window disables retention; percentile requests must be finite numeric
+values in [0, 100]. Invalid queries do not expire observations. The
 optional diagnostics engine runs readiness checks, samples host resources,
 and builds a report whose metrics and operational indicators share a
 sample. Standalone metrics calls take a fresh sample and can export JSON
