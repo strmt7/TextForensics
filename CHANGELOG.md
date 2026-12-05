@@ -252,8 +252,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 - Probe runs reject unusable optional exports before scoring and report
   the saved manifest if the export fails after publication.
-- Drift status reports invalid or unreadable history directories, and
-  probe runs check the directory before scoring.
+- Drift status reports invalid or unreadable history directories, including
+  the default cache root. Probe runs check their history before scoring.
 - Saved corpus statistics retain integer measurements when loaded, so
   replay preserves their precision and JSON representation.
 - Corpus statistics loading names malformed document lengths and term

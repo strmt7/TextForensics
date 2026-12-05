@@ -801,6 +801,46 @@ def test_drift_status_diagnoses_history_file_path(tmp_path, capsys, monkeypatch)
     assert path.name in captured.err
 
 
+def test_drift_status_defaults_to_empty_when_cache_root_is_absent(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("TEXTFORENSICS_DATASETS_DIR", str(tmp_path / "datasets"))
+
+    assert _cli(["drift", "status", "--detector-id", BUILTIN_ID]) == 0
+
+    assert json.loads(capsys.readouterr().out)["status"] == "no_runs"
+    assert not (tmp_path / "probe-runs").exists()
+
+
+@pytest.mark.parametrize("kind", ["file", "inaccessible"])
+def test_drift_status_reports_invalid_default_cache_root(tmp_path, monkeypatch, capsys, kind):
+    from textforensics import probe_runs
+
+    monkeypatch.setenv("TEXTFORENSICS_DATASETS_DIR", str(tmp_path / "datasets"))
+    cache_root = tmp_path / "probe-runs"
+    if kind == "file":
+        cache_root.write_text("ordinary file", encoding="utf-8")
+    else:
+        cache_root.mkdir()
+        scan = probe_runs.os.scandir
+
+        def deny_cache(path):
+            if path in (cache_root, str(cache_root)):
+                raise PermissionError(f"cannot list {cache_root}")
+            return scan(path)
+
+        monkeypatch.setattr(probe_runs.os, "scandir", deny_cache)
+    monkeypatch.setattr(
+        sys, "argv", ["textforensics", "drift", "status", "--detector-id", BUILTIN_ID]
+    )
+
+    assert main() == EXIT_ERROR
+
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert str(cache_root) in captured.err
+    if kind == "file":
+        assert cache_root.read_text(encoding="utf-8") == "ordinary file"
+
+
 def test_drift_status_with_runs(tmp_path, fake_modules, capsys):
     _, manifest_path, texts_path, holdback_path = _write_fixture_files(tmp_path)
     runs_dir = tmp_path / "runs"
@@ -972,6 +1012,7 @@ def test_drift_status_uses_instants_across_corpora_and_can_reproduce_a_prior_sna
     monkeypatch.setattr(
         probe_runs, "default_probe_runs_dir", lambda *, corpus_version: tmp_path / corpus_version
     )
+    (tmp_path / "README.txt").write_text("cache notes", encoding="utf-8")
     early, late = "2026-11-07T00:00:00Z", "2026-11-07T00:00:00.000001+00:00"
     for i, instant in enumerate((early, late)):
         directory = tmp_path / f"{i + 1}.0.0"

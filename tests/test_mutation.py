@@ -1017,7 +1017,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.cli": (
             10,
-            "ed0842ce619edb7be9ba64362ba40621e87c7e5d3c7321098880774485fd2f62",
+            "2c606439a08981e916e53197b60484f4bea0adf18e81dfa3d63ab72489ed08bc",
         ),
         "textforensics.consensus": (
             26,
@@ -1759,7 +1759,7 @@ class EquivalentBaselineTests(unittest.TestCase):
                 103,
                 105,
                 130,
-                174,
+                172,
                 190,
                 191,
                 210,
@@ -1815,7 +1815,7 @@ class EquivalentBaselineTests(unittest.TestCase):
             "loading a registered slice to 162, and writing a held-out "
             "threshold evaluation moved it to 166. Explicit historical "
             "registry snapshots moved it to 168, corpus preflight to 169, "
-            "and export preflight to 174. "
+            "and export preflight to 174. Scanning the default cache moved it to 172. "
             "Reusing the build identity "
             "in probe runs moved the abstention sites from 80/81 to 76/77. "
             "Sharing score scale validation moved them to 92/93. "

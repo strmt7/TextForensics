@@ -1513,7 +1513,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     drift_status.add_argument(
         "--runs-dir",
-        help="Run-history directory (default: ~/.cache/textforensics/probe-runs/<corpus version>).",
+        help="Run-history directory (default: all corpus histories under the probe-run cache).",
     )
     drift_status.add_argument(
         "--registry",
@@ -2492,12 +2492,17 @@ def _drift_status(args: argparse.Namespace) -> int:
 
     Returns:
         CLI exit status after writing the JSON summary and display output.
+
+    Raises:
+        OSError: History or the registry could not be read.
+        ValueError: The cutoff, registry, or a saved run is invalid.
     """
     from datetime import UTC, datetime
 
     from .probe_runs import (
         _parse_run_at_utc,
         _run_at_sort_key,
+        _scan_run_history,
         default_probe_runs_dir,
         has_u3_demotion,
         load_run_history,
@@ -2513,10 +2518,10 @@ def _drift_status(args: argparse.Namespace) -> int:
         # Search the default run-history dirs for every corpus version
         # present under the cache root.
         cache_root = default_probe_runs_dir(corpus_version="1.0.0").parent
-        if cache_root.is_dir():
-            for version_dir in sorted(cache_root.iterdir()):
-                if version_dir.is_dir():
-                    history.extend(load_run_history(version_dir))
+        with _scan_run_history(cache_root) as entries:
+            version_dirs = sorted(cache_root / entry.name for entry in entries if entry.is_dir())
+        for version_dir in version_dirs:
+            history.extend(load_run_history(version_dir))
     as_of = _parse_run_at_utc(args.as_of) if args.as_of is not None else None
     detector_runs = [
         run
