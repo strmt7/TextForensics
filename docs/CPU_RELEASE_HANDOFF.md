@@ -39,6 +39,41 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Benchmark fingerprint filter metadata
+
+Implementation `45fd2ba` requires the recorded filter metadata
+to be an object with finite values, copies nested metadata at
+construction, and returns an independent snapshot from `to_dict()`.
+Only omitted or explicitly null Python API filter arguments default
+to an empty mapping; a serialized filter field must be an object.
+Fingerprint publication serializes before creating its output
+directory and preserves the previous file after a failed serialization.
+The JSON format and valid file and sample hashes are unchanged.
+[Python dataset guide](PYTHON_API.md#check-a-dataset-before-measuring-an-operating-point) · [Benchmarking](BENCHMARKING.md#dataset-fingerprints) · [Implementation](https://github.com/strmt7/TextForensics/commit/45fd2ba1806f991f55df39444894d537fe5d5ba0)
+
+All 236 moved benchmark mutation sites retain their operator occurrences,
+and all 6,977 proof identities, reasons, and categories remain intact.
+The focused suite passed 287 tests and 12 subtests. The same suite
+passed on the Python 3.12 wheel using the locked environment's dependency
+libraries, with all loaded TextForensics modules resolving inside the
+installed wheel. The actual MCP stdio entry point listed 20 tools and
+accepted valid filter metadata and rejected an array. The installed CLI
+produced file and sample hashes identical to the archived fingerprint
+while recording its default empty filter object.
+
+Wheel installs on Python 3.11–3.15 and a source install on 3.15 replayed
+the previous wheel's synthetic fingerprint byte for byte, confirmed
+independent snapshots, rejected malformed or non-finite filter metadata,
+and preserved existing files and absent output parents on a failed save.
+Reproducibility passed at epochs 1704067200 and zero and all 27 packaged
+schemas remained byte-identical. These are synthetic qualification
+inputs, not detector-performance evidence.
+
+The implementation passed 8,380 tests and 8,885 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.97% against the 75% gate. The golden case matched its
+fixture.
+
 ### Collaboration and diagnostic report API contracts
 
 Implementation `f9add71` documents the 14 collaboration-session
@@ -79,6 +114,12 @@ The implementation passed 8,370 tests and 8,883 subtests on
 hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
 reached 87.97% against the 75% gate. The golden case matched its
 fixture.
+
+Published checkpoint `2aa4cf0` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47496019632) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47496019622) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47496019657) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47496019651) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47496019630)
 
 ### Manifest-only transformation and count consistency
 

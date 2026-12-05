@@ -19,9 +19,11 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint exports independent diagnostic metadata and
-completes the collaboration and text-diagnostics method descriptions.
-Corpus checks validate transformation lineage, counts, metadata types,
+The current checkpoint owns independent benchmark filter metadata and
+checks finite filter values before publication. Diagnostic reports
+export independent nested metadata, and collaboration and diagnostic
+method descriptions follow the public API convention. Corpus checks
+validate transformation lineage, counts, metadata types,
 finite numbers, and creation timestamps. Probe runs check paths before
 scoring and report the saved manifest after a late export failure. The
 package preserves integer measurements and validates corpus statistics
@@ -131,15 +133,32 @@ contracts and run the browser and WebSocket tests against the candidate
 wheel.
 [Collaboration and diagnostic qualification](CPU_RELEASE_HANDOFF.md#collaboration-and-diagnostic-report-api-contracts)
 
-Apply the same ownership and finite-number contracts to benchmark
-fingerprint filters. A synthetic `DatasetFingerprint` shared nested
-filter metadata with both its constructor input and `to_dict()` result.
-`save_fingerprint` also persisted a non-finite sampling ratio. Require
-an object for recorded filter metadata, take independent input and
-export snapshots, and preserve a previous file or absent output parent
-when serialization fails. Replay a valid fingerprint at its recorded
-selection scope.
-[Benchmark fingerprint source](../src/textforensics/benchmark.py) · [Python copy semantics](https://docs.python.org/3.15/library/copy.html#copy.deepcopy)
+Replay the previous wheel's archived dataset fingerprint. Edit nested
+filter metadata in the constructor input, exported record, and owned
+mapping. Verify independence in both directions. Check malformed filters
+and non-finite values through the Python API and the MCP tool, and
+verify that a failed save preserves existing output or an absent parent.
+Compare CLI default-filter hashes with the archived file and sample
+fingerprints.
+[Benchmark fingerprint qualification](CPU_RELEASE_HANDOFF.md#benchmark-fingerprint-filter-metadata)
+
+Align numeric threshold inputs in the legacy and current benchmark APIs.
+An installed-wheel reproduction showed that a Boolean fixed cutoff passed
+scoring but produced a benchmark record rejected by the independent
+verifier; the archived fit API also accepted a Boolean target FPR.
+Use the shared finite-number input contract before reading or scoring the
+dataset, keep integer and fractional cutoff representations unchanged,
+test invalid values and missing dataset paths, and replay verified
+synthetic fit and evaluation artifacts. Preserve the original tie-break
+policies and scientific evidence gates.
+[Benchmark source](../src/textforensics/benchmark.py) · [Calibration source](../src/textforensics/calibration.py)
+
+Make the 47-module public API documentation audit part of the ordinary
+documented-example regression suite. Check required argument sections,
+returned values and yielded results, and document the property and
+constructor exceptions. Reuse the signature-order check rather than
+maintaining a second parameter parser.
+[Contributor documentation conventions](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#document-function-contracts)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 

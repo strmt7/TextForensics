@@ -447,8 +447,10 @@ claims from ineffective registrations. For `verify_case_file`, the
 
 Use the same corpus for both snapshots. `drift_report` validates the
 history and compares its first and last entries. `fingerprint_dataset`
-reads a JSONL file accessible to the server. `check_contamination` verifies
-the supplied fingerprints and compares sample hashes. Check the nested
+reads a JSONL file accessible to the server. Its optional `filters`
+field is a JSON object describing the already-applied selection; finite
+numbers are required. `check_contamination` verifies the supplied
+fingerprints and compares sample hashes. Check the nested
 `verified` field for a completed fingerprint check. For a held-out split,
 use the dedicated source-group operation below.
 
