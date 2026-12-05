@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 from collections import Counter, defaultdict
 from itertools import combinations
 from pathlib import Path
@@ -507,6 +508,10 @@ def run(work: Path, encoder_directory: Path, output: Path) -> dict:
     result = {
         "schema": "textforensics.research-detection-segment-result/v1",
         "status": "exploratory_not_qualified",
+        "source_revision": subprocess.check_output(
+            ["git", "-C", str(SPEC_DIR.parents[1]), "rev-parse", "HEAD"], text=True
+        ).strip(),
+        "implementation_sha256": file_digest(Path(__file__).resolve()),
         "cohort_sha256": file_digest(work / "segment-cohort.json"),
         "frozen_probe_sha256": file_digest(work / "frozen-segment-probe.json"),
         "paired_sentence_results": results,

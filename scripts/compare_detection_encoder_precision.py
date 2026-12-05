@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 from copy import copy
 from pathlib import Path
 
@@ -122,6 +123,10 @@ def compare(work: Path, quant_directory: Path, float_directory: Path, output: Pa
     result = {
         "schema": "textforensics.research-encoder-precision-result/v1",
         "status": "development_diagnostic_only",
+        "source_revision": subprocess.check_output(
+            ["git", "-C", str(SPEC_DIR.parents[1]), "rev-parse", "HEAD"], text=True
+        ).strip(),
+        "implementation_sha256": file_digest(Path(__file__).resolve()),
         "precision_protocol_sha256": file_digest(SPEC_DIR / "precision-protocol.json"),
         "selection_sha256": selection,
         "frozen_probe_sha256": file_digest(work / "frozen-probe.json"),

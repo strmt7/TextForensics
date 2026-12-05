@@ -1,0 +1,22 @@
+{
+  "fit": {
+    "status": "verified",
+    "sample_overlap_count": 0,
+    "group_overlap_count": 0
+  },
+  "fusion": {
+    "status": "verified",
+    "sample_overlap_count": 0,
+    "group_overlap_count": 0
+  },
+  "calibration": {
+    "status": "verified",
+    "sample_overlap_count": 0,
+    "group_overlap_count": 0
+  },
+  "evaluation": {
+    "status": "verified",
+    "sample_overlap_count": 0,
+    "group_overlap_count": 0
+  }
+}

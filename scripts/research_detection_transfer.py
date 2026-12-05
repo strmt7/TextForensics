@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -290,7 +291,9 @@ def run(opai_work: Path, work: Path, encoder_directory: Path, output: Path) -> d
         rule = DecisionRule(**frozen["calibration_rules"][name]["global"]["all"])
         decisions[name] = apply_rule(evaluation, margins[name], {"all": rule}, "global", protocol)
         candidates[name] = metrics(margins[name], decisions[name])
-    distances = unit_centroid_distances(np.asarray(frozen["ood_centroids"]), batch.vectors)
+    distances = unit_centroid_distances(
+        np.asarray(frozen["ood_centroids"], dtype=batch.vectors.dtype), batch.vectors
+    )
     gated = [
         verdict if distance <= frozen["ood_cutoff"] else "abstain"
         for verdict, distance in zip(decisions["fusion"], distances, strict=True)
@@ -302,6 +305,10 @@ def run(opai_work: Path, work: Path, encoder_directory: Path, output: Path) -> d
     result = {
         "schema": "textforensics.research-detection-power-transfer-result/v1",
         "status": "exploratory_not_qualified",
+        "source_revision": subprocess.check_output(
+            ["git", "-C", str(SPEC_DIR.parents[1]), "rev-parse", "HEAD"], text=True
+        ).strip(),
+        "implementation_sha256": file_digest(Path(__file__).resolve()),
         "transfer_cohort_sha256": file_digest(work / "transfer-cohort.json"),
         "frozen_probe_sha256": file_digest(frozen_path),
         "attempted_endpoints": len(evaluation),

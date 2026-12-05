@@ -132,6 +132,75 @@ The research probe has a local replay entry point:
 It emits a raw decision margin and always returns a production
 abstain verdict because this candidate is not independently qualified.
 
+## Executed document-level results
+
+The first CPU experiment completed all 7,200 attempted documents on
+the frozen allocation. Its
+[complete aggregate result](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/document-result.json)
+contains every candidate, rule, ablation, unseen-domain fold, and
+slice. The original model source is 04bb307. Serialization of the
+OOD withholding count initially failed on a NumPy integer after
+scoring; the reporting-only repair at 0a42130 replayed all cached
+representations and required exact equality of every original fitted
+weight, cutoff, centroid, and out-of-domain fold. All candidate results
+serialized before the failure matched the replay exactly. There was
+no threshold or model change. A separate check also verified zero
+sample/group overlaps between each of the four current allocations
+and the known prior cohorts.
+
+Each row below uses the predeclared **domain-conditioned** rule
+except the unchanged native heuristic. Counts are pooled over
+1,200 human and 1,200 AI edited endpoints; pooled rates do not
+qualify a worst-slice operating point.
+
+| Candidate | AUROC | Human false flags | AI flags | Human / AI decision coverage |
+|---|---:|---:|---:|---:|
+| Built-in native | 0.422 | 0 / 1,200 | 0 / 1,200 | 50.2% / 60.5% |
+| Word TF-IDF | 0.961 | 18 / 1,200 | 990 / 1,200 | 89.8% / 91.2% |
+| Character TF-IDF | 0.964 | 21 / 1,200 | 1,024 / 1,200 | 89.2% / 93.8% |
+| Learned stylometry | 0.895 | 12 / 1,200 | 396 / 1,200 | 64.3% / 42.4% |
+| Frozen representation | 0.805 | 15 / 1,200 | 327 / 1,200 | 44.9% / 35.6% |
+| Full learned fusion | 0.968 | 11 / 1,200 | 989 / 1,200 | 89.4% / 90.0% |
+
+The fusion's observed pooled false-positive rate is 0.92% and recall
+82.42%; this is a substantial measured improvement over the unchanged
+heuristic on **these** held-out editorial endpoints, not a claim of
+general detection accuracy. The four domains reveal the limitation:
+
+| Domain | Human false flags (of 300) | AI flags (of 300) |
+|---|---:|---:|
+| Abstracts | 1 | 250 |
+| Essays | 1 | 272 |
+| News | 5 | 232 |
+| Reports | 4 | 235 |
+
+News and reports exceed the 1% observed human-FPR ceiling and miss
+the 80% recall floor. No domain can establish the required 1% upper
+confidence bound with 300 humans at the predeclared familywise error
+allocation. The unseen-generator slice under the global fusion rule
+has 2/76 human false flags and 52/76 AI flags. The leave-one-domain-out
+fusion flags 59/300 human abstracts and 259/300 human reports; it
+cannot safely be transferred to unqualified domains.
+
+The representation alone is weaker than lexical models in this
+corpus. Dropping representation from the fusion yields AUROC 0.966
+versus 0.968 for full fusion; this does not establish an independent
+representation advantage. Adding the centroid OOD gate to the domain
+fusion retains 11 human flags but reduces AI flags from 989 to 953.
+It is not a sufficient distribution-shift safeguard. The domain/length
+fusion rule reduces human flags to five by reducing AI flags to 727
+and decision coverage to 63.7% human / 65.7% AI. Abstention, recall,
+and false-positive trade-offs remain visible.
+
+Raw full-fusion margins increase strictly from v0 to v4 to v8 on
+1,159/1,200 trajectories, compared with 883/1,200 for the representation
+probe. This is score ordering, not a calibrated fraction or sentence
+attribution. The CPU encoder processed 18,669 windows in 717.9 seconds
+of measured encoding wall time and sampled 83.57% of the combined
+content tokens. The replay CLI returned a raw score and abstention
+on a synthetic local document. No production registry or calibrated
+probability changed.
+
 ## External-corpus exploratory transfer
 
 Before the first new detection-power results were examined, a second
