@@ -14,6 +14,8 @@ import re
 import statistics
 import uuid
 from collections import Counter
+from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -64,7 +66,7 @@ class ConsistencyFinding:
 
         Returns:
             The finding's category, heuristic weights, segment range, and
-            underlying details dictionary.
+            an independent copy of the details dictionary.
         """
         return {
             "finding_id": self.finding_id,
@@ -74,7 +76,7 @@ class ConsistencyFinding:
             "severity": self.severity,
             "confidence": self.confidence,
             "segment_indices": list(self.segment_indices),
-            "details": self.details,
+            "details": deepcopy(self.details),
         }
 
 
@@ -125,13 +127,13 @@ class SemanticConsistencyReport:
 
         Returns:
             Report identifiers, support state, findings, and limitations.
-            The findings and metadata are shared with the report object.
+            Findings and metadata are independent snapshots of the report.
         """
         return {
             "text_sha256": self.text_sha256,
             "text_length": self.text_length,
             "n_segments": self.n_segments,
-            "findings": self.findings,
+            "findings": deepcopy(self.findings),
             "overall_consistency_score": self.overall_consistency_score,
             "risk_level": self.risk_level,
             "confidence": self.confidence,
@@ -139,7 +141,7 @@ class SemanticConsistencyReport:
             "checks_failed": list(self.checks_failed),
             "support_status": self.support_status,
             "limitations": list(self.limitations),
-            "metadata": self.metadata,
+            "metadata": deepcopy(self.metadata),
             "report_id": self.report_id,
             "created_at": self.created_at,
         }
@@ -511,9 +513,26 @@ class SemanticConsistencyChecker:
         Raises:
             ValueError: The target is not a positive integer.
         """
+        self.segment_word_target = segment_word_target
+
+    @property
+    def segment_word_target(self) -> int:
+        """Return the configured positive integer segment target."""
+        return self._segment_word_target
+
+    @segment_word_target.setter
+    def segment_word_target(self, segment_word_target: int) -> None:
+        """Update the target without changing the previous value on error.
+
+        Args:
+            segment_word_target: Approximate positive integer words per segment.
+
+        Raises:
+            ValueError: The target is not a positive integer.
+        """
         if type(segment_word_target) is not int or segment_word_target < 1:
             raise ValueError("segment_word_target must be a positive integer.")
-        self.segment_word_target = segment_word_target
+        self._segment_word_target = segment_word_target
 
     def analyze(
         self, text: str, *, metadata: dict[str, Any] | None = None, language: str | None = None
@@ -522,8 +541,8 @@ class SemanticConsistencyChecker:
 
         Args:
             text: Source text to segment and analyze.
-            metadata: Caller metadata, copied before recording the configured
-                segment target and any declared language.
+            metadata: Optional mapping with string keys, copied independently
+                before recording the configured target and declared language.
             language: Optional caller-declared language code such as ``"en"``.
                 The English-specific checks require text with ASCII Latin
                 letters and a compatible declaration when one is supplied.
@@ -533,8 +552,21 @@ class SemanticConsistencyChecker:
             three segments, unsupported languages, or failed checks carry
             unknown risk and no consistency score. The confidence field
             has no calibrated value.
+
+        Raises:
+            ValueError: Text or language has an invalid type, or metadata is
+                not a mapping with string keys.
         """
-        report_metadata = dict(metadata or {})
+        if not isinstance(text, str):
+            raise ValueError("text must be a string.")
+        if language is not None and not isinstance(language, str):
+            raise ValueError("language must be a string or None.")
+        if metadata is not None:
+            if not isinstance(metadata, Mapping):
+                raise ValueError("metadata must be a mapping with string keys.")
+            if any(not isinstance(key, str) for key in metadata):
+                raise ValueError("metadata must be a mapping with string keys.")
+        report_metadata = deepcopy(dict(metadata or {}))
         report_metadata["segment_word_target"] = self.segment_word_target
         if language is None:
             report_metadata.pop("declared_language", None)
@@ -736,7 +768,8 @@ def analyze_semantic_consistency(
     Args:
         text: Source text to segment and analyze.
         segment_word_target: Approximate target words per segment.
-        metadata: Additional metadata copied into the report.
+        metadata: Optional mapping with string keys, copied independently into
+            the report.
         language: Optional caller-declared language code, with the same
             support rules as :meth:`SemanticConsistencyChecker.analyze`.
 
@@ -744,7 +777,7 @@ def analyze_semantic_consistency(
         The heuristic consistency report with support and observed findings.
 
     Raises:
-        ValueError: The target is not a positive integer.
+        ValueError: The target, text, language, or metadata is invalid.
     """
     checker = SemanticConsistencyChecker(segment_word_target=segment_word_target)
     return checker.analyze(text, metadata=metadata, language=language)

@@ -1129,7 +1129,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.semantic": (
             48,
-            "eaa136a6f1c953124c1f0a2fa805e3cdb28b8a3030400413fd7e4dfe2223832a",
+            "b43a2b3f86bbeb6a2ca973898db40484b3fda83f82f8f19400a3a7d95538fd74",
         ),
         "textforensics.timestamp": (
             8,

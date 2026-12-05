@@ -253,6 +253,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Semantic consistency checks preserve independently owned nested
+  metadata and findings, reject malformed inputs, and validate segment
+  target changes without altering valid observations or scoring rules.
+
 - Rolling runtime metrics validate non-negative integer retention windows
   and finite, bounded percentile queries before altering retained samples.
   Zero-window retention and valid latency calculations remain unchanged.

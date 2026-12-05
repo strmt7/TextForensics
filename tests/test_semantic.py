@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 from textforensics.semantic import (
+    ConsistencyFinding,
     SemanticConsistencyChecker,
     SemanticConsistencyReport,
     SemanticSegment,
@@ -168,6 +169,40 @@ class TestFullChecker:
         with pytest.raises(ValueError, match="segment_word_target must be a positive integer"):
             SemanticConsistencyChecker(segment_word_target=size)
 
+    @pytest.mark.parametrize("size", [0, -1, True, 1.5, "2", None])
+    def test_invalid_segment_target_assignment_preserves_configuration(self, size):
+        checker = SemanticConsistencyChecker(segment_word_target=3)
+        with pytest.raises(ValueError, match="segment_word_target"):
+            checker.segment_word_target = size
+        assert checker.segment_word_target == 3
+        checker.segment_word_target = 4
+        report = checker.analyze("The river rose. Lamps went out. Boats returned.")
+        assert report.metadata["segment_word_target"] == 4
+
+    @pytest.mark.parametrize("text", [None, False, 3, b"letters", []])
+    def test_rejects_nontext_inputs(self, text):
+        with pytest.raises(ValueError, match="text"):
+            analyze_semantic_consistency(text)
+
+    @pytest.mark.parametrize("language", [False, 3, b"en", []])
+    def test_rejects_nontext_language_declarations(self, language):
+        with pytest.raises(ValueError, match="language"):
+            analyze_semantic_consistency("", language=language)
+
+    @pytest.mark.parametrize("metadata", [False, [], [("source", "notebook")], {1: "value"}])
+    def test_rejects_invalid_metadata_shape(self, metadata):
+        with pytest.raises(ValueError, match="metadata"):
+            analyze_semantic_consistency("The river rose.", metadata=metadata)
+
+    def test_caller_and_export_metadata_are_independent(self):
+        metadata = {"notes": [{"labels": ["original"]}]}
+        report = analyze_semantic_consistency("The river rose.", metadata=metadata)
+        metadata["notes"][0]["labels"].append("source edit")
+        export = report.to_dict()
+        export["metadata"]["notes"][0]["labels"].append("export edit")
+        assert report.to_dict()["metadata"]["notes"] == [{"labels": ["original"]}]
+        assert metadata["notes"][0]["labels"] == ["original", "source edit"]
+
     @pytest.mark.parametrize(
         "text", ["", " \r\n\t", "The river rose. Lamps went out. Boats returned."]
     )
@@ -282,6 +317,33 @@ class TestConvenienceFunction:
 
 
 class TestReportSerialization:
+    def test_exported_finding_details_are_independent(self):
+        finding = ConsistencyFinding(
+            finding_id="fixture",
+            category="structure",
+            description="Example",
+            evidence=0.5,
+            severity="low",
+            confidence=0.5,
+            segment_indices=(0, 1),
+            details={"nested": {"values": [1]}},
+        )
+        first = finding.to_dict()
+        first["details"]["nested"]["values"].append(2)
+        assert finding.to_dict()["details"] == {"nested": {"values": [1]}}
+        report = SemanticConsistencyReport(
+            text_sha256="a" * 64,
+            text_length=100,
+            n_segments=3,
+            findings=[finding.to_dict()],
+            metadata={"nested": {"values": [1]}},
+        )
+        result = report.to_dict()
+        result["findings"][0]["details"]["nested"]["values"].append(3)
+        result["metadata"]["nested"]["values"].append(4)
+        assert report.to_dict()["findings"][0]["details"] == {"nested": {"values": [1]}}
+        assert report.to_dict()["metadata"] == {"nested": {"values": [1]}}
+
     def test_report_serialization(self):
         report = SemanticConsistencyReport(
             text_sha256="a" * 64,

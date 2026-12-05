@@ -665,6 +665,12 @@ Review its findings alongside `support_status`, `checks_failed`, and
 `limitations`. It returns unknown risk when the input has fewer than three
 segments, the language is unsupported, or a check fails. Its aggregate
 score, when available, expresses heuristic consistency.
+The segment target remains a positive integer when constructing or
+reconfiguring a checker. Text and any declared language must be strings
+(the language can also be omitted), and optional metadata has string
+keys. Nested caller metadata and exported report findings are copied
+independently, so modifying an exported dictionary does not change the
+recorded assessment.
 
 ## Inspect and validate installed artifact schemas
 
