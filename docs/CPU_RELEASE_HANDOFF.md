@@ -39,6 +39,63 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Consistent localization and dataset sampling numeric contracts
+
+Implementation `23f92e6` validates integer group sizes for the
+Python localization and anomaly functions and strict positive integer
+group sizes at the MCP tool boundary. Previously, Boolean group sizes
+were accepted by direct localization, fractional groups failed with
+TypeError, and MCP coerced Boolean or string values to integers. An
+anomaly cutoff of True produced a record rejected by its own JSON
+schema; an oversized integer raised OverflowError. The shared numeric
+validators now reject these values before analysis and preserve the
+declared numeric type for valid cutoffs. The real MCP tool advertises
+the integer minimum of one and retains its default of four. The typed
+adapter imports with the optional MCP dependencies rather than
+assigning annotations dynamically; the full-suite mutation invariant
+remains enforced.
+
+Dataset sampling now validates non-negative integer offsets and page
+lengths, positive integer sample counts and split totals, and the
+existing page and split size limits before requesting rows. Previously,
+Boolean counts could be accepted and a fractional split total could
+produce floating-point indexes. The deterministic index formula and
+licence checks remain unchanged. The [official Dataset Viewer rows
+API](https://huggingface.co/docs/dataset-viewer/en/rows) documents the
+100-row maximum. All sampling regressions used local mocks; no source
+dataset was fetched, updated or rescored.
+
+The focused source and installed-wheel checks each passed 75 tests and
+61 subtests. The installed MCP stdio session negotiated protocol
+2025-11-25, verified the group-size schema and a valid tool response
+against the Python API, and rejected all eight invalid input examples.
+All 90 existing dataset mutation sites retained the same source spans
+and proof reasons after coordinate refresh. Two number occurrences
+moved from 210/211 to 214/215; all 6,977 proof identities and categories
+were retained. The four proof and annotation-invariant checks passed with 8,064 subtests.
+[Localization guide](OPERATIONS.md#interpreting-localized-anomalies) · [Sampling guide](probe-corpus/README.md#verify--rebuild) · [Implementation](https://github.com/strmt7/TextForensics/commit/23f92e659fde6d5fc59cc468ee9f9fed69a1d4f1)
+
+The distributions reproduced at epochs 1704067200 and zero, preserving
+all 27 schemas and 104 unchanged previous runtime package members,
+with one new private optional adapter. All Python
+3.11–3.15 wheel installations and the Python 3.15 source installation
+checked package identity and dependency consistency and matched 15
+archived localization records against the preceding wheel on the
+same interpreter. The installed checks also confirmed deterministic
+strided indexes and rejection before any row request. Replaying across
+different interpreter versions revealed pre-existing low-order
+floating-point differences in entropy; Python 3.12 changed the
+floating-point [summation algorithm](https://docs.python.org/3.12/library/functions.html#sum).
+The within-interpreter comparisons are exact; the archived scoring
+algorithm and measurements have not been changed.
+
+The exact-source census tokenized and compiled 423 tracked Python files (295,984 lines), parsed the JSON, JSONL, TOML and YAML documents, and checked all 6 JavaScript files. All 70 parameterized root exports document their arguments, with no mismatches among existing argument sections. The 75-module graph remains acyclic at module and class scope. This is a structural audit, not a claim of exhaustive behavioral proof.
+
+The implementation passed 8,508 tests and 8,937 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.99% against the 75% gate, and the golden case
+matched its fixture.
+
 ### Complete limitations and explicit reliability in Rich terminal output
 
 Implementation `0cf2889` displays every nonempty case limitation
@@ -75,6 +132,13 @@ The implementation passed 8,488 tests and 8,885 subtests on
 hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
 reached 87.99% against the 75% gate, and the golden case
 matched its fixture.
+
+Published Rich checkpoint `d97522b` passed 14 of 19 CI jobs,
+including all six Linux, macOS and Windows smoke cells. Container,
+reproducibility, mutation and semver workflows passed. The five hosted
+Core jobs stopped at pre-commit and did not run or upload coverage.
+This remains a separate host-side release gate.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47504663105) · [Container](https://github.com/strmt7/TextForensics/actions/runs/47504663091) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47504663142) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47504663087) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47504663168)
 
 ### Read-only documentation reanchor planner and installed product qualification
 

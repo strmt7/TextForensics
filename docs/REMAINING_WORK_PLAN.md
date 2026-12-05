@@ -19,10 +19,11 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint preserves complete case limitations in Rich
-terminal summaries and labels diagnostic reliability explicitly. The
-read-only mutation reanchor planner and combined installed-product
-qualification remain in place. Numeric decision inputs and
+The current checkpoint validates localization and sampling numeric
+input contracts in Python and MCP. Rich summaries preserve complete case
+limitations and label diagnostic reliability explicitly. Read-only
+mutation reanchor planning and installed-product qualification remain
+in place. Numeric decision inputs and
 archived fit and evaluation rates are checked before publication. The
 ordinary documentation suite enforces public argument and return
 descriptions for 47 product modules. Benchmark fingerprints and
@@ -182,15 +183,26 @@ in the Rich summary. Check the diagnostic-reliability field and analyzer
 column headings against the plain terminal convention.
 [Rich output qualification](CPU_RELEASE_HANDOFF.md#complete-limitations-and-explicit-reliability-in-rich-terminal-output)
 
-Align localization input contracts across Python and MCP. The direct
-localization function accepted a Boolean group size and raised a
-TypeError for fractional groups; a Boolean anomaly cutoff produced a
-record rejected by its own schema, and an oversized integer cutoff
-raised OverflowError. The MCP tool also coerced Boolean or string group
-sizes. Require positive integer group sizes and finite non-Boolean
-cutoffs before analysis, advertise the positive integer MCP constraint,
-and preserve the archived valid localization and assessment bytes.
-[Localization guide](OPERATIONS.md#interpreting-localized-anomalies)
+Check strict positive integer group sizes and non-negative finite numeric
+cutoffs across Python and MCP, including the advertised MCP schema and
+invalid values. Validate dataset page offsets, lengths and sample counts
+before requesting rows, and replay deterministic sample indexes using
+local mocks. Compare valid archived localization records with the
+preceding package on each interpreter, rather than assuming identical
+low-order floating-point results across Python versions.
+[Qualification](CPU_RELEASE_HANDOFF.md#consistent-localization-and-dataset-sampling-numeric-contracts)
+
+Review public interval overlap helpers and mixed-origin segment evidence.
+Overlapping input ranges can produce a count larger than the target
+length; malformed score or length inputs can generate directional
+segment labels or be confused with a valid abstention. Require sorted,
+disjoint integer code-point ranges, a finite score on the built-in
+[0, 1] scale, and non-negative integer word counts. The paired KS diagnostic
+also accepts byte strings and unordered mappings as score-pair or
+group sequences, and leaks type and overflow errors for invalid
+inputs. Require ordered numeric pairs and group identifiers, preserving
+the complete existing report bytes, interval arithmetic, fixed
+thresholds, length boundaries and exact/sampled randomization results.
 
 The next candidate qualification requires the approved frozen corpus
 files, qualifying held-out human false-positive evidence, the owner's
@@ -695,6 +707,38 @@ before the first usable baseline can be published.
 **Priority:** Research program, Greg's direction required. The report-card lead stays `unknown` because human FPR is bounded low only at near-zero detection power (§1.5). Improving detection power — building a detector (or a detector ensemble, or a calibration) that achieves a supported worst-slice FPR (n≥100 per slice, Wilson upper ≤0.05) **with non-trivial detection power** (native TPR meaningfully above 0, abstention well below ~50%) — is the only way the lead ever becomes `supported`.
 
 **Why this is not in the wave list:** it is not a code fix. It requires: choosing or building a detector with real discriminative power on the benchmark corpora; qualifying it under the W8 scientific protocol (predeclared gate, disjoint final holdout, no tuning contamination); and accepting that the current evidence says the built-in heuristic has no utility. It also touches the audit's scope boundary (the plan's human-only decisions, corpus licensing, and the "no detector-bypass" rule). **Do not start this as an autonomous wave.** If Greg wants it, he must direct it explicitly, including which detector approach to pursue and what evidence would count as success. Until then, the `unknown` lead stands and the release ships with the limitation stated.
+
+
+**Optional owner comparison after GPU access returns.** The October 2026
+[linear-probe study](https://aclanthology.org/2026.emnlp-main.1352/)
+suggests testing a simple logistic-regression probe on frozen model
+representations, alongside the already planned matched-data baseline.
+This is a proposal for R13, not an approved implementation or new
+scientific claim. If Greg selects it:
+
+1. Freeze the licence-approved training, calibration and final evaluation
+   sets with independent source groups. Predeclare human false-positive,
+   usable coverage and detection-power gates and the reporting slices.
+2. Record the local model and tokenizer revisions, representation layer,
+   pooling and truncation, numeric precision, batch configuration and
+   device. Keep score and representation caches on the corpus host;
+   bind their identities to the input fingerprint and configuration.
+3. Fit the probe using training representations only. Choose the layer
+   and fitting settings without the final holdout, then fit the
+   operating point on the separate calibration set. Compare against the
+   simple fine-tuned baseline and the current heuristic on the same
+   declared split.
+4. Evaluate the untouched holdout by original source, domain, length,
+   language and generator where those slices qualify. Retain human and
+   AI counts, false-positive bounds, true-positive rates and abstentions;
+   measure latency, throughput and device memory on Greg's hardware.
+5. Register a new adapter revision and qualification evidence only if
+   those tests support the intended scope. The authors' limitations
+   do not justify a universal detector or fine-grained authorship
+   conclusion. Keep unqualified slices unknown.
+
+No model was obtained, trained or scored for this proposal. GPU
+qualification and candidate selection remain with Greg.
 
 ---
 
