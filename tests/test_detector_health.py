@@ -635,3 +635,12 @@ def test_health_check_failure_below_severity_thresholds_is_not_an_alert():
     )
     assert check.evaluate([50.0], detector_id="fixture") is None
     assert check.evaluate([100.0], detector_id="fixture").severity is AlertSeverity.WARNING
+
+
+def test_oversized_integer_health_metric_does_not_change_observations():
+    monitor = DetectorHealthMonitor()
+    monitor.record_metric("d1", "latency_ms", 25)
+    before = monitor.get_report("d1").metrics["latency_ms"]
+    with pytest.raises(ValueError, match="latency_ms.*finite"):
+        monitor.record_metric("d1", "latency_ms", 10**400)
+    assert monitor.get_report("d1").metrics["latency_ms"] == before

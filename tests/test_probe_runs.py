@@ -1772,3 +1772,82 @@ def test_manifest_requires_integer_alert_tier(tier):
     ]
     with pytest.raises(ProbeRunError, match="alerts must carry tier 1, 2, or 3"):
         validate_run_manifest(manifest)
+
+
+@pytest.mark.parametrize(
+    "probability", [True, "0.5", 1.1, float("nan"), pytest.param(10**400, id="oversized-integer")]
+)
+def test_probe_metrics_refuse_invalid_probability_observations(probability, stub_primitives):
+    records, labels, slices = _make_records(seed=5, calibrated=True)
+    records[0]["calibrated_ai_probability"] = probability
+    with pytest.raises(ProbeRunError, match="calibrated_ai_probability"):
+        compute_run_metrics(**_metrics_kwargs(records, labels, slices), primitives=stub_primitives)
+
+
+@pytest.mark.parametrize(
+    ("now", "message"),
+    [
+        ("2026-12-05", "now must be a datetime"),
+        (
+            datetime.max.replace(tzinfo=timezone(timedelta(hours=-12))),
+            "now must represent a UTC timestamp",
+        ),
+    ],
+)
+def test_probe_metrics_require_representable_observation_instant(now, message):
+    records, labels, slices = _make_records(seed=5)
+    with pytest.raises(ProbeRunError, match=message):
+        compute_run_metrics(**_metrics_kwargs(records, labels, slices, now=now))
+
+
+@pytest.mark.parametrize("sample_id", ["", None, 42])
+def test_probe_metric_records_require_nonempty_string_ids(sample_id):
+    records, labels, slices = _make_records(seed=5)
+    records[0]["sample_id"] = sample_id
+    with pytest.raises(ProbeRunError, match="non-empty sample_id"):
+        compute_run_metrics(**_metrics_kwargs(records, labels, slices))
+
+
+def test_probe_metrics_reject_duplicate_record_before_aggregation():
+    records, labels, slices = _make_records(seed=5)
+    with pytest.raises(ProbeRunError, match="duplicate snapshot record"):
+        compute_run_metrics(**_metrics_kwargs([*records, records[0]], labels, slices))
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("scope", "weekly", "scope must be one of"),
+        ("alerts", {}, "alerts must be a list"),
+        ("breaches", {}, "breaches must be a list"),
+        ("provider_metadata", [], "provider_metadata must be an object"),
+        (
+            "alerts",
+            [
+                {
+                    "tier": 1,
+                    "rule": "test",
+                    "slice": "human-native",
+                    "action": "other",
+                    "detail": "test",
+                }
+            ],
+            "alerts must carry a valid action",
+        ),
+    ],
+)
+def test_probe_manifest_rejects_invalid_scope_and_alert_records(field, value, message):
+    manifest = _manifest()
+    manifest[field] = value
+    with pytest.raises(ProbeRunError, match=message):
+        validate_run_manifest(manifest)
+
+
+def test_probe_manifest_attempt_count_cannot_exceed_selected_cohort():
+    completeness = compute_run_completeness(
+        selected_item_ids=["sample"], records=[{"sample_id": "sample", "verdict": "human_like"}]
+    )
+    manifest = _manifest(completeness=completeness)
+    manifest["completeness"]["attempted"] = 2
+    with pytest.raises(ProbeRunError, match="attempted cannot exceed selected"):
+        validate_run_manifest(manifest)

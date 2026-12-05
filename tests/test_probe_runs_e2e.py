@@ -925,3 +925,72 @@ def test_probe_runner_rejects_invalid_holdback_labels_without_publishing(tmp_pat
         _run(manifest, texts, holdback, detector, tmp_path)
     assert detector.calls == len(texts)
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("case", "message"),
+    [
+        ("nonobject", "manifest items must be objects"),
+        ("duplicate", "duplicate item_id"),
+        ("absent-text", "has no text for item"),
+        ("empty", "selects no corpus items"),
+        ("bad-loader", "holdback_loader must be a callable"),
+    ],
+)
+def test_probe_runner_checks_selection_before_scoring(tmp_path, case, message):
+    manifest, texts, holdback = _build_corpus()
+    detector = StubDetector()
+
+    def loader():
+        return holdback
+
+    scope = "full"
+    if case == "nonobject":
+        manifest["items"] = [42]
+    elif case == "duplicate":
+        manifest["items"].append(manifest["items"][0])
+    elif case == "absent-text":
+        del texts[manifest["items"][0]["item_id"]]
+    elif case == "empty":
+        scope = "monthly-current-generator"
+        manifest["items"] = [
+            item for item in manifest["items"] if item["slice"] != "ai-current-generator"
+        ]
+    else:
+        loader = holdback
+
+    with pytest.raises(ProbeRunError, match=message):
+        perform_probe_run(
+            manifest=manifest,
+            texts=texts,
+            holdback_loader=loader,
+            detector=detector,
+            runs_dir=tmp_path,
+            scope=scope,
+        )
+    assert detector.calls == 0
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("case", "message"),
+    [
+        ("nonmapping", "holdback_loader must return a mapping"),
+        ("missing", "holdback has no entry"),
+        ("without-label", "has no label"),
+    ],
+)
+def test_probe_runner_rejects_incomplete_holdback_after_scoring(tmp_path, case, message):
+    manifest, texts, holdback = _build_corpus()
+    detector = StubDetector()
+    item_id = manifest["items"][0]["item_id"]
+    if case == "nonmapping":
+        holdback = []
+    elif case == "missing":
+        del holdback[item_id]
+    else:
+        holdback[item_id] = {"regime": "raw"}
+    with pytest.raises(ProbeRunError, match=message):
+        _run(manifest, texts, holdback, detector, tmp_path)
+    assert detector.calls == len(texts)
+    assert list(tmp_path.iterdir()) == []

@@ -3950,3 +3950,23 @@ def test_calibration_reader_requires_mapping_parameters():
     payload["parameters"] = [["A", 1.0], ["B", 0.0]]
     with pytest.raises(CalibrationError, match="parameters must be a mapping"):
         CalibrationCurve.from_dict(payload)
+
+
+@pytest.mark.parametrize(
+    ("method", "parameters", "score_range", "message"),
+    [
+        ("platt", {"A": 10**400, "B": 0.0}, (0.0, 1.0), "parameters.A"),
+        ("temperature", {"T": 10**400}, (0.0, 1.0), "parameters.T"),
+        ("identity", {}, (0.0, 10**400), "score_range"),
+    ],
+)
+def test_oversized_integer_calibration_inputs_raise_calibration_error(
+    method, parameters, score_range, message
+):
+    with pytest.raises(CalibrationError, match=message):
+        CalibrationCurve(method=method, parameters=parameters, score_range=score_range)
+
+
+def test_oversized_integer_calibration_observation_raises_calibration_error():
+    with pytest.raises(CalibrationError, match="score"):
+        platt_curve().calibrate(10**400)

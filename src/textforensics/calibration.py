@@ -184,7 +184,10 @@ def _sigmoid(value: float) -> float:
 def _finite_number(value: Any, field_name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise CalibrationError(f"{field_name} must be a finite number.")
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise CalibrationError(f"{field_name} must be finite.") from exc
     if not math.isfinite(number):
         raise CalibrationError(f"{field_name} must be finite.")
     return number

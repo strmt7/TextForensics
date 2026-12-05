@@ -2934,7 +2934,11 @@ class DetectorHealthMonitor:
         for metric_name, value, _ in measurements:
             if not isinstance(value, (int, float)) or isinstance(value, bool):
                 raise ValueError(f"metric {metric_name!r} value must be a number")
-            if not math.isfinite(value):
+            try:
+                finite = math.isfinite(value)
+            except OverflowError as exc:
+                raise ValueError(f"metric {metric_name!r} value must be finite") from exc
+            if not finite:
                 raise ValueError(f"metric {metric_name!r} value must be finite")
             if metric_name == "latency_ms" and value < 0:
                 raise ValueError("latency_ms must be non-negative")
