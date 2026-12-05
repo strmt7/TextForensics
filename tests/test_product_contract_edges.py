@@ -161,3 +161,65 @@ def test_native_benchmark_rejects_unsupported_profile_before_reading_data(tmp_pa
 def test_native_benchmark_rejects_unknown_pairing_field_before_reading_data(tmp_path):
     with pytest.raises(DatasetFormatError, match="Unknown pairing field"):
         benchmark_native_jsonl(tmp_path / "not-present.jsonl", pair_by="unrecognized")
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (["segments", "--include-reference"], "--include-reference requires localize anomalies"),
+        (
+            ["segments", "--analysis-profile", "canonical-lf/v1"],
+            "profiles require localize boundaries",
+        ),
+        (["boundaries", "first.txt", "second.txt"], "Choose one input file"),
+        (["diff", "first.txt"], "diff requires file1 and file2"),
+        (["anomalies"], "anomalies requires --file or positional file"),
+    ],
+)
+def test_localize_cli_rejects_conflicting_or_incomplete_arguments(arguments, message):
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [sys.executable, "-m", "textforensics.cli", "localize", *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert not result.stdout
+    assert message in result.stderr
+
+
+def test_localize_cli_publishes_inline_diff_to_requested_file(tmp_path):
+    import subprocess
+    import sys
+
+    original = tmp_path / "original.txt"
+    modified = tmp_path / "modified.txt"
+    output = tmp_path / "diff.html"
+    original.write_text("Oak and pine.", encoding="utf-8")
+    modified.write_text("Oak and cedar and pine.", encoding="utf-8")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "textforensics.cli",
+            "localize",
+            "diff",
+            str(original),
+            str(modified),
+            "--style",
+            "inline",
+            "-o",
+            str(output),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == str(output)
+    assert output.read_text(encoding="utf-8") == visual_diff(
+        original.read_text(encoding="utf-8"), modified.read_text(encoding="utf-8"), style="inline"
+    )

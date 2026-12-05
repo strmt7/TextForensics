@@ -358,7 +358,11 @@ class TestDiagnosticsEngine:
 
     @pytest.mark.parametrize(
         ("percent", "expected"),
-        [(60.0, (True, "Memory usage: 60.0%")), (96.0, (False, "Critical memory usage: 96.0%"))],
+        [
+            (60.0, (True, "Memory usage: 60.0%")),
+            (90.0, (True, "Warning: High memory usage: 90.0%")),
+            (96.0, (False, "Critical memory usage: 96.0%")),
+        ],
     )
     def test_memory_check(self, monkeypatch, percent, expected):
         monkeypatch.setattr(
@@ -577,3 +581,17 @@ class TestStorageHealthEdgeCases:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_storage_measurement_error_reports_unavailable_capacity(monkeypatch, tmp_path):
+    def unavailable(_path):
+        raise OSError("storage not mounted")
+
+    monkeypatch.setattr("textforensics.diagnostics.psutil.disk_usage", unavailable)
+    path = tmp_path / "missing-volume"
+    engine = create_diagnostics_engine(storage_paths=[path])
+    [record] = engine.get_storage_health()
+    assert record.path == str(path)
+    assert record.total_bytes == record.free_bytes == record.used_bytes == 0
+    assert record.percent_used == 100.0
+    assert record.writeable is False

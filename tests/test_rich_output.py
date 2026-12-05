@@ -428,3 +428,138 @@ def test_rich_case_export_preserves_artifact_and_all_limitations(tmp_path, monke
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_rich_module_imports_when_optional_dependency_is_missing(monkeypatch):
+    import builtins
+    import importlib.util
+
+    from textforensics import rich_output
+
+    original_import = builtins.__import__
+
+    def import_without_rich(name, *args, **kwargs):
+        if name == "rich" or name.startswith("rich."):
+            raise ImportError("Rich is not installed in this fixture")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_rich)
+    spec = importlib.util.spec_from_file_location(
+        "textforensics._rich_missing_dependency", rich_output.__file__
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.HAS_RICH is False
+    assert module._console() is None
+    assert module.print_drift_report({}) is None
+
+
+@pytest.mark.parametrize(
+    "renderer",
+    [
+        "print_scan_results",
+        "print_report_summary",
+        "print_case_summary",
+        "print_trust_map",
+        "print_detector_health",
+    ],
+)
+def test_rich_renderer_does_not_invent_a_report_for_foreign_input(renderer):
+    console_module = pytest.importorskip("rich.console")
+    from textforensics import rich_output
+
+    stream = StringIO()
+    console = console_module.Console(file=stream, color_system=None)
+    assert getattr(rich_output, renderer)(object(), console=console) is None
+    assert stream.getvalue() == ""
+
+
+def test_rich_trust_map_preserves_object_dimension_and_empty_state():
+    from types import SimpleNamespace
+
+    console_module = pytest.importorskip("rich.console")
+    from textforensics.rich_output import print_trust_map
+
+    stream = StringIO()
+    console = console_module.Console(file=stream, width=110, color_system=None)
+    print_trust_map({"dimensions": []}, console=console)
+    assert stream.getvalue() == ""
+    print_trust_map(
+        {
+            "dimensions": [
+                SimpleNamespace(
+                    dimension="language", state="unknown", reason="No matching language evidence."
+                )
+            ]
+        },
+        console=console,
+    )
+    output = stream.getvalue()
+    assert "language" in output
+    assert "unknown" in output
+    assert "No matching language evidence." in output
+
+
+def test_rich_drift_summary_preserves_findings_and_limitations():
+    console_module = pytest.importorskip("rich.console")
+    from textforensics.rich_output import print_drift_report
+
+    stream = StringIO()
+    console = console_module.Console(file=stream, width=120, color_system=None)
+    print_drift_report(
+        {
+            "baseline_snapshot_id": "before",
+            "current_snapshot_id": "after",
+            "overall": {"status": "insufficient_evidence", "detectors_compared": 1},
+            "detectors": [
+                {
+                    "detector_id": "fixture",
+                    "status": "insufficient_evidence",
+                    "comparable_samples": 2,
+                    "probe_coverage": {
+                        "corpus_samples": 10,
+                        "baseline_observations": 7,
+                        "current_observations": 3,
+                        "baseline_failures": 3,
+                        "current_failures": 7,
+                    },
+                    "findings": [
+                        {"severity": "warning", "detail": "Paired sample count is too small."}
+                    ],
+                },
+            ],
+            "limitations": ["The comparison does not establish detector reliability."],
+        },
+        console=console,
+    )
+    rendered = stream.getvalue()
+    assert "before" in rendered and "after" in rendered
+    assert "2 / 10" in rendered
+    assert "7 → 3 observations and 3 → 7 failure events" in rendered
+    assert "Paired sample count is too small." in rendered
+    assert "The comparison does not establish detector reliability." in rendered
+
+
+@pytest.mark.parametrize("command", ["scan", "diff"])
+def test_rich_cli_uses_plain_output_when_optional_dependency_unavailable(
+    monkeypatch, tmp_path, capsys, command
+):
+    from textforensics import rich_output
+    from textforensics.cli import main
+
+    monkeypatch.setattr(rich_output, "HAS_RICH", False)
+    if command == "scan":
+        args = ["textforensics", "scan", "--text", "A quiet walk through the orchard.", "--rich"]
+        expected = "Falling back to plain output."
+    else:
+        first = tmp_path / "first.txt"
+        second = tmp_path / "second.txt"
+        first.write_text("Oak.", encoding="utf-8")
+        second.write_text("Pine.", encoding="utf-8")
+        args = ["textforensics", "localize", "diff", str(first), str(second), "--rich"]
+        expected = "Original"
+    monkeypatch.setattr(sys, "argv", args)
+    assert main() == 0
+    output = capsys.readouterr().out
+    assert "Rich is not installed" in output
+    assert expected in output

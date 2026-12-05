@@ -24,6 +24,7 @@ from textforensics.observatory import (
     AlertSeverity,
     DetectorHealthMonitor,
     DetectorHealthReport,
+    HealthCheck,
     HealthState,
     HighLevelDetectorHealthMonitor,
     _create_error_rate_check,
@@ -612,3 +613,25 @@ class TestDetectorHealthMonitorEdgeCases:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@pytest.mark.parametrize("timestamp", ["not-a-date", 123])
+def test_invalid_health_metric_timestamp_does_not_change_observations(timestamp):
+    monitor = DetectorHealthMonitor()
+    monitor.record_metric("d1", "latency_ms", 25)
+    before = monitor.get_report("d1").metrics["latency_ms"]
+    with pytest.raises(ValueError, match="timestamp"):
+        monitor.record_metric("d1", "latency_ms", 50, timestamp=timestamp)
+    assert monitor.get_report("d1").metrics["latency_ms"] == before
+
+
+def test_health_check_failure_below_severity_thresholds_is_not_an_alert():
+    check = HealthCheck(
+        name="custom latency",
+        metric_name="latency_ms",
+        check_fn=lambda values: (False, max(values)),
+        warning_threshold=100.0,
+        critical_threshold=200.0,
+    )
+    assert check.evaluate([50.0], detector_id="fixture") is None
+    assert check.evaluate([100.0], detector_id="fixture").severity is AlertSeverity.WARNING
