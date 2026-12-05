@@ -32,6 +32,17 @@ record so its offset can be fetched again. It stops if an unreadable record
 precedes another saved record. Published benchmark evidence should refer
 to the normalized sample and its manifest.
 
+Native reference labels are typed observations. The MAGE adapter reverses
+its documented native integer polarity (1 human, 0 machine) only after
+checking that the label is an integer and cross-checking recognized
+source-field markers.
+GhostWriter preserves its integer ternary label semantics, leaving fusion
+unlabeled for binary benchmarks. OpAI-Bench's verified default
+configuration requires integer sentence labels; its separate document
+ratio must be a finite fraction in [0, 1]. The two observations are
+preserved independently rather than silently coercing a Boolean, float
+label, or fractional mixed-origin ratio into ground truth.
+
 ## Split discipline
 
 Reserve the final evaluation split for measuring the fixed detector and

@@ -1267,6 +1267,13 @@ def test_probe_manifest_oversized_numeric_fields_raise_probe_error(field):
         _manifest(score_series={"one": entry})
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_probe_manifest_nonfinite_scores_raise_probe_error(value):
+    entry = {"score": value, "verdict": "human_like", "score_range": [0, 1]}
+    with pytest.raises(ProbeRunError, match="score.*finite"):
+        _manifest(score_series={"one": entry})
+
+
 def test_run_manifest_round_trip(tmp_path):
     manifest = _manifest()
     saved = save_run(manifest, tmp_path)
@@ -1775,7 +1782,15 @@ def test_manifest_requires_integer_alert_tier(tier):
 
 
 @pytest.mark.parametrize(
-    "probability", [True, "0.5", 1.1, float("nan"), pytest.param(10**400, id="oversized-integer")]
+    "probability",
+    [
+        True,
+        "0.5",
+        1.1,
+        float("nan"),
+        pytest.param(10**400, id="oversized-integer"),
+        pytest.param(10**5000, id="unprintable-integer"),
+    ],
 )
 def test_probe_metrics_refuse_invalid_probability_observations(probability, stub_primitives):
     records, labels, slices = _make_records(seed=5, calibrated=True)

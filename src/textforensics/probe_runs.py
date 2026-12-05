@@ -634,7 +634,7 @@ def _calibrated_probability(record: Mapping[str, Any]) -> float | None:
     try:
         number = float(value)
     except OverflowError as exc:
-        raise ProbeRunError(f"calibrated_ai_probability must be in [0, 1], got {value!r}.") from exc
+        raise ProbeRunError("calibrated_ai_probability must be in [0, 1].") from exc
     if not 0.0 <= number <= 1.0:
         raise ProbeRunError(f"calibrated_ai_probability must be in [0, 1], got {value!r}.")
     return number

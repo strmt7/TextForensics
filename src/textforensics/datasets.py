@@ -1732,13 +1732,14 @@ def _map_mage(row: dict[str, Any], config: str, split: str) -> list[NormalizedRo
     probed row with ``src`` ending ``_human`` has label 1, every row
     with ``_machine_`` in ``src`` has label 0. The mapper cross-checks
     the two signals on every row and refuses on a mismatch — a silent
-    polarity error would invert every downstream metric. MAGE has no
+    polarity error would invert every downstream metric. Native labels must
+    be integers, not Booleans or floating-point values. MAGE has no
     row id, so ``source_id`` is the first 16 hex of the text SHA-256.
     """
     text = _require_text(row, "text", "mage")
     native = row.get("label")
-    if native not in (0, 1):
-        raise DatasetFetchError(f"mage: unexpected native label {native!r}")
+    if type(native) is not int or native not in (0, 1):
+        raise DatasetFetchError("mage: unexpected native label; expected integer 0 or 1")
     src = row.get("src")
     if not isinstance(src, str):
         raise DatasetFetchError(f"mage: row has no src field: {sorted(row)}")
@@ -1874,7 +1875,8 @@ def _map_opai_bench(row: dict[str, Any], config: str, split: str) -> list[Normal
     a row with ratio 1.0 would be fully machine (label 1). Partial
     rows (0 < ratio < 1) get ``label=None`` — assigning a binary label
     to a mixed-origin document would be a lie, and these rows are the
-    U4 spine, reported by ratio, not pooled. ``id`` is the document
+    U4 spine, reported by ratio, not pooled. Ratios must be finite
+    numeric fractions in [0, 1], excluding Booleans. ``id`` is the document
     title, not an identifier; ``record_id`` is the per-version key.
 
     Segment-level ground truth (U4) is preserved in ``meta``:
@@ -1882,7 +1884,7 @@ def _map_opai_bench(row: dict[str, Any], config: str, split: str) -> list[Normal
     same length), ``ai_spans_char`` (list of [start, end] char offsets
     into the text). Verified live 2026-11-07 on 30 rows across v0–v8
     and on the full 500-row strided sample: the fields are
-    JSON-encoded strings on the server, labels are 0/1 with
+    JSON-encoded strings on the server, labels are integers 0/1 with
     ``len(labels) == len(sentences)``, and spans lie inside the text.
     Every one of those invariants is checked here and a violation
     fails closed. The ``default`` config is the verified schema, so
@@ -1906,7 +1908,6 @@ def _map_opai_bench(row: dict[str, Any], config: str, split: str) -> list[Normal
     ratio = row.get("ai_sentence_ratio")
     if not isinstance(ratio, (int, float)) or isinstance(ratio, bool):
         raise DatasetFetchError(f"opai_bench: bad ai_sentence_ratio {ratio!r}")
-    ratio = float(ratio)
     if ratio == 0.0:
         label: int | None = 0
     elif ratio == 1.0:
@@ -1914,7 +1915,7 @@ def _map_opai_bench(row: dict[str, Any], config: str, split: str) -> list[Normal
     elif 0.0 < ratio < 1.0:
         label = None
     else:
-        raise DatasetFetchError(f"opai_bench: ai_sentence_ratio out of range: {ratio}")
+        raise DatasetFetchError("opai_bench: ai_sentence_ratio out of range [0, 1]")
     meta = _meta(
         row,
         (
@@ -1940,7 +1941,7 @@ def _map_opai_bench(row: dict[str, Any], config: str, split: str) -> list[Normal
         if not sentences or not all(isinstance(s, str) for s in sentences):
             raise DatasetFetchError("opai_bench: sentences must be a non-empty list of str")
         if len(labels) != len(sentences) or any(
-            isinstance(x, bool) or x not in (0, 1) for x in labels
+            type(x) is not int or x not in (0, 1) for x in labels
         ):
             raise DatasetFetchError(
                 "opai_bench: sentence_labels must be 0/1 with len == len(sentences)"
@@ -1987,7 +1988,7 @@ def _map_ghostwriter(row: dict[str, Any], config: str, split: str) -> list[Norma
     partials); they take regime ``mixed-origin`` and are the U4 spine.
     Human and ai rows are regime ``raw``. The mapper refuses any row
     whose ``domain`` has no recorded licence in the spec (fail closed)
-    and any unexpected label value. ``date`` is kept as the raw string
+    and any noninteger or unexpected label value. ``date`` is kept as the raw string
     — formats are inconsistent across rows and must never be parsed.
     ``source_id`` is the row ``id`` (UUID string).
     """
@@ -1999,8 +2000,8 @@ def _map_ghostwriter(row: dict[str, Any], config: str, split: str) -> list[Norma
             f"ghostwriter: domain {domain!r} has no recorded licence — refusing to map"
         )
     label = row.get("label")
-    if isinstance(label, bool) or label not in (0, 1, 2):
-        raise DatasetFetchError(f"ghostwriter: unexpected label {label!r}")
+    if type(label) is not int or label not in (0, 1, 2):
+        raise DatasetFetchError("ghostwriter: unexpected label; expected integer 0, 1, or 2")
     row_id = row.get("id")
     if not isinstance(row_id, str) or not row_id.strip():
         raise DatasetFetchError("ghostwriter: row has no id")

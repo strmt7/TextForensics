@@ -264,6 +264,11 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Dataset normalization requires real integer labels for MAGE, GhostWriter,
+  and verified OpAI-Bench sentence observations. Out-of-range document ratios
+  and arbitrary-size integer probe probabilities raise their documented data
+  errors, without changing valid reference labels or report semantics.
+
 - Declared input-condition names must be strings; direct Python callers
   receive the documented validation error rather than an incidental sorting
   or joining error. Language and domain conflict cues remain visible.
