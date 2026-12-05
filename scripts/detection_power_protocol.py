@@ -38,9 +38,9 @@ def read_json(path: Path) -> Any:
 
 def write_json(path: Path, value: Any) -> None:
     """Write a new JSON evidence file without overwriting existing work."""
+    payload = json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n"
     with path.open("x", encoding="utf-8", newline="\n") as handle:
-        json.dump(value, handle, indent=2, sort_keys=True, allow_nan=False)
-        handle.write("\n")
+        handle.write(payload)
 
 
 def require_external_work(path: Path) -> Path:

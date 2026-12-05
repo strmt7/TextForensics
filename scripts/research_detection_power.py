@@ -423,7 +423,24 @@ def evaluate_builtin(evaluation: list[dict], protocol: dict) -> dict:
     }
 
 
-def run_study(work: Path, encoder_directory: Path, output: Path) -> dict:
+def verify_frozen_replay(previous: dict, current: dict, *, reporting_replay: bool) -> bool:
+    """Require exact scientific parameters; explicitly permit a reporting-only code identity change."""
+    if previous == current:
+        return False
+    scientific_previous = {
+        key: value for key, value in previous.items() if key != "implementation_files"
+    }
+    scientific_current = {
+        key: value for key, value in current.items() if key != "implementation_files"
+    }
+    if not reporting_replay or scientific_previous != scientific_current:
+        raise ValueError("Fitted model parameters differ from the frozen pre-evaluation artifact.")
+    return True
+
+
+def run_study(
+    work: Path, encoder_directory: Path, output: Path, *, reporting_replay: bool = False
+) -> dict:
     """Run the immutable cohort plan; fit, fuse and calibrate before evaluation."""
     import numpy as np
     from threadpoolctl import threadpool_limits
@@ -541,12 +558,16 @@ def run_study(work: Path, encoder_directory: Path, output: Path) -> dict:
             "ood_cutoff": ood_cutoff,
         }
         artifact = work / "frozen-probe.json"
+        replayed_reporting = False
         if artifact.exists():
-            if read_json(artifact) != frozen:
-                raise ValueError(
-                    "Fitted model parameters differ from the frozen pre-evaluation artifact."
-                )
+            original_frozen = read_json(artifact)
+            replayed_reporting = verify_frozen_replay(
+                original_frozen, frozen, reporting_replay=reporting_replay
+            )
+            frozen = original_frozen
         else:
+            if reporting_replay:
+                raise ValueError("Reporting replay requires an existing frozen artifact.")
             write_json(artifact, frozen)
         # Only now open evaluation rows and perform model inference.
         load("evaluation")
@@ -570,6 +591,8 @@ def run_study(work: Path, encoder_directory: Path, output: Path) -> dict:
         "status": "exploratory_not_qualified",
         "source_revision": source_revision,
         "implementation_files": implementation_files,
+        "frozen_implementation_files": frozen["implementation_files"],
+        "reporting_only_replay": replayed_reporting,
         "protocol_sha256": manifest["protocol_sha256"],
         "cohorts_sha256": file_digest(work / "cohorts.json"),
         "frozen_probe_sha256": file_digest(artifact),
@@ -626,9 +649,11 @@ def run_study(work: Path, encoder_directory: Path, output: Path) -> dict:
     ]
     result["ood_diagnostic"] = {
         "cutoff": ood_cutoff,
-        "evaluation_endpoints_withheld_by_distance": sum(
-            row["label"] is not None and distance > ood_cutoff
-            for row, distance in zip(evaluation, distances, strict=True)
+        "evaluation_endpoints_withheld_by_distance": int(
+            sum(
+                row["label"] is not None and distance > ood_cutoff
+                for row, distance in zip(evaluation, distances, strict=True)
+            )
         ),
         "fusion_domain_ood_gated": summarize(
             evaluation, margins["evaluation"]["fusion"], gated, protocol
@@ -677,6 +702,7 @@ def main() -> int:
     study.add_argument("--work", type=Path, required=True)
     study.add_argument("--encoder", type=Path, required=True)
     study.add_argument("--output", type=Path, required=True)
+    study.add_argument("--reporting-replay", action="store_true")
     score = sub.add_parser("score")
     score.add_argument("--artifact", type=Path, required=True)
     score.add_argument("--encoder", type=Path, required=True)
@@ -685,7 +711,9 @@ def main() -> int:
     for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ[variable] = "1"
     if args.command == "run":
-        result = run_study(args.work, args.encoder, args.output)
+        result = run_study(
+            args.work, args.encoder, args.output, reporting_replay=args.reporting_replay
+        )
         print(json.dumps({"status": result["status"], "candidates": list(result["candidates"])}))
     else:
         print(

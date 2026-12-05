@@ -211,3 +211,23 @@ def test_numeric_probe_replay_and_document_local_batching(research):
     assert second.windows == 3
     assert second.tokens == [3, 6]
     assert second.covered_tokens == [3, 6]
+
+
+def test_reporting_conversion_failure_does_not_create_partial_json(research, tmp_path):
+    protocol, _, _, _ = research
+    path = tmp_path / "output.json"
+    with pytest.raises(TypeError):
+        protocol.write_json(path, {"unsupported": object()})
+    assert not path.exists()
+
+
+def test_reporting_replay_cannot_change_fitted_parameters(research):
+    _, _, _, run = research
+    previous = {"implementation_files": {"script.py": "old"}, "weights": [1, 2], "rule": 0.5}
+    changed_code = {**previous, "implementation_files": {"script.py": "new"}}
+    assert not run.verify_frozen_replay(previous, previous, reporting_replay=False)
+    with pytest.raises(ValueError, match="parameters differ"):
+        run.verify_frozen_replay(previous, changed_code, reporting_replay=False)
+    assert run.verify_frozen_replay(previous, changed_code, reporting_replay=True)
+    with pytest.raises(ValueError, match="parameters differ"):
+        run.verify_frozen_replay(previous, {**changed_code, "rule": 0.6}, reporting_replay=True)
