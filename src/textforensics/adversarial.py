@@ -38,6 +38,7 @@ import statistics
 import uuid
 from collections import Counter
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -80,6 +81,12 @@ class AdversarialFinding:
     description: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the heuristic finding.
+
+        Returns:
+            A new mapping of the finding's evidence, source location, and
+            descriptive metadata, including the uncalibrated confidence weight.
+        """
         return {
             "pattern_id": self.pattern_id,
             "segment": self.segment,
@@ -131,10 +138,16 @@ class HumanizationReport:
     created_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Export a snapshot of the diagnostic report.
+
+        Returns:
+            A new mapping containing independent detector output and report
+            metadata, findings, coverage, and the heuristic risk assessment.
+        """
         return {
             "text_sha256": self.text_sha256,
             "text_length": self.text_length,
-            "detector_outputs": self.detector_outputs,
+            "detector_outputs": deepcopy(self.detector_outputs),
             "findings": [f.to_dict() for f in self.findings],
             "overall_risk": self.overall_risk,
             "confidence": self.confidence,
@@ -143,7 +156,7 @@ class HumanizationReport:
             "patterns_failed": list(self.patterns_failed),
             "support_status": self.support_status,
             "limitations": list(self.limitations),
-            "metadata": self.metadata,
+            "metadata": deepcopy(self.metadata),
             "report_id": self.report_id,
             "created_at": self.created_at,
         }
@@ -344,7 +357,14 @@ def _first_match_span(text: str, patterns: list[str]) -> tuple[int, int] | None:
 
 
 def detect_regex_artifacts(text: str) -> list[AdversarialFinding]:
-    """Detect regex-based humanizer artifacts."""
+    """Detect regex-based humanizer artifacts.
+
+    Args:
+        text: Original text supplied for this diagnostic.
+
+    Returns:
+        Zero or more heuristic findings with their evidence and locations.
+    """
     findings = []
     for artifact_id, config in _HUMANIZER_ARTIFACTS.items():
         count = _detect_regex_patterns(text, config["patterns"])
@@ -375,7 +395,14 @@ def detect_regex_artifacts(text: str) -> list[AdversarialFinding]:
 
 def detect_mechanical_variation(text: str) -> list[AdversarialFinding]:
     """Detect unnatural sentence length variation (humanizers often alternate
-    short/long sentences mechanically)."""
+    short/long sentences mechanically).
+
+    Args:
+        text: Original text supplied for this diagnostic.
+
+    Returns:
+        Zero or more heuristic findings with their evidence and locations.
+    """
     sentences = _split_sentences(text)
     if len(sentences) < 4:
         return []
@@ -410,7 +437,14 @@ def detect_mechanical_variation(text: str) -> list[AdversarialFinding]:
 
 
 def detect_mechanical_transitions(text: str) -> list[AdversarialFinding]:
-    """Detect mechanical overuse of formal transitions."""
+    """Detect mechanical overuse of formal transitions.
+
+    Args:
+        text: Original text supplied for this diagnostic.
+
+    Returns:
+        Zero or more heuristic findings with their evidence and locations.
+    """
     transitions = [
         "additionally",
         "furthermore",
@@ -445,7 +479,14 @@ def detect_mechanical_transitions(text: str) -> list[AdversarialFinding]:
 
 
 def detect_deliberate_typos(text: str) -> list[AdversarialFinding]:
-    """Detect common deliberate typos introduced by humanizers."""
+    """Detect common deliberate typos introduced by humanizers.
+
+    Args:
+        text: Original text supplied for this diagnostic.
+
+    Returns:
+        Zero or more heuristic findings with their evidence and locations.
+    """
     typo_patterns = [
         r"\bteh\b",
         r"\bthier\b",
@@ -478,7 +519,14 @@ def detect_deliberate_typos(text: str) -> list[AdversarialFinding]:
 
 
 def detect_forced_contractions(text: str) -> list[AdversarialFinding]:
-    """Detect forced casual contractions inserted by humanizers."""
+    """Detect forced casual contractions inserted by humanizers.
+
+    Args:
+        text: Original text supplied for this diagnostic.
+
+    Returns:
+        Zero or more heuristic findings with their evidence and locations.
+    """
     contractions = [
         "gonna",
         "wanna",
@@ -516,7 +564,14 @@ def detect_forced_contractions(text: str) -> list[AdversarialFinding]:
 
 
 def detect_discourse_overload(text: str) -> list[AdversarialFinding]:
-    """Detect overuse of discourse markers (frankly, honestly, etc.)."""
+    """Detect overuse of discourse markers (frankly, honestly, etc.).
+
+    Args:
+        text: Original text supplied for this diagnostic.
+
+    Returns:
+        Zero or more heuristic findings with their evidence and locations.
+    """
     markers = [
         "frankly",
         "honestly",
@@ -549,7 +604,14 @@ def detect_discourse_overload(text: str) -> list[AdversarialFinding]:
 
 
 def detect_hedge_overload(text: str) -> list[AdversarialFinding]:
-    """Detect overuse of hedge words."""
+    """Detect overuse of hedge words.
+
+    Args:
+        text: Original text supplied for this diagnostic.
+
+    Returns:
+        Zero or more heuristic findings with their evidence and locations.
+    """
     hedges = [
         "sort of",
         "kind of",
@@ -583,7 +645,14 @@ def detect_hedge_overload(text: str) -> list[AdversarialFinding]:
 
 def detect_perplexity_anomalies(text: str) -> list[AdversarialFinding]:
     """Detect unnatural perplexity curves (humanizers often produce
-    unnaturally smooth or oscillating perplexity)."""
+    unnaturally smooth or oscillating perplexity).
+
+    Args:
+        text: Original text supplied for this diagnostic.
+
+    Returns:
+        Zero or more heuristic findings with their evidence and locations.
+    """
     scores = _perplexity_proxy(text)
     if len(scores) < 5:
         return []
@@ -649,42 +718,83 @@ class HumanizationPatternLibrary:
     def __init__(
         self, custom_patterns: dict[str, Callable[[str], list[AdversarialFinding]]] | None = None
     ):
+        """Create a registry of diagnostic patterns.
+
+        Args:
+            custom_patterns: Optional mapping of pattern names to detector
+                callables. Supplied names replace matching built-in entries.
+        """
         self._patterns = dict(_HUMANIZATION_PATTERNS)
         if custom_patterns:
             self._patterns.update(custom_patterns)
 
     def register(self, name: str, detector_fn: Callable[[str], list[AdversarialFinding]]) -> None:
-        """Register a custom pattern detector."""
+        """Register a pattern detector or replace an existing entry.
+
+        Args:
+            name: Registry key for the detector.
+            detector_fn: Callable accepting the text and returning findings.
+        """
         self._patterns[name] = detector_fn
 
     def unregister(self, name: str) -> bool:
+        """Remove a registered detector.
+
+        Args:
+            name: Registry key to remove.
+
+        Returns:
+            True when an entry was removed.
+        """
         if name in self._patterns:
             del self._patterns[name]
             return True
         return False
 
     def get(self, name: str) -> Callable[[str], list[AdversarialFinding]] | None:
+        """Look up a registered detector.
+
+        Args:
+            name: Registry key to look up.
+
+        Returns:
+            The callable, or None when the name is absent.
+        """
         return self._patterns.get(name)
 
     def list_patterns(self) -> list[str]:
+        """List the registered detector names.
+
+        Returns:
+            Names in sorted order.
+        """
         return sorted(self._patterns.keys())
 
     def run_all(self, text: str) -> list[AdversarialFinding]:
         """Run all registered pattern detectors on text.
 
-        A pattern that raises contributes zero findings here; use
-        :meth:`run_all_with_coverage` to learn which patterns failed
-        instead of silently treating the failure as "no finding".
+        Use :meth:`run_all_with_coverage` to identify any failed pattern.
+
+        Args:
+            text: Original text passed to the registered detectors.
+
+        Returns:
+            Findings from detectors that completed normally.
         """
         findings, _failed = self.run_all_with_coverage(text)
         return findings
 
     def run_all_with_coverage(self, text: str) -> tuple[list[AdversarialFinding], list[str]]:
-        """Run all registered pattern detectors on text.
+        """Run all registered pattern detectors and report coverage.
 
-        Returns ``(findings, failed_names)``: the names of pattern
-        detectors that raised instead of returning findings. A failed
-        pattern is coverage loss, never evidence of absence.
+        A failed pattern contributes a coverage gap.
+
+        Args:
+            text: Original text passed to the registered detectors.
+
+        Returns:
+            Findings and the names of detectors that raised instead of
+            returning findings.
         """
         all_findings = []
         failed: list[str] = []
@@ -714,6 +824,14 @@ class AdversarialDetector:
         pattern_library: HumanizationPatternLibrary | None = None,
         risk_thresholds: dict[str, float] | None = None,
     ) -> None:
+        """Configure the text-diagnostics aggregator.
+
+        Args:
+            pattern_library: Optional registry of detectors. A missing registry
+                uses the built-in library.
+            risk_thresholds: Optional mapping of heuristic risk levels to
+                score boundaries. An empty or missing mapping uses the defaults.
+        """
         self.pattern_library = pattern_library or HumanizationPatternLibrary()
         self.risk_thresholds = risk_thresholds or {
             "critical": 0.8,

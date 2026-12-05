@@ -985,7 +985,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.adversarial": (
             21,
-            "76b4d949a4da2cdfb3688650e7921f6233f06ba0b8cfc175d609541698a1ad78",
+            "3f3f107566d41cd17e8aa57e00dd2ea0d9b276be14ff12f7eb2cb284e90fec3b",
         ),
         "textforensics.analyzers": (
             4,
@@ -1153,7 +1153,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.web_ui.main": (
             14,
-            "2be67f2359bfa44663d7945dca534289c29545dfbc3ae3c1b3dcd54d5f073666",
+            "3fe296e6122e28f6e38c4a9daa93f2ddb2e57295e54eaa6f4787ad59804b7ed9",
         ),
         "textforensics.workspace_integrity": (
             9,

@@ -10,6 +10,7 @@ from textforensics.adversarial import (
     AdversarialDetector,
     AdversarialFinding,
     HumanizationPatternLibrary,
+    HumanizationReport,
     detect_deliberate_typos,
     detect_discourse_overload,
     detect_forced_contractions,
@@ -21,6 +22,26 @@ from textforensics.adversarial import (
     detect_perplexity_anomalies,
     detect_regex_artifacts,
 )
+
+
+def test_humanization_report_exports_independent_nested_metadata():
+    report = HumanizationReport(
+        text_sha256="0" * 64,
+        text_length=100,
+        detector_outputs={"example": {"details": ["original"]}},
+        metadata={"profile": {"labels": ["original"]}},
+    )
+
+    exported = report.to_dict()
+    exported["detector_outputs"]["example"]["details"].append("export only")
+    exported["metadata"]["profile"]["labels"].append("export only")
+    assert report.detector_outputs["example"]["details"] == ["original"]
+    assert report.metadata["profile"]["labels"] == ["original"]
+
+    report.detector_outputs["example"]["details"].append("report only")
+    report.metadata["profile"]["labels"].append("report only")
+    assert exported["detector_outputs"]["example"]["details"] == ["original", "export only"]
+    assert exported["metadata"]["profile"]["labels"] == ["original", "export only"]
 
 
 class TestRegexArtifacts:

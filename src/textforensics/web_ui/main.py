@@ -289,6 +289,14 @@ class SessionManager:
         max_users_per_session: int = 10,
         session_timeout_seconds: int = 3600,
     ):
+        """Configure the in-memory collaboration session manager.
+
+        Args:
+            max_sessions: Maximum number of retained collaboration sessions.
+            max_users_per_session: Maximum users registered in one session.
+            session_timeout_seconds: Idle time before a session is eligible
+                for cleanup, in seconds. Nonpositive values expire immediately.
+        """
         self.max_sessions = max_sessions
         self.max_users_per_session = max_users_per_session
         self.session_timeout_seconds = session_timeout_seconds
@@ -296,9 +304,25 @@ class SessionManager:
         self._ws_map: dict[str, str] = {}
 
     def generate_session_id(self) -> str:
+        """Generate a candidate collaboration session identifier.
+
+        Returns:
+            Identifier for use when creating a session.
+        """
         return uuid.uuid4().hex[:8]
 
     def create_session(self, session_id: str | None = None) -> str:
+        """Create a session or return an existing one.
+
+        Args:
+            session_id: Requested collaboration identifier. None generates one.
+
+        Returns:
+            The identifier of the existing or newly created session.
+
+        Raises:
+            ValueError: Session capacity remains exhausted after cleanup.
+        """
         if session_id is None:
             session_id = self.generate_session_id()
         if session_id in self._sessions:
@@ -317,21 +341,48 @@ class SessionManager:
         return session_id
 
     def get_session(self, session_id: str) -> dict[str, Any] | None:
+        """Look up the session's stored state.
+
+        Args:
+            session_id: Collaboration identifier to look up.
+
+        Returns:
+            The live session mapping, or None when it is absent.
+        """
         return self._sessions.get(session_id)
 
     def has_session(self, session_id: str) -> bool:
+        """Check whether the manager retains a session.
+
+        Args:
+            session_id: Collaboration identifier to check.
+
+        Returns:
+            True when the manager contains the session.
+        """
         return session_id in self._sessions
 
     def session_id_for(self, ws_key: str) -> str | None:
         """Return the session a socket belongs to, or None.
 
-        The single read path for the ``ws_key -> session_id`` mapping;
-        handlers use this instead of reading the private map.
+        Handlers use this accessor to look up the connection's current session.
+
+        Args:
+            ws_key: Connection identifier assigned by the WebSocket handler.
+
+        Returns:
+            The current session identifier, or None for an unregistered socket.
         """
         return self._ws_map.get(ws_key)
 
     def touch(self, ws_key: str) -> None:
-        """Refresh last-activity for the session a socket belongs to."""
+        """Refresh the associated session's activity time.
+
+        An unregistered connection has no session to update.
+
+        Args:
+            ws_key: Connection identifier assigned by the WebSocket handler.
+        """
         session_id = self._ws_map.get(ws_key)
         if session_id is None:
             return
@@ -346,6 +397,22 @@ class SessionManager:
         websocket: WebSocket,
         display_name: str = "Anonymous",
     ) -> dict[str, Any]:
+        """Register a user and connection in a collaboration session.
+
+        Moving a registered connection first removes its old membership.
+
+        Args:
+            session_id: Collaboration session to join.
+            ws_key: Connection identifier assigned by the handler.
+            websocket: WebSocket transport registered with the session.
+            display_name: Name shown to other participants.
+
+        Returns:
+            The stored user record, including the join time in UTC.
+
+        Raises:
+            ValueError: The session is absent or has reached its user limit.
+        """
         session = self._sessions.get(session_id)
         if session is None:
             raise ValueError(f"Session {session_id} not found")
@@ -369,11 +436,15 @@ class SessionManager:
         return user_info
 
     def leave_user(self, ws_key: str) -> str | None:
-        """Remove one socket from its session; exclusively owns removal.
+        """Remove one connection and its user from the current session.
 
-        Returns the session ID the socket belonged to, or None. The
-        last user's departure removes the session itself. Handlers
-        must call this instead of editing the private maps.
+        The last user's departure removes the session itself.
+
+        Args:
+            ws_key: Connection identifier assigned by the handler.
+
+        Returns:
+            The previous session identifier, or None for an unregistered socket.
         """
         session_id = self._ws_map.pop(ws_key, None)
         if session_id is None:
@@ -388,12 +459,30 @@ class SessionManager:
         return session_id
 
     def list_users(self, session_id: str) -> list[dict[str, Any]]:
+        """List the users recorded in a collaboration session.
+
+        Args:
+            session_id: Collaboration identifier to look up.
+
+        Returns:
+            A new list of live user records, or an empty list when the
+            session is absent.
+        """
         session = self._sessions.get(session_id)
         if session is None:
             return []
         return list(session["users"].values())
 
     def get_connected(self, session_id: str) -> list[WebSocket]:
+        """List the transports registered with a collaboration session.
+
+        Args:
+            session_id: Collaboration identifier to look up.
+
+        Returns:
+            A new list of registered WebSocket objects, or an empty list
+            when the session is absent.
+        """
         session = self._sessions.get(session_id)
         if session is None:
             return []
@@ -402,12 +491,19 @@ class SessionManager:
     async def broadcast(
         self, session_id: str, payload: dict[str, Any], *, exclude_ws_key: str | None = None
     ) -> int:
-        """Send ``payload`` once to every live connection in the session.
+        """Send a JSON message to the session's connected transports.
 
-        Connections whose client state is not CONNECTED are never
-        sent to; a failed send prunes the socket via :meth:`leave_user`
-        so a closed connection cannot linger or receive a second copy.
-        Returns the number of deliveries.
+        Closed connections and failed deliveries are removed through
+        :meth:`leave_user`. A session retained after routing has its
+        activity time refreshed.
+
+        Args:
+            session_id: Collaboration session receiving the message.
+            payload: JSON-serializable message to deliver.
+            exclude_ws_key: Optional connection identifier to skip.
+
+        Returns:
+            The number of successful deliveries, or zero for an absent session.
         """
         session = self._sessions.get(session_id)
         if session is None:
@@ -439,6 +535,15 @@ class SessionManager:
         return sent
 
     def session_info(self, session_id: str) -> dict[str, Any] | None:
+        """Summarize a collaboration session for its participants.
+
+        Args:
+            session_id: Collaboration identifier to look up.
+
+        Returns:
+            A new summary mapping with creation and activity times, user
+            count, and the live user mapping, or None when the session is absent.
+        """
         session = self._sessions.get(session_id)
         if session is None:
             return None
@@ -485,7 +590,11 @@ class SessionManager:
         return len(to_remove)
 
     def cleanup(self) -> int:
-        """Remove empty/expired sessions. Returns number removed."""
+        """Remove empty sessions and sessions idle beyond the configured timeout.
+
+        Returns:
+            Number of sessions removed.
+        """
         return self._evict_expired()
 
 

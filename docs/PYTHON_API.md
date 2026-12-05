@@ -494,6 +494,29 @@ robustness check uses the engine's stability default. Use the default
 `analyze_text` options when you need measured formatting stability.
 [Current evidence and interpretation](TRUST_MODEL.md)
 
+## Export a heuristic humanization report
+
+The text-diagnostics library reports heuristic findings and pattern
+coverage. Its report confidence is null. Unsupported inputs or incomplete
+pattern coverage produce an unknown risk assessment. Use the exported
+mapping when adding reviewer metadata to a saved report.
+
+```python
+from textforensics.adversarial import AdversarialDetector
+
+report = AdversarialDetector().analyze(
+    "The group agreed to circulate the minutes on Friday.",
+    metadata={"review": {"notes": []}},
+)
+exported = report.to_dict()
+exported["metadata"]["review"]["notes"].append("Reviewed example")
+assert report.metadata["review"]["notes"] == []
+assert exported["confidence"] is None
+```
+
+The export contains independent nested detector output and report
+metadata. Editing the exported values leaves the analysis report intact.
+
 ## Run one local detector
 
 Use the execution helper when you need one adapter observation. It
