@@ -39,6 +39,122 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Typed probe accounting and an executed comparative audit experiment
+
+Implementation `dd885b9` aligns Python probe record validation with the
+persisted holdback contract. Before the fix, Booleans and integral floats
+could be interpreted as labels, unrecognized verdicts could be counted
+as successful observations, and Boolean/float alert tiers could pass
+manifest review. Directly constructed corpus records could also contain
+noninteger word/character counts or produce an incidental `TypeError`.
+The shared label check and recognized-verdict accounting reject these
+records, while valid integer labels and existing observations retain
+their meanings. The corpus review returns explicit diagnostics. The
+runner tests confirm invalid callback labels do not publish run history.
+
+The regression-first checks reproduced 13 label/completeness failures,
+three alert-tier failures, and six corpus count failures before the
+changes. The focused probe, native-study, model-card, and coverage
+configuration modules passed 373 tests, and the corpus suite passed 132.
+The 642 existing probe-run proof sites were reanchored from the prior
+source (112 occurrences moved). All 6,977 proof IDs, reasons, kinds,
+and operator source text remain unchanged. The affected abstention
+comparison was rechecked against 147 valid and malformed two-endpoint
+cases, with identical outcomes for its documented equivalent variant.
+[Probe accounting contract](OBSERVATORY.md#read-the-measurements-and-alerts)
+
+The exact locked parent-only suite at `dd885b9` passed 8,774 tests,
+seven skipped tests and 8,986 subtests in 672.20 seconds. Golden output
+matched. Against the original parent-only measurement at `e722b7e`:
+
+| Measure | Original parent-only | New parent-only |
+|---|---:|---:|
+| Statements | 23,952/26,743 (89.56%) | 24,043/26,746 (89.89%) |
+| Branches | 9,148/10,854 (84.28%) | 9,229/10,854 (85.03%) |
+| Combined | 88.04% | 88.49% |
+| Missed statements | 2,791 | 2,703 |
+| Missed branches | 1,706 | 1,625 |
+
+This is a same-method measurement: 91 more statements and 81 more
+branches exercised, with three additional executable statements in the
+source and unchanged branch/exclusion denominators. The seven newly
+complete product modules across these waves are corpus analysis, probe
+metrics, sentence boundaries, span evaluation, model cards, paired
+probe comparison and frozen-corpus metadata/replay. The new coverage
+configuration test checks equivalence of canonical and integration
+reporting scope.
+
+Implementation `d9a39df` adds a small independently repeatable synthetic
+assessment experiment; `94fe5cf` adds CLI, optional-rendering and resource
+diagnostic behavioral tests. The [competitive evidence](COMPETITIVE_EVIDENCE.md#executed-cpu-comparison-attempted-versus-scored-denominators)
+includes a pinned execution of the actual AITextJury score evaluator on
+a roster of 1,000 synthetic endpoints. That evaluator's candidate row
+contains only 50 scores and has AUROC 1.0, with FPR resolution 0.04.
+The same observations yield 5% class-specific decision coverage in
+TextForensics; its preregistered native assessment distinguishes 950
+observed abstentions (criteria not met) from 950 failures (incomplete).
+This demonstrates full attempted-denominator accounting, not a relative
+detector accuracy, latency or scientific superiority claim. Both
+comparison runs returned identical JSON bytes; the recorded fixture
+result, script and native-side test are committed. No competitor
+dependency or data was added to the core.
+
+At `60776ac`, the complete locked subprocess-inclusive suite, using
+the committed opt-in configuration, passed **8,796 tests**, seven
+skips and 8,986 subtests in 709.56 seconds. Golden output matched.
+The measured Python package has 75 source files:
+
+| Measure | First integration run | New integration run |
+|---|---:|---:|
+| Statements | 24,189/26,743 (90.45%) | 24,263/26,746 (90.72%) |
+| Branches | 9,278/10,854 (85.48%) | 9,334/10,854 (86.00%) |
+| Combined | 89.02% | 89.35% |
+| Missed statements | 2,554 | 2,483 |
+| Missed branches | 1,576 | 1,520 |
+
+The measurements include the same source scope and exclusions. The
+new integration run covers 74 additional statements and 56 additional
+branches compared with the previous integration run, and reaches
+complete statement and branch coverage in 24 package files. In
+addition to the seven product modules enumerated above, diagnostics
+now has every measured statement and branch covered. Rich rendering
+has just one remaining measured statement and 11 branch paths.
+The predecessor parent-only and new integration results are
+reported separately because the configurations and test selections
+differ. These percentages describe Python package execution, not
+JavaScript coverage, whole-system behavior, or scientific
+qualification. The pinned comparison was replayed at this source
+tip; all measured fields matched the committed artifact.
+
+Remaining work is ordered by impact, rather than adding artificial tests:
+
+1. Review the exact remaining non-cyber product statements and branch
+   paths. Prioritize real contract failures, optional-dependency
+   behavior, scientific accounting, and UI output with meaningful
+   observable assertions. Never trace fabricated impossible branches
+   or alter exclusions to make a coverage percentage appear higher.
+2. Revisit remaining numeric type boundaries, particularly oversized
+   integer conversions in calibration and runtime metrics. Confirm
+   independent source and outcome accounting across public readers
+   and preserve archive compatibility. Add tests for actual I/O
+   failures and unsupported regimes. Keep raw score and probability
+   semantics distinct.
+3. Keep coverage results, full test logs and locked environments
+   reproducible; report statement, branch and combined values
+   independently. Optional models and out-of-scope capabilities
+   remain visibly uncovered until genuinely exercised. A single
+   measurement is not an argument to change the canonical gate.
+4. Expand the comparative evaluation only on equivalent questions
+   and the same licensed held-out source groups. The current direct
+   experiment is an audit-interface comparison, not an empirical
+   detection leaderboard. Use the preregistered protocol before
+   making claims about false-positive resistance, recall, detector
+   speed, calibration, or reviewer utility.
+
+GPU/model qualification, the external frozen corpus and independent
+held-out human FPR and hosted Core remain unfulfilled. The owner retains
+the release decision; nothing was published as a package or release.
+
 ### Executable coverage, calibration reader contracts, and competitive evidence
 
 Implementation `8136f77` corrects a mismatch between scientific record
