@@ -250,6 +250,8 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Manifest-only corpus audits check word/character count consistency
+  and the recorded base digest of each declared transformation.
 - Frozen corpus metadata and JSONL readers report non-finite numeric
   values. Failed manifest serialization preserves the previous file.
 - Frozen corpus manifests validate field types before fingerprinting,

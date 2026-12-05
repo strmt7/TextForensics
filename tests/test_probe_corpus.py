@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -466,6 +467,66 @@ def test_holdback_preserves_finite_fractional_metadata(tmp_path):
     path.write_text(pc.canonical_json(row) + "\n", encoding="utf-8")
 
     assert pc.load_holdback(path) == {"sample": row}
+
+
+@pytest.mark.parametrize(
+    ("case", "diagnostic"),
+    [
+        ("valid", None),
+        ("malformed", "malformed base_content_sha256"),
+        ("uppercase", "malformed base_content_sha256"),
+        ("unchanged", "base_content_sha256 equals content_sha256"),
+        ("counts", "word_count exceeds char_count"),
+    ],
+)
+def test_manifest_audit_checks_transform_lineage_and_counts(
+    tmp_path, capsys, monkeypatch, case, diagnostic
+):
+    import sys
+
+    from textforensics.cli import main
+    from textforensics.constants import EXIT_ERROR, EXIT_OK
+
+    items = list(_full_manifest().items)
+    index = next(i for i, item in enumerate(items) if item.slice == "benign-transformed")
+    original = items[index]
+    base_digest = {
+        "malformed": "bad",
+        "uppercase": "A" * 64,
+        "unchanged": original.content_sha256,
+    }.get(case, "a" * 64)
+    count = original.char_count + 1 if case == "counts" else original.word_count
+    items[index] = replace(
+        original, transform_name="trailing_strip", base_content_sha256=base_digest, word_count=count
+    )
+    manifest = _manifest(items)
+    problems = pc.verify_manifest(manifest)
+    path, output = tmp_path / "manifest.json", tmp_path / "audit.json"
+    pc.write_manifest(path, manifest)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "textforensics",
+            "drift",
+            "corpus-audit",
+            "--manifest",
+            str(path),
+            "--output",
+            str(output),
+        ],
+    )
+
+    if diagnostic is None:
+        assert not problems
+        assert main() == EXIT_OK
+        assert json.loads(output.read_bytes())["corpus_fingerprint"] == manifest.items_sha256
+    else:
+        assert len(problems) == 1 and diagnostic in problems[0]
+        assert main() == EXIT_ERROR
+        captured = capsys.readouterr()
+        assert not captured.out and diagnostic in captured.err
+        assert not output.exists()
 
 
 def test_item_from_dict_rejects_unknown_keys():

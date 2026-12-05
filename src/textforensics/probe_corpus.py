@@ -101,7 +101,20 @@ BENIGN_TRANSFORMS: tuple[str, ...] = (
     "trailing_newline",
 )
 
-_HEX_64 = frozenset("0123456789abcdef")
+_HEX_DIGITS = frozenset("0123456789abcdef")
+
+
+def _is_lower_hex(value: Any, *, length: int = 64) -> bool:
+    """Check the canonical representation of a recorded hex identifier.
+
+    Args:
+        value: Candidate identifier.
+        length: Required number of lowercase hexadecimal characters.
+
+    Returns:
+        True when the value matches that representation.
+    """
+    return isinstance(value, str) and len(value) == length and set(value) <= _HEX_DIGITS
 
 
 def canonical_json(obj: Any) -> str:
@@ -594,12 +607,10 @@ def _verify_source_inputs(manifest: ProbeCorpusManifest) -> list[str]:
         if receipt["format"] not in (VIEWER_SOURCE_INPUT_FORMAT, DATASET_FILE_SOURCE_INPUT_FORMAT):
             problems.append(f"{prefix} has an unsupported format")
         digest = receipt["sha256"]
-        if not isinstance(digest, str) or len(digest) != 64 or not set(digest) <= _HEX_64:
+        if not _is_lower_hex(digest):
             problems.append(f"{prefix} sha256 must be a 64-char lowercase hex digest")
         revision = receipt["upstream_revision"]
-        if revision is not None and (
-            not isinstance(revision, str) or len(revision) != 40 or not set(revision) <= _HEX_64
-        ):
+        if revision is not None and not _is_lower_hex(revision, length=40):
             problems.append(
                 f"{prefix} upstream_revision must be null or a full lowercase commit ID"
             )
@@ -657,7 +668,7 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
         ("corpus_file_sha256", manifest.corpus_file_sha256),
         ("items_sha256", manifest.items_sha256),
     ):
-        if len(digest) != 64 or not set(digest) <= _HEX_64:
+        if not _is_lower_hex(digest):
             problems.append(f"{name} is not a 64-char lowercase hex SHA-256")
     counts = manifest.slice_counts()
     for name in SLICES:
@@ -670,10 +681,12 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
         seen.add(item.item_id)
         if item.slice not in SLICES:
             problems.append(f"item {item.item_id} has unknown slice {item.slice!r}")
-        if len(item.content_sha256) != 64 or not set(item.content_sha256) <= _HEX_64:
+        if not _is_lower_hex(item.content_sha256):
             problems.append(f"item {item.item_id} has a malformed content_sha256")
         if item.word_count <= 0 or item.char_count <= 0:
             problems.append(f"item {item.item_id} has a non-positive count")
+        elif item.word_count > item.char_count:
+            problems.append(f"item {item.item_id} word_count exceeds char_count")
         if item.transform_name is None and item.base_content_sha256 is not None:
             problems.append(f"item {item.item_id} has a base hash but no transform")
         if item.transform_name is not None:
@@ -683,6 +696,10 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
                 )
             if item.base_content_sha256 is None:
                 problems.append(f"item {item.item_id} has a transform but no base hash")
+            elif not _is_lower_hex(item.base_content_sha256):
+                problems.append(f"item {item.item_id} has a malformed base_content_sha256")
+            elif item.base_content_sha256 == item.content_sha256:
+                problems.append(f"item {item.item_id} base_content_sha256 equals content_sha256")
         expected_id = item_id(item.slice, item.content_sha256)
         if item.item_id != expected_id:
             problems.append(
@@ -692,9 +709,7 @@ def verify_manifest(manifest: ProbeCorpusManifest) -> list[str]:
         if set(groups) != seen:
             problems.append("source_document_groups must cover the manifest items exactly")
         for item_key, digest in groups.items():
-            if digest is not None and (
-                not isinstance(digest, str) or len(digest) != 64 or not set(digest) <= _HEX_64
-            ):
+            if digest is not None and not _is_lower_hex(digest):
                 problems.append(f"item {item_key} has an invalid source-document group digest")
         problems.extend(_verify_source_inputs(manifest))
     return problems

@@ -28,6 +28,11 @@ Numeric metadata in the manifest and JSONL inputs must be finite. A
 manifest write that fails to serialize a value leaves the previous file
 intact.
 
+Item counts must be positive, and the word count cannot exceed the
+character count. When a transformation is recorded, its base digest
+must contain 64 lowercase hexadecimal characters and differ from the
+transformed text digest.
+
 ## Fingerprint
 
 - Version: `1.0.0`, built 2026-11-07T08:38:38Z
