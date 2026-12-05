@@ -908,6 +908,12 @@ agreement. The multi-detector calculation uses pooled verdict frequencies
 and weights each usable text equally. With abstentions it can use a
 different number of ratings per text. Fleiss' original formulation
 uses an equal number of ratings per text.
+Supply ordered verdict sequences, with one string label or `None` per
+text. Blank labels, `abstain` and `insufficient_evidence` remain
+unavailable observations. Labels cannot contain a literal pipe: that
+character separates the two categories in a serialized confusion key.
+Detector IDs must be nonblank strings. Invalid observations raise
+`ValueError` rather than contributing to agreement.
 [Cohen's kappa](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html) · [Fleiss, 1971](https://doi.org/10.1037/h0031619)
 
 ```python
@@ -929,6 +935,12 @@ assert agreement.fleiss_n_texts == 4
 Interpret these values alongside the usable counts and the detector
 families' documented methods. A separate labeled evaluation is needed
 to measure accuracy or shared errors on human texts.
+
+The optional top-level probability in `family_balanced_consensus`
+requires a finite non-Boolean number in [0, 1] and a nonblank
+`ensemble_calibration_id`. These input checks do not establish that the
+supplied ensemble calibration is scientifically qualified, and no
+component probabilities are fused.
 
 ## Compare sentence ranges in one representation
 
@@ -1313,6 +1325,12 @@ for an identified detector version. Record the benchmark, split, unit and
 interval with each measured result. Store the JSON to reload every section
 and use Markdown for a review copy. The generator uses the measurements
 you submit and leaves unspecified metrics without a value.
+JSON export validates the exact encoded card against its reader.
+Markdown review copies use the same validation contract. Invalid
+numeric fields, including Boolean measurements or inconsistent
+intervals and split ratios, raise `ValueError` during rendering.
+The save methods return `False` without replacing an existing valid
+card or writing a new invalid file.
 [Model card guidance](https://huggingface.co/docs/hub/en/model-cards)
 
 ```python

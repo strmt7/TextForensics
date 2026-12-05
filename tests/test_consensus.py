@@ -112,6 +112,49 @@ class ConsensusContractTests(unittest.TestCase):
         self.assertEqual(result.calibrated_ai_probability, 0.75)
         self.assertEqual(result.ensemble_calibration_id, "ensemble-v1")
 
+    def test_ensemble_probability_requires_finite_numeric_value(self):
+        for probability in (
+            True,
+            False,
+            "0.5",
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            10**1000,
+        ):
+            with (
+                self.subTest(probability=probability),
+                self.assertRaisesRegex(ValueError, "ensemble_probability"),
+            ):
+                family_balanced_consensus(
+                    [],
+                    ensemble_probability=probability,
+                    ensemble_calibration_id="test",
+                )
+
+    def test_ensemble_calibration_id_requires_nonblank_string(self):
+        for identifier in ("", " ", True, 1, []):
+            with (
+                self.subTest(identifier=identifier),
+                self.assertRaisesRegex(ValueError, "ensemble_calibration_id"),
+            ):
+                family_balanced_consensus(
+                    [],
+                    ensemble_probability=0.5,
+                    ensemble_calibration_id=identifier,
+                )
+
+    def test_valid_ensemble_probability_retains_wire_type(self):
+        for probability in (0, 1, 0.0, 1.0, 0.5):
+            with self.subTest(probability=probability):
+                result = family_balanced_consensus(
+                    [],
+                    ensemble_probability=probability,
+                    ensemble_calibration_id="test",
+                )
+                self.assertEqual(result.calibrated_ai_probability, probability)
+                self.assertIs(type(result.calibrated_ai_probability), type(probability))
+
     def test_ensemble_probability_out_of_range_is_rejected(self):
         with self.assertRaises(ValueError):
             family_balanced_consensus(

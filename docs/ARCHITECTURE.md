@@ -211,12 +211,18 @@ Family-balanced categorical consensus that does **not** fuse probabilities.
 2. Within each family, compute majority verdict (abstain if all abstained or tied)
 3. Across families, compute majority vote → `ai_like`, `human_like`, or `abstain`
 4. Family agreement = fraction of voting families in majority
-5. A top-level calibrated probability is only emitted when `ensemble_probability` and `ensemble_calibration_id` are provided together
+5. A top-level calibrated probability requires a finite, non-Boolean
+   numeric `ensemble_probability` in [0, 1] and its nonblank
+   `ensemble_calibration_id`
 
 **Key invariants:**
 - Detector-local calibrated probabilities are never averaged
 - Fewer than 2 voting families → `abstain`
 - Equal AI/human families → `abstain`
+- Agreement inputs are ordered sequences of textual verdicts or missing
+  values; the pipe separator in confusion keys is reserved.
+- Invalid probability or agreement observations are rejected before
+  aggregation, without moving thresholds or qualifying new evidence.
 
 ### 1.5 Calibration (`src/textforensics/calibration.py`, `benchmark.py`)
 

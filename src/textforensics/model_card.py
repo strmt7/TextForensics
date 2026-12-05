@@ -241,7 +241,7 @@ def _mc_number(payload: Mapping[str, Any], field: str, where: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{where} field {field!r} must be a number")
     try:
-        return require_finite_number(value, f"{where} field {field!r}")
+        return _mc_finite_number(value, f"{where} field {field!r}")
     except ValueError as exc:
         raise ValueError(str(exc)) from exc
 
@@ -253,9 +253,28 @@ def _mc_opt_number(payload: Mapping[str, Any], field: str, where: str) -> float 
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{where} field {field!r} must be a number or null")
     try:
-        return require_finite_number(value, f"{where} field {field!r}")
+        return _mc_finite_number(value, f"{where} field {field!r}")
     except ValueError as exc:
         raise ValueError(str(exc)) from exc
+
+
+def _mc_finite_number(value: Any, name: str) -> float:
+    """Check a numeric card field and normalize overflow to an input error.
+
+    Args:
+        value: Numeric measurement to validate.
+        name: Field name used in validation errors.
+
+    Returns:
+        The finite value as a float.
+
+    Raises:
+        ValueError: The value is invalid or outside the finite float range.
+    """
+    try:
+        return require_finite_number(value, name)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be finite.") from exc
 
 
 def _mc_opt_bounded_number(
@@ -403,8 +422,8 @@ def _metric_from_dict(data: Any) -> PerformanceMetric:
         ):
             raise ValueError("metric field 'confidence_interval' must be a two-number sequence")
         # S22: endpoints must be finite and ordered (lo <= hi).
-        lo = require_finite_number(raw_ci[0], "metric field 'confidence_interval[0]'")
-        hi = require_finite_number(raw_ci[1], "metric field 'confidence_interval[1]'")
+        lo = _mc_finite_number(raw_ci[0], "metric field 'confidence_interval[0]'")
+        hi = _mc_finite_number(raw_ci[1], "metric field 'confidence_interval[1]'")
         if lo > hi:
             raise ValueError(
                 f"metric field 'confidence_interval' must be ordered (lo <= hi), got ({lo}, {hi})"
@@ -453,7 +472,7 @@ def _evaluation_dataset_from_dict(data: Any) -> EvaluationDataset:
             or not isinstance(value, (int, float))
         ):
             raise ValueError("evaluation_data field 'split_ratios' must map strings to numbers")
-        ratio = require_finite_number(value, "evaluation_data field 'split_ratios' value")
+        ratio = _mc_finite_number(value, "evaluation_data field 'split_ratios' value")
         if not 0.0 <= ratio <= 1.0:
             raise ValueError(
                 "evaluation_data field 'split_ratios' values must be in [0, 1], "
@@ -658,10 +677,14 @@ class ModelCard:
             JSON text with Unicode characters preserved.
 
         Raises:
-            ValueError: The card contains a nonfinite number.
+            ValueError: The card contains invalid fields or nonfinite numbers.
             TypeError: The card contains a value the JSON encoder cannot serialize.
         """
-        return strict_json_dumps(self.to_dict(), indent=indent, ensure_ascii=False)
+        encoded = strict_json_dumps(self.to_dict(), indent=indent, ensure_ascii=False)
+        # Qualify the exact JSON representation against the reader, without
+        # reserializing its normalized fields or changing valid card bytes.
+        ModelCard.from_dict(strict_json_loads(encoded))
+        return encoded
 
     def to_markdown(self) -> str:
         """Render the card's primary sections for human review.
@@ -669,7 +692,13 @@ class ModelCard:
         Returns:
             Markdown. The metrics section uses the card's top-level metrics
             when supplied and otherwise uses the quantitative analysis metrics.
+
+        Raises:
+            ValueError: The card contains invalid fields or nonfinite numbers.
+            TypeError: The card contains a value the JSON encoder cannot serialize.
         """
+        # Review copies must describe the same valid card as JSON exports.
+        self.to_json()
         lines = [
             f"# Model Card: {self.model_details.name} v{self.model_details.version}",
             "",

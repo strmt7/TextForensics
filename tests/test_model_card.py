@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -750,6 +751,49 @@ class TestModelCardLoad:
 
         loaded_via_function = load_model_card(path)
         assert loaded_via_function.to_dict() == card.to_dict()
+
+    @pytest.mark.parametrize("bad", (True, "0.95", float("inf"), 10**1000))
+    def test_invalid_metric_cannot_replace_saved_card(self, tmp_path, bad):
+        card = self._full_card()
+        json_path = tmp_path / "model.json"
+        markdown_path = tmp_path / "model.md"
+        assert card.save_json(json_path) and card.save_markdown(markdown_path)
+        old_json = json_path.read_bytes()
+        old_markdown = markdown_path.read_bytes()
+        card.metrics[0] = replace(card.metrics[0], value=bad)
+        with pytest.raises(ValueError):
+            card.to_json()
+        with pytest.raises(ValueError):
+            card.to_markdown()
+        assert not card.save_json(json_path)
+        assert not card.save_markdown(markdown_path)
+        assert json_path.read_bytes() == old_json
+        assert markdown_path.read_bytes() == old_markdown
+
+    @pytest.mark.parametrize("field", ("value", "confidence_interval", "split_ratios"))
+    def test_oversized_model_card_measurement_is_value_error(self, field):
+        payload = self._full_card().to_dict()
+        if field == "value":
+            payload["metrics"][0]["value"] = 10**1000
+        elif field == "confidence_interval":
+            payload["metrics"][0]["confidence_interval"] = [0, 10**1000]
+        else:
+            payload["evaluation_data"]["split_ratios"] = {"test": 10**1000}
+        with pytest.raises(ValueError, match=field):
+            ModelCard.from_dict(payload)
+
+    def test_invalid_interval_and_split_ratio_are_not_exported(self, tmp_path):
+        card = self._full_card()
+        card.metrics[0] = replace(card.metrics[0], confidence_interval=(0.98, 0.9))
+        with pytest.raises(ValueError, match="confidence_interval"):
+            card.to_json()
+        card = self._full_card()
+        card.evaluation_data = replace(card.evaluation_data, split_ratios={"test": 0.5})
+        with pytest.raises(ValueError, match="split_ratios"):
+            card.to_json()
+        path = tmp_path / "invalid.json"
+        assert not card.save_json(path)
+        assert not path.exists()
 
     def test_load_missing_file_raises_file_not_found(self, tmp_path):
         missing = tmp_path / "does-not-exist.json"

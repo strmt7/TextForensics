@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .detectors import DetectorPrediction
+from .probe_metrics import require_finite_number
 
 __all__ = [
     "FamilyVote",
@@ -112,9 +113,10 @@ def family_balanced_consensus(
 
     Args:
         predictions: Predictions for one text, grouped by declared family.
-        ensemble_probability: Separately calibrated ensemble probability in
-            the closed unit interval. Supply its calibration ID as well.
-        ensemble_calibration_id: Identifier of the calibration for the
+        ensemble_probability: Separately calibrated finite, non-Boolean
+            ensemble probability in the closed unit interval. Supply its
+            calibration ID as well.
+        ensemble_calibration_id: Nonblank string identifier of the calibration for the
             provided ensemble probability.
 
     Returns:
@@ -122,13 +124,20 @@ def family_balanced_consensus(
         Ties or fewer than two voting families produce an abstention.
 
     Raises:
-        ValueError: The probability is outside its range or its companion
-            calibration field is missing.
+        ValueError: The probability is invalid or its companion calibration
+            identifier is missing or invalid.
     """
     if (ensemble_probability is None) != (ensemble_calibration_id is None):
         raise ValueError(
             "ensemble_probability and ensemble_calibration_id must be provided together."
         )
+    if ensemble_probability is not None:
+        try:
+            require_finite_number(ensemble_probability, "ensemble_probability")
+        except OverflowError as exc:
+            raise ValueError("ensemble_probability must be finite.") from exc
+        if not isinstance(ensemble_calibration_id, str) or not ensemble_calibration_id.strip():
+            raise ValueError("ensemble_calibration_id must be a nonblank string.")
     if ensemble_probability is not None and not 0.0 <= ensemble_probability <= 1.0:
         raise ValueError("ensemble_probability must be between 0 and 1.")
 
@@ -294,6 +303,37 @@ def _interpret_kappa(kappa: float) -> str:
     return "almost perfect"
 
 
+def _validate_sequence(values: object, name: str) -> None:
+    """Require an ordered sequence rather than a string or unordered container.
+
+    Args:
+        values: Unvalidated collection supplied to an agreement function.
+        name: Field name used in validation diagnostics.
+
+    Raises:
+        ValueError: The supplied object is not an ordered sequence.
+    """
+    if not isinstance(values, Sequence) or isinstance(values, (str, bytes, bytearray)):
+        raise ValueError(f"{name} must be a sequence.")
+
+
+def _validate_verdicts(values: Sequence[object], name: str) -> None:
+    """Check category inputs before they become agreement observations.
+
+    Args:
+        values: Ordered sequence of textual verdicts or None.
+        name: Field name used in validation diagnostics.
+
+    Raises:
+        ValueError: The collection or a label is invalid. A literal pipe
+            is reserved as the separator in serialized confusion keys.
+    """
+    _validate_sequence(values, name)
+    for index, value in enumerate(values):
+        if value is not None and (not isinstance(value, str) or "|" in value):
+            raise ValueError(f"{name}[{index}] must be a string without '|' or None.")
+
+
 def _is_abstain(verdict: str | None) -> bool:
     """Treat None and 'abstain' as missing observations (never agreement)."""
     if verdict is None:
@@ -308,16 +348,19 @@ def percent_agreement(
     """Measure observed agreement between detectors.
 
     Args:
-        verdicts_a: First detector's verdicts in text order.
-        verdicts_b: Second detector's verdicts in the same order.
+        verdicts_a: First detector's string or None verdicts in text order.
+            A literal pipe is reserved for confusion keys.
+        verdicts_b: Second detector's verdicts in the same order and form.
 
     Returns:
         Agreement as a fraction and the number of pairs with two verdicts.
         An empty paired cohort returns zero for both values.
 
     Raises:
-        ValueError: The sequences have different lengths.
+        ValueError: The sequences or labels are invalid or have different lengths.
     """
+    _validate_verdicts(verdicts_a, "verdicts_a")
+    _validate_verdicts(verdicts_b, "verdicts_b")
     if len(verdicts_a) != len(verdicts_b):
         raise ValueError("verdict sequences must have equal length")
 
@@ -342,8 +385,9 @@ def cohens_kappa(
     """Measure Cohen's kappa over paired detector verdicts.
 
     Args:
-        verdicts_a: First detector's verdicts in text order.
-        verdicts_b: Second detector's verdicts in the same order.
+        verdicts_a: First detector's string or None verdicts in text order.
+            A literal pipe is reserved for confusion keys.
+        verdicts_b: Second detector's verdicts in the same order and form.
 
     Returns:
         Kappa, observed agreement fraction, paired count, and confusion
@@ -351,8 +395,10 @@ def cohens_kappa(
         pairs remain after abstentions or chance agreement is one.
 
     Raises:
-        ValueError: The sequences have different lengths.
+        ValueError: The sequences or labels are invalid or have different lengths.
     """
+    _validate_verdicts(verdicts_a, "verdicts_a")
+    _validate_verdicts(verdicts_b, "verdicts_b")
     if len(verdicts_a) != len(verdicts_b):
         raise ValueError("verdict sequences must have equal length")
 
@@ -400,7 +446,8 @@ def fleiss_kappa(
 
     Args:
         verdict_matrix: Rectangular matrix with a row per text and a column
-            per detector. Retain texts with at least two usable verdicts.
+            per detector. Values are strings without the confusion-key
+            separator or None. Retain texts with at least two usable verdicts.
 
     Returns:
         Kappa, usable text count, detector column count, and warnings.
@@ -408,16 +455,20 @@ def fleiss_kappa(
         agreement is one.
 
     Raises:
-        ValueError: Rows have different numbers of detector columns.
+        ValueError: The matrix or its labels are invalid or rows have
+            different numbers of detector columns.
 
     With abstentions, observed agreement averages the available verdicts'
     agreement fractions per text. Expected agreement uses the pooled
     verdicts of the retained texts.
     """
     warnings: list[str] = []
+    _validate_sequence(verdict_matrix, "verdict_matrix")
     if not verdict_matrix:
         return None, 0, 0, ["empty matrix"]
 
+    for index, row in enumerate(verdict_matrix):
+        _validate_verdicts(row, f"verdict_matrix[{index}]")
     n_raters = len(verdict_matrix[0])
     for i, row in enumerate(verdict_matrix):
         if len(row) != n_raters:
@@ -465,7 +516,8 @@ def build_agreement_matrix(
     """Measure pairwise and multi-detector agreement.
 
     Args:
-        detector_verdicts: Detector IDs mapped to aligned verdict sequences
+        detector_verdicts: Nonblank string detector IDs mapped to ordered
+            sequences of textual verdicts without literal pipes or None,
             with one slot per text. Use an abstention or None for a missing
             verdict.
 
@@ -473,8 +525,11 @@ def build_agreement_matrix(
         Pairwise statistics and Fleiss' kappa, with detector IDs sorted.
 
     Raises:
-        ValueError: The detectors' verdict sequences have different lengths.
+        ValueError: The mapping, detector IDs, or verdict sequences are
+            invalid or the sequences have different lengths.
     """
+    if not isinstance(detector_verdicts, Mapping):
+        raise ValueError("detector_verdicts must be a mapping.")
     if not detector_verdicts:
         return AgreementMatrix(
             detectors=[],
@@ -485,6 +540,10 @@ def build_agreement_matrix(
             warnings=["no detectors provided"],
         )
 
+    for det_id, verdicts in detector_verdicts.items():
+        if not isinstance(det_id, str) or not det_id.strip():
+            raise ValueError("detector_verdicts keys must be nonblank detector IDs.")
+        _validate_verdicts(verdicts, f"detector_verdicts[{det_id!r}]")
     detector_ids = sorted(detector_verdicts.keys())
     n_texts = len(next(iter(detector_verdicts.values())))
 

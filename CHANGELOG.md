@@ -253,6 +253,13 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Consensus rejects Boolean or invalid ensemble probability inputs and
+  requires a nonblank calibration identifier. Agreement statistics reject
+  malformed observations and ambiguous confusion-key labels without
+  changing valid agreement or abstention calculations.
+- Model card JSON and Markdown exports validate against the same reader
+  contract before publication, preserving the previous artifact on failure.
+
 - Interval overlap and matching reject malformed or overlapping ranges
   before counting code points. Segment and paired-score diagnostics
   reject invalid numeric measurements and ambiguous collection types

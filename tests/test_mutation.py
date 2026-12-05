@@ -1021,7 +1021,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.consensus": (
             26,
-            "318f60ef0744efe4bdcac880b961c7f744b8bb3ffca3cd368b77f342e9f33b55",
+            "6ffc4ab59827802940d6a9a8666084ce45073049315963f468630fd70b42f70d",
         ),
         "textforensics.datasets": (
             18,
@@ -1077,7 +1077,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.model_card": (
             8,
-            "c7d1c1c949608b0718bbe62c447d635e646beccf16c129c44d46632e9af1d284",
+            "e7305ced865fa36126cd7b1978cceb8493fa2a90f902144711bf7a44123e6e0f",
         ),
         "textforensics.observatory": (
             49,
@@ -1961,7 +1961,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         cohen_fallback = [
             e
             for e in unobservable
-            if e["module"] == "textforensics.consensus" and tuple(e["start_pos"]) == (377, 41)
+            if e["module"] == "textforensics.consensus" and tuple(e["start_pos"]) == (423, 41)
         ]
         self.assertEqual(len(cohen_fallback), 2)
         self.assertEqual({e["occurrence"] for e in cohen_fallback}, {64, 65})

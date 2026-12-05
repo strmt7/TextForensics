@@ -323,3 +323,47 @@ class TestBuildAgreementMatrix:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    ("abc", b"abc", bytearray(b"a"), {"a": 1}, {"a"}, None, [True], [1], [1.5], [{}], ["a|b"]),
+)
+def test_pairwise_agreement_rejects_invalid_measurements(invalid):
+    for metric in (percent_agreement, cohens_kappa):
+        with pytest.raises(ValueError, match="verdicts_a"):
+            metric(invalid, ["a"])
+        with pytest.raises(ValueError, match="verdicts_b"):
+            metric(["a"], invalid)
+
+
+def test_confusion_key_delimiter_cannot_merge_distinct_label_pairs():
+    with pytest.raises(ValueError, match="verdicts_a"):
+        cohens_kappa(["a|b", "a"], ["c", "b|c"])
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    (None, "", b"", {}, {"a"}, ["aa", "bb"], [None], [[True, "a"]], [["a|b", "a"]]),
+)
+def test_fleiss_kappa_rejects_invalid_matrix(invalid):
+    with pytest.raises(ValueError, match="verdict_matrix"):
+        fleiss_kappa(invalid)
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    (None, [], {"": ["a"]}, {" ": ["a"]}, {1: ["a"]}, {"a": "text"}, {"a": [True]}, {"a": ["a|b"]}),
+)
+def test_agreement_matrix_rejects_invalid_detector_observations(invalid):
+    with pytest.raises(ValueError, match="detector_verdicts"):
+        build_agreement_matrix(invalid)
+
+
+def test_valid_text_labels_preserve_normalization_and_abstentions():
+    a = [" Alpha ", "BETA", None, "", "insufficient_evidence", "Mixed"]
+    b = ["alpha", " beta ", "alpha", "beta", "mixed", "mixed"]
+    assert percent_agreement(a, b) == (1.0, 3)
+    kappa, agreement, count, confusion = cohens_kappa(a, b)
+    assert (kappa, agreement, count) == (1.0, 1.0, 3)
+    assert confusion == {"alpha|alpha": 1, "beta|beta": 1, "mixed|mixed": 1}
