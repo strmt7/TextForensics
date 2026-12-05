@@ -388,3 +388,20 @@ def test_paired_compare_cli_uses_saved_files_and_retains_previous_output(saved_p
         _run(parser.parse_args([*argv, "--slice", "human-native"]), Settings())
     assert output.read_bytes() == published
     assert set(tmp_path.iterdir()) == {manifest_path, before, after, output}
+
+
+@pytest.mark.parametrize("slices", ["human-native", [], ["unregistered"], None])
+def test_comparison_requires_an_explicit_nonempty_sequence_of_known_slices(saved_pair, slices):
+    _, manifest, digest, reference, current, _ = saved_pair
+    with pytest.raises(ValueError, match="Select one or more corpus slices"):
+        compare_saved_probe_runs(
+            manifest, reference, current, manifest_sha256=digest, slices=slices
+        )
+
+
+def test_comparison_requires_identified_corpus_manifest(saved_pair):
+    _, manifest, _, reference, current, _ = saved_pair
+    with pytest.raises(ValueError, match="manifest_sha256 must be a lowercase SHA-256 digest"):
+        compare_saved_probe_runs(
+            manifest, reference, current, manifest_sha256="unknown", slices=["human-native"]
+        )

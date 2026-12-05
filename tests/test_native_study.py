@@ -779,3 +779,66 @@ def test_family_cli_checks_completion_and_reports_invalid_registration(tmp_path)
     invalid = subprocess.run(with_slice, capture_output=True, check=False)
     assert invalid.returncode == 3
     assert b"alpha must be a number" in invalid.stderr
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"schema": "foreign"}, "registration"),
+        ({"extra": []}, "must contain schema, alpha, and slices"),
+        ({"slices": []}, "at least one slice"),
+        ({"slices": "reference"}, "at least one slice"),
+        ({"slices": [{"slice_id": "reference"}]}, "requires slice_id and study_plan_sha256"),
+        (
+            {"slices": [{"slice_id": "reference", "study_plan_sha256": "not a digest"}]},
+            "lowercase SHA-256 digest",
+        ),
+    ],
+)
+def test_family_preflight_rejects_invalid_registration_before_opening_plans(
+    tmp_path, changes, message
+):
+    registration = _write(
+        tmp_path / "family.json",
+        {
+            "schema": NATIVE_STUDY_FAMILY_SCHEMA,
+            "alpha": 0.05,
+            "slices": [{"slice_id": "reference", "study_plan_sha256": "a" * 64}],
+            **changes,
+        },
+    )
+    with pytest.raises(ValueError, match=message):
+        check_native_study_family_plans(registration, [("reference", tmp_path / "missing.json")])
+
+
+def test_family_preparation_rejects_non_plan_artifact(tmp_path):
+    path = _write(tmp_path / "wrong.json", {"schema": "textforensics.benchmark-result/v1"})
+    with pytest.raises(ValueError, match="Invalid study plan for 'reference'"):
+        prepare_native_study_family([("reference", path)])
+
+
+@pytest.mark.parametrize(
+    "overrides", [{"analysis_profile": "canonical-lf/v1"}, {"pair_by": "source_document_id"}]
+)
+def test_native_measurement_rejects_manual_overrides_of_registered_plan(tmp_path, overrides):
+    development, evaluation = paths = _holdout(tmp_path)
+    detector = CategoricalFixture()
+    plan = _prepare_plan(paths, detector=detector)
+    with pytest.raises(ValueError, match="cannot be combined with a manual"):
+        benchmark_native_jsonl(
+            evaluation,
+            development_path=development,
+            detector=detector,
+            study_plan=plan,
+            **overrides,
+        )
+    assert detector.inputs == []
+
+
+def test_native_measurement_requires_original_development_data_for_plan(tmp_path):
+    _, evaluation = paths = _holdout(tmp_path)
+    detector = CategoricalFixture()
+    plan = _prepare_plan(paths, detector=detector)
+    with pytest.raises(ValueError, match="requires the original development dataset"):
+        benchmark_native_jsonl(evaluation, detector=detector, study_plan=plan)
+    assert detector.inputs == []

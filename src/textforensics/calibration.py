@@ -599,7 +599,8 @@ class CalibrationCurve:
 
         Args:
             data: The saved curve definition, including the method and its
-                parameters. Legacy temperature curves retain their mapping.
+                parameters. Counts must be integers, and range endpoints must
+                be numeric. Legacy temperature curves retain their mapping.
 
         Returns:
             The validated curve with the recorded input semantics.
@@ -626,15 +627,15 @@ class CalibrationCurve:
             input_semantics = str(raw_semantics)
         return cls(
             method=method,
-            parameters=dict(data.get("parameters", {})),
+            parameters=data.get("parameters", {}),
             reference_dataset_hash=str(data.get("reference_dataset_hash", "")),
             reference_dataset_name=str(data.get("reference_dataset_name", "")),
             calibrated_at=str(data.get("calibrated_at", "")),
-            sample_count=int(data.get("sample_count", 0)),
+            sample_count=data.get("sample_count", 0),
             calibration_error=data.get("calibration_error"),
             schema=schema,
             native_score_direction=str(data.get("native_score_direction", "higher_means_ai")),
-            score_range=(float(score_range[0]), float(score_range[1])),
+            score_range=(score_range[0], score_range[1]),
             input_semantics=input_semantics,
         )
 
@@ -719,14 +720,13 @@ class DatasetReference:
 
         Args:
             data: Dataset name, split, SHA-256 fingerprint, and positive sample
-                count, with optional manifest digest and license.
+                integer count, with optional manifest digest and license.
 
         Returns:
             The validated reference to the dataset split.
 
         Raises:
             ValueError: The dataset fields are invalid.
-            TypeError: The sample count cannot be converted to an integer.
         """
         if not isinstance(data, Mapping):
             raise CalibrationError("Dataset reference must be a mapping.")
@@ -736,7 +736,7 @@ class DatasetReference:
                 data.get("fingerprint_sha256"), "dataset fingerprint_sha256"
             ),
             split=_nonempty_string(data.get("split"), "dataset split"),
-            sample_count=int(data.get("sample_count", 0)),
+            sample_count=data.get("sample_count", 0),
             manifest_sha256=data.get("manifest_sha256"),
             license=data.get("license"),
         )

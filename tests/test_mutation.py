@@ -1009,7 +1009,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "49e8924770e95d74dec879976f0613f30c247a1c2e17e0b74591680a2369dc1f",
+            "30cc8a8171f8273acbc64e0ec7c834c45b6789c15e4b1ecce5243ec81757931d",
         ),
         "textforensics.casefile": (
             96,

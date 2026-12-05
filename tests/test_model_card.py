@@ -24,6 +24,7 @@ from textforensics.model_card import (
     TrainingData,
     create_model_card,
     load_model_card,
+    save_model_card,
 )
 
 
@@ -843,6 +844,43 @@ class TestModelCardLoad:
         data["surprise"] = 1
         with pytest.raises(ValueError, match="unknown field"):
             ModelCard.from_dict(data)
+
+    @pytest.mark.parametrize(
+        ("path", "value", "message"),
+        [
+            (("metadata",), [], "must be a mapping"),
+            (("metadata", "version"), 1, "must be a string"),
+            (("metrics", 0, "unit"), 1, "must be a string"),
+            (("intended_use", "primary_use_cases"), [1], "must be a list of strings"),
+            (("metrics", 0, "value"), True, "must be a number"),
+            (("training_data", "datasets"), {}, "must be a list"),
+            (("quantitative_analysis", "metrics"), {}, "must be a list"),
+            (("quantitative_analysis", "subgroup_analysis", "news"), {}, "must map strings"),
+            (("ethical_considerations",), {}, "must be a list"),
+            (("caveats_and_recommendations",), {}, "must be a list"),
+        ],
+    )
+    def test_nested_card_fields_reject_incompatible_types(self, path, value, message):
+        data = self._full_card().to_dict()
+        parent = data
+        for key in path[:-1]:
+            parent = parent[key]
+        parent[path[-1]] = value
+        with pytest.raises(ValueError, match=message):
+            ModelCard.from_dict(data)
+
+    def test_save_model_card_format_dispatch(self, tmp_path):
+        card = self._full_card()
+        json_path = tmp_path / "card.json"
+        markdown_path = tmp_path / "card.md"
+        invalid_path = tmp_path / "card.txt"
+        assert save_model_card(card, json_path)
+        assert ModelCard.load(json_path).to_dict() == card.to_dict()
+        assert save_model_card(card, markdown_path, format="markdown")
+        assert card.model_details.name in markdown_path.read_text(encoding="utf-8")
+        with pytest.raises(ValueError, match="Unsupported format"):
+            save_model_card(card, invalid_path, format="text")
+        assert not invalid_path.exists()
 
     def test_load_schema_invalid_json_raises_value_error(self, tmp_path):
         path = tmp_path / "schema-bad.json"

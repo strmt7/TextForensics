@@ -7607,12 +7607,12 @@ id = "textforensics.calibration:core/NumberReplacer:105"
 module = "textforensics.calibration"
 operator = "core/NumberReplacer"
 occurrence = 105
-start_pos = [739, 54]
-end_pos = [739, 55]
+start_pos = [739, 50]
+end_pos = [739, 51]
 function = "DatasetReference.from_dict"
 kind = "unobservable-value"
 source_text = "0"
-source_fingerprint = "21f48a8d7b6363287ce4179c464952aeebce9b135b6c1a20ac54c3e0e19cd5a2"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "b87844135b5f7af483768c0e9755c13880add19151f004a6ad20af6a35b0afc3"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Unobservable-value mutant (DatasetReference.from_dict): `0` -> `-1` in `sample_count=int(data.get(\"sample_count\", 0))`. The default only applies when sample_count is absent, and __post_init__ requires sample_count to be positive, so both 0 and -1 are rejected with the identical \"must be positive\" message; when sample_count is present the default is never read. Verified by a differential battery (original vs hand-applied mutant, from_dict with sample_count absent / 0 / 5): byte-identical outcomes."
 
 [[equivalent]]
@@ -27508,12 +27508,12 @@ id = "textforensics.calibration:core/ReplaceComparisonOperator_Eq_GtE:25"
 module = "textforensics.calibration"
 operator = "core/ReplaceComparisonOperator_Eq_GtE"
 occurrence = 25
-start_pos = [619, 52]
-end_pos = [619, 54]
+start_pos = [620, 52]
+end_pos = [620, 54]
 function = "CalibrationCurve.from_dict"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "66ded50d7290422bf31346481ae5a731af8d94c6adae74326d448d17f7820831"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4f50a79688ae1dc5180106df4f6123adbe2ef67263762cd74fe98ea94ec7464e"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (CalibrationCurve.from_dict): source_text `==` — \"temperature\" is the max. Verified by differential probe (audit-w2-f-diffprobe2.py, original vs hand-applied mutant via cosmic-ray mutate_code): identical probe digests over the probe_cal_from_dict grid."
 
 [[equivalent]]
@@ -27599,12 +27599,12 @@ id = "textforensics.calibration:core/ReplaceComparisonOperator_Eq_LtE:24"
 module = "textforensics.calibration"
 operator = "core/ReplaceComparisonOperator_Eq_LtE"
 occurrence = 24
-start_pos = [619, 18]
-end_pos = [619, 20]
+start_pos = [620, 18]
+end_pos = [620, 20]
 function = "CalibrationCurve.from_dict"
 kind = "domain-equivalent"
 source_text = "=="
-source_fingerprint = "66ded50d7290422bf31346481ae5a731af8d94c6adae74326d448d17f7820831"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
+source_fingerprint = "4f50a79688ae1dc5180106df4f6123adbe2ef67263762cd74fe98ea94ec7464e"  # pragma: allowlist secret — SHA-256 of public source (function fingerprint, not a secret)
 reason = "Domain-equivalent mutant (CalibrationCurve.from_dict): source_text `==` — v2 is the min of {v2, v3}. Verified by differential probe (audit-w2-f-diffprobe2.py, original vs hand-applied mutant via cosmic-ray mutate_code): identical probe digests over the probe_cal_from_dict grid."
 
 [[equivalent]]
@@ -27664,8 +27664,8 @@ id = "textforensics.calibration:core/ReplaceComparisonOperator_NotEq_Lt:7"
 module = "textforensics.calibration"
 operator = "core/ReplaceComparisonOperator_NotEq_Lt"
 occurrence = 7
-start_pos = [659, 20]
-end_pos = [659, 22]
+start_pos = [660, 20]
+end_pos = [660, 22]
 function = "migrate_legacy_temperature_curve"
 kind = "domain-equivalent"
 source_text = "!="

@@ -3897,3 +3897,56 @@ def test_legacy_selection_reader_rejects_invalid_rate_metadata(tmp_path):
     path.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(ValueError, match="target_false_positive_rate"):
         load_threshold_artifact(path)
+
+
+@pytest.mark.parametrize("artifact_type", [DatasetReference, CalibrationArtifact])
+def test_calibration_records_require_mapping_objects(artifact_type):
+    with pytest.raises(CalibrationError, match="must be a mapping"):
+        artifact_type.from_dict([])
+
+
+def test_calibration_requires_canonical_dataset_identity():
+    with pytest.raises(CalibrationError, match="must be lowercase hexadecimal"):
+        DatasetReference(name="eval", fingerprint_sha256="A" * 64, split="test", sample_count=12)
+
+
+def test_legacy_naive_calibration_timestamp_is_interpreted_as_utc():
+    assert _parse_iso8601("2024-01-01T12:00:00", "created_at") == _parse_iso8601(
+        "2024-01-01T12:00:00Z", "created_at"
+    )
+
+
+def test_calibration_malformed_curve_cannot_be_used_as_a_typed_artifact():
+    with pytest.raises(CalibrationError, match="curve must be a CalibrationCurve"):
+        replace(eligible_artifact(), curve={"method": "platt"})
+
+
+@pytest.mark.parametrize("count", [True, False, 2.0, 2.9, "200", None])
+@pytest.mark.parametrize("record_type", [CalibrationCurve, DatasetReference])
+def test_calibration_reader_does_not_coerce_invalid_sample_counts(count, record_type):
+    record = (
+        platt_curve()
+        if record_type is CalibrationCurve
+        else DatasetReference(
+            name="eval", fingerprint_sha256=hex64(1), split="test", sample_count=200
+        )
+    )
+    payload = record.to_dict()
+    payload["sample_count"] = count
+    with pytest.raises(CalibrationError, match="sample_count must be an integer"):
+        record_type.from_dict(payload)
+
+
+@pytest.mark.parametrize("bounds", [[False, 1.0], [0.0, True], ["0.0", 1.0]])
+def test_calibration_reader_requires_numeric_score_range_endpoints(bounds):
+    payload = platt_curve().to_dict()
+    payload["score_range"] = bounds
+    with pytest.raises(CalibrationError, match="score_range.*must be a finite number"):
+        CalibrationCurve.from_dict(payload)
+
+
+def test_calibration_reader_requires_mapping_parameters():
+    payload = platt_curve().to_dict()
+    payload["parameters"] = [["A", 1.0], ["B", 0.0]]
+    with pytest.raises(CalibrationError, match="parameters must be a mapping"):
+        CalibrationCurve.from_dict(payload)
