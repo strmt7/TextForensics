@@ -169,7 +169,9 @@ revision, and a Python environment with NumPy 2.3.5. From a clean
 TextForensics checkout at the recorded revision:
 
 ```bash
-PYTHONPATH="$PWD/src" python scripts/reproduce_audit_denominators.py   /path/to/AITextJury   --comparator-revision 7f4893aeb173430abc5232a83d920ce0c637c1fb
+PYTHONPATH="$PWD/src" python scripts/reproduce_audit_denominators.py \
+  /path/to/AITextJury \
+  --comparator-revision 7f4893aeb173430abc5232a83d920ce0c637c1fb
 ```
 
 The script checks both source identities and prints the structured result.

@@ -39,6 +39,148 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Numeric observations, condition contracts, and authored browser coverage
+
+The CPU implementation sequence `e30105b`, `7103341` and `70616cf`
+closes real input-contract and interaction-test gaps without changing
+valid scientific observations, detector scoring, schema versions, or the
+browser runtime.
+
+- Calibration construction and scoring, calibrated probe probability
+  aggregation, and detector-health recording now normalize integers
+  outside floating-point representability to their documented
+  validation errors. Health measurement rejection leaves previously
+  recorded observations intact. Six regression-first cases reproduced
+  an overflow exception on the previous implementation. Thirty new
+  numerical, manifest and runner contract cases were added, and the
+  four focused modules passed 663 tests. The 588 calibration, 642
+  probe-run and 299 observatory proof sites were reanchored. One
+  occurrence moved; all 6,977 proof IDs, kinds, reasons and operator
+  source text remain unchanged.
+- The first exact subprocess-inclusive run at `7103341` completed
+  8,830 passing tests, seven skips and one failure: the mutation
+  inventory test still expected the previous line for an unchanged
+  calibration subexpression. The expected location was corrected from
+  1784:20 to 1787:20; no proof was added, removed, or reclassified.
+  This was a failed qualification run and is not counted as a green
+  release gate.
+- Declared condition normalization previously raised incidental
+  sorting or joining errors when direct Python callers supplied
+  non-string field names. Two regression-first cases reproduced that
+  behavior; the reader now raises its documented `ValueError`.
+  Language tags, length boundaries, unsupported scripts, normalized
+  null declarations, versioned reader errors, and preserved
+  language/domain conflict cues are among 47 additional cases.
+  The focused conditions, evidence, Trust Map and inventory tests
+  passed 132 tests and 1,069 subtests. A valid declaration continues
+  to take precedence while the inferred conflict remains inspectable.
+
+The authored browser JavaScript has an explicit Node.js 24 coverage
+gate in the [contributor guide](https://github.com/strmt7/TextForensics/blob/main/CONTRIBUTING.md#browser-interaction-coverage).
+The real shipped script was given a named VM context so V8 could measure
+it. The prior four cases and the expanded nine cases were measured with
+the same Node 24.22.3 runner and the same source bytes.
+
+| Authored `app.js` measure | Prior four cases | New nine cases |
+|---|---:|---:|
+| Lines | 727/1,000 (72.70%) | 1,000/1,000 (100%) |
+| Functions | 74/110 (67.27%) | 122/122 (100%) |
+| Branches | 166/236 (70.34%) | 414/436 (94.95%) |
+
+The branch and function denominators may grow as V8 first visits
+additional nested functions; compare raw counts as well as percentages.
+All nine Node cases pass the 100% line, 100% function and 90% branch
+gates. The Python browser module also passed 90 tests. The fixtures
+assert actual rendered report evidence, chart eligibility, lossless
+identity and declaration handling, failure states, history and comparison,
+downloads, cancellation, stale results, and subsequent application state.
+Neither the vendored chart distribution nor CSS/layout is measured.
+
+A separate real Chromium 156.0.8078.79 headless CPU smoke against an
+isolated local Uvicorn instance exercised HTTP and WebSocket analysis
+with synthetic text, declared conditions, the distinct editor draft and
+submitted result, two-run comparison, a parsed JSON download, opening
+the first saved result from the same tab and a fresh tab, and clearing
+the editor. The saved result remained identical and the new draft was
+not overwritten. There were no JavaScript page exceptions. To repeat
+the browser smoke, start the local browser service using its configured
+port, analyze two independent synthetic texts (first via HTTP, second
+via streaming), edit without running, compare the runs, export JSON,
+open the first report from server history in both tabs, and clear the
+editor. This complements the deterministic interaction suite; it does
+not qualify all operating systems, browser engines, or accessibility.
+
+The corrected exact locked subprocess-inclusive suite at `70616cf`
+passed **8,878 tests**, seven skips and 8,986 subtests in 727.18
+seconds. The golden file matched. Against the preceding integration
+measurement at `60776ac`:
+
+| Python package measure | Previous | Current |
+|---|---:|---:|
+| Statements | 24,263/26,746 (90.72%) | 24,313/26,759 (90.86%) |
+| Branches | 9,334/10,854 (86.00%) | 9,371/10,856 (86.32%) |
+| Combined | 89.35% | 89.55% |
+| Missed statements | 2,483 | 2,446 |
+| Missed branches | 1,520 | 1,485 |
+
+These are same-method measurements across 75 package files:
+50 additional statements and 37 additional branches exercised, with
+13 additional executable statements and two new branch paths in the
+source. The exclusion count remains 86. There are 24 files with complete
+statement and branch execution. Input conditions now has 239/240
+statements and 111/112 branches covered; the remaining fallback follows
+an exhaustive set of nonnegative length bands, and was not forced
+through an artificial modified band table. Probe-run coverage is
+1,206/1,214 statements and 580/594 branches. Detector-health and
+observatory coverage is 1,154/1,161 statements and 477/484 branches.
+The separately executed standalone verifier accounts for 1,411 of the
+2,446 missed statements in the package measurement, but remains in
+the official denominator; no targeted cybersecurity work or coverage
+exclusion has been added. The report card and scientific verification
+claims remain unchanged.
+
+The exact-source structural census at `70616cf` tokenized, parsed
+and compiled 427 tracked Python files (298,139 lines), parsed 134 JSON
+files, one JSONL file, seven TOML files and 25 YAML files, and performed
+syntax checks on all seven tracked JavaScript files. The 75 runtime
+modules expose 76 root-exported functions, all 70 parameterized
+exports contain `Args` sections, and all 540 existing runtime
+argument sections match signature names and order. This is structural
+verification, not a substitute for executed tests. The pinned
+comparative audit experiment was also independently rerun twice;
+the outputs were byte-identical to each other and all measured
+fields matched the committed artifact, with only the TextForensics
+source revision updated.
+
+**Next implementation and owner qualification steps**
+
+1. Retain the subprocess-inclusive Python configuration as a measurement
+   instrument while keeping the ordinary Core scope and gate unchanged.
+   Record statement, branch, and combined denominators separately. Keep
+   the Node gate as an independent authored-script measurement and
+   repeat an actual browser smoke on packaged builds.
+2. Prioritize remaining reachable product behavior by consequence:
+   optional detector/provider unavailable states, offline data loading,
+   scientific applicability and calibration diagnostics, report transport
+   and browser accessibility. Avoid creating impossible states merely
+   to cover a fallback or modifying excluded code to inflate the measure.
+   Standalone verification and other deferred cybersecurity-related
+   work have not been targeted in this continuation.
+3. Reproduce the committed synthetic comparator experiment and continue
+   the [comparative protocol](COMPETITIVE_EVIDENCE.md#preregistered-head-to-head-protocol-proposal)
+   only with the owner-approved licensed, independent source groups and
+   fixed detector/provider revisions. The current quantitative result
+   establishes a denominator-accounting distinction, not general
+   detector superiority. Obtain qualified independent worst-slice human
+   FPR, decision coverage, recall, calibration, and uncertainty before
+   claiming scientific advantages.
+4. When the owner's GPU returns, materialize the missing frozen corpus
+   resources and holdback, check them before scoring, run the locked
+   model qualification and paired held-out benchmark, review the
+   reported limits and failures, and record only the measured outcomes.
+   Complete hosted and supported OS qualification; the owner alone
+   decides whether to release. No release or tag has been created.
+
 ### Typed probe accounting and an executed comparative audit experiment
 
 Implementation `dd885b9` aligns Python probe record validation with the
