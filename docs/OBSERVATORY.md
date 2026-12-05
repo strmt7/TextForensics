@@ -335,6 +335,15 @@ without an offset are interpreted as UTC. Offset-aware inputs retain
 their represented instant when converted. An invalid run time fails
 before scoring or saving history.
 
+The Python runner and metric calculator use the same integer label
+contract as the holdback file parser. Booleans, floats, and numeric
+strings cannot stand for labels. An unrecognized snapshot verdict is
+not a successful decision; completeness calculation raises rather than
+counting it. Manifest review also requires integer word and character
+counts when callers construct Python records directly, and alerts
+must carry the integer tiers 1, 2 or 3.
+
+
 A probe contributes to score shift only when both the reference and the
 current observation have a native score for its ID. `score_shift.n_paired`
 counts those IDs. With a baseline and zero scored pairs, score shift is

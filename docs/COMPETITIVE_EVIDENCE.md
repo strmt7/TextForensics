@@ -12,8 +12,9 @@ and [CPU handoff](CPU_RELEASE_HANDOFF.md).
 The following comparison deliberately includes systems that overlap with
 TextForensics, rather than assuming an absence of competing capabilities.
 The source column identifies public documentation or a published study;
-no competitor model, service, or code was executed for this review.
-A missing documented capability is **not evidence that it is absent**.
+no competitor detector model or service was executed. A bounded run of
+one comparator's score-evaluation code is reported below. A missing
+documented capability is **not evidence that it is absent**.
 
 | System | Capabilities established by its own documentation or study | Comparison to investigate |
 |---|---|---|
@@ -111,6 +112,69 @@ these tasks completed correctly, with independently rerunnable inputs and
 fewer incorrect interpretations, than a specified competitor version.
 The suite establishes the TextForensics side of those tasks. It does not
 establish a comparative advantage without equivalent comparator execution.
+
+## Executed CPU comparison: attempted versus scored denominators
+
+This is an actual synthetic **measurement-contract** comparison, separate
+from classification accuracy. It calls the public source APIs, not
+the competitor's CLI, GUI, or detector models.
+
+- TextForensics source: `d9a39df2420e4d009a340b49d949f0e9f9096df5`.
+- AITextJury source: [pinned evaluation module](https://github.com/YiCQi/AITextJury/blob/7f4893aeb173430abc5232a83d920ce0c637c1fb/apps/api/aitextjury/evidence.py).
+- Both were run with Python 3.12.14 on CPU; NumPy 2.3.5 supported the
+  comparator's score evaluator. No external model, API calls, or real
+  writing was used. The two executions returned identical JSON bytes.
+- The fixture contains 500 unique synthetic source pairs: 500 human
+  reference endpoints, 500 AI reference endpoints. Exactly 25 pairs
+  have scores; the scores are intentionally perfectly separated.
+  The remaining 475 pairs have no scores. A constant-score roster
+  includes all 1,000 endpoints in the comparator's sample table.
+- TextForensics measures the same scored outcomes twice: once treating
+  the remaining endpoints as observed abstentions, and once as failed
+  observations. Both use a predeclared 1% human FPR ceiling, 80%
+  AI recall and 80% class-specific decision coverage.
+
+| Recorded outcome | AITextJury score evaluator (common score table) | TextForensics: abstentions | TextForensics: failures |
+|---|---:|---:|---:|
+| Total roster or attempted endpoints | 1,000 roster | 1,000 attempted | 1,000 attempted |
+| Candidate scored / decided endpoints | 50 scored | 50 decided | 50 decided |
+| Candidate ranking AUROC | 1.0 | Not requested | Not requested |
+| Ranking TPR at target 1% FPR | 1.0; FPR resolution 0.04 | Not the same measurement | Not the same measurement |
+| AI recall across all 500 reference endpoints | Not the scored-row metric | 25/500 = 5% | Unavailable in incomplete assessment |
+| Class-specific decision coverage | Derivable from scored counts and roster | 25/500 = 5% for each class | 25/500 = 5% for each class |
+| Missing outcome accounting | 950 endpoints without candidate scores | 950 observed abstentions | 950 failed observations |
+| Preregistered operating-point outcome | Not part of this evaluation API | `criteria_not_met` | `incomplete` |
+
+AITextJury reports the sample roster, candidate row count, human count,
+FPR resolution, and `unreliable=false` for this particular score row.
+Its ranking statistic is correct on the 50 scored endpoints. Neither its
+AUROC nor its score-row TPR is a claim about 1,000 categorical decisions.
+TextForensics' native study records the full attempt denominator
+(20 times the scored-row count), distinguishes the two missing outcome
+types, and withholds qualification in both cases. This is a concrete
+differentiation in the tested assessment interface. It does not establish
+what other AITextJury surfaces can do, or superiority in detector accuracy,
+classification speed, or reviewer decisions.
+
+The [small JSON result](../benchmarks/audit-denominators/results.json)
+contains all counts, decision-coverage intervals, assessment outcomes and
+test denominators. The [reproduction script](../scripts/reproduce_audit_denominators.py)
+runs the source evaluator only from an explicitly supplied clean local
+checkout. The normal regression
+[test](../tests/test_audit_denominator_reproduction.py) exercises the
+TextForensics side without installing or importing the competitor.
+
+To rerun: use a separate scratch directory for AITextJury at the cited
+revision, and a Python environment with NumPy 2.3.5. From a clean
+TextForensics checkout at the recorded revision:
+
+```bash
+PYTHONPATH="$PWD/src" python scripts/reproduce_audit_denominators.py   /path/to/AITextJury   --comparator-revision 7f4893aeb173430abc5232a83d920ce0c637c1fb
+```
+
+The script checks both source identities and prints the structured result.
+NumPy is only required for this optional comparator experiment, not the
+TextForensics core or its ordinary regression suite.
 
 ## Preregistered head-to-head protocol proposal
 

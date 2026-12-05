@@ -8,6 +8,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- A CPU-only synthetic audit-denominator comparison reproduces a pinned
+  AITextJury evaluation row and TextForensics native assessment outcomes
+  without installing a comparator dependency into the core.
+
 - An opt-in subprocess-inclusive branch and statement coverage configuration
   retains the ordinary coverage scope while measuring Python CLI integration runs.
 
@@ -255,6 +259,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
   pip-audit run; the pinned audit now reports 0 findings.
 
 ### Fixed
+
+- Probe run accounting rejects noninteger binary labels and alert tiers,
+  and refuses to count unrecognized verdicts as completed decisions.
+  Corpus manifest review checks direct Python record counts without coercion.
 
 - Calibration curve and dataset reference readers no longer silently coerce
   Boolean, fractional or string sample counts into integers. Curve range

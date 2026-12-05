@@ -1,0 +1,156 @@
+{
+  "aitextjury": {
+    "all_samples": 1000,
+    "scored_candidate": {
+      "auroc": 1.0,
+      "auroc_ci": [
+        1.0,
+        1.0
+      ],
+      "detector_id": "candidate",
+      "fpr_resolution": 0.04,
+      "language": "all",
+      "n": 50,
+      "n_human": 25,
+      "name": "candidate",
+      "tpr_at_1fpr": 1.0,
+      "tpr_at_5fpr": 1.0,
+      "unreliable": false
+    }
+  },
+  "comparator_revision": "7f4893aeb173430abc5232a83d920ce0c637c1fb",
+  "kind": "synthetic_measurement_contract_only",
+  "numpy_version": "2.3.5",
+  "pairs": 500,
+  "python_version": "3.12.14",
+  "scored_pairs": 25,
+  "textforensics": {
+    "abstain": {
+      "assessment_outcome": "criteria_not_met",
+      "checks": {
+        "ai_decision_coverage": {
+          "denominator": 500,
+          "numerator": 25,
+          "passed": false,
+          "value": 0.05
+        },
+        "ai_recall": {
+          "denominator": 500,
+          "numerator": 25,
+          "passed": false,
+          "value": 0.05
+        },
+        "human_decision_coverage": {
+          "denominator": 500,
+          "numerator": 25,
+          "passed": false,
+          "value": 0.05
+        },
+        "human_false_positive_rate": {
+          "denominator": 500,
+          "numerator": 0,
+          "passed": true,
+          "value": 0.0
+        }
+      },
+      "counts": {
+        "ai": {
+          "abstain": 475,
+          "ai_like": 25,
+          "failed": 0,
+          "human_like": 0
+        },
+        "human": {
+          "abstain": 475,
+          "ai_like": 0,
+          "failed": 0,
+          "human_like": 25
+        }
+      },
+      "decision_coverage": {
+        "ai": {
+          "denominator": 500,
+          "numerator": 25,
+          "value": 0.05,
+          "wilson_95": [
+            0.034094,
+            0.072769
+          ]
+        },
+        "human": {
+          "denominator": 500,
+          "numerator": 25,
+          "value": 0.05,
+          "wilson_95": [
+            0.034094,
+            0.072769
+          ]
+        }
+      }
+    },
+    "failed": {
+      "assessment_outcome": "incomplete",
+      "checks": {
+        "ai_decision_coverage": {
+          "denominator": 500,
+          "numerator": 25,
+          "passed": null,
+          "value": null
+        },
+        "ai_recall": {
+          "denominator": 500,
+          "numerator": 25,
+          "passed": null,
+          "value": null
+        },
+        "human_decision_coverage": {
+          "denominator": 500,
+          "numerator": 25,
+          "passed": null,
+          "value": null
+        },
+        "human_false_positive_rate": {
+          "denominator": 500,
+          "numerator": 0,
+          "passed": null,
+          "value": null
+        }
+      },
+      "counts": {
+        "ai": {
+          "abstain": 0,
+          "ai_like": 25,
+          "failed": 475,
+          "human_like": 0
+        },
+        "human": {
+          "abstain": 0,
+          "ai_like": 0,
+          "failed": 475,
+          "human_like": 25
+        }
+      },
+      "decision_coverage": {
+        "ai": {
+          "denominator": 500,
+          "numerator": 25,
+          "value": 0.05,
+          "wilson_95": [
+            0.034094,
+            0.072769
+          ]
+        },
+        "human": {
+          "denominator": 500,
+          "numerator": 25,
+          "value": 0.05,
+          "wilson_95": [
+            0.034094,
+            0.072769
+          ]
+        }
+      }
+    }
+  },
+  "textforensics_revision": "d9a39df2420e4d009a340b49d949f0e9f9096df5"
+}
