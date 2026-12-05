@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from textforensics.localize import (
     SegmentResult,
     assess_segment_anomalies,
@@ -208,7 +210,7 @@ class AnomalyDetectionTests(unittest.TestCase):
         for threshold in (math.inf, -math.inf, math.nan):
             with self.subTest(threshold=threshold), self.assertRaisesRegex(ValueError, "finite"):
                 assess_segment_anomalies("One sentence.", threshold=threshold)
-        for size in (True, 0, -1, 1.5):
+        for size in (True, False, 0, -1, 1.5, 2.0, "2"):
             with self.subTest(size=size), self.assertRaisesRegex(ValueError, "positive integer"):
                 assess_segment_anomalies("One sentence.", sentences_per_segment=size)
 
@@ -489,6 +491,41 @@ def test_cli_reference_and_positional_segments(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.strip() == str(output)
     segments = json.loads(output.read_text(encoding="utf-8"))
     assert [row["word_count"] for row in segments] == [16, 5]
+
+
+@pytest.mark.parametrize(
+    "threshold",
+    [
+        True,
+        False,
+        "2",
+        None,
+        math.nan,
+        math.inf,
+        -math.inf,
+        -1,
+        pytest.param(10**1000, id="overflow"),
+    ],
+)
+def test_anomaly_cutoff_rejects_invalid_numbers_before_feature_extraction(threshold, monkeypatch):
+    def forbid_features(*args, **kwargs):
+        pytest.fail("Invalid cutoff must not run feature extraction")
+
+    monkeypatch.setattr("textforensics.localize.extract_features", forbid_features)
+    with pytest.raises(ValueError, match="threshold"):
+        assess_segment_anomalies("First sentence. Second sentence.", threshold=threshold)
+    with pytest.raises(ValueError, match="threshold"):
+        detect_anomalous_segments("First sentence. Second sentence.", threshold=threshold)
+
+
+@pytest.mark.parametrize("cutoff", [0, 1, 0.5, 2.0])
+def test_anomaly_cutoff_preserves_numeric_wire_type(cutoff):
+    from textforensics.schema import validate
+
+    result = assess_segment_anomalies("A short sentence.", threshold=cutoff)
+    assert type(result["threshold"]) is type(cutoff)
+    assert result["threshold"] == cutoff
+    assert validate(result, "segment-anomaly-assessment") == []
 
 
 if __name__ == "__main__":

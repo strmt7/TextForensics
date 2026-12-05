@@ -630,6 +630,11 @@ JSON-encoded `params` argument. Their standalone handlers exchange Python
 dictionaries, so callers can use and test them without an MCP session.
 The grouped split tool accepts the two dataset paths and strictness
 directly, then returns the v2 proof used in benchmark evaluation.
+The private `_mcp_contracts` adapter is imported only during MCP
+server construction. Its localization tool declares a strict positive
+integer group size, then delegates checked text handling and result
+serialization to the server. Core Python imports remain independent of
+Pydantic.
 A standard launch includes compact JSON text and the SDK's structured
 result field, following the protocol's guidance for clients that read
 text blocks. Those clients can use `--text-only` to receive one copy.

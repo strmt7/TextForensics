@@ -164,7 +164,9 @@ class McpServerTests(unittest.TestCase):
         self.assertTrue(payload["plugin_health"])
 
     def test_localize_tool_validates_segment_size(self):
-        with self.assertRaises(Exception):
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        with self.assertRaisesRegex(ToolError, "sentences_per_segment"):
             self._call(
                 "localize_text_patterns",
                 text="A test sentence for localization.",
@@ -172,13 +174,35 @@ class McpServerTests(unittest.TestCase):
             )
 
     def test_localize_tool_rejects_negative_segment_size(self):
-        # Line 78: ValueError when sentences_per_segment < 1
-        with self.assertRaises(Exception):
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        with self.assertRaisesRegex(ToolError, "sentences_per_segment"):
             self._call(
                 "localize_text_patterns",
                 text="A test sentence for localization.",
                 sentences_per_segment=-1,
             )
+
+    def test_localize_tool_rejects_coerced_group_sizes(self):
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        for size in (True, False, "2", 2.0, 1.5, None):
+            with (
+                self.subTest(size=size),
+                self.assertRaisesRegex(ToolError, "sentences_per_segment"),
+            ):
+                self._call(
+                    "localize_text_patterns",
+                    text="First sentence. Second sentence.",
+                    sentences_per_segment=size,
+                )
+
+    def test_localize_tool_declares_positive_integer_group_size(self):
+        tools = asyncio.run(self.server.list_tools())
+        tool = next(tool for tool in tools if tool.name == "localize_text_patterns")
+        schema = tool.input_schema["properties"]["sentences_per_segment"]
+        self.assertEqual(schema["type"], "integer")
+        self.assertEqual(schema["minimum"], 1)
 
     def test_localize_tool_with_valid_input(self):
         # Line 78: return dumped(...) for valid input

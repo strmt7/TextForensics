@@ -87,6 +87,7 @@ from pathlib import Path
 from typing import Any
 
 from .ledger import canonical_text_sha256
+from .probe_metrics import require_integer
 
 DATASETS_SERVER_BASE = "https://datasets-server.huggingface.co"
 ROWS_PER_REQUEST = 100
@@ -1511,18 +1512,20 @@ class DatasetsServerClient:
             hf_id: Hub dataset identifier.
             config: Viewer configuration name.
             split: Viewer split name.
-            offset: Zero-based index of the first row.
-            length: Maximum number of rows requested, up to 100.
+            offset: Non-negative integer index of the first row.
+            length: Non-negative integer number of rows requested, up to 100.
 
         Returns:
             Raw row mappings in viewer row order.
 
         Raises:
-            ValueError: The requested length exceeds the viewer page
-                limit.
+            ValueError: Offset or length is not a non-negative integer,
+                or the length exceeds the viewer page limit.
             DatasetFetchError: The request fails or its revision, row
                 indexes, or cell contents are incomplete or invalid.
         """
+        require_integer(offset, "offset", minimum=0)
+        require_integer(length, "length", minimum=0)
         if length > ROWS_PER_REQUEST:
             raise ValueError(f"datasets-server serves at most {ROWS_PER_REQUEST} rows per request")
         payload = self._get_json(
@@ -1567,7 +1570,7 @@ def fetch_sample(
         spec: Dataset catalogue entry, including the licence status.
         config: Viewer configuration name.
         split: Viewer split name.
-        n: Number of raw rows to fetch.
+        n: Positive integer number of raw rows to fetch.
         client: Optional viewer client. The default uses the public service.
         cache_dir: Reserved compatibility argument. Persist normalized
             samples through ``write_sample_cache``.
@@ -1577,13 +1580,12 @@ def fetch_sample(
 
     Raises:
         DatasetLicenceError: The licence is unresolved.
-        ValueError: The requested row count is non-positive.
+        ValueError: The requested row count is not a positive integer.
         DatasetFetchError: The request fails or the split ends before
             the requested count is reached.
     """
     require_licence(spec)
-    if n <= 0:
-        raise ValueError("n must be positive")
+    require_integer(n, "n", minimum=1)
     client = client or DatasetsServerClient()
     rows: list[dict[str, Any]] = []
     offset = 0
@@ -1612,21 +1614,19 @@ def sample_offsets(total: int, n: int) -> list[int]:
     """Select deterministic, approximately evenly spaced row indexes.
 
     Args:
-        total: Total rows available in the split.
-        n: Number of rows to select.
+        total: Positive integer total of rows available in the split.
+        n: Positive integer number of rows to select.
 
     Returns:
         Increasing zero-based indexes. Index ``i`` is
         ``i * total // n`` for ``0 <= i < n``.
 
     Raises:
-        ValueError: Either count is non-positive or the requested sample
-            is larger than the split.
+        ValueError: Either count is not a positive integer or the
+            requested sample is larger than the split.
     """
-    if total <= 0:
-        raise ValueError("total must be positive")
-    if n <= 0:
-        raise ValueError("n must be positive")
+    require_integer(total, "total", minimum=1)
+    require_integer(n, "n", minimum=1)
     if n > total:
         raise ValueError(f"n ({n}) exceeds split size ({total})")
     return [i * total // n for i in range(n)]
@@ -1647,8 +1647,8 @@ def fetch_strided_sample(
         spec: Dataset catalogue entry, including the licence status.
         config: Viewer configuration name.
         split: Viewer split name.
-        n: Number of raw rows to fetch.
-        total: Total number of rows available in the selected split.
+        n: Positive integer number of raw rows to fetch.
+        total: Positive integer total of rows available in the selected split.
         client: Optional viewer client. Each selected offset needs one
             request.
 
@@ -1661,9 +1661,10 @@ def fetch_strided_sample(
         DatasetFetchError: A request fails or a requested row is missing.
     """
     require_licence(spec)
+    offsets = sample_offsets(total, n)
     client = client or DatasetsServerClient()
     rows: list[dict[str, Any]] = []
-    for offset in sample_offsets(total, n):
+    for offset in offsets:
         page = client.rows(spec.hf_id, config, split, offset=offset, length=1)
         if not page:
             raise DatasetFetchError(

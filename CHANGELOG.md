@@ -253,6 +253,11 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Localization requires positive integer group sizes across Python and MCP,
+  nonnegative finite numeric anomaly cutoffs, and retains valid output bytes.
+  Dataset sampling requires integer page offsets, lengths, and sample counts
+  before requesting any rows.
+
 - Rich case summaries display every recorded limitation in full, and analyzer
   tables identify diagnostic reliability separately from pattern scores.
 

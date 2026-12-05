@@ -52,6 +52,8 @@ def _policy_for_mcp(
 def _server(*, text_only: bool = False):
     try:
         from mcp.server import MCPServer
+
+        from ._mcp_contracts import localization_tool
     except ImportError as exc:  # pragma: no cover - optional dependency
         raise SystemExit("Install MCP support with: pip install 'textforensics[mcp]'") from exc
 
@@ -148,15 +150,8 @@ def _server(*, text_only: bool = False):
         # Read-only introspection: not gated by emergency stop.
         return dumped(list_detector_inventory())
 
-    @tool
-    def localize_text_patterns(
-        text: str,
-        sentences_per_segment: int = 4,
-    ) -> str:
-        """Localize diagnostic baseline patterns; not sentence-level authorship."""
+    def localize_patterns(text: str, sentences_per_segment: int) -> str:
         assert_execution_allowed()
-        if sentences_per_segment < 1:
-            raise ValueError("sentences_per_segment must be at least 1.")
         return dumped(
             [
                 row.to_dict()
@@ -166,6 +161,8 @@ def _server(*, text_only: bool = False):
                 )
             ]
         )
+
+    tool(localization_tool(localize_patterns))
 
     @tool
     def compare_text_versions(before: str, after: str) -> str:

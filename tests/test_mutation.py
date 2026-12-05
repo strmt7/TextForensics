@@ -1025,7 +1025,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.datasets": (
             18,
-            "71b899c29d8b651da753abc998f49489e1cbb5435021f2b78a4cec22c0fdc348",
+            "50573963a903908632c4205c0374b946300c771375ea53268560f59230ee5045",
         ),
         "textforensics.detection_cache": (
             21,
@@ -1762,8 +1762,8 @@ class EquivalentBaselineTests(unittest.TestCase):
                 172,
                 190,
                 191,
-                210,
-                211,
+                214,
+                215,
                 510,
                 511,
                 548,
@@ -1824,7 +1824,9 @@ class EquivalentBaselineTests(unittest.TestCase):
             "Keeping the measured confidence bounds moved the abstention sites to 96/97. "
             "Sharing the elapsed time calculation moved them to 100/101 and the "
             "timestamp parsing diagnostic to 40. Counting distinct clean "
-            "observations and ordering registry updates moved the diagnostic to 42.)",
+            "observations and ordering registry updates moved the diagnostic to 42. "
+            "Dataset integer count validation moved its two number sites "
+            "from 210/211 to 214/215.)",
         )
         self.assertEqual(
             {e["function"] for e in unobservable},
@@ -2073,11 +2075,11 @@ class EquivalentBaselineTests(unittest.TestCase):
         # 2466 -> 2480, 2509 -> 2523.)
         datasets_unobs = [e for e in unobservable if e["module"] == "textforensics.datasets"]
         self.assertEqual(len(datasets_unobs), 14)
-        self.assertEqual({e["occurrence"] for e in datasets_unobs}, {7, 8, 210, 211})
+        self.assertEqual({e["occurrence"] for e in datasets_unobs}, {7, 8, 214, 215})
         self.assertEqual({e["function"] for e in datasets_unobs}, {"iter_detectrl_x_rows"})
         self.assertEqual(
             {tuple(e["start_pos"]) for e in datasets_unobs},
-            {(2695, 71), (2695, 73), (2738, 29)},
+            {(2696, 71), (2696, 73), (2739, 29)},
         )
         self.assertEqual({e["source_text"] for e in datasets_unobs}, {"-", "1", "False"})
         self.assertEqual(len({e["source_fingerprint"] for e in datasets_unobs}), 1)
@@ -2217,15 +2219,15 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(
             {tuple(e["start_pos"]) for e in datasets_domain},
             {
-                (1744, 41),
-                (1746, 37),
-                (1751, 20),
-                (2544, 45),
-                (2569, 21),
-                (2588, 21),
-                (2596, 43),
-                (2685, 25),
-                (2741, 19),
+                (1745, 41),
+                (1747, 37),
+                (1752, 20),
+                (2545, 45),
+                (2570, 21),
+                (2589, 21),
+                (2597, 43),
+                (2686, 25),
+                (2742, 19),
             },
         )
         self.assertEqual(

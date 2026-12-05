@@ -10,6 +10,7 @@ from typing import Any
 
 from .engine import analyze_text
 from .features import SENTENCE_RE, extract_features
+from .probe_metrics import require_finite_number, require_integer
 
 
 @dataclass(slots=True)
@@ -35,6 +36,14 @@ class SegmentResult:
         return data
 
 
+def _validate_segment_size(size: int) -> None:
+    """Require a positive integer count, without accepting Boolean values."""
+    try:
+        require_integer(size, "sentences_per_segment", minimum=1)
+    except ValueError as exc:
+        raise ValueError("sentences_per_segment must be a positive integer.") from exc
+
+
 def localize_text(
     text: str,
     *,
@@ -44,7 +53,7 @@ def localize_text(
 
     Args:
         text: Nonempty source text.
-        sentences_per_segment: Positive number of sentences per group.
+        sentences_per_segment: Positive integer number of sentences per group.
             The final segment may have fewer sentences.
 
     Returns:
@@ -52,10 +61,9 @@ def localize_text(
         each group's trimmed sentences with single spaces.
 
     Raises:
-        ValueError: The text is empty or the group size is below one.
+        ValueError: The text is empty or the group size is not a positive integer.
     """
-    if sentences_per_segment < 1:
-        raise ValueError("sentences_per_segment must be at least 1.")
+    _validate_segment_size(sentences_per_segment)
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")
 
@@ -221,8 +229,8 @@ def assess_segment_anomalies(
     Args:
         text: Nonempty source text.
         threshold: Inclusive cutoff for the unrounded absolute population
-            z-score. Must be finite and at least zero.
-        sentences_per_segment: Positive group size. By default, use the
+            z-score. Must be a finite, non-Boolean number at least zero.
+        sentences_per_segment: Positive integer group size. By default, use the
             whole text for fewer than eight sentences and a quarter of
             the sentence count, rounded down, otherwise.
 
@@ -236,13 +244,17 @@ def assess_segment_anomalies(
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Text must not be empty.")
-    if not math.isfinite(threshold) or threshold < 0:
+    try:
+        require_finite_number(threshold, "threshold")
+    except OverflowError as exc:
+        raise ValueError("threshold must be non-negative and finite.") from exc
+    if threshold < 0:
         raise ValueError("threshold must be non-negative and finite.")
     sentences = [s.strip() for s in SENTENCE_RE.split(text.strip()) if s.strip()]
     if sentences_per_segment is None:
         sentences_per_segment = len(sentences) // 4 if len(sentences) >= 8 else len(sentences)
-    elif type(sentences_per_segment) is not int or sentences_per_segment < 1:
-        raise ValueError("sentences_per_segment must be a positive integer.")
+    else:
+        _validate_segment_size(sentences_per_segment)
 
     segments = []
     for start in range(0, len(sentences), sentences_per_segment):
@@ -325,7 +337,8 @@ def detect_anomalous_segments(
     Args:
         text: Nonempty source text.
         threshold: Inclusive cutoff for the absolute population z-score.
-        sentences_per_segment: Positive group size. Omit it for the
+            Must be a finite, non-Boolean number at least zero.
+        sentences_per_segment: Positive integer group size. Omit it for the
             automatic partition in ``assess_segment_anomalies``.
 
     Returns:

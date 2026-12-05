@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
 from textforensics.localize import SegmentResult, localize_text
 
@@ -42,6 +43,16 @@ class LocalizeTests(unittest.TestCase):
             localize_text(TEXT, sentences_per_segment=0)
         with self.assertRaises(ValueError):
             localize_text(TEXT, sentences_per_segment=-1)
+
+    def test_localize_rejects_noninteger_group_sizes(self):
+        with patch("textforensics.localize.analyze_text") as analyze:
+            for size in (True, False, 1.5, 2.0, "2", None):
+                with (
+                    self.subTest(size=size),
+                    self.assertRaisesRegex(ValueError, "sentences_per_segment"),
+                ):
+                    localize_text(TEXT, sentences_per_segment=size)
+            analyze.assert_not_called()
 
     def test_empty_text_raises_explicitly(self):
         with self.assertRaises(ValueError):

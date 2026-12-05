@@ -685,6 +685,11 @@ textforensics schema validate deviations.json --type segment-anomaly-assessment
 
 With four chunks the upper bound is about 1.732. Five chunks can reach
 the default cutoff of 2.0. Use `--sentences N` to specify the chunk size.
+The Python localization functions require a positive integer group size;
+only anomaly assessment accepts `None` for automatic grouping. The cutoff
+must be a finite, non-Boolean number at least zero. The MCP
+`localize_text_patterns` tool also requires an integer group size of at
+least one, without Boolean, string, or floating-point coercion.
 At one sentence per chunk the within-chunk sentence-length variation is
 always zero. The comparison uses unrounded values and includes equality.
 A threshold of zero returns every chunk, even in a constant reference.

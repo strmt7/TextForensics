@@ -352,6 +352,40 @@ class ClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.rows("yaful/MAGE", "default", "train", length=101)
 
+    def test_rows_rejects_noninteger_and_negative_page_counts(self) -> None:
+        client = DatasetsServerClient(retries=0)
+        for field in ("offset", "length"):
+            for value in (True, False, 1.0, 1.5, "1", None, -1):
+                with (
+                    self.subTest(field=field, value=value),
+                    mock.patch.object(client, "_get_json") as request,
+                    self.assertRaisesRegex(ValueError, field),
+                ):
+                    client.rows("example/data", "default", "test", **{field: value})
+                request.assert_not_called()
+
+    def test_rows_preserves_valid_page_boundaries(self) -> None:
+        client = DatasetsServerClient(retries=0)
+        for offset, length in ((0, 0), (100, 100)):
+            with (
+                self.subTest(offset=offset, length=length),
+                mock.patch.object(client, "_get_json", return_value={"rows": []}) as request,
+            ):
+                self.assertEqual(
+                    client.rows("example/data", "default", "test", offset=offset, length=length),
+                    [],
+                )
+            request.assert_called_once_with(
+                "/rows",
+                {
+                    "dataset": "example/data",
+                    "config": "default",
+                    "split": "test",
+                    "offset": str(offset),
+                    "length": str(length),
+                },
+            )
+
     def test_splits_and_size(self) -> None:
         splits_payload = {
             "splits": [{"dataset": "yaful/MAGE", "config": "default", "split": "train"}]
@@ -1367,6 +1401,13 @@ class FetchSampleTests(unittest.TestCase):
         with self.assertRaises(DatasetFetchError):
             fetch_sample(spec, "default", "train", 10, client=client)
 
+    def test_fetch_rejects_noninteger_count_before_request(self) -> None:
+        for n in (True, False, 1.0, 1.5, "1", None, -1):
+            client = mock.MagicMock()
+            with self.subTest(n=n), self.assertRaisesRegex(ValueError, "n must be"):
+                fetch_sample(get_spec("beemo"), "default", "train", n, client=client)
+            client.rows.assert_not_called()
+
     def test_nonpositive_n_raises(self) -> None:
         with self.assertRaises(ValueError):
             fetch_sample(get_spec("beemo"), "default", "train", 0)
@@ -1472,6 +1513,19 @@ class StridedSampleTests(unittest.TestCase):
         for total, n in ((0, 1), (10, 0), (10, 11)):
             with self.assertRaises(ValueError):
                 sample_offsets(total, n)
+
+    def test_strided_sample_rejects_noninteger_counts_before_request(self) -> None:
+        for value in (True, False, 1.0, 1.5, "1", None, -1):
+            for total, n, field in ((value, 1, "total"), (10, value, "n")):
+                client = mock.MagicMock()
+                with self.subTest(total=total, n=n):
+                    with self.assertRaisesRegex(ValueError, f"{field} must be"):
+                        sample_offsets(total, n)
+                    with self.assertRaisesRegex(ValueError, f"{field} must be"):
+                        fetch_strided_sample(
+                            get_spec("raid"), "raid", "train", n, total, client=client
+                        )
+                    client.rows.assert_not_called()
 
     def test_fetch_strided_sample_uses_offsets(self) -> None:
         client = mock.MagicMock()

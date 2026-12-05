@@ -133,6 +133,13 @@ To reproduce the original digests, use the same strided samples and
 validation exclusion records. Compare the rebuilt digests with the
 committed manifest before using the files as the frozen cohort.
 
+The Python sampling helpers require positive integer sample and split counts.
+Viewer page offsets and lengths must be non-negative integers, and the
+page length is limited to 100 by the [Dataset Viewer rows API](https://huggingface.co/docs/dataset-viewer/en/rows).
+Invalid counts raise `ValueError` before requesting rows; valid strided
+indexes still use `i * total // n`. No corpus or sample is regenerated
+by this validation change.
+
 Use a new corpus version when changing a frozen cohort. The
 module `src/textforensics/probe_corpus.py` implements the manifest,
 holdback, transforms and verification; `src/textforensics/probe_metrics.py`
