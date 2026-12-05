@@ -997,7 +997,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.benchmark": (
             44,
-            "e04cf93e93b39782385dff8e1d9f14f7a2d272b7459566c5db6986824be57952",
+            "e3d0b66b97d10ec5b4a37a508fe75684e19c68cc66ef149cc1c1ddf91b329f53",
         ),
         "textforensics.bundle": (
             13,
@@ -1009,7 +1009,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.calibration": (
             105,
-            "d47679f945884d82e77abe4870314ab6cf5fcf0306270a18fb61a2cb0ea7e291",
+            "49e8924770e95d74dec879976f0613f30c247a1c2e17e0b74591680a2369dc1f",
         ),
         "textforensics.casefile": (
             96,
@@ -1145,7 +1145,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         ),
         "textforensics.verify": (
             32,
-            "99cbe8b359498008161f690e35f6c0340075b5bd047069e8e0c48a22e3d6b48d",
+            "67f3b5e86f4d6fb1c7dc3b9127bd6fc61e31189b1dbec06b2a788ac46d2dbec1",
         ),
         "textforensics.watermarking": (
             17,
@@ -2007,7 +2007,7 @@ class EquivalentBaselineTests(unittest.TestCase):
         self.assertEqual(len(coerce_false), 1)
         self.assertEqual({e["occurrence"] for e in coerce_false}, {9})
         self.assertEqual({e["function"] for e in coerce_false}, {"_coerce_label"})
-        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1782, 20)})
+        self.assertEqual({tuple(e["start_pos"]) for e in coerce_false}, {(1784, 20)})
         # The two _coerce_label entries share one function (and hence
         # one fingerprint) but sit at different positions in it.
         # (W2 renumbered 9 -> 11 and 118 -> 128 and moved the False
@@ -2288,9 +2288,9 @@ class EquivalentBaselineTests(unittest.TestCase):
                 (225, 51),
                 (232, 36),
                 (233, 41),
-                (379, 35),
-                (380, 50),
-                (400, 35),
+                (378, 35),
+                (379, 50),
+                (399, 35),
                 (552, 41),
                 (644, 4),
                 (734, 22),

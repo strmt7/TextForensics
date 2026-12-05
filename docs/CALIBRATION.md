@@ -1065,8 +1065,13 @@ from evaluating a fixed cutoff. [NIST data resources](https://ai-challenges.nist
 threshold-selection versions and the benchmark calibration format.
 Benchmark artifacts use `recommended_threshold` and
 `calibration_dataset_sha256`. Archived aliases remain readable. A record
-containing conflicting aliases raises an error. For selection v2, the
-loader also checks the record digest, counts, policy and operating point.
+containing conflicting aliases raises an error. A cutoff must be a
+finite number representable on the scoring scale. Non-null optional
+legacy target FPR, observed FPR and observed recall must be numeric
+rates in [0, 1]; old records that omit them remain readable. The
+threshold-selection and evaluation record serializers reject nonnumeric
+or non-finite measured rates before writing them. For selection v2,
+the loader also checks the record digest, counts, policy and operating point.
 In Python, pass `selection_version=2` to `run_calibration_evaluation` to
 retain this fit record and `result_version=2` for the evaluation record.
 

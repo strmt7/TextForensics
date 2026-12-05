@@ -268,6 +268,7 @@ def validate_calibration_artifact(artifact: dict[str, Any]) -> None:
     Args:
         artifact: Benchmark calibration record with the detector identity,
             finite fitted threshold, and calibration dataset digest.
+            Non-null optional measured rates must be numeric and in [0, 1].
 
     Raises:
         ValueError: A field is absent, invalid, or targets another detector.
@@ -292,16 +293,14 @@ def validate_calibration_artifact(artifact: dict[str, Any]) -> None:
         raise ValueError("Calibration artifact targets a different detector version.")
 
     threshold = artifact["recommended_threshold"]
-    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
-        raise ValueError("Calibration threshold must be numeric.")
-    if not math.isfinite(float(threshold)):
-        raise ValueError("Calibration threshold must be finite.")
+    _validate_score_cutoff(threshold, "Calibration threshold")
 
     fingerprint = artifact["calibration_dataset_sha256"]
     if not isinstance(fingerprint, str) or len(fingerprint) != 64:
         raise ValueError("Invalid calibration dataset fingerprint.")
     if any(char not in "0123456789abcdef" for char in fingerprint):
         raise ValueError("Invalid calibration dataset fingerprint.")
+    _validate_legacy_fit_metadata(artifact)
 
 
 def benchmark_with_calibration_jsonl(
@@ -443,7 +442,8 @@ def load_calibration_artifact(path: str | Path) -> dict[str, Any]:
         path: Path to the saved UTF-8 benchmark calibration artifact.
 
     Returns:
-        The decoded fit record after checking its detector and cutoff.
+        The decoded fit record after checking its detector, cutoff, and
+        supplied measurement metadata.
 
     Raises:
         OSError: The artifact could not be read.
@@ -1771,3 +1771,23 @@ def _validate_score_cutoff(value: float, name: str) -> None:
         require_finite_number(value, name)
     except OverflowError as exc:
         raise ValueError(f"{name} must be finite.") from exc
+
+
+def _validate_unit_rate(value: float, name: str) -> None:
+    """Require a finite numerical rate in the inclusive unit interval."""
+    _validate_score_cutoff(value, name)
+    if not 0 <= value <= 1:
+        raise ValueError(f"{name} must be between 0 and 1.")
+
+
+def _validate_legacy_fit_metadata(artifact: dict[str, Any]) -> None:
+    """Validate optional fit rates and finite metadata in an archived record."""
+    reject_nonfinite_value(artifact, "calibration")
+    for name in (
+        "target_false_positive_rate",
+        "observed_false_positive_rate",
+        "observed_true_positive_rate",
+    ):
+        value = artifact.get(name)
+        if value is not None:
+            _validate_unit_rate(value, name)

@@ -3857,3 +3857,43 @@ class TestHeldOutDisjointnessAuditW2:
         assert result["contamination_detected"] is True
         assert result["proof"]["status"] == "contaminated"
         assert result["proof"]["overlap_count"] == 2
+
+
+@pytest.mark.parametrize("field", ["target_fpr", "observed_fpr", "observed_tpr"])
+@pytest.mark.parametrize("value", [True, "0.125", float("nan"), float("inf"), -0.1, 1.1])
+def test_threshold_selection_serialization_rejects_invalid_rates(field, value):
+    record = _threshold_result(**{field: value})
+    with pytest.raises(ValueError, match="rate"):
+        record.to_dict()
+
+
+@pytest.mark.parametrize("field", ["accuracy", "precision", "tpr", "specificity", "fpr", "fnr"])
+@pytest.mark.parametrize("value", [True, "0.125", float("nan"), float("inf"), -0.1, 1.1])
+def test_evaluation_serialization_rejects_invalid_rates(tmp_path, field, value):
+    dataset = tmp_path / "eval.jsonl"
+    _write_scored_rows(dataset, "observation", "sample")
+    record = evaluate_threshold(dataset, 0.5, diagnostic=True)
+    setattr(record, field, value)
+    for version in (1, 2):
+        with pytest.raises(ValueError):
+            record.to_dict(result_version=version)
+
+
+def test_record_serializers_reject_boolean_cutoffs(tmp_path):
+    dataset = tmp_path / "eval.jsonl"
+    _write_scored_rows(dataset, "observation", "sample")
+    fitted = _threshold_result(threshold=True)
+    evaluated = evaluate_threshold(dataset, 0.5, diagnostic=True)
+    evaluated.threshold = False
+    for record in (fitted, evaluated):
+        with pytest.raises(ValueError, match="threshold"):
+            record.to_dict()
+
+
+def test_legacy_selection_reader_rejects_invalid_rate_metadata(tmp_path):
+    record = _threshold_result().to_dict()
+    record["target_false_positive_rate"] = True
+    path = tmp_path / "selection.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(ValueError, match="target_false_positive_rate"):
+        load_threshold_artifact(path)

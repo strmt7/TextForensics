@@ -250,6 +250,10 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Fixed
 
+- Legacy fit readers validate supplied rate metadata and report oversized
+  cutoffs as input errors. Threshold selection and evaluation serializers
+  reject nonnumeric or non-finite rates without changing valid records.
+
 - Fixed-cutoff benchmarks and held-out evaluation reject nonnumeric and
   non-finite score inputs before scoring. The legacy fit API rejects
   Boolean target false-positive rates. Valid numeric output is unchanged.

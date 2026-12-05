@@ -679,7 +679,7 @@ def verify_calibration(
         threshold is not None
         and not isinstance(threshold, bool)
         and isinstance(threshold, (int, float))
-        and (isinstance(threshold, int) or math.isfinite(threshold))
+        and _scoring_number_is_finite(threshold)
     ):
         checks["threshold_finite"] = True
     else:
@@ -719,6 +719,7 @@ def verify_calibration(
         else:
             checks[field_name] = True
 
+    _check_legacy_fit_target(artifact, selection, errors, checks)
     if selection:
         fit_checks = _selection_checks(artifact)
         checks.update(fit_checks)
@@ -1727,3 +1728,23 @@ __all__ = [
     "verify_all",
     "VerificationReport",
 ]
+
+
+def _scoring_number_is_finite(value: int | float) -> bool:
+    """Check floating-point representability on the built-in scoring scale."""
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _check_legacy_fit_target(
+    artifact: dict[str, Any], selection: bool, errors: list[str], checks: dict[str, bool]
+) -> None:
+    """Check supplied legacy target metadata without changing valid report fields."""
+    if selection:
+        return
+    value = artifact.get("target_false_positive_rate")
+    if value is not None and (type(value) not in (int, float) or not 0 <= value <= 1):
+        errors.append("target_false_positive_rate must be a number in [0, 1]")
+        checks["target_false_positive_rate"] = False

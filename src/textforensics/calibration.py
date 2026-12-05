@@ -65,7 +65,9 @@ from .benchmark import (
     _metrics,
     _threshold_candidates,
     _threshold_points,
+    _validate_legacy_fit_metadata,
     _validate_score_cutoff,
+    _validate_unit_rate,
     dataset_sha256,
     prove_disjointness,
 )
@@ -1970,11 +1972,15 @@ class ThresholdSelectionResult:
             The dated fit record and its content digest.
 
         Raises:
-            ValueError: The version is unsupported or the fit lacks information
-                required to publish v2.
+            ValueError: The version or a numeric field is invalid, or the fit
+                lacks information required to publish v2.
         """
         if type(result_version) is not int or result_version not in (1, 2):
             raise ValueError("Threshold selection result version must be 1 or 2.")
+        _validate_score_cutoff(self.threshold, "threshold")
+        _validate_unit_rate(self.target_fpr, "target_false_positive_rate")
+        _validate_unit_rate(self.observed_fpr, "observed_false_positive_rate")
+        _validate_unit_rate(self.observed_tpr, "observed_true_positive_rate")
         record = {
             "schema": THRESHOLD_SELECTION_SCHEMA,
             "created_at_utc": datetime.now(UTC).isoformat(),
@@ -2098,11 +2104,18 @@ class EvaluationResult:
             recorded split information.
 
         Raises:
-            ValueError: The version is unsupported or v2 lacks the observed
-                detector identity.
+            ValueError: The version or a numeric field is invalid, or v2 lacks
+                the observed detector identity.
         """
         if type(result_version) is not int or result_version not in (1, 2):
             raise ValueError("Evaluation result version must be 1 or 2.")
+        _validate_score_cutoff(self.threshold, "threshold")
+        _validate_unit_rate(self.accuracy, "accuracy")
+        _validate_unit_rate(self.precision, "precision")
+        _validate_unit_rate(self.tpr, "true_positive_rate")
+        _validate_unit_rate(self.specificity, "specificity")
+        _validate_unit_rate(self.fpr, "false_positive_rate")
+        _validate_unit_rate(self.fnr, "false_negative_rate")
         record: dict[str, Any] = {
             "schema": EVALUATION_RESULT_SCHEMA,
             "created_at_utc": datetime.now(UTC).isoformat(),
@@ -2525,6 +2538,8 @@ def load_threshold_artifact(path: str | Path) -> dict[str, Any]:
     if validation_errors:
         raise ValueError("; ".join(validation_errors))
 
+    _validate_score_cutoff(threshold, threshold_key)
+    _validate_legacy_fit_metadata(data)
     return data
 
 

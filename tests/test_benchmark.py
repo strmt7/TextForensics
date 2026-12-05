@@ -32,7 +32,7 @@ from textforensics.benchmark import (
     validate_disjointness,
     verify_fingerprint,
 )
-from textforensics.verify import verify_benchmark
+from textforensics.verify import verify_benchmark, verify_calibration
 
 HUMAN = (
     "I ran the test twice this morning. The first result looked wrong, "
@@ -2353,3 +2353,80 @@ class DisjointnessProofAuditW2Tests(unittest.TestCase):
             )
             self.assertEqual(diagnostic["mode"], "diagnostic")
             self.assertEqual(diagnostic["disjointness_status"], "contaminated")
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "target_false_positive_rate",
+        "observed_false_positive_rate",
+        "observed_true_positive_rate",
+    ],
+)
+@pytest.mark.parametrize("value", [True, "0.125", float("nan"), float("inf"), -0.1, 1.1])
+def test_legacy_fit_metadata_rejects_invalid_rates(tmp_path, field, value):
+    dataset = tmp_path / "fit.jsonl"
+    write_dataset(dataset)
+    record = calibrate_threshold_jsonl(dataset, 0.125)
+    record[field] = value
+    path = tmp_path / "fit.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(ValueError, match=field):
+        validate_calibration_artifact(record)
+    with pytest.raises(ValueError, match=field):
+        load_calibration_artifact(path)
+    with pytest.raises(ValueError, match=field):
+        calibration.load_threshold_artifact(path)
+    report = verify_calibration(record)
+    assert not report["valid"]
+    assert any(field in problem for problem in report["errors"])
+
+
+def test_legacy_fit_unrepresentable_threshold_is_a_field_error(tmp_path):
+    dataset = tmp_path / "fit.jsonl"
+    write_dataset(dataset)
+    record = calibrate_threshold_jsonl(dataset, 0.125)
+    record["recommended_threshold"] = 10**1000
+    path = tmp_path / "fit.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(ValueError, match="threshold"):
+        load_calibration_artifact(path)
+    with pytest.raises(ValueError, match="threshold"):
+        calibration.load_threshold_artifact(path)
+    assert not verify_calibration(record)["valid"]
+
+
+@pytest.mark.parametrize("omit", [False, True])
+def test_legacy_fit_optional_rates_remain_optional(tmp_path, omit):
+    dataset = tmp_path / "fit.jsonl"
+    write_dataset(dataset)
+    record = calibrate_threshold_jsonl(dataset, 0.125)
+    for name in (
+        "target_false_positive_rate",
+        "observed_false_positive_rate",
+        "observed_true_positive_rate",
+    ):
+        if omit:
+            del record[name]
+        else:
+            record[name] = None
+    path = tmp_path / "fit.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    assert load_calibration_artifact(path) == record
+    assert calibration.load_threshold_artifact(path) == record
+    assert verify_calibration(record)["valid"]
+
+
+def test_legacy_fit_metadata_rejects_a_nonfinite_extra_value(tmp_path):
+    dataset = tmp_path / "fit.jsonl"
+    write_dataset(dataset)
+    record = calibrate_threshold_jsonl(dataset, 0.125)
+    record["selection"] = {"weight": float("inf")}
+    path = tmp_path / "fit.json"
+    path.write_text(json.dumps(record).replace("Infinity", "1e999"), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"selection.*weight"):
+        validate_calibration_artifact(record)
+    with pytest.raises(ValueError, match=r"selection.*weight"):
+        load_calibration_artifact(path)
+    with pytest.raises(ValueError, match=r"selection.*weight"):
+        calibration.load_threshold_artifact(path)
