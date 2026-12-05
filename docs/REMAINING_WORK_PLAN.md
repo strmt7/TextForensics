@@ -17,9 +17,9 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### December 4 CPU status and release gates
 
-The current checkpoint validates corpus statistics collections, reports
-invalid explanation document and attribution shapes, and publishes
-explanation JSON atomically for regular files. The
+The current checkpoint preserves integer measurements when replaying
+corpus reports, validates corpus statistics collections, and reports
+invalid explanation document and attribution shapes. The
 [CPU handoff](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 records the exact commits, package and coverage checks, and hosted results.
 
@@ -65,12 +65,19 @@ their defaults, and an incorrectly typed item yields a field and index
 diagnostic. The CPU checkpoint records these installed checks.
 [Corpus statistics source](../src/textforensics/corpus_analyzer.py) · [Python example](PYTHON_API.md#profile-a-local-text-corpus)
 
-Check byte-for-byte replay when a corpus has whole-number length
-statistics. A report for one three-word document wrote `3` for its
-mean and median. Loading and saving it wrote `3.0` in both fields.
-Preserve the saved number representation while continuing to check
-finiteness and accept legacy scalar conversions. Replay fixtures
-with integer and fractional results before qualifying the change.
+Include whole-number and fractional measures in the candidate corpus
+report replay. The installed CPU checks reproduce both forms and
+verify that legacy numeric strings still convert and non-finite values
+still raise an error.
+
+Validate observatory history paths before scoring. In the installed CLI,
+an ordinary file passed as `--runs-dir` returned the same `no_runs`
+summary as an absent directory. A dry run with that file also reached
+the scoring boundary in a test with a mocked detector call. Reject a
+non-directory or inaccessible path before calling a detector or reading
+holdback labels. Preserve empty history for a missing directory and
+reload the history after scoring to include concurrent completed runs.
+[History reader](../src/textforensics/probe_runs.py) · [Path status contract](https://docs.python.org/3.15/library/pathlib.html#pathlib.Path.stat)
 
 [Current CPU verification](CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes) · [Scientific evidence](evidence/report-card.md) · [Release procedure](RELEASE.md)
 

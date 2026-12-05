@@ -43,6 +43,35 @@ paired-inference and native-tail source revision when checked.
 
 ## Current CPU result and next implementation steps
 
+### Corpus report number preservation
+
+Implementation `5ecbb37` retains integer measurements in saved corpus
+statistics. Python's mean and median can produce integers for integer
+lengths. The old reader converted those values to floats. Replay
+changed numbers such as `3` to `3.0`, and large integers could lose
+precision. The reader still checks finiteness and converts legacy
+numeric strings to floats.
+[Corpus profile example](PYTHON_API.md#profile-a-local-text-corpus) · [Python statistics](https://docs.python.org/3.15/library/statistics.html#statistics.median) · [Implementation](https://github.com/strmt7/TextForensics/commit/5ecbb37631283cea5c366738dfee463c72d50f53)
+
+Wheel installs on Python 3.11–3.15 and a source install on 3.15
+reproduced all four archived reports byte for byte. The cases cover
+one document, equal lengths, unequal lengths with a whole-number mean,
+and a fractional mean. Each install also preserved the integer
+`9007199254740993` exactly and rejected non-finite values. Both
+packages reproduced at epochs 1704067200 and zero, and all 27 packaged
+schemas matched the preceding wheel.
+
+The exact implementation passed 8,277 tests and 8,883 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined
+coverage reached 87.92% against the 75% gate. The golden case matched
+its fixture.
+
+Published checkpoint `4246e75` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Container, reproducibility,
+mutation, and semver passed. The five hosted Core jobs stopped at
+pre-commit and skipped coverage upload.
+[Hosted results](https://github.com/strmt7/TextForensics/actions/runs/47451832097)
+
 ### Corpus statistics collection types
 
 Implementation `0399d66` checks document length and term frequency
