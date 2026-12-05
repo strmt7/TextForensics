@@ -19,8 +19,10 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint adds read-only mutation reanchor planning and a
-combined installed-product qualification. Numeric decision inputs and
+The current checkpoint preserves complete case limitations in Rich
+terminal summaries and labels diagnostic reliability explicitly. The
+read-only mutation reanchor planner and combined installed-product
+qualification remain in place. Numeric decision inputs and
 archived fit and evaluation rates are checked before publication. The
 ordinary documentation suite enforces public argument and return
 descriptions for 47 product modules. Benchmark fingerprints and
@@ -172,6 +174,23 @@ Review its proposed source coordinates or function fingerprints, then
 run the normal mutation validation; an executable change requires
 fresh proof review. The tool never writes the baseline.
 [Planner qualification](CPU_RELEASE_HANDOFF.md#read-only-documentation-reanchor-planner-and-installed-product-qualification)
+
+Replay Rich and plain case exports at the same deterministic input.
+Compare all case bytes and confirm that every recorded limitation,
+including the complete authorship and false-positive warning, appears
+in the Rich summary. Check the diagnostic-reliability field and analyzer
+column headings against the plain terminal convention.
+[Rich output qualification](CPU_RELEASE_HANDOFF.md#complete-limitations-and-explicit-reliability-in-rich-terminal-output)
+
+Align localization input contracts across Python and MCP. The direct
+localization function accepted a Boolean group size and raised a
+TypeError for fractional groups; a Boolean anomaly cutoff produced a
+record rejected by its own schema, and an oversized integer cutoff
+raised OverflowError. The MCP tool also coerced Boolean or string group
+sizes. Require positive integer group sizes and finite non-Boolean
+cutoffs before analysis, advertise the positive integer MCP constraint,
+and preserve the archived valid localization and assessment bytes.
+[Localization guide](OPERATIONS.md#interpreting-localized-anomalies)
 
 The next candidate qualification requires the approved frozen corpus
 files, qualifying held-out human false-positive evidence, the owner's

@@ -39,6 +39,43 @@ and explanation publication test steps.
 
 ## Current CPU result and next implementation steps
 
+### Complete limitations and explicit reliability in Rich terminal output
+
+Implementation `0cf2889` displays every nonempty case limitation
+in full. The previous Rich tree truncated limitations at 60 characters
+and omitted entries after the third, including part of the false-positive
+and false-negative warning in an archived case. The analyzer table now
+uses explicit pattern-score and diagnostic-reliability headings, and the
+current diagnostic-reliability field takes precedence over the legacy
+confidence alias when both are supplied. The report schema and recorded
+measurement semantics are unchanged.
+
+The archived case and an actual deterministic CLI case export exercised
+the full limitations. Rich and plain CLI exports produced identical
+case bytes. The earlier truncation assertion was replaced with a check
+of every complete limitation; the analyzer row checks retain exact
+cell contents without relying on the old column widths. All 13 affected
+Rich mutation sites revalidated, with the one moved number-operator
+occurrence changing from 29 to 25 after removing the two slice bounds.
+All 6,977 proof identities, reasons, and categories were preserved.
+[Terminal output guide](OPERATIONS.md#case-replay) · [Implementation](https://github.com/strmt7/TextForensics/commit/0cf288978929ae1881ffce79a66c0083630b9569)
+
+The focused product and documentation checks passed 96 tests, including
+the three new regressions. The same 96 tests passed on the installed
+Python 3.12 wheel with pinned dependency libraries. Every loaded
+TextForensics module resolved within the wheel. Each Python 3.11–3.15
+wheel installation and the Python 3.15 source installation first checked
+the core import without Rich, then installed the pinned Rich 15.0.0
+and its three dependencies, replayed the archived case, and compared
+deterministic Rich and plain CLI output artifacts. The distributions
+reproduced at epochs 1704067200 and zero. All 27 schemas and 106
+unchanged runtime package members matched the preceding wheel.
+
+The implementation passed 8,488 tests and 8,885 subtests on
+hash-pinned CPython 3.12.14 with seven expected skips. Combined coverage
+reached 87.99% against the 75% gate, and the golden case
+matched its fixture.
+
 ### Read-only documentation reanchor planner and installed product qualification
 
 Implementation `b92f749` adds a developer tool that proposes
@@ -94,6 +131,15 @@ label file in the default cache for either version 1.0.0 or 2.0.0.
 The installed software checks use synthetic or archived product
 fixtures, not a new held-out detector-performance measurement.
 [Implementation status map](IMPLEMENTATION_PLAN.md#current-implementation-status) · [Current release gates](REMAINING_WORK_PLAN.md#current-cpu-status-and-release-gates)
+
+Published checkpoint `bd915cc` passed 14 CI jobs, including all six
+Linux, macOS, and Windows smoke cells. Reproducibility, mutation,
+and semver passed. The Container workflow was not triggered for the
+developer-tool and documentation-only revision. The preceding
+`22b7efa` Container and mutation workflows completed successfully.
+The five hosted Core jobs on `bd915cc` stopped at pre-commit and
+skipped coverage upload.
+[CI](https://github.com/strmt7/TextForensics/actions/runs/47501880980) · [Reproducibility](https://github.com/strmt7/TextForensics/actions/runs/47501881097) · [Mutation](https://github.com/strmt7/TextForensics/actions/runs/47501881315) · [Semver](https://github.com/strmt7/TextForensics/actions/runs/47501881000)
 
 ### Archived fit and evaluation numerical contracts
 
