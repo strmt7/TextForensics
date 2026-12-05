@@ -213,6 +213,28 @@ as a document-level false-flag guarantee.
       --work /outside/repo/r13-segments --encoder /outside/repo/encoder \
       --output /outside/repo/segment-result.json
 
+## CPU precision comparison
+
+The official full-precision ONNX file from the same pinned encoder
+revision is separately identified in
+[encoder-fp32.json](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/encoder-fp32.json).
+The [precision protocol](https://github.com/strmt7/TextForensics/blob/main/benchmarks/detection-power/precision-protocol.json)
+freezes 16 paired fit sources per domain (128 documents) without
+accessing evaluation data. It alternates quantized/full-precision
+inference order, uses identical tokenizer windows and pooling, and
+requires repeated vectors to reproduce within the fixed CPU context.
+
+Measure model bytes, matched inference wall times, vector cosine
+similarity and the numerical difference in the same frozen quantized
+head's raw margins. This is a development diagnostic, not a comparison
+of independently trained classifiers or evidence of transferable
+accuracy.
+
+    python scripts/compare_detection_encoder_precision.py \
+      --work /outside/repo/r13-cohorts --quantized /outside/repo/encoder \
+      --full-precision /outside/repo/encoder-fp32 \
+      --output /outside/repo/precision-result.json
+
 ## Next scientific stages
 
 1. Analyze all preregistered candidate and ablation outcomes; retain

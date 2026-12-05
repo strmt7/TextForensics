@@ -1,0 +1,14 @@
+{
+  "schema": "textforensics.research-encoder-precision/v1",
+  "purpose": "Matched development-only numerical and CPU cost comparison of official quantized and full-precision encoders",
+  "source_partition": "fit",
+  "selection_seed": "textforensics-R13-precision-20261205:",
+  "paired_sources_per_domain": 16,
+  "repetitions": 2,
+  "execution_order": ["quantized", "full_precision", "full_precision", "quantized"],
+  "limits": [
+    "No model fitting or evaluation-set access in this comparison.",
+    "The same frozen quantized probe is replayed on both representation sets only to measure numerical sensitivity, not compare classifier accuracy.",
+    "Inference wall time is hardware-specific; it excludes model loading and is not a universal speedup guarantee."
+  ]
+}
