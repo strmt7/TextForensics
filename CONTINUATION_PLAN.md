@@ -35,7 +35,7 @@ python3.12 -m venv .venv
 python -m pip install --require-hashes -r requirements-hashed.txt
 python -m pip install --no-deps -e ".[dev]"
 python -m pip check
-python scripts/check_installed_thresholds.py
+python scripts/check_installed_thresholds.py "$(git rev-parse HEAD)"
 python -m pytest -q tests/test_detection_power_evidence.py
 ```
 

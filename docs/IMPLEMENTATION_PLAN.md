@@ -67,7 +67,7 @@ smallest failing public operation and its saved or synthetic input.
 | Trust Map, evidence and portable cases | `evidence_context.py`, `trust.py`, `casefile.py`, `process_provenance.py`, `src/textforensics/schemas/` | `tests/test_service_evidence.py`, `tests/test_casefile_v4.py`, `tests/test_process_provenance.py`, schema validation and golden replay |
 | Drift, probe histories and comparisons | `probe_corpus.py`, `probe_runs.py`, `paired_probe.py`, `drift.py` | `tests/test_probe_runs_e2e.py`, `tests/test_paired_probe.py`, installed dry run on the intended corpus |
 | CLI, Python, HTTP, MCP and browser | `cli.py`, public package functions, `api.py`, `mcp_tools.py`, `web_ui/` | `tests/test_documented_python_examples.py`, affected interface tests, and `tests/web_ui_interactions.test.cjs` for browser changes |
-| Build, install and CI | `pyproject.toml`, `setup.py`, `MANIFEST.in`, locks, `Dockerfile`, `.github/workflows/` | `scripts/check_reproducibility.py`, install the generated wheel and sdist, then run `scripts/check_installed_thresholds.py` with the selected environment on PATH |
+| Build, install and CI | `pyproject.toml`, `setup.py`, `MANIFEST.in`, locks, `Dockerfile`, `.github/workflows/` | `scripts/check_reproducibility.py`, install the generated wheel and sdist, then run `scripts/check_installed_thresholds.py` with the full candidate SHA as its argument and the selected environment on PATH |
 
 ### Independent verification and handoff
 
