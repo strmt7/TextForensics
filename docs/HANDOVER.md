@@ -2,8 +2,7 @@
 
 ## Read first
 
-1. The [CPU release handoff](CPU_RELEASE_HANDOFF.md) records the current
-   checkpoint, measured results, and remaining qualification steps.
+1. Use the [execution order](IMPLEMENTATION_PLAN.md#execution-order) to choose work for the available hardware and data. The [CPU release handoff](CPU_RELEASE_HANDOFF.md) records the measured checkpoints.
 2. The [development contract](https://github.com/strmt7/TextForensics/blob/main/AGENTS.md)
    describes scientific and product rules.
 3. The [remaining work plan](REMAINING_WORK_PLAN.md) tracks follow-up work

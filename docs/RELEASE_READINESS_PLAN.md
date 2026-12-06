@@ -4,7 +4,7 @@ This is the November 10, 2026 audit implementation plan for baseline
 `5ea804c3bcfeaa333ae7d346ee6400ea434e5fdb`. The current CPU handoff records
 which work shipped, which checks passed, and which decisions remain open.
 Publication requires the owner's authorization.
-[Current implementation checkpoint](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
+[Current execution order](IMPLEMENTATION_PLAN.md#execution-order) · [Verified CPU checkpoint](CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
 
 Use the dated audit reports and finding register to trace the original
 observations, proposed repairs, and acceptance criteria.

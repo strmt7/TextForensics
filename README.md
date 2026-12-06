@@ -491,7 +491,7 @@ separating source groups for fitting and held-out evaluation, and measuring
 false-positive and detection rates with confidence intervals across languages,
 genres, text lengths, and revision conditions. Detector correlation and
 ablation need their own measurements before a combined result can be qualified.
-[Calibration](docs/CALIBRATION.md) · [Current implementation steps](docs/CPU_RELEASE_HANDOFF.md) · [Milestone history](ROADMAP.md)
+[CPU research results](docs/DETECTION_POWER_RESEARCH.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md#execution-order) · [Milestone history](ROADMAP.md)
 
 ## What TextForensics will not claim
 
@@ -512,7 +512,7 @@ python -m pytest tests/
 python -m ruff check src tests
 ```
 
-Coding agents and human contributors should read [AGENTS.md](AGENTS.md) first.
+Start with the development contract and fresh-checkout instructions. [AGENTS.md](AGENTS.md) · [Continue development](CONTINUATION_PLAN.md)
 
 ## License
 

@@ -2,7 +2,7 @@
 
 This file is the durable handoff contract for human and AI contributors. Read it before changing architecture, detector semantics, benchmarking, reports, MCP tools, or user-facing claims.
 
-Start with the [current CPU checkpoint](docs/CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps).
+Start with the [fresh-checkout instructions](CONTINUATION_PLAN.md), then select the next available task in the [implementation plan](docs/IMPLEMENTATION_PLAN.md#execution-order). Use the [CPU checkpoint](docs/CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps) for measured results.
 The [handover](docs/HANDOVER.md) indexes the audit history and evidence.
 Use the relevant operation, schema, and focused tests to locate a contract.
 Query generated proof inventories, fixtures, and dependency records by key

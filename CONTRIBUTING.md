@@ -5,6 +5,8 @@ them. Read the development contract before changing score meaning, report
 fields, detector behavior, or benchmark evidence.
 [Development contract](AGENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Quality gates](docs/QUALITY_GATES.md)
 
+For an independent development session, the [continuation guide](CONTINUATION_PLAN.md) covers branch synchronization, pinned setup and the first two CPU checks.
+
 ## Set up the checkout
 
 Create a virtual environment using a supported version of Python.

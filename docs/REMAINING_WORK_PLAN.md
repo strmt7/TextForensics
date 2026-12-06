@@ -1,7 +1,8 @@
 # Remaining Work Plan — TextForensics
 
-Updated December 5, 2026. This plan tracks remaining implementation,
-qualification, and decisions. Greg owns the release decision.
+The [implementation plan](IMPLEMENTATION_PLAN.md#execution-order) reconciles this
+work-item history with the December 5 CPU research and hosted checks. Read
+the execution order first. Greg owns the release decision.
 
 **How to read this plan.** Start with the cloud continuation and the current CPU handoff. §1 records the November verification snapshot. §2 describes development and verification. §3 preserves the original work items and their evidence, with completion updates in the cloud continuation. §4 lists decisions reserved for Greg. §5 describes the owner-authorized release path. §6 lists verification gates. §7 records lessons from earlier work. §8 contains the historical evidence.
 
@@ -19,8 +20,8 @@ work started on 2026-11-30 from `48d58ac`.
 
 ### Current CPU status and release gates
 
-The current checkpoint preserves independent semantic consistency
-records and validates checker inputs. Rolling-metrics validation and
+The December 5 software checks cover independent semantic consistency
+records and checker inputs. Rolling-metrics validation and
 cumulative installed-product replay remain in place. Agreement observations, reloadable
 model cards, interval geometry, mixed-origin and paired-score inputs,
 localization and sampling numeric contracts, complete Rich limitations,
@@ -735,6 +736,11 @@ before the first usable baseline can be published.
 - 0 open PRs is the steady state. Do not let Dependabot PRs linger.
 
 ### R13. Detection-power research (NOT a bug fix — do not start as a wave)
+
+**December 6 status.** Greg authorized the CPU program and the first five
+experiments have recorded results. The proposal below predates that work.
+Resume at the independent-data and hardware stages in the
+[implementation plan](IMPLEMENTATION_PLAN.md#execution-order).
 
 **Priority:** Research program, Greg's direction required. The report-card lead stays `unknown` because human FPR is bounded low only at near-zero detection power (§1.5). Improving detection power — building a detector (or a detector ensemble, or a calibration) that achieves a supported worst-slice FPR (n≥100 per slice, Wilson upper ≤0.05) **with non-trivial detection power** (native TPR meaningfully above 0, abstention well below ~50%) — is the only way the lead ever becomes `supported`.
 

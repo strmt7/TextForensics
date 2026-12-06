@@ -1,36 +1,64 @@
 # Continue development on TextForensics
 
-Start with the current checkpoint in the CPU handoff. It records the exact
-commits tested, installed-package results, open qualification work, and
-implementation steps for the next pass.
-[Current CPU checkpoint](docs/CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps)
+Start in one development thread on `main`. The [implementation plan](docs/IMPLEMENTATION_PLAN.md#execution-order)
+gives the next task for a clean CPU checkout, the inputs needed for each later
+stage, and the evidence to record before moving on. Greg handles GPU
+qualification and publication. Cybersecurity work is deferred.
 
-## Develop and verify
+## First session on a new machine
 
-1. Work directly on `main` in one development thread. Check the local
-   and remote revisions before starting. Keep changes focused and preserve
-   existing history.
-2. Choose the applicable operation from the repository's development
-   contract and the current handoff. Read the contract, implementation,
-   and focused tests together. Reproduce a behavioral problem before
-   changing it. Keep score semantics, uncertainty, and replay compatibility.
-3. Update the function contracts and user guide alongside a changed
-   behavior. Run focused tests, validate existing proof entries, and
-   verify the intended commit in a clean checkout. Record the interpreter,
-   commands, test counts, and skipped checks.
-4. Push the verified commit to `main` and confirm GitHub reports the same
-   SHA. Check hosted workflow outcomes separately from local evidence.
+In an existing checkout, inspect the branch, working tree and remote before
+changing anything. For a new checkout use
+`git clone --branch main https://github.com/strmt7/TextForensics.git`.
+Run the following inside the repository:
 
-[Development contract](AGENTS.md) · [Contributor guide](CONTRIBUTING.md) · [Verification steps](docs/CPU_RELEASE_HANDOFF.md#verification-steps-for-subsequent-changes)
+```bash
+git status --short --branch
+git remote get-url origin
+git fetch origin main
+git rev-list --left-right --count HEAD...origin/main
+```
 
-## Release qualification
+The two counts are local-only and remote-only commits respectively.
+With a clean `main` behind GitHub, `git merge --ff-only origin/main`
+advances it without rewriting history. Inspect local commits or edits on
+their own merits before integration. Read the [development contract](AGENTS.md)
+and the [phase status table](docs/IMPLEMENTATION_PLAN.md#current-implementation-status).
 
-The repository owner handles GPU qualification and decides when to
-release. The handoff records the required hosted, packaging, and
-scientific evidence. Use the release guide after the owner authorizes
-publication.
-[Evidence report card](docs/evidence/report-card.md) · [Release procedure](docs/RELEASE.md)
+For a fresh POSIX environment, the Core workflow's pinned setup and the
+following checks exercise installed CLI replay and verify the checked-in
+scientific aggregates. Run these from the repository root with Python 3.12:
 
-For the original November baseline, earlier issue sequence, and migration
-decisions, consult the dated snapshot.
-[November 6 continuation plan](https://github.com/strmt7/TextForensics/blob/42d70e4d3c44d19402660bfb6ddc005ae06225c4/CONTINUATION_PLAN.md)
+```bash
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install --require-hashes -r requirements-hashed.txt
+python -m pip install --no-deps -e ".[dev]"
+python -m pip check
+python scripts/check_installed_thresholds.py
+python -m pytest -q tests/test_detection_power_evidence.py
+```
+
+On Windows use the virtual environment activation and command examples in
+the [installation guide](docs/INSTALLATION.md). These two checks use synthetic
+inputs and committed aggregates, so a new worker can start with the Git
+checkout alone. Install the optional pinned numerical stack for experiments
+in its own environment. [Research setup and reproduction](docs/DETECTION_POWER_RESEARCH.md#reproduce-the-study)
+
+## Choose the next operation
+
+| Available now | Start here | Deliverable |
+|---|---|---|
+| CPU checkout | [Engineering and hosted checks](docs/IMPLEMENTATION_PLAN.md#execution-order) | Verified revision, scope of passing checks and first failed job, or a reproduced product defect with its regression |
+| Licensed frozen observatory inputs | [Corpus preflight and full cohort](docs/OBSERVATORY.md#prepare-a-frozen-probe-corpus) | Verified corpus fingerprint, preview and full-run record |
+| Approved independent development data | [Detection study design](docs/DETECTION_POWER_RESEARCH.md#next-scientific-stages) | Source-group allocation, pinned model identities and preregistered decision criteria |
+| Owner hardware and selected models | [Hardware and final evaluation](docs/IMPLEMENTATION_PLAN.md#execution-order) | Matched-device measurements, locked candidate and independent slice evidence |
+| Candidate selected for local packaging | [Release checklist](docs/RELEASE.md) | Reproducible archives, installed replay and a decision packet for Greg |
+
+Record the revision, commands, environment, counts, skips and remaining
+inputs where the next worker will look. Commit the intended files by path,
+push normally to `origin main`, then compare `git rev-parse HEAD` with
+`git ls-remote origin refs/heads/main`. Keep corpus texts, weights, vector
+caches, local environments and generated builds outside the commit.
+
+[Latest local measurements](docs/CPU_RELEASE_HANDOFF.md#current-cpu-result-and-next-implementation-steps) · [Contributor commands](CONTRIBUTING.md) · [Original November plan](https://github.com/strmt7/TextForensics/blob/42d70e4d3c44d19402660bfb6ddc005ae06225c4/CONTINUATION_PLAN.md)

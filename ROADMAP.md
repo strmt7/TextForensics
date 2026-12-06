@@ -2,9 +2,9 @@
 
 The roadmap is organized around TextForensics' differentiator: **auditing the reliability of AI-text detector evidence**, not merely aggregating detectors.
 
-The December 2026 CPU handoff records current implementation status,
-verification results and the remaining work for release. The v0.x
-sections below describe the original product milestones.
+The implementation plan gives the active work order and its prerequisites.
+The CPU handoff records the results. The v0.x sections below preserve the
+original product milestones and checkboxes.
 [CPU release handoff](docs/CPU_RELEASE_HANDOFF.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 
 ## v0.1 — foundation

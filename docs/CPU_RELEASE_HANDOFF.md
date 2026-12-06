@@ -2,8 +2,9 @@
 
 The CPU continuation improved the detector evidence pipeline, reports, browser
 workspace, command interfaces, and release engineering. Treat this document as
-the current implementation handoff. The staged roadmap and the earlier audit
-retain the rationale and evidence for decisions made before this continuation.
+the measurement history. The [execution order](IMPLEMENTATION_PLAN.md#execution-order)
+locates the active work, its prerequisites and the hosted status for the
+December 5 handoff commit.
 [Implementation plan](IMPLEMENTATION_PLAN.md) · [Earlier work plan](REMAINING_WORK_PLAN.md)
 
 The December 2026 research review records the evidence for the current

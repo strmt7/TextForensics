@@ -1,8 +1,9 @@
 # TextForensics v1.0 Design Specification
 
-**Status:** implementation contract
-**Supersedes:** alpha behavior in `SPEC.md`, `ARCHITECTURE.md`, and the README's alpha claims
-**Research input:** [`REVAMP_RESEARCH_2026.md`](REVAMP_RESEARCH_2026.md)
+This specification describes the v1.0 design target. For compatibility
+with installed versions, use the detector protocol and packaged schemas.
+The implementation plan records which parts have shipped and which
+still need qualification. [Detector protocol](https://github.com/strmt7/TextForensics/blob/main/SPEC.md) · [Phase status](IMPLEMENTATION_PLAN.md#current-implementation-status) · [Design research](REVAMP_RESEARCH_2026.md)
 
 ---
 

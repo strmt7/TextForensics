@@ -8,6 +8,11 @@ The project is pre-1.0. Public schemas and detector/calibration semantics are tr
 
 ### Added
 
+- CPU research runners and aggregate results for document detection,
+  external transfer, sentence localization, precision and a pretrained
+  classifier comparison. The guide includes reproduction commands and
+  independent qualification planning. [Detection research](docs/DETECTION_POWER_RESEARCH.md)
+
 - Node-native frontend coverage and expanded browser interaction
   regressions exercise evidence rendering, history, reports, comparison,
   request errors, and cancellation without adding runtime dependencies.
