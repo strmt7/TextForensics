@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS builder
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS builder
 
 # Build-time trust knob for TLS-intercepting egress proxies (empty by
 # default: pip verifies TLS normally). Behind such a proxy, pass e.g.
@@ -70,7 +70,7 @@ SH
 
 # ── Runtime stage ────────────────────────────────────────────────────────────
 
-FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS runtime
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS runtime
 
 LABEL org.opencontainers.image.source="https://github.com/strmt7/TextForensics" \
       org.opencontainers.image.title="TextForensics" \
